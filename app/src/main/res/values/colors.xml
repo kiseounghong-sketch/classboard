@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 설정 화면: 검정 글자, 회색 보조 글자와 선, 그리고 빨강 하나. -->
+    <color name="ink">#000000</color>
+    <color name="ink_soft">#555555</color>
+    <color name="line">#999999</color>
+    <color name="urgent">#C00000</color>
+
+    <!-- 위젯과 긴급 띠: 칠판 같은 어두운 풀빛 바탕, 분필 흰색 글자, 색분필 빛깔. 알림판 화면(board/board.html 의 :root)과 같은 값 -->
+    <color name="chalk_bg">#26322D</color>
+    <color name="chalk_panel">#32413A</color>
+    <color name="chalk_ink">#F2EEE3</color>
+    <color name="chalk_soft">#B3BEB5</color>
+    <color name="chalk_past">#7C8B83</color>
+    <color name="chalk_butter">#F2D88F</color>
+    <color name="chalk_pink">#F4A99E</color>
+    <color name="chalk_sky">#A9D0E0</color>
+    <color name="chalk_mint">#A8D8B9</color>
+    <color name="chalk_lav">#C9BBE8</color>
+    <color name="chalk_red">#C2564A</color>
+    <color name="chalk_on_red">#FFF8EE</color>
+</resources>

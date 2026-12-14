@@ -1,0 +1,1213 @@
+// 교실 알림판 - 입력 페이지 (교무실 PC / 휴대폰용)
+// 파이어베이스 SDK 없이 REST 만 쓴다. 자료 구조는 docs/data-v2.md, 권한은 database.rules.json.
+(function () {
+"use strict";
+
+// ------------------------------------------------------------------ 기본 도구
+
+const $ = (id) => document.getElementById(id);
+const cfg = window.CLASSBOARD_CONFIG || {};
+const params = new URLSearchParams(location.search);
+// 개발용: 내 컴퓨터의 파이어베이스 에뮬레이터에 붙는다 (http://localhost:xxxx/?emu).
+const EMU = ["localhost", "127.0.0.1"].includes(location.hostname) && params.has("emu");
+// 예시 화면: 설정을 넣지 않았거나 주소에 ?demo 가 있으면 아무 데도 접속하지 않고 메모리 속 자료로만 움직인다.
+const DEMO = !EMU && (params.has("demo") || !(cfg.apiKey && cfg.databaseURL));
+
+const DAY = 86_400_000;
+const BOARD_ON_MS = 150_000; // 칠판은 1분마다 신호를 보낸다. 2분 30초 안에 신호가 있으면 켜진 것으로 본다.
+const KEEP_PAST_MS = 7 * DAY; // 내린 공지를 이만큼 두었다가 지운다
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const DEFAULT_PRESETS = [
+  "○○ 교무실로 와 주세요",
+  "종례가 10분 늦어집니다",
+  "이동수업입니다. 준비물 챙겨서 이동하세요",
+  "쉬는 시간에 반장 교무실로 와 주세요",
+  "오늘 청소 당번 확인하세요",
+];
+// 칠판 화면(board/board.html)의 기본 일과표와 같은 값
+const DEFAULT_BELLS = {
+  normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
+  short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
+};
+const DEFAULT_MOCK = {
+  items: [
+    { no: "1교시", sub: "국어", start: "08:40", end: "10:00" },
+    { no: "2교시", sub: "수학", start: "10:30", end: "12:10" },
+    { no: "", sub: "점심", start: "12:10", end: "13:00", rest: true },
+    { no: "3교시", sub: "영어", start: "13:10", end: "14:20" },
+    { no: "4교시", sub: "한국사", start: "14:50", end: "15:20" },
+    { no: "5교시", sub: "탐구", start: "15:35", end: "16:37" },
+  ],
+  clean: "16:40", closingEnd: "17:00",
+};
+const ON_KEYS = [
+  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["sched", "학사일정"],
+  ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
+  ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"],
+];
+const TABS = ["notice", "plan", "class", "school", "admin"];
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k === "value") node.value = v;
+    else if (k === "checked") node.checked = true;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children) if (c != null) node.append(c);
+  return node;
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// "그날 끝" = 23:59:30. 서버 시계 보정값이 몇 밀리초씩 흔들려도 자정을 넘겨 표시되지 않도록 여유를 둔다.
+const endOfDay = (ms) => { const d = new Date(ms); d.setHours(23, 59, 30, 0); return d.getTime(); };
+const toLocalInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const parseLocal = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? t : null; };
+const ymdToMs = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : null; };
+const msToYmd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || "");
+const toMin = (v) => +v.slice(0, 2) * 60 + +v.slice(3);
+const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+
+// 지금 시각은 언제나 서버 시계로 본다. 학교 PC 의 시계가 틀려도 예약·만료·"오늘"이 어긋나지 않는다.
+let offset = 0; // 서버 시계 - 내 기기 시계
+const serverNow = () => Date.now() + offset;
+const today = () => msToYmd(serverNow());
+
+function dayLabel(ms) {
+  const diff = Math.round((startOfDay(ms) - startOfDay(serverNow())) / DAY);
+  if (diff === 0) return "오늘";
+  if (diff === 1) return "내일";
+  if (diff === -1) return "어제";
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+/** "오늘 15:30" */
+function fmtTime(ms) {
+  const d = new Date(ms);
+  return `${dayLabel(ms)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+/** 내리는 때: "오늘 끝" 또는 "내일 15:30" */
+function fmtEnd(ms) {
+  const d = new Date(ms);
+  return d.getHours() === 23 && d.getMinutes() === 59 ? `${dayLabel(ms)} 끝` : fmtTime(ms);
+}
+/** "12/14(월)" */
+function fmtYmd(ymd) {
+  const t = ymdToMs(ymd);
+  if (t == null) return ymd || "";
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`;
+}
+function daysTo(ymd) {
+  const t = ymdToMs(ymd);
+  return t == null ? null : Math.round((startOfDay(t) - startOfDay(serverNow())) / DAY);
+}
+function dday(ymd) {
+  const days = daysTo(ymd);
+  return days == null ? null : days > 0 ? `D-${days}` : days === 0 ? "D-DAY" : "지남";
+}
+function genCode() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"; // 헷갈리는 글자(0/o, 1/l/i) 제외
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const s = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  return `${s.slice(0, 4)}-${s.slice(4)}`;
+}
+
+/** 방금 한 일의 결과를 그 버튼 옆에 글로 알린다. 잠시 뒤 지운다. */
+const sayTimers = {};
+function say(id, msg, bad) {
+  const node = $(id);
+  node.textContent = msg;
+  node.classList.toggle("err", Boolean(bad));
+  clearTimeout(sayTimers[id]);
+  if (msg && !bad) sayTimers[id] = setTimeout(() => { node.textContent = ""; }, 6000);
+}
+
+const VIEWS = ["view-loading", "view-error", "view-password", "view-newclass", "view-main"];
+function show(view) { for (const v of VIEWS) $(v).hidden = v !== view; }
+
+// 이 기기에 남겨 두는 것(다시 열 때 비밀번호를 또 묻지 않게).
+// 예시 화면이거나 저장소를 못 쓰는 곳에서는 열려 있는 동안만 기억한다.
+const mem = {};
+const store = {
+  get(k) {
+    if (!DEMO) try { const v = localStorage.getItem(`classboard.v2.${k}`); if (v != null) return v; } catch (e) { /* 메모리로 */ }
+    return mem[k] ?? null;
+  },
+  set(k, v) {
+    if (v == null) delete mem[k]; else mem[k] = v;
+    if (DEMO) return;
+    try { if (v == null) localStorage.removeItem(`classboard.v2.${k}`); else localStorage.setItem(`classboard.v2.${k}`, v); } catch (e) { /* 메모리로 */ }
+  },
+};
+
+// ------------------------------------------------------------------ 비밀번호를 그대로 보내지 않기 위한 SHA-256
+
+const SHA = (() => {
+  const primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+  const frac = (x) => Math.floor((x - Math.floor(x)) * 4294967296) >>> 0;
+  return { k: primes.map((p) => frac(Math.cbrt(p))), h: primes.slice(0, 8).map((p) => frac(Math.sqrt(p))) };
+})();
+function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const total = ((bytes.length + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const view = new DataView(buf.buffer);
+  view.setUint32(total - 8, Math.floor(bytes.length / 536870912));
+  view.setUint32(total - 4, (bytes.length << 3) >>> 0);
+  const H = SHA.h.slice();
+  const w = new Uint32Array(64);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA.k[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+  }
+  return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+}
+const pwHash = (pw) => sha256(`classboard|${pw}`);
+
+// ------------------------------------------------------------------ 자료를 읽고 쓰는 곳 (파이어베이스 REST 또는 예시용 메모리)
+
+const DB_URL = EMU ? "http://127.0.0.1:9000" : String(cfg.databaseURL || "").replace(/\/+$/, "");
+const NS = EMU ? "demo-classboard-default-rtdb" : "";
+const KEY = EMU ? "fake-key" : cfg.apiKey;
+const AUTH_URL = `${EMU ? "http://127.0.0.1:9099/" : "https://"}identitytoolkit.googleapis.com/v1/accounts:signUp`;
+const TOKEN_URL = `${EMU ? "http://127.0.0.1:9099/" : "https://"}securetoken.googleapis.com/v1/token`;
+
+const session = { uid: DEMO ? "demo" : null, token: null, exp: 0 };
+let signing = null;
+
+function timed(url, init = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12_000);
+  return fetch(url, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
+
+/** 익명 로그인. 전에 받아 둔 갱신 토큰이 있으면 같은 사람으로 이어 간다. */
+async function signIn() {
+  const keep = (uid, token, refresh, sec) => {
+    session.uid = uid; session.token = token; session.exp = Date.now() + (Number(sec) || 3600) * 1000;
+    store.set("rt", refresh);
+  };
+  const rt = store.get("rt");
+  if (rt) {
+    const r = await timed(`${TOKEN_URL}?key=${encodeURIComponent(KEY)}`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(rt)}`,
+    });
+    if (r.ok) { const j = await r.json(); keep(j.user_id, j.id_token, j.refresh_token, j.expires_in); return; }
+    if (r.status >= 500) throw new Error("auth");
+    store.set("rt", null); // 더 쓸 수 없는 토큰이다. 새로 받는다
+  }
+  const r = await timed(`${AUTH_URL}?key=${encodeURIComponent(KEY)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }),
+  });
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    throw Object.assign(new Error("auth"), { anonOff: /ADMIN_ONLY_OPERATION|OPERATION_NOT_ALLOWED/.test(body), badKey: /API key not valid|API_KEY_INVALID/i.test(body) });
+  }
+  const j = await r.json();
+  keep(j.localId, j.idToken, j.refreshToken, j.expiresIn);
+}
+async function idToken() {
+  if (!session.token || Date.now() > session.exp - 5 * 60_000) {
+    signing = signing || signIn().finally(() => { signing = null; });
+    await signing;
+  }
+  return session.token;
+}
+
+function restUrl(path, tok) {
+  const q = [];
+  if (tok) q.push(`auth=${encodeURIComponent(tok)}`);
+  if (NS) q.push(`ns=${NS}`);
+  return `${DB_URL}/${path}.json${q.length ? `?${q.join("&")}` : ""}`;
+}
+async function rest(method, path, body, anon) {
+  const init = { method };
+  if (body !== undefined) { init.body = JSON.stringify(body); init.headers = { "Content-Type": "application/json" }; }
+  let r = await timed(restUrl(path, anon ? null : await idToken()), init);
+  if (r.status === 401 && !anon && !/permission denied/i.test(await r.clone().text().catch(() => ""))) {
+    session.exp = 0; // 권한이 없는 것이 아니라 토큰이 낡았거나 못 쓰게 됐다. 새로 받아 한 번 더 해 본다
+    r = await timed(restUrl(path, await idToken()), init);
+  }
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error("denied"), { denied: true });
+  if (!r.ok) throw new Error(`http ${r.status}`);
+  return r.json();
+}
+const restApi = {
+  get: (path, anon) => rest("GET", path, undefined, anon),
+  put: (path, value) => rest("PUT", path, value),
+  patch: (path, obj) => rest("PATCH", path, obj),
+  post: async (path, value) => (await rest("POST", path, value)).name,
+  del: (path) => rest("DELETE", path),
+};
+
+// 예시용: 같은 모양의 자료를 메모리에만 둔다
+const demoApi = (() => {
+  let tree = null, seq = 0;
+  const clone = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
+  const stamp = (v) => {
+    if (v && typeof v === "object") {
+      if (v[".sv"] === "timestamp") return Date.now();
+      for (const k of Object.keys(v)) v[k] = stamp(v[k]);
+    }
+    return v;
+  };
+  const read = (path) => path.split("/").reduce((n, k) => (n && typeof n === "object" ? n[k] : undefined), tree);
+  const write = (path, value) => {
+    const keys = path.split("/"), last = keys.pop();
+    let n = tree;
+    for (const k of keys) { if (!n[k] || typeof n[k] !== "object") n[k] = {}; n = n[k]; }
+    if (value == null) delete n[last]; else n[last] = stamp(clone(value));
+  };
+  const init = () => { if (!tree) tree = { v2: demoData() }; };
+  return {
+    async get(path) { init(); return clone(read(path)); },
+    async put(path, value) { init(); write(path, value); return clone(read(path)); },
+    async patch(path, obj) { init(); for (const [k, v] of Object.entries(obj)) write(`${path}/${k}`, v); return null; },
+    async post(path, value) { init(); const id = `-D${String(++seq).padStart(5, "0")}`; write(`${path}/${id}`, value); return id; },
+    async del(path) { init(); write(path, null); return null; },
+  };
+})();
+function demoData() {
+  const now = Date.now(), d = (n) => msToYmd(now + n * DAY);
+  const md = (n) => d(n).slice(5);
+  return {
+    index: { "abcd-efgh": "1학년 3반", "jkmn-pqrs": "1학년 4반" },
+    classes: {
+      "abcd-efgh": {
+        name: "1학년 3반",
+        notices: {
+          "-D00a": { text: "김철수 교무실로 와 주세요", urgent: true, bannerSec: 180, showAt: now - 5 * 60_000, expireAt: endOfDay(now), createdAt: now - 5 * 60_000 },
+          "-D00b": { text: "체육복 챙겨 오기", showAt: now - 3_600_000, expireAt: endOfDay(now), createdAt: now - 3_600_000 },
+          "-D00c": { text: "반티 사이즈 조사", due: d(3), showAt: now - 2 * 3_600_000, expireAt: endOfDay(now + 3 * DAY), createdAt: now - 2 * 3_600_000 },
+          "-D00d": { text: "내일 1교시는 과학실에서 합니다", showAt: startOfDay(now + DAY) + 8 * 3_600_000, expireAt: endOfDay(now + DAY), createdAt: now - 600_000 },
+          "-D00e": { text: "종례가 10분 늦어집니다", showAt: now - DAY - 3_600_000, expireAt: now - DAY, createdAt: now - DAY - 3_600_000 },
+        },
+        perfs: {
+          "-D00f": { subject: "국어", text: "독서 보고서 제출", date: d(1) },
+          "-D00g": { subject: "영어", text: "말하기 평가", date: d(6) },
+        },
+        letters: { "-D00h": { text: "수학여행 참가 동의서", date: d(2) } },
+        birthdays: { "-D00i": { name: "김민지", md: md(0) }, "-D00j": { name: "이서준", md: md(3) }, "-D00k": { name: "박지호", md: "05-21" } },
+        zones: "교실 쓸기: 1~5번\n교실 닦기: 6~10번\n복도: 11~14번\n칠판과 창틀: 15~17번\n분리수거: 18~20번",
+        on: { ac: false },
+      },
+      "jkmn-pqrs": { name: "1학년 4반" },
+    },
+    school: {
+      afterOff: { "-D00l": { date: d(0), name: "영어 회화" } },
+      events: { "-D00m": { name: "기말고사", date: d(9) } },
+    },
+    presence: { "abcd-efgh": { seen: now, ver: "2.3" } },
+    acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
+    staff: {},
+  };
+}
+const api = DEMO ? demoApi : restApi;
+
+// ------------------------------------------------------------------ 지금 화면에 든 것
+
+const state = {
+  tab: "notice",
+  classes: {},     // { 반 코드: 반 이름 }
+  code: null,      // 지금 보고 있는 반
+  cls: {},         // 그 반의 자료
+  acks: {},        // 그 반 공지의 전달 표시
+  presence: null,  // 그 반 칠판의 마지막 신호
+  allPresence: {}, // 모든 반 칠판의 마지막 신호 (관리 탭)
+  school: {},
+  presets: null,
+  editingPresets: false,
+  bells: null, bellsDirty: false,
+  mock: null, mockDirty: false,
+  zonesDirty: false,
+  confirmDelete: null, // 지우려고 한 번 누른 반
+  moved: "",           // 보던 반이 사라져 다른 반으로 옮겼을 때 위쪽에 남겨 두는 안내
+  cleaned: new Set(),
+};
+let entered = false;
+let slowTick = 0;
+
+/** 권한이 사라졌다(다른 선생님이 비밀번호를 바꿨다). 비밀번호를 다시 묻는다. */
+function lostAccess() {
+  entered = false;
+  store.set("pw", null);
+  askPassword(true, "비밀번호가 바뀌었습니다. 새 비밀번호를 넣어 주세요.");
+}
+
+/** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true. */
+async function run(msgId, work, failText) {
+  try {
+    await work();
+    return true;
+  } catch (e) {
+    if (e && e.denied) lostAccess();
+    else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    return false;
+  }
+}
+
+/** 폼이나 단추에 동작을 건다. 끝날 때까지 그 단추는 눌리지 않는다 (두 번 눌러 두 번 들어가는 일을 막는다). */
+function on(id, work) {
+  const node = $(id), isForm = node.tagName === "FORM";
+  node.addEventListener(isForm ? "submit" : "click", async (e) => {
+    e.preventDefault();
+    const btn = isForm ? node.querySelector("button:not([type=button])") : node;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { await work(e); } finally { btn.disabled = false; }
+  });
+}
+
+async function loadIndex() {
+  const before = state.code, beforeName = state.classes[before];
+  state.classes = (await api.get("v2/index")) || {};
+  const codes = Object.keys(state.classes);
+  if (!codes.length) { state.code = null; return; }
+  const saved = store.get("code");
+  if (!state.code || !state.classes[state.code]) state.code = state.classes[saved] ? saved : sortedClasses()[0][0];
+  // 다른 선생님이 보던 반을 지웠다. 엉뚱한 반에 공지를 보내지 않도록 옮겼다고 알린다
+  if (beforeName && state.code !== before) state.moved = `보던 반(${beforeName})이 지워져 ${state.classes[state.code]} 화면으로 옮겼습니다.`;
+}
+async function loadClass() {
+  const code = state.code;
+  if (!code) return;
+  const [cls, presence, acks] = await Promise.all([
+    api.get(`v2/classes/${code}`), api.get(`v2/presence/${code}`), api.get(`v2/acks/${code}`),
+  ]);
+  if (code !== state.code) return; // 받는 사이에 다른 반으로 바꿨다
+  if (!cls) { // 다른 선생님이 이 반을 지웠다. 반 목록을 다시 읽어 남은 반으로 옮긴다
+    await loadIndex();
+    if (state.code !== code) return loadClass();
+  }
+  state.cls = cls || {};
+  state.presence = presence || null;
+  state.acks = acks || {};
+  cleanClass(code);
+}
+async function loadSchool() {
+  state.school = (await api.get("v2/school")) || {};
+  cleanSchool();
+}
+async function loadPresets() {
+  const v = await api.get("v2/staff/presets");
+  state.presets = Array.isArray(v) ? v.filter((p) => typeof p === "string") : null;
+}
+async function loadAllPresence() {
+  state.allPresence = (await api.get("v2/presence")) || {};
+}
+
+/** 지난 일정과 오래된 공지를 조용히 지운다 (반마다 열 때 한 번). */
+function cleanClass(code) {
+  if (state.cleaned.has(code)) return;
+  state.cleaned.add(code);
+  const now = serverNow(), day = today(), patch = {};
+  for (const [id, n] of Object.entries(state.cls.notices || {})) {
+    if (n.expireAt && n.expireAt < now - KEEP_PAST_MS) {
+      patch[`classes/${code}/notices/${id}`] = null;
+      if (state.acks[id]) patch[`acks/${code}/${id}`] = null;
+      delete state.cls.notices[id]; delete state.acks[id];
+    }
+  }
+  for (const id of Object.keys(state.acks)) {
+    if (!(state.cls.notices || {})[id]) { patch[`acks/${code}/${id}`] = null; delete state.acks[id]; }
+  }
+  for (const kind of ["perfs", "letters"]) {
+    for (const [id, v] of Object.entries(state.cls[kind] || {})) {
+      if (v.date < day) { patch[`classes/${code}/${kind}/${id}`] = null; delete state.cls[kind][id]; }
+    }
+  }
+  if (Object.keys(patch).length) api.patch("v2", patch).catch(() => {});
+}
+function cleanSchool() {
+  if (state.cleaned.has("school")) return;
+  state.cleaned.add("school");
+  const day = today(), patch = {};
+  for (const kind of ["afterOff", "events"]) {
+    for (const [id, v] of Object.entries(state.school[kind] || {})) {
+      if (v.date < day) { patch[`${kind}/${id}`] = null; delete state.school[kind][id]; }
+    }
+  }
+  if (state.school.day && state.school.day.date < day) { patch.day = null; delete state.school.day; }
+  if (Object.keys(patch).length) api.patch("v2/school", patch).catch(() => {});
+}
+
+const sortedClasses = () => Object.entries(state.classes).sort((a, b) => String(a[1]).localeCompare(String(b[1]), "ko", { numeric: true }));
+
+/** 열려 있는 동안 가끔 다시 읽는다. 다른 선생님이 넣은 것과 칠판 상태가 보이도록. */
+async function refresh(all) {
+  if (!entered || document.hidden) return;
+  try {
+    if (all) await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    await Promise.all([loadClass(), state.tab === "admin" ? loadAllPresence() : null]);
+    if (!state.code) { show("view-newclass"); return; }
+    renderAll();
+    say("top-error", state.moved, Boolean(state.moved));
+  } catch (e) {
+    if (e && e.denied) lostAccess();
+    else say("top-error", "인터넷 연결이 끊겼습니다. 화면의 내용이 최신이 아닐 수 있습니다.", true);
+  }
+}
+
+// ------------------------------------------------------------------ 들어오기
+
+let settingPassword = false;
+function askPassword(isSet, message) {
+  settingPassword = !isSet;
+  $("pw-lead").textContent = isSet
+    ? "선생님들이 함께 쓰는 비밀번호를 넣어 주세요."
+    : "처음 여는 것이라 비밀번호를 정합니다. 선생님들이 함께 쓸 비밀번호를 8자 이상으로 정해 주세요.";
+  $("pw2").hidden = isSet; $("pw2-label").hidden = isSet;
+  $("btn-enter").textContent = isSet ? "들어가기" : "비밀번호 정하기";
+  $("pw1").value = ""; $("pw2").value = "";
+  say("pw-msg", message || "", true);
+  show("view-password");
+  $("pw1").focus();
+}
+
+async function boot() {
+  show("view-loading");
+  $("demo-note").hidden = !DEMO;
+  if (DEMO) return enter();
+  try {
+    await idToken();
+    const ready = (await api.get("v2/auth/ready", true)) === true;
+    if (!ready) return askPassword(false);
+    // 이미 들어와 있는 기기인지 본다. 아니면 저장해 둔 비밀번호로 한 번 들어가 본다
+    if (await isMember()) return enter();
+    const saved = store.get("pw");
+    if (saved && await join(saved)) return enter();
+    askPassword(true, saved ? "비밀번호가 바뀌었습니다. 새 비밀번호를 넣어 주세요." : "");
+  } catch (e) {
+    $("error-text").textContent = e && e.anonOff
+      ? "파이어베이스 콘솔의 Authentication > 로그인 방법에서 ‘익명’을 켜 주세요."
+      : e && e.badKey ? "web/config.js 의 apiKey 가 맞지 않습니다. 파이어베이스 콘솔의 값을 다시 붙여 넣어 주세요."
+      : "연결하지 못했습니다. 인터넷 연결을 확인해 주세요.";
+    show("view-error");
+  }
+}
+async function isMember() {
+  try { await api.get("v2/index"); return true; } catch (e) { if (e.denied) return false; throw e; }
+}
+/** 비밀번호(해시)가 맞으면 이 기기를 "들어온 선생님"으로 올린다. */
+async function join(hash) {
+  try { await api.put(`v2/auth/members/${session.uid}`, hash); return true; } catch (e) { if (e.denied) return false; throw e; }
+}
+
+async function submitPassword() {
+  const pw = $("pw1").value;
+  if (settingPassword) {
+    if (pw.length < 8) return say("pw-msg", "비밀번호는 8자 이상으로 정해 주세요.", true);
+    if (pw !== $("pw2").value) return say("pw-msg", "두 번 넣은 비밀번호가 서로 다릅니다.", true);
+  } else if (!pw) return;
+  const hash = pwHash(pw);
+  $("btn-enter").disabled = true;
+  try {
+    if (settingPassword) {
+      try {
+        await api.patch("v2/auth", { ready: true, pw: hash, [`members/${session.uid}`]: hash });
+      } catch (e) {
+        if (!e.denied) throw e;
+        // 그 사이에 다른 선생님이 먼저 정했다
+        return askPassword(true, "방금 다른 선생님이 비밀번호를 정했습니다. 그 비밀번호를 넣어 주세요.");
+      }
+    } else if (!(await join(hash))) {
+      $("pw1").select();
+      return say("pw-msg", "비밀번호가 맞지 않습니다.", true);
+    }
+    store.set("pw", hash);
+    await enter();
+  } catch (e) {
+    say("pw-msg", "연결하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+  } finally {
+    $("btn-enter").disabled = false;
+  }
+}
+
+async function enter() {
+  show("view-loading");
+  try {
+    if (!DEMO) {
+      // 서버 시계와 이 기기 시계의 차이. 기기 시계가 틀려도 예약한 시각이 맞게 한다
+      const sent = Date.now();
+      const server = await api.put(`v2/staff/clock/${session.uid}`, { ".sv": "timestamp" });
+      const diff = Number(server) - (sent + Date.now()) / 2;
+      offset = Math.abs(diff) > 5000 ? Math.round(diff) : 0;
+      api.del(`v2/staff/clock/${session.uid}`).catch(() => {}); // 시각만 받으면 되므로 남기지 않는다
+    }
+    await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    entered = true;
+    if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
+    await loadClass();
+    selectTab(TABS.includes(store.get("tab")) ? store.get("tab") : "notice");
+    renderAll();
+    show("view-main");
+  } catch (e) {
+    if (e && e.denied) return lostAccess();
+    $("error-text").textContent = "불러오지 못했습니다. 인터넷 연결을 확인해 주세요.";
+    show("view-error");
+  }
+}
+
+// ------------------------------------------------------------------ 화면 그리기
+
+function renderAll() {
+  renderHead();
+  renderNotices();
+  renderPresets();
+  renderPlan();
+  renderClass();
+  renderSchool();
+  renderAdmin();
+}
+
+function selectTab(tab) {
+  if (state.moved) { state.moved = ""; say("top-error", ""); }
+  state.tab = tab;
+  store.set("tab", tab);
+  for (const t of TABS) {
+    $(`tab-${t}`).hidden = t !== tab;
+    $(`tabbtn-${t}`).setAttribute("aria-selected", String(t === tab));
+  }
+  if (tab === "admin" && entered) loadAllPresence().then(renderAdmin).catch(() => {});
+}
+
+const isOn = (p) => Boolean(p && p.seen) && serverNow() - p.seen < BOARD_ON_MS;
+function boardText(p) {
+  if (!p || !p.seen) return "칠판이 아직 연결된 적 없습니다";
+  return isOn(p) ? "칠판 켜짐" : `칠판 꺼짐 (마지막 접속 ${fmtTime(p.seen)})`;
+}
+
+function renderHead() {
+  const sel = $("class-select");
+  sel.replaceChildren(...sortedClasses().map(([code, name]) => el("option", { value: code, text: name || code })));
+  sel.value = state.code || "";
+  const s = $("board-status");
+  s.className = isOn(state.presence) ? "" : "note";
+  s.textContent = boardText(state.presence);
+}
+
+/** 표 하나를 채운다. 줄이 없으면 표를 숨기고 제목 옆 개수도 지운다. */
+function fillTable(name, rows) {
+  $(`list-${name}`).replaceChildren(...rows);
+  $(`tbl-${name}`).hidden = rows.length === 0;
+  const count = $(`n-${name}`);
+  if (count) count.textContent = rows.length ? `(${rows.length}건)` : "";
+}
+const removeButton = (label, onclick) => el("button", { type: "button", text: "지우기", "aria-label": `${label} 지우기`, onclick });
+/** 날짜가 붙은 목록의 첫 칸: "12/14(월) D-3". 사흘 안이면 굵게 */
+function dateCell(label, ymd) {
+  const days = daysTo(ymd);
+  return el("td", { class: `when${days != null && days <= 3 ? " soon" : ""}`, "data-label": label, text: `${fmtYmd(ymd)} ${dday(ymd) || ""}` });
+}
+const byDate = (obj) => Object.entries(obj || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id));
+
+// ---- 공지
+
+function renderNotices() {
+  const now = serverNow();
+  const all = Object.entries(state.cls.notices || {}).map(([id, n]) => ({ id, ...n }));
+  const live = (n) => !n.expireAt || now < n.expireAt;
+  const active = all.filter((n) => n.showAt <= now && live(n)).sort((a, b) => (b.urgent === true) - (a.urgent === true) || b.showAt - a.showAt);
+  const scheduled = all.filter((n) => n.showAt > now && live(n)).sort((a, b) => a.showAt - b.showAt);
+  const past = all.filter((n) => !live(n)).sort((a, b) => b.expireAt - a.expireAt).slice(0, 20);
+
+  $("n-active").textContent = active.length ? `(${active.length}건)` : "";
+  $("empty-active").hidden = active.length > 0;
+  $("tbl-active").hidden = active.length === 0;
+  $("list-active").replaceChildren(...active.map((n) => noticeRow(n, "active")));
+
+  $("sec-scheduled").hidden = scheduled.length === 0;
+  $("n-scheduled").textContent = `(${scheduled.length}건)`;
+  $("list-scheduled").replaceChildren(...scheduled.map((n) => noticeRow(n, "scheduled")));
+
+  $("sec-past").hidden = past.length === 0;
+  $("n-past").textContent = `(${past.length}건)`;
+  $("list-past").replaceChildren(...past.map((n) => noticeRow(n, "past")));
+}
+
+/** 표의 한 줄: 내용 | 때 | (칠판 전달 여부) | 버튼 */
+function noticeRow(n, kind) {
+  const content = el("td", { class: "text" });
+  if (n.urgent) content.append(el("b", { class: "warn", text: "긴급" }), " ");
+  content.append(n.text);
+  const d = dday(n.due);
+  if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
+
+  const when = el("td", {
+    "data-label": kind === "active" ? "내리는 때" : kind === "scheduled" ? "기간" : "내려간 때",
+    text: kind === "active" ? (n.expireAt ? fmtEnd(n.expireAt) : "계속")
+      : kind === "scheduled" ? `${fmtTime(n.showAt)}부터 ${fmtEnd(n.expireAt)}까지`
+      : fmtTime(n.expireAt),
+  });
+
+  const actions = el("td");
+  if (kind === "active") actions.append(el("button", { type: "button", text: "내리기", onclick: () => takeDown(n) }));
+  if (kind === "scheduled") actions.append(el("button", { type: "button", text: "예약 취소", onclick: () => deleteNotice(n) }));
+  if (kind === "past") {
+    actions.append(el("button", { type: "button", text: "다시 쓰기", onclick: () => reuse(n) }), " ",
+      el("button", { type: "button", text: "지우기", onclick: () => deleteNotice(n) }));
+  }
+
+  const row = el("tr", { class: `notice${kind === "past" ? " past" : ""}`, "data-id": n.id }, content, when);
+  if (kind !== "past") {
+    const got = Boolean(state.acks[n.id]);
+    row.append(el("td", { "data-label": "칠판", text: got ? (kind === "scheduled" ? "받아 둠" : "전달됨") : isOn(state.presence) ? "전달 중" : "꺼져 있음" }));
+  }
+  row.append(actions);
+  return row;
+}
+
+function renderPresets() {
+  const list = state.presets || DEFAULT_PRESETS;
+  const pick = $("preset-pick");
+  pick.replaceChildren(el("option", { value: "", text: "자주 쓰는 문구 넣기" }), ...list.map((p) => el("option", { value: p, text: p })));
+  pick.value = "";
+  $("btn-preset-edit").textContent = state.editingPresets ? "편집 끝내기" : "문구 편집";
+  $("preset-editor").hidden = !state.editingPresets;
+  if (state.editingPresets) {
+    $("preset-list").replaceChildren(...list.map((p, i) => el("tr", {},
+      el("td", { text: p }),
+      el("td", {}, removeButton(p, () => savePresets(list.filter((_, j) => j !== i)))))));
+  }
+}
+
+// ---- 일정
+
+function renderPlan() {
+  fillTable("perf", byDate(state.cls.perfs).map((p) => el("tr", {},
+    dateCell("날짜", p.date), el("td", { text: p.subject }), el("td", { class: "text", text: p.text || "" }),
+    el("td", {}, removeButton(`${p.subject} ${p.text || ""}`, () => removeItem(`v2/classes/${state.code}/perfs/${p.id}`, "perf-msg", loadClass))))));
+  fillTable("letter", byDate(state.cls.letters).map((l) => el("tr", {},
+    dateCell("내는 날", l.date), el("td", { class: "text", text: l.text }),
+    el("td", {}, removeButton(l.text, () => removeItem(`v2/classes/${state.code}/letters/${l.id}`, "letter-msg", loadClass))))));
+  for (const id of ["perf-date", "letter-date"]) $(id).min = today();
+}
+
+// ---- 우리 반
+
+function renderClass() {
+  const bdays = Object.entries(state.cls.birthdays || {}).map(([id, b]) => ({ id, ...b })).sort((a, b) => String(a.md).localeCompare(String(b.md)) || String(a.name).localeCompare(String(b.name), "ko"));
+  fillTable("bday", bdays.map((b) => el("tr", {},
+    el("td", { class: "when", text: `${+b.md.slice(0, 2)}월 ${+b.md.slice(3)}일` }), el("td", { text: b.name }),
+    el("td", {}, removeButton(b.name, () => removeItem(`v2/classes/${state.code}/birthdays/${b.id}`, "bday-msg", loadClass))))));
+  $("n-bday").textContent = bdays.length ? `(${bdays.length}명)` : "";
+
+  if (!state.zonesDirty && document.activeElement !== $("zones")) $("zones").value = state.cls.zones || "";
+
+  const on = state.cls.on || {};
+  $("on-list").replaceChildren(...ON_KEYS.map(([key, label]) => el("label", {},
+    el("input", { type: "checkbox", "data-on": key, checked: on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+
+  if (document.activeElement !== $("rename-input")) $("rename-input").value = state.classes[state.code] || "";
+  $("show-code").textContent = state.code || "";
+  $("show-db").textContent = DEMO ? "(예시 화면에는 없습니다)" : EMU ? "(에뮬레이터)" : DB_URL;
+}
+
+// ---- 학교 공통
+
+function renderSchool() {
+  const day = state.school.day, now = today();
+  const modeName = (m) => (m === "mock" ? "모의고사 일과" : "단축수업");
+  $("day-now").textContent = !day ? "오늘은 평소 일과입니다."
+    : day.date === now ? `오늘은 ${modeName(day.mode)}로 정해져 있습니다.`
+    : `${fmtYmd(day.date)}은 ${modeName(day.mode)}로 정해져 있습니다. 오늘은 평소 일과입니다.`;
+  $("btn-day-clear").hidden = !day;
+  if (!$("day-date").value) $("day-date").value = now;
+  if (!$("after-date").value) $("after-date").value = now;
+  for (const id of ["day-date", "after-date", "event-date"]) $(id).min = now;
+
+  fillTable("after", byDate(state.school.afterOff).map((a) => el("tr", {},
+    el("td", { class: `when${a.date === now ? " soon" : ""}`, "data-label": "날짜", text: a.date === now ? `오늘 ${fmtYmd(a.date)}` : fmtYmd(a.date) }),
+    el("td", { class: "text", text: a.name }),
+    el("td", {}, removeButton(a.name, () => removeItem(`v2/school/afterOff/${a.id}`, "after-msg", loadSchool))))));
+  fillTable("event", byDate(state.school.events).map((e) => el("tr", {},
+    dateCell("날짜", e.date), el("td", { class: "text", text: e.name }),
+    el("td", {}, removeButton(e.name, () => removeItem(`v2/school/events/${e.id}`, "event-msg", loadSchool))))));
+
+  // 고치는 중인 표는 다시 그리지 않는다
+  const editing = (id) => $(id).contains(document.activeElement);
+  if (!state.bellsDirty && !editing("tbl-bells")) {
+    const saved = state.school.bells || {};
+    state.bells = JSON.parse(JSON.stringify({ normal: saved.normal || DEFAULT_BELLS.normal, short: saved.short || DEFAULT_BELLS.short }));
+    renderBells();
+  }
+  if (!state.mockDirty && !editing("tbl-mock")) {
+    const saved = (state.school.bells || {}).mock;
+    state.mock = JSON.parse(JSON.stringify(saved && saved.items ? saved : DEFAULT_MOCK));
+    renderMock();
+    $("mock-note").hidden = Boolean(saved);
+  }
+}
+
+function renderBells() {
+  const b = state.bells, kinds = ["normal", "short"];
+  const count = Math.max(b.normal.starts.length, b.short.starts.length);
+  const input = (kind, type, value, set, label) => el("td", {}, el("input", {
+    type, value: value == null ? "" : String(value), "aria-label": `${kind === "normal" ? "평소" : "단축수업"} ${label}`, "data-bell": `${kind}-${label}`,
+    min: type === "number" ? 10 : null, max: type === "number" ? 120 : null,
+    onchange: (e) => { set(e.target.value); state.bellsDirty = true; },
+  }));
+  const rows = [];
+  for (let i = 0; i < count; i++) {
+    rows.push(el("tr", {}, el("th", { text: `${i + 1}교시 시작` }),
+      ...kinds.map((k) => input(k, "time", b[k].starts[i], (v) => { b[k].starts[i] = v; }, `${i + 1}교시 시작`))));
+  }
+  rows.push(el("tr", {}, el("th", { text: "수업 시간(분)" }), ...kinds.map((k) => input(k, "number", b[k].classMin, (v) => { b[k].classMin = Number(v); }, "수업 시간"))));
+  rows.push(el("tr", {}, el("th", { text: "청소 시작" }), ...kinds.map((k) => input(k, "time", b[k].clean, (v) => { b[k].clean = v; }, "청소 시작"))));
+  rows.push(el("tr", {}, el("th", { text: "종례 끝" }), ...kinds.map((k) => input(k, "time", b[k].closingEnd, (v) => { b[k].closingEnd = v; }, "종례 끝"))));
+  $("list-bells").replaceChildren(...rows);
+  $("btn-bell-remove").disabled = count <= 1;
+}
+
+function renderMock() {
+  const m = state.mock;
+  const touch = () => { state.mockDirty = true; };
+  $("list-mock").replaceChildren(...m.items.map((it, i) => el("tr", {},
+    el("td", {}, el("input", { type: "text", maxlength: 8, value: it.rest ? "" : it.no || "", placeholder: it.rest ? "" : "1교시", disabled: it.rest === true, "aria-label": `${i + 1}째 줄 교시`, onchange: (e) => { it.no = e.target.value.trim(); touch(); } })),
+    el("td", {}, el("input", { type: "text", maxlength: 12, value: it.sub || "", placeholder: "과목", "aria-label": `${i + 1}째 줄 과목`, onchange: (e) => { it.sub = e.target.value.trim(); touch(); } })),
+    el("td", { "data-label": "시작" }, el("input", { type: "time", value: it.start || "", "aria-label": `${i + 1}째 줄 시작`, onchange: (e) => { it.start = e.target.value; touch(); } })),
+    el("td", { "data-label": "끝" }, el("input", { type: "time", value: it.end || "", "aria-label": `${i + 1}째 줄 끝`, onchange: (e) => { it.end = e.target.value; touch(); } })),
+    el("td", { class: "center", "data-label": "쉬는 시간" }, el("input", { type: "checkbox", checked: it.rest === true, "aria-label": `${i + 1}째 줄은 쉬는 시간`, onchange: (e) => { it.rest = e.target.checked; touch(); renderMock(); } })),
+    el("td", {}, el("button", { type: "button", text: "빼기", "aria-label": `${i + 1}째 줄 빼기`, onclick: () => { m.items.splice(i, 1); touch(); renderMock(); } })))));
+  $("mock-clean").value = m.clean || "";
+  $("mock-close").value = m.closingEnd || "";
+}
+
+// ---- 관리
+
+function renderAdmin() {
+  $("list-classes").replaceChildren(...sortedClasses().map(([code, name]) => {
+    const asking = state.confirmDelete === code;
+    const actions = asking
+      ? el("td", {}, el("button", { type: "button", class: "err", text: "정말 지우기", onclick: () => deleteClass(code) }), " ",
+          el("button", { type: "button", text: "취소", onclick: () => { state.confirmDelete = null; renderAdmin(); } }))
+      : el("td", {}, el("button", { type: "button", text: "지우기", "aria-label": `${name} 지우기`, onclick: () => { state.confirmDelete = code; renderAdmin(); } }));
+    const p = code === state.code ? state.presence : state.allPresence[code];
+    return el("tr", { "data-code": code },
+      el("td", { text: name }), el("td", { "data-label": "반 코드" }, el("code", { text: code })),
+      el("td", { "data-label": "칠판", text: !p || !p.seen ? "연결된 적 없음" : isOn(p) ? "켜짐" : "꺼짐" }), actions);
+  }));
+  if (state.confirmDelete) say("classes-msg", `${state.classes[state.confirmDelete] || ""}의 공지와 일정, 생일이 모두 지워지고 그 칠판에는 더 이상 나오지 않습니다.`, true);
+}
+
+// ------------------------------------------------------------------ 동작
+
+/** 쓰고 나서 그 부분을 다시 읽어 그린다. */
+async function saveThen(msgId, work, reload, done) {
+  const ok = await run(msgId, async () => { await work(); await reload(); });
+  if (ok) { renderAll(); if (done) say(msgId, done); }
+  return ok;
+}
+const removeItem = (path, msgId, reload) => saveThen(msgId, () => api.del(path), reload, "지웠습니다.");
+
+// ---- 공지
+
+function usePreset(p) {
+  const t = $("text");
+  t.value = p;
+  t.focus();
+  const i = p.indexOf("○○"); // 이름 자리가 있으면 바로 덮어쓸 수 있게 선택해 둔다
+  if (i >= 0) t.setSelectionRange(i, i + 2); else t.setSelectionRange(p.length, p.length);
+}
+function savePresets(list) {
+  return saveThen("msg", () => api.put("v2/staff/presets", list.slice(0, 30)), loadPresets);
+}
+
+function syncForm() {
+  const urgent = $("urgent").checked;
+  const later = $("when").value === "later";
+  $("urgent-opts").hidden = !urgent;
+  $("when-at").hidden = !later;
+  if (later && !$("when-at").value) $("when-at").value = toLocalInput(Math.ceil((serverNow() + 5 * 60_000) / 600_000) * 600_000);
+  $("until").querySelector('option[value="today"]').textContent = later ? "그날 끝까지" : "오늘 끝까지";
+  $("until").querySelector('option[value="tomorrow"]').textContent = later ? "그다음 날 끝까지" : "내일 끝까지";
+
+  const dueOpt = $("until").querySelector('option[value="due"]');
+  const hasDue = Boolean($("due").value);
+  dueOpt.disabled = !hasDue;
+  if (!hasDue && $("until").value === "due") $("until").value = "today";
+
+  const custom = $("until").value === "custom";
+  $("until-at").hidden = !custom;
+  if (custom && !$("until-at").value) $("until-at").value = toLocalInput(endOfDay(serverNow()));
+
+  const btn = $("btn-send");
+  btn.textContent = later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기";
+  btn.classList.toggle("warn", urgent);
+}
+
+async function send() {
+  const err = $("send-error");
+  err.textContent = "";
+  say("msg", "");
+  const text = $("text").value.trim();
+  if (!text) { err.textContent = "칠판에 보일 내용을 적어 주세요."; $("text").focus(); return; }
+
+  const now = serverNow();
+  let showAt = now - 10_000; // "지금 바로": 칠판 시계가 몇 초 느려도 곧바로 뜨도록 살짝 과거로 둔다
+  if ($("when").value === "later") {
+    const t = parseLocal($("when-at").value);
+    if (t == null) { err.textContent = "띄울 시각을 정해 주세요."; return; }
+    if (t > now) showAt = t;
+  }
+  const base = Math.max(showAt, now);
+  const due = $("due").value;
+  let until;
+  switch ($("until").value) {
+    case "1h": until = base + 3_600_000; break;
+    case "tomorrow": until = endOfDay(base + DAY); break;
+    case "week": until = base + 7 * DAY; break;
+    case "due": until = endOfDay(ymdToMs(due)); break;
+    case "custom": until = parseLocal($("until-at").value); break;
+    default: until = endOfDay(base);
+  }
+  if (until == null) { err.textContent = "내릴 시각을 정해 주세요."; return; }
+  if (until <= base) { err.textContent = "내리는 때가 띄우는 때보다 뒤여야 합니다."; return; }
+
+  const urgent = $("urgent").checked;
+  const notice = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), createdAt: { ".sv": "timestamp" } };
+  if (urgent) notice.bannerSec = Number($("banner-sec").value);
+  if (due) notice.due = due;
+
+  const btn = $("btn-send");
+  const typed = $("text").value;
+  const scheduled = showAt > now;
+  btn.disabled = true;
+  try {
+    await api.post(`v2/classes/${state.code}/notices`, notice);
+    // 보내는 사이에 다음 공지를 쓰기 시작했다면 글은 지우지 않는다. 긴급·예약 같은 설정은 언제나 처음으로 돌려, 다음 공지가 실수로 긴급이 되지 않게 한다
+    resetForm($("text").value !== typed);
+    say("msg", scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.");
+    await loadClass().catch(() => {});
+    renderAll();
+  } catch (e) {
+    if (e && e.denied) lostAccess();
+    else err.textContent = "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function resetForm(keepText) {
+  if (!keepText) $("text").value = "";
+  $("urgent").checked = false; $("when").value = "now"; $("when-at").value = "";
+  $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
+  syncForm();
+}
+
+/** 내리기: 만료 시각을 지금으로 바꾼다. 지난 공지로 옮겨 가므로 다시 쓸 수 있다. */
+const takeDown = (n) => saveThen("msg", () => api.patch(`v2/classes/${state.code}/notices/${n.id}`, { expireAt: Math.round(serverNow()) }), loadClass);
+const deleteNotice = (n) => saveThen("msg", () => api.patch("v2", { [`classes/${state.code}/notices/${n.id}`]: null, [`acks/${state.code}/${n.id}`]: null }), loadClass);
+function reuse(n) {
+  $("text").value = n.text;
+  $("urgent").checked = Boolean(n.urgent);
+  syncForm();
+  $("text").focus();
+  window.scrollTo(0, 0);
+}
+
+// ---- 일정, 생일, 학교 공통의 "추가"
+
+/** 이름과 날짜를 받아 목록에 한 줄 넣는 꼴이 같아서 한곳에서 처리한다. */
+function addDated(formId, msgId, path, build, reload) {
+  on(formId, async () => {
+    const item = build();
+    if (typeof item === "string") return say(msgId, item, true);
+    const inputs = [...$(formId).querySelectorAll('input:not([type="date"])')], typed = inputs.map((i) => i.value);
+    const ok = await saveThen(msgId, () => api.post(path(), item), reload, "추가했습니다.");
+    // 글 칸을 비운다. 저장하는 사이에 다음 것을 쓰기 시작한 칸은 그대로 둔다
+    if (ok) inputs.forEach((input, i) => { if (input.value === typed[i]) input.value = ""; });
+  });
+}
+const futureDate = (id) => { const v = $(id).value; return !ymdToMs(v) ? "날짜를 골라 주세요." : v < today() ? "지난 날짜는 넣을 수 없습니다." : null; };
+
+/** "김철수 3/14", "이영희 2009.11.02", "박지호\t5월 21일" 같은 줄에서 이름과 월-일을 꺼낸다. */
+function parseBirthdayLine(line) {
+  const m = /(?:\d{4}\s*[.\-/년]\s*)?(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?\s*$/.exec(line.trim());
+  if (!m) return null;
+  const month = +m[1], day = +m[2];
+  const name = line.trim().slice(0, m.index).replace(/[\s,;:]+$/, "").replace(/^\d+[\s.)]+/, "").trim().slice(0, 20);
+  if (!name || month < 1 || month > 12 || day < 1 || day > new Date(2024, month, 0).getDate()) return null;
+  return { name, md: `${pad(month)}-${pad(day)}` };
+}
+
+async function addBirthdays() {
+  const lines = $("bday-lines").value.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return say("bday-bulk-msg", "이름과 생일을 한 줄에 한 명씩 적어 주세요.", true);
+  const good = [], bad = [];
+  for (const l of lines) { const b = parseBirthdayLine(l); if (b) good.push(b); else bad.push(l); }
+  if (!good.length) return say("bday-bulk-msg", "읽을 수 있는 줄이 없습니다. ‘김철수 3/14’처럼 적어 주세요.", true);
+  const have = new Set(Object.values(state.cls.birthdays || {}).map((b) => `${b.name}|${b.md}`));
+  const fresh = good.filter((b) => !have.has(`${b.name}|${b.md}`));
+  const ok = await saveThen("bday-bulk-msg", async () => { for (const b of fresh) await api.post(`v2/classes/${state.code}/birthdays`, b); }, loadClass);
+  if (!ok) return;
+  $("bday-lines").value = bad.join("\n");
+  say("bday-bulk-msg", bad.length ? `${fresh.length}명을 추가했습니다. 읽지 못한 ${bad.length}줄은 남겨 두었습니다.` : `${fresh.length}명을 추가했습니다.`, bad.length > 0);
+}
+
+async function setOn(key, on) {
+  // 켠 것은 지우고, 끈 것만 false 로 적어 둔다
+  await saveThen("on-msg", () => (on ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, false)), loadClass, "저장했습니다.");
+}
+
+function checkBells(b, name) {
+  if (!b.starts.length || !b.starts.every(isTime)) return `${name} 일과표의 교시 시작 시각을 모두 넣어 주세요.`;
+  for (let i = 1; i < b.starts.length; i++) if (toMin(b.starts[i]) <= toMin(b.starts[i - 1])) return `${name} 일과표의 ${i + 1}교시가 앞 교시보다 빠릅니다.`;
+  if (!(b.classMin >= 10 && b.classMin <= 120)) return `${name} 일과표의 수업 시간은 10분에서 120분 사이로 넣어 주세요.`;
+  if (!isTime(b.clean) || !isTime(b.closingEnd)) return `${name} 일과표의 청소 시작과 종례 끝을 넣어 주세요.`;
+  if (toMin(b.closingEnd) <= toMin(b.clean)) return `${name} 일과표의 종례 끝이 청소 시작보다 뒤여야 합니다.`;
+  return null;
+}
+async function saveBells() {
+  const b = state.bells;
+  const problem = checkBells(b.normal, "평소") || checkBells(b.short, "단축수업");
+  if (problem) return say("bells-msg", problem, true);
+  const clean = (x) => ({ starts: x.starts.slice(), classMin: Math.round(x.classMin), clean: x.clean, closingEnd: x.closingEnd });
+  const ok = await saveThen("bells-msg", () => api.patch("v2/school/bells", { normal: clean(b.normal), short: clean(b.short) }), async () => { state.bellsDirty = false; await loadSchool(); });
+  if (ok) say("bells-msg", "저장했습니다. 모든 반 칠판에 적용됩니다.");
+}
+function mockProblem(m) {
+  if (!m.items.length) return "시험 줄을 하나 이상 넣어 주세요.";
+  for (const [i, it] of m.items.entries()) {
+    if (!it.sub) return `${i + 1}째 줄의 과목을 넣어 주세요.`;
+    if (!isTime(it.start) || !isTime(it.end)) return `${i + 1}째 줄의 시작과 끝을 넣어 주세요.`;
+    if (toMin(it.end) <= toMin(it.start)) return `${i + 1}째 줄의 끝이 시작보다 뒤여야 합니다.`;
+  }
+  if (!m.items.some((it) => !it.rest)) return "쉬는 시간이 아닌 줄이 하나는 있어야 합니다.";
+  if (!isTime(m.clean) || !isTime(m.closingEnd)) return "청소 시작과 종례 끝을 넣어 주세요.";
+  if (toMin(m.closingEnd) <= toMin(m.clean)) return "종례 끝이 청소 시작보다 뒤여야 합니다.";
+  return null;
+}
+async function saveMock() {
+  const m = state.mock;
+  m.clean = $("mock-clean").value; m.closingEnd = $("mock-close").value;
+  const problem = mockProblem(m);
+  if (problem) return say("mock-msg", problem, true);
+  const items = m.items.map((it) => {
+    const o = { no: it.rest ? "" : (it.no || ""), sub: it.sub, start: it.start, end: it.end };
+    if (it.rest) o.rest = true;
+    return o;
+  }).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const ok = await saveThen("mock-msg", () => api.put("v2/school/bells/mock", { items, clean: m.clean, closingEnd: m.closingEnd }), async () => { state.mockDirty = false; await loadSchool(); });
+  if (ok) say("mock-msg", "저장했습니다.");
+}
+
+// ---- 반, 비밀번호
+
+/** 반을 만든다. 첫 반이면 그 반으로 들어가고, 관리 탭에서 추가한 반은 보던 반을 그대로 둔다. */
+async function createClass(name, msgId, switchTo) {
+  const code = genCode();
+  const ok = await run(msgId, async () => {
+    await api.patch("v2", { [`index/${code}`]: name, [`classes/${code}/name`]: name });
+    if (switchTo) { state.code = code; store.set("code", code); }
+    await Promise.all([loadIndex(), switchTo ? loadClass() : null]);
+  });
+  return ok ? code : null;
+}
+async function deleteClass(code) {
+  const name = state.classes[code] || "";
+  state.confirmDelete = null;
+  const ok = await run("classes-msg", async () => {
+    await api.patch("v2", { [`classes/${code}`]: null, [`index/${code}`]: null, [`presence/${code}`]: null, [`acks/${code}`]: null });
+    if (state.code === code) { state.code = null; state.cls = {}; state.acks = {}; state.presence = null; }
+    await loadIndex();
+    if (state.code) await loadClass();
+  });
+  if (!ok) return;
+  if (!state.code) { show("view-newclass"); return; }
+  renderAll();
+  say("classes-msg", `반을 지웠습니다(${name}).`);
+}
+
+function bindUi() {
+  $("btn-retry").addEventListener("click", boot);
+  $("form-password").addEventListener("submit", (e) => { e.preventDefault(); submitPassword(); });
+
+  on("form-firstclass", async () => {
+    const name = $("first-class-name").value.trim();
+    if (!name || !(await createClass(name, "first-msg", true))) return;
+    $("first-class-name").value = "";
+    selectTab("class");
+    renderAll();
+    show("view-main");
+  });
+
+  for (const t of TABS) $(`tabbtn-${t}`).addEventListener("click", () => selectTab(t));
+  $("class-select").addEventListener("change", async (e) => {
+    state.code = e.target.value;
+    store.set("code", state.code);
+    state.cls = {}; state.acks = {}; state.presence = null; state.zonesDirty = false; state.moved = "";
+    renderAll();
+    await run("top-error", loadClass, "불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
+    renderAll();
+  });
+
+  // 공지
+  $("text").addEventListener("input", () => { $("send-error").textContent = ""; });
+  for (const id of ["urgent", "when", "until", "due", "when-at", "until-at"]) {
+    $(id).addEventListener("change", () => {
+      $("send-error").textContent = "";
+      if (id === "due" && $("due").value && $("until").value === "today") {
+        $("until").querySelector('option[value="due"]').disabled = false;
+        $("until").value = "due";
+      }
+      syncForm();
+    });
+  }
+  $("btn-send").addEventListener("click", send);
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
+  $("preset-pick").addEventListener("change", (e) => { if (e.target.value) usePreset(e.target.value); e.target.value = ""; });
+  $("btn-preset-edit").addEventListener("click", () => { state.editingPresets = !state.editingPresets; renderPresets(); });
+  $("preset-add").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("preset-input").value.trim();
+    if (!v) return;
+    const list = state.presets || DEFAULT_PRESETS;
+    if (!list.includes(v)) savePresets([...list, v]);
+    $("preset-input").value = "";
+  });
+
+  // 일정
+  addDated("form-perf", "perf-msg", () => `v2/classes/${state.code}/perfs`, () => {
+    const subject = $("perf-subject").value.trim(), text = $("perf-text").value.trim();
+    if (!subject) return "과목을 적어 주세요.";
+    return futureDate("perf-date") || (text ? { subject, text, date: $("perf-date").value } : { subject, date: $("perf-date").value });
+  }, loadClass);
+  addDated("form-letter", "letter-msg", () => `v2/classes/${state.code}/letters`, () => {
+    const text = $("letter-text").value.trim();
+    if (!text) return "낼 것을 적어 주세요.";
+    return futureDate("letter-date") || { text, date: $("letter-date").value };
+  }, loadClass);
+
+  // 우리 반
+  $("bday-month").replaceChildren(...Array.from({ length: 12 }, (_, i) => el("option", { value: pad(i + 1), text: `${i + 1}월` })));
+  $("bday-day").replaceChildren(...Array.from({ length: 31 }, (_, i) => el("option", { value: pad(i + 1), text: `${i + 1}일` })));
+  addDated("form-bday", "bday-msg", () => `v2/classes/${state.code}/birthdays`, () => {
+    const name = $("bday-name").value.trim(), month = $("bday-month").value, day = $("bday-day").value;
+    if (!name) return "이름을 적어 주세요.";
+    if (+day > new Date(2024, +month, 0).getDate()) return `${+month}월에는 ${+day}일이 없습니다.`;
+    return { name, md: `${month}-${day}` };
+  }, loadClass);
+  on("btn-bday-bulk", addBirthdays);
+  $("zones").addEventListener("input", () => { state.zonesDirty = true; });
+  on("btn-zones", async () => {
+    const text = $("zones").value.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+    if (text.length > 600) return say("zones-msg", "600자까지 넣을 수 있습니다.", true);
+    const path = `v2/classes/${state.code}/zones`;
+    const ok = await saveThen("zones-msg", () => (text ? api.put(path, text) : api.del(path)), async () => { state.zonesDirty = false; await loadClass(); });
+    if (ok) say("zones-msg", text ? "저장했습니다." : "청소 구역을 비웠습니다.");
+  });
+  on("form-rename", async () => {
+    const name = $("rename-input").value.trim();
+    if (!name || !state.code) return;
+    $("rename-input").blur();
+    await saveThen("rename-msg", () => api.patch("v2", { [`index/${state.code}`]: name, [`classes/${state.code}/name`]: name }),
+      () => Promise.all([loadIndex(), loadClass()]), "이름을 바꿨습니다. 칠판에는 잠시 뒤 반영됩니다.");
+  });
+
+  // 학교 공통
+  on("form-day", async () => {
+    const date = $("day-date").value, mode = $("day-mode").value;
+    const problem = futureDate("day-date");
+    if (problem) return say("day-msg", problem, true);
+    if (mode === "mock" && !((state.school.bells || {}).mock || {}).items) {
+      $("sec-mock").open = true;
+      return say("day-msg", "아래의 모의고사 시간표를 먼저 저장해 주세요.", true);
+    }
+    await saveThen("day-msg", () => api.put("v2/school/day", { date, mode }), loadSchool, "정했습니다. 모든 반 칠판에 적용됩니다.");
+  });
+  on("btn-day-clear", () => saveThen("day-msg", () => api.del("v2/school/day"), loadSchool, "평소 일과로 되돌렸습니다."));
+  addDated("form-after", "after-msg", () => "v2/school/afterOff", () => {
+    const name = $("after-name").value.trim();
+    if (!name) return "휴강인 강좌 이름을 적어 주세요.";
+    return futureDate("after-date") || { date: $("after-date").value, name };
+  }, loadSchool);
+  addDated("form-event", "event-msg", () => "v2/school/events", () => {
+    const name = $("event-name").value.trim();
+    if (!name) return "이름을 적어 주세요.";
+    return futureDate("event-date") || { name, date: $("event-date").value };
+  }, loadSchool);
+  $("btn-bell-add").addEventListener("click", () => {
+    for (const k of ["normal", "short"]) {
+      const s = state.bells[k].starts, last = s[s.length - 1];
+      s.push(isTime(last) ? fromMin(toMin(last) + (Number(state.bells[k].classMin) || 50) + 10) : "");
+    }
+    state.bellsDirty = true;
+    renderBells();
+  });
+  $("btn-bell-remove").addEventListener("click", () => {
+    for (const k of ["normal", "short"]) if (state.bells[k].starts.length > 1) state.bells[k].starts.pop();
+    state.bellsDirty = true;
+    renderBells();
+  });
+  on("btn-bells", saveBells);
+  $("btn-mock-add").addEventListener("click", () => {
+    const items = state.mock.items, last = items[items.length - 1];
+    const count = items.filter((it) => !it.rest).length;
+    items.push({ no: `${count + 1}교시`, sub: "", start: last && isTime(last.end) ? last.end : "", end: "" });
+    state.mockDirty = true;
+    renderMock();
+  });
+  for (const id of ["mock-clean", "mock-close"]) $(id).addEventListener("change", () => { state.mockDirty = true; });
+  on("btn-mock", saveMock);
+
+  // 관리
+  on("form-newclass", async () => {
+    const name = $("newclass-input").value.trim();
+    if (!name || !(await createClass(name, "classes-msg", false))) return;
+    $("newclass-input").value = "";
+    renderAll();
+    say("classes-msg", `반을 만들었습니다(${name}). 위 표의 반 코드를 그 반 칠판에 넣어 주세요.`);
+  });
+  on("form-newpw", async () => {
+    const pw = $("newpw1").value;
+    if (pw.length < 8) return say("newpw-msg", "비밀번호는 8자 이상으로 정해 주세요.", true);
+    if (pw !== $("newpw2").value) return say("newpw-msg", "두 번 넣은 비밀번호가 서로 다릅니다.", true);
+    const hash = pwHash(pw);
+    const ok = await run("newpw-msg", () => api.patch("v2/auth", { pw: hash, [`members/${session.uid}`]: hash }));
+    if (!ok) return;
+    store.set("pw", hash);
+    $("newpw1").value = ""; $("newpw2").value = "";
+    say("newpw-msg", "바꿨습니다. 다른 선생님들께 새 비밀번호를 알려 주세요.");
+  });
+  $("btn-leave").addEventListener("click", async () => {
+    entered = false;
+    store.set("pw", null);
+    if (DEMO) return askPassword(true, "예시 화면에서는 아무 글자나 넣으면 들어갑니다.");
+    await api.del(`v2/auth/members/${session.uid}`).catch(() => {});
+    askPassword(true);
+  });
+
+  syncForm();
+
+  // 예약 시각·만료 시각·칠판 상태는 시간이 지나면 바뀐다. 30초마다 다시 읽고, 다른 반·학교 공통은 2분마다 읽는다.
+  setInterval(() => { slowTick = (slowTick + 1) % 4; refresh(slowTick === 0); }, 30_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(true); });
+}
+
+bindUi();
+boot();
+})();

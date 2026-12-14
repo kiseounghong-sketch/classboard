@@ -1,0 +1,314 @@
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+const ROOT = path.resolve(__dirname, '..');
+// 앱에 들어가는 파일(길이 단위를 바꿔 넣은 것)을, 앱이 주는 것과 같은 모양의 자료로 띄워 본다.
+// 먼저 파일과 자료를 만든다:
+//   ./gradlew :app:boardPage :app:testDebugUnitTest --tests "app.classboard.BoardDataTest" -PboardDataDir="$PWD/build/board-check"
+//   node tools/board-app-check.js [그림을 저장할 폴더] [board-data.json]
+const FILE = 'file://' + path.join(ROOT, 'app/build/generated/boardPage/board.html');
+const out = process.argv[2] || path.join(ROOT, 'build/board-check');
+fs.mkdirSync(out, { recursive: true });
+const real = JSON.parse(fs.readFileSync(process.argv[3] || path.join(out, 'board-data.json'), 'utf8')); // BoardDataTest 가 만든 자료 (2026-12-10 목요일)
+let fails = 0, count = 0;
+const ok = (c, name, extra = '') => { count++; if (!c) fails++; console.log(`${c ? '  ok' : 'FAIL'} ${name}${c ? '' : ' ' + extra}`); };
+// 보이는 화면 안에서 넘치거나 잘리거나 겹친 것이 없는지
+const fit = p => p.evaluate(() => {
+  const bad = [];
+  const w = document.querySelector('#widget');
+  if (w.hidden) return bad;
+  const W = w.getBoundingClientRect(), cqw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || document.querySelector('.board').clientWidth / 100;
+  const shown = e => e.getClientRects().length > 0;
+  for (const e of w.querySelectorAll('*')) {
+    if (!shown(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (r.right > W.right + 1 || r.bottom > W.bottom + 1 || r.left < W.left - 1 || r.top < W.top - 1) bad.push(`out:${e.tagName}.${e.className}#${e.id}`);
+  }
+  const head = w.querySelector('.head');
+  if (head.scrollWidth > head.clientWidth + 1) bad.push('head overflow');
+  // 시간표 칸: 글자가 칸의 안쪽(테두리와 안여백을 뺀 자리)을 넘지 않는지. 넘지 않으면 옆 칸 글자와 1.6cqw 넘게 떨어진다
+  for (const li of w.querySelectorAll('.tt li')) {
+    if (!shown(li)) continue;
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    let right = -Infinity; // 좁은 화면에서 옆으로 밀려 화면 왼쪽 밖에 있는 칸도 바르게 잰다
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      // 아주 긴 과목 이름은 칸 안에서 말줄임(…)으로 잘린다: 그때는 글자 대신 그 상자가 칸 안에 있는지 본다
+      const sub = n.parentElement.closest('.sub');
+      if (sub && sub.scrollWidth > sub.clientWidth) { right = Math.max(right, sub.getBoundingClientRect().right); continue; }
+      const range = document.createRange(); range.selectNodeContents(n);
+      for (const r of range.getClientRects()) right = Math.max(right, r.right);
+    }
+    const cs = getComputedStyle(li), inner = li.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    if (right > inner + .5) bad.push('tt cell too tight: ' + li.textContent);
+    if (parseFloat(cs.borderRightWidth) + parseFloat(cs.paddingRight) < .7 * cqw) bad.push('tt cell inset too small');
+  }
+  // 말줄임으로 잘린 글이 없는지
+  for (const e of w.querySelectorAll('.what')) if (shown(e) && e.scrollWidth > e.clientWidth + 1) bad.push('ellipsis: ' + e.textContent);
+  // 판 안에서 글이 넘치지 않는지, 판끼리 겹치지 않는지
+  const zones = [...w.querySelectorAll('.zone')].filter(shown);
+  for (const z of zones) {
+    if (z.scrollHeight > z.clientHeight + 1 || z.scrollWidth > z.clientWidth + 1) bad.push(`zone overflow: ${z.className}#${z.id} ${z.scrollHeight}>${z.clientHeight}`);
+    const kids = [...z.querySelectorAll('*')].filter(shown);
+    const Z = z.getBoundingClientRect();
+    for (const k of kids) { const r = k.getBoundingClientRect(); if (r.bottom > Z.bottom + 1 || r.right > Z.right + 1) { bad.push(`content leaves zone: ${z.className}#${z.id} <${k.tagName}.${k.className}>`); break; } }
+  }
+  for (let i = 0; i < zones.length; i++) for (let j = i + 1; j < zones.length; j++) {
+    if (zones[i].contains(zones[j]) || zones[j].contains(zones[i])) continue;
+    const a = zones[i].getBoundingClientRect(), c = zones[j].getBoundingClientRect();
+    if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) bad.push(`zones overlap: ${zones[i].className} / ${zones[j].className}`);
+  }
+  return bad;
+});
+
+const txt = async (p, s) => (await p.locator(s).innerText()).replace(/\s+/g, ' ').trim();
+const vis = (p, s) => p.locator(s).first().isVisible();
+
+(async () => {
+  const b = await chromium.launch();
+  const open = async (data, when, viewport = { width: 1920, height: 1080 }, dpr = 1) => {
+    const ctx = await b.newContext({ viewport, deviceScaleFactor: dpr, timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+    const p = await ctx.newPage();
+    p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
+    await p.clock.install({ time: new Date(when) });
+    await p.addInitScript(d => {
+      window.__data = d; window.__calls = [];
+      window.ClassBoard = {
+        data: () => typeof window.__data === 'string' ? window.__data : JSON.stringify(window.__data),
+        addPerf: () => { window.__calls.push('addPerf'); },
+        openSettings: () => { window.__calls.push('openSettings'); },
+        pageError: m => { window.__calls.push('error:' + m); },
+      };
+    }, data);
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    return p;
+  };
+  const fits = async (p, name) => { const bad = await fit(p); ok(bad.length === 0, `fits (${name})`, JSON.stringify(bad)); };
+  const calls = p => p.evaluate(() => window.__calls);
+  const shot = (p, n) => p.screenshot({ path: `${out}/app-${n}.png` });
+  const T = t => `2026-12-10T${t}:00+09:00`;
+
+  // ---------------------------------------------------------------- 실제 자료, 쉬는 시간
+  {
+    const p = await open(real, T('10:35'));
+    console.log('[real data, break 10:35, 1920x1080]');
+    ok(await p.evaluate(() => document.documentElement.classList.contains('app')), 'app mode is on');
+    ok(!(await vis(p, 'h1')) && !(await vis(p, '.controls')) && !(await vis(p, '.notes')), 'example chrome is hidden');
+    const box = await p.locator('.board').boundingBox();
+    ok(box.x === 0 && box.y === 0 && box.width === 1920 && box.height === 1080, 'board fills the screen', JSON.stringify(box));
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'nothing to scroll');
+    ok(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--u').trim() === '19.2px'), 'unit is 1% of the width');
+    ok(await txt(p, '#time') === '10:35', 'clock', await txt(p, '#time'));
+    ok((await txt(p, '#date')).includes('12월 10일') && (await txt(p, '#date')).includes('목'), 'date', await txt(p, '#date'));
+    ok(await txt(p, '#class-name') === '1학년 3반', 'class name');
+    const tt = await txt(p, '#tt');
+    ok(tt === '1교시 국어 2교시 수학 3교시 영어 4교시 한국사 5교시 바뀜 음악 6교시 – 7교시 창체', 'timetable from the app data', tt);
+    ok(await p.locator('#tt li.now').count() === 1 && (await txt(p, '#tt li.now')).includes('3교시'), 'next period is marked in the break');
+    ok(await p.locator('#tt li.past').count() === 2, 'two periods are over');
+    ok(await txt(p, '#rows') === '긴급김철수 교무실로 체육복 챙겨 오기 반티 사이즈 조사D-3', 'notices', await txt(p, '#rows'));
+    ok(await txt(p, '#lunch') === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'lunch', await txt(p, '#lunch'));
+    ok(await txt(p, '#dinner') === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner');
+    ok(!(await vis(p, '#ac-box')) && !(await vis(p, '#bday-box')) && !(await vis(p, '#letter-box')), 'panels without data are gone');
+    // 학사일정(나이스): 달력처럼 날짜와 이름. 자리에 들어가는 만큼 가까운 순으로, 가장 가까운 시험과 방학은 머리줄에도
+    const sched = await p.locator('#sched li').evaluateAll(ls => ls.map(l => l.textContent));
+    ok(sched.length >= 5 && sched.join('|').startsWith('12/14~162학기 2차 지필평가|12/25(금)성탄절|12/30(수)겨울방학식|12/31~2/1겨울방학|1/1(금)신정'), 'school schedule from NEIS', JSON.stringify(sched));
+    ok(await txt(p, '#ddays') === '2학기 2차 지필평가 D-4 겨울방학 D-20', 'next exam and vacation count down in the header', await txt(p, '#ddays'));
+    ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#sched .what')]; return r.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getClientRects().length === 1); }), 'schedule names are whole and on one line each');
+    const perf = await txt(p, '#perf');
+    ok(perf.includes('D-1') && perf.includes('수학') && perf.includes('D-4') && perf.includes('국어 독서 보고서 제출'), 'perfs registered on the board', perf);
+    ok(!(await vis(p, '#home-label')) || (await txt(p, '#home-label')) === '', 'no status text when all is well');
+    ok(!(await vis(p, '#btn-show')) && await vis(p, '#widget'), 'shown in the break');
+    await fits(p, 'real data');
+    await shot(p, 'normal');
+
+    // 버튼은 앱으로 넘어간다
+    await p.click('#btn-settings');
+    await p.click('#btn-add');
+    ok(JSON.stringify(await calls(p)) === '["openSettings","addPerf"]', 'buttons call the app', JSON.stringify(await calls(p)));
+    ok(!(await vis(p, '#form')), 'the example form stays closed in the app');
+
+    // 앱이 자료가 바뀌었다고 알리면 바로 다시 그린다
+    await p.evaluate(() => {
+      window.__data.notices = [{ text: '종례가 10분 늦어집니다', urgent: false, due: '' }];
+      window.__data.perfs = [];
+      window.boardUpdate();
+    });
+    ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'redraws on boardUpdate()');
+    ok(!(await vis(p, '#perf-box')) && await vis(p, '#btn-add-empty'), 'with no perfs only the small add button stays');
+    await fits(p, 'after update');
+
+    // 자료를 읽지 못하면 마지막 화면을 그대로 둔다
+    await p.evaluate(() => { window.__data = '{broken'; window.boardUpdate(); });
+    ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'keeps the last data when the app answers nonsense');
+    ok(p.errs.length === 0, 'no page errors', JSON.stringify(p.errs));
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 실제 자료, 수업 중 → 쉬는 시간 → 종례
+  {
+    const p = await open(real, T('10:44'));
+    console.log('[real data, through the day]');
+    ok(await vis(p, '#widget') && !(await vis(p, '#btn-show')), '10:44 still shown (class began 4 min ago)');
+    await p.clock.runFor(60000);
+    ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), '10:45 hidden by itself');
+    const bb = await p.locator('#btn-show').boundingBox();
+    ok(Math.abs(bb.x + bb.width / 2 - 960) < 2 && Math.abs(bb.y + bb.height / 2 - 540) < 2, 'show button sits in the middle', JSON.stringify(bb));
+    await shot(p, 'hidden');
+    await p.click('#btn-show');
+    ok(await vis(p, '#widget') && await vis(p, '#btn-hide'), 'tap shows it again');
+    ok(await txt(p, '#tt li.now') === '3교시 영어', 'current period', await txt(p, '#tt li.now'));
+    await p.clock.runFor(46 * 60000); // 11:31
+    ok(await vis(p, '#widget') && !(await vis(p, '#btn-hide')), '11:31 break: shown, no hide button');
+    await p.clock.runFor(15 * 60000); // 11:46
+    ok(!(await vis(p, '#widget')), '11:46 next class hides it again');
+    await p.context().close();
+
+    const q = await open(real, T('16:09'));
+    await q.clock.runFor(60000); // 16:10: 7교시 끝. 청소 구역 자료가 없으니 평소 화면
+    ok(await vis(q, '#widget') && await vis(q, '#view-normal') && !(await vis(q, '#view-clean')), '16:10 no cleaning screen without zones');
+    await q.clock.runFor(3 * 60000); // 16:13
+    ok(await vis(q, '#view-closing') && !(await vis(q, '#view-normal')), '16:13 closing screen');
+    ok(await txt(q, '#view-tag') === '종례', 'closing tag');
+    ok((await txt(q, '#closing-rows')).includes('체육복 챙겨 오기'), 'closing shows the notices');
+    ok(await txt(q, '#closing-tt-label') === '내일 시간표', 'closing label', await txt(q, '#closing-tt-label'));
+    ok(await txt(q, '#closing-tt') === '1교시 수학 2교시 국어 3교시 통합과학 4교시 영어 5교시 체육 6교시 한국사', 'tomorrow from the app data', await txt(q, '#closing-tt'));
+    ok(await vis(q, '#perf-box'), 'perf strip stays on the closing screen');
+    await fits(q, 'closing');
+    await shot(q, 'closing');
+    await q.clock.runFor(17 * 60000); // 16:30
+    ok(await vis(q, '#view-normal') && !(await vis(q, '#view-closing')), '16:30 back to normal');
+    ok(q.errs.length === 0, 'no page errors', JSON.stringify(q.errs));
+    await q.context().close();
+  }
+
+  // ---------------------------------------------------------------- 아무것도 연결하지 않은 칠판
+  {
+    const empty = { className: '', status: '아직 연결한 것이 없습니다. 오른쪽 위 ‘설정’에서 시간표와 반을 연결해 주세요.', clockOffset: 0, lessons: null, notices: [], perfs: [] };
+    const p = await open(empty, T('10:50'));
+    console.log('[nothing connected, 10:50]');
+    ok(await vis(p, '#widget') && !(await vis(p, '#btn-show')), 'no timetable: never hidden');
+    ok(!(await vis(p, '#tt')) || (await txt(p, '#tt')) === '', 'no timetable strip');
+    ok(await txt(p, '#rows') === '공지가 없습니다', 'empty notice text', await txt(p, '#rows'));
+    ok(!(await vis(p, '#col-side')) || !(await vis(p, '#meal-box')), 'no meal panel');
+    ok(!(await vis(p, '#sched-box')) && !(await vis(p, '#ddays')), 'no schedule panel, no d-days');
+    ok((await txt(p, '#home-label')).startsWith('아직 연결한 것이 없습니다'), 'status line tells what to do');
+    ok(await vis(p, '#btn-settings') && await vis(p, '#btn-add-empty'), 'settings and add buttons are there');
+    ok(await txt(p, '#time') === '10:50', 'clock runs');
+    await fits(p, 'empty');
+    await shot(p, 'empty');
+    await p.clock.setFixedTime(new Date(T('16:15')));
+    await p.evaluate(() => window.boardUpdate());
+    ok(await vis(p, '#view-normal'), 'no closing screen when there is nothing to tell');
+    ok(p.errs.length === 0, 'no page errors', JSON.stringify(p.errs));
+    await p.context().close();
+
+    // 앱이 아예 빈 것을 줘도 서 있다
+    const q = await open({}, T('10:50'));
+    ok(await txt(q, '#rows') === '공지가 없습니다' && q.errs.length === 0, 'bare {} still draws', JSON.stringify(q.errs));
+    await q.context().close();
+  }
+
+  // ---------------------------------------------------------------- 토요일, 시계가 틀린 칠판, 예시 자료
+  {
+    const sat = Object.assign({}, real, { lessons: [], next: { label: '월요일', lessons: ['영어', '수학'] } });
+    const p = await open(sat, '2026-12-12T16:15:00+09:00');
+    console.log('[saturday / wrong clock / demo]');
+    ok(await vis(p, '#view-normal') && await vis(p, '#widget'), 'saturday: no closing, no hiding');
+    await p.context().close();
+
+    const off = Object.assign({}, real, { clockOffset: 3600000 });
+    const q = await open(off, T('09:35'));
+    ok(await txt(q, '#time') === '10:35', 'board clock one hour slow is corrected', await txt(q, '#time'));
+    ok((await txt(q, '#tt li.now')).includes('3교시'), 'and the timetable follows the corrected time');
+    await q.context().close();
+
+    const d = await open({ demo: true, status: '예시 자료를 보여 주는 중입니다. 설정에서 끌 수 있습니다.' }, T('10:35'));
+    ok(await vis(d, '#ac-box') && await vis(d, '#bday-box') && await vis(d, '#letter-box') && await vis(d, '#ddays'), 'demo shows every panel');
+    ok((await txt(d, '#home-label')).startsWith('예시 자료'), 'demo says it is sample data');
+    await fits(d, 'demo');
+    await shot(d, 'demo');
+    await d.clock.setFixedTime(new Date(T('16:11')));
+    await d.evaluate(() => window.boardUpdate());
+    ok(await vis(d, '#view-clean'), 'demo has the cleaning screen');
+    await fits(d, 'demo clean');
+    ok(d.errs.length === 0, 'no page errors', JSON.stringify(d.errs));
+    await d.context().close();
+  }
+
+  // ---------------------------------------------------------------- 화면 크기, 많은 자료
+  {
+    const many = Object.assign({}, real, {
+      className: '1학년 3반',
+      lessons: ['국어', '통합사회', '영어', '한국사', '진로와 직업', '통합과학', '창의적 체험활동', '방과후'].map((sub, i) => ({ sub, changed: i === 1 || i === 6 })),
+      notices: [
+        { text: '김철수 교무실로 와 주세요', urgent: true, due: '' },
+        { text: '내일 1교시 체육은 강당에서 합니다. 실내화를 꼭 챙겨 오세요', urgent: false, due: '' },
+        { text: '수학여행 참가 동의서 제출', urgent: false, due: '2026-12-11' },
+        { text: '반티 사이즈 조사', urgent: false, due: '2026-12-13' },
+        { text: '도서관 책 반납', urgent: false, due: '2026-12-18' },
+        { text: '종례가 10분 늦어집니다', urgent: false, due: '' },
+        { text: '사물함 정리하기', urgent: false, due: '' },
+        { text: '교과서 이름 쓰기', urgent: false, due: '' },
+      ],
+      meals: {
+        lunch: ['차조밥', '쇠고기미역국', '춘천닭갈비', '감자채볶음', '깍두기', '요구르트', '귤', '모둠쌈'],
+        dinner: ['김치볶음밥', '유부장국', '돈가스', '양배추샐러드', '배추김치', '단무지무침', '식혜'],
+      },
+      perfs: ['국어', '수학', '영어', '통합사회', '통합과학', '한국사'].map((subject, i) => ({ subject, text: '보고서 제출하기', date: `2026-12-${11 + i}` })),
+      schedule: [
+        { name: '전국연합학력평가(1, 2학년)', from: '2026-12-10', to: '2026-12-10' },
+        { name: '2학기 2차 지필평가', from: '2026-12-14', to: '2026-12-17' },
+        { name: '학교스포츠클럽 리그전 결승 및 시상식', from: '2026-12-21', to: '2026-12-21' },
+        { name: '성탄절', from: '2026-12-25', to: '2026-12-25', off: true },
+        { name: '겨울방학식', from: '2026-12-30', to: '2026-12-30' },
+        { name: '겨울방학', from: '2026-12-31', to: '2027-01-21', open: true, off: true },
+        { name: '신정', from: '2027-01-01', to: '2027-01-01', off: true },
+      ],
+      events: [{ name: '2학기 2차 지필평가', date: '2026-12-14' }, { name: '겨울방학', date: '2026-12-30' }],
+    });
+    console.log('[screen sizes]');
+    for (const [w, h, dpr] of [[1920, 1080, 1], [3840, 2160, 1], [1920, 1080, 2], [1280, 720, 1], [960, 540, 2], [1920, 1008, 1], [1280, 800, 1], [1920, 1200, 1], [2560, 1080, 1], [1366, 768, 1]]) {
+      for (const [name, data, when] of [['real', real, T('10:35')], ['many', many, T('10:35')], ['many closing', many, T('16:15')], ['demo', { demo: true }, T('10:35')]]) {
+        const p = await open(data, when, { width: w, height: h }, dpr);
+        const box = await p.locator('.board').boundingBox();
+        const good = box.width === w && box.height === h && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight);
+        const bad = await fit(p);
+        ok(good && bad.length === 0 && p.errs.length === 0, `${w}x${h}@${dpr} ${name}`, JSON.stringify({ box, bad, errs: p.errs }));
+        if (name === 'many') {
+          const rows = await p.locator('#sched li').evaluateAll(ls => ls.map(l => l.textContent));
+          ok(rows.length >= 1 && rows[0] === '오늘전국연합학력평가(1, 2학년)', `${w}x${h}@${dpr} many: today's event stays when the panel is crowded`, JSON.stringify(rows));
+        }
+        if (name === 'many' && (w === 1920 || w === 1280) && dpr === 1) await shot(p, `many-${w}x${h}`);
+        if (name === 'many closing' && w === 1920 && h === 1080 && dpr === 1) await shot(p, 'many-closing');
+        await p.context().close();
+      }
+    }
+
+    // 화면 자판이 올라와 높이만 줄어든 때에는 화면을 다시 짜지 않는다
+    const p = await open(real, T('10:35'));
+    const before = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--h').trim());
+    await p.setViewportSize({ width: 1920, height: 600 });
+    await p.waitForTimeout(50);
+    ok(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--h').trim()) === before, 'keyboard does not squeeze the board');
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await p.waitForTimeout(50);
+    ok(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--u').trim()) === '12.8px', 'a real size change is followed');
+    await fits(p, 'after resize');
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 넣은 파일 자체
+  {
+    const html = fs.readFileSync(FILE.replace('file://', ''), 'utf8');
+    ok(!/cqw/.test(html), 'no container units left in the packaged file');
+    for (const w of ['R', 'B']) {
+      const font = path.join(path.dirname(FILE.replace('file://', '')), `fonts/NanumSquareRound${w}.woff2`);
+      ok(fs.existsSync(font) && fs.readFileSync(font).subarray(0, 4).toString() === 'wOF2', `the packaged page has its font (${w}), copied without being altered`);
+    }
+    ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org\/[^"']*/g, '')), 'the packaged file loads nothing from the network');
+  }
+
+  await b.close();
+  console.log(fails ? `\n${fails} FAILED of ${count}` : `\nALL PASSED (${count})`);
+  process.exit(fails ? 1 : 0);
+})();

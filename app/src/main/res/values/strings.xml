@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">교실 알림판</string>
+    <string name="widget_label">교실 알림판</string>
+    <string name="widget_desc">선생님이 보낸 공지를 보여 줍니다</string>
+    <string name="empty">새 알림이 없습니다</string>
+    <string name="urgent">긴급</string>
+</resources>

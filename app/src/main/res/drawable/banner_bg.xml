@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 긴급 띠: 가라앉힌 붉은빛, 아래 모서리만 둥글게 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/chalk_red" />
+    <corners android:bottomLeftRadius="20dp" android:bottomRightRadius="20dp" />
+</shape>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      기기에 설치된 인증서(사용자 인증서)도 믿는다.
+      학교 인터넷은 교육청 보안 장비가 https 연결을 중간에서 다시 암호화하는 곳이 있고, 그런 곳은 칠판에 교육청 인증서를 깔아 쓴다.
+      이 줄이 없으면 브라우저는 되는데 이 앱만 나이스·파이어베이스에 접속하지 못한다.
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+    <!-- 컴시간 서버는 https 를 쓰지 않는다. 그 주소 하나에만 암호화하지 않은 연결을 허용한다. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">comci.net</domain>
+    </domain-config>
+</network-security-config>

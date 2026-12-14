@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 나눔스퀘어라운드 (네이버, SIL OFL 1.1). 위젯과 긴급 띠가 쓴다. 알림판 화면은 같은 글꼴의 woff2(board/fonts)를 쓴다. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:font="@font/nanum_square_round_r" android:fontStyle="normal" android:fontWeight="400" />
+    <font android:font="@font/nanum_square_round_b" android:fontStyle="normal" android:fontWeight="700" />
+</font-family>

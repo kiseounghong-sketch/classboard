@@ -1,0 +1,383 @@
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+const ROOT = path.resolve(__dirname, '..');
+// 예시 화면(board/board.html)을 브라우저 엔진으로 띄워 화면마다 동작과 글자 넘침을 확인한다.
+//   node tools/board-example-check.js [그림을 저장할 폴더]
+const FILE = 'file://' + path.join(ROOT, 'board/board.html');
+const out = process.argv[2] || path.join(ROOT, 'build/board-check');
+fs.mkdirSync(out, { recursive: true });
+let fails = 0;
+const ok = (c, name, extra = '') => { if (!c) fails++; console.log(`${c ? '  ok' : 'FAIL'} ${name}${c ? '' : ' ' + extra}`); };
+
+// 보이는 화면 안에서 넘치거나 잘리거나 겹친 것이 없는지
+const fit = p => p.evaluate(() => {
+  const bad = [];
+  const w = document.querySelector('#widget');
+  if (w.hidden) return bad;
+  const W = w.getBoundingClientRect(), cqw = document.querySelector('.board').clientWidth / 100;
+  const shown = e => e.getClientRects().length > 0;
+  for (const e of w.querySelectorAll('*')) {
+    if (!shown(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (r.right > W.right + 1 || r.bottom > W.bottom + 1 || r.left < W.left - 1 || r.top < W.top - 1) bad.push(`out:${e.tagName}.${e.className}#${e.id}`);
+  }
+  const head = w.querySelector('.head');
+  if (head.scrollWidth > head.clientWidth + 1) bad.push('head overflow');
+  // 시간표 칸: 글자가 칸의 안쪽(테두리와 안여백을 뺀 자리)을 넘지 않는지. 넘지 않으면 옆 칸 글자와 1.6cqw 넘게 떨어진다
+  for (const li of w.querySelectorAll('.tt li')) {
+    if (!shown(li)) continue;
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    let right = -Infinity; // 좁은 화면에서 옆으로 밀려 화면 왼쪽 밖에 있는 칸도 바르게 잰다
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const range = document.createRange(); range.selectNodeContents(n);
+      for (const r of range.getClientRects()) right = Math.max(right, r.right);
+    }
+    const cs = getComputedStyle(li), inner = li.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    if (right > inner + .5) bad.push('tt cell too tight: ' + li.textContent);
+    if (parseFloat(cs.borderRightWidth) + parseFloat(cs.paddingRight) < .7 * cqw) bad.push('tt cell inset too small');
+  }
+  // 말줄임으로 잘린 글이 없는지
+  for (const e of w.querySelectorAll('.what')) if (shown(e) && e.scrollWidth > e.clientWidth + 1) bad.push('ellipsis: ' + e.textContent);
+  // 판 안에서 글이 넘치지 않는지, 판끼리 겹치지 않는지
+  const zones = [...w.querySelectorAll('.zone')].filter(shown);
+  for (const z of zones) {
+    if (z.scrollHeight > z.clientHeight + 1 || z.scrollWidth > z.clientWidth + 1) bad.push(`zone overflow: ${z.className}#${z.id} ${z.scrollHeight}>${z.clientHeight}`);
+    const kids = [...z.querySelectorAll('*')].filter(shown);
+    const Z = z.getBoundingClientRect();
+    for (const k of kids) { const r = k.getBoundingClientRect(); if (r.bottom > Z.bottom + 1 || r.right > Z.right + 1) { bad.push(`content leaves zone: ${z.className}#${z.id} <${k.tagName}.${k.className}>`); break; } }
+  }
+  for (let i = 0; i < zones.length; i++) for (let j = i + 1; j < zones.length; j++) {
+    if (zones[i].contains(zones[j]) || zones[j].contains(zones[i])) continue;
+    const a = zones[i].getBoundingClientRect(), c = zones[j].getBoundingClientRect();
+    if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) bad.push(`zones overlap: ${zones[i].className} / ${zones[j].className}`);
+  }
+  return bad;
+});
+const sim = (p, v) => p.locator(`input[name=sim][value=${v}]`).check();
+const st = (p, k, on = true) => p.locator(`input[data-state=${k}]`).setChecked(on);
+const sec = (p, k, on) => p.locator(`input[data-sec=${k}]`).setChecked(on);
+const txt = async (p, s) => (await p.locator(s).innerText()).replace(/\s+/g, ' ').trim();
+const vis = (p, s) => p.locator(s).isVisible();
+const fits = async (p, name) => { const b = await fit(p); ok(b.length === 0, `fits (${name})`, JSON.stringify(b)); };
+const addPerf = async (p, subj, text, inDays) => {
+  await p.click(await vis(p, '#btn-add') ? '#btn-add' : '#btn-add-empty');
+  await p.fill('#f-subj', subj); await p.fill('#f-text', text);
+  const d = new Date(await p.evaluate(() => Date.now())); d.setDate(d.getDate() + inDays);
+  await p.fill('#f-date', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  await p.click('#form button[type=submit]');
+};
+
+(async () => {
+  const b = await chromium.launch();
+  for (const width of [1400, 760, 390]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    console.log(`[width ${width}]`);
+    const shot = n => width === 1400 ? p.locator('.board').screenshot({ path: `${out}/w-${n}.png` }) : null;
+    const body = async () => p.locator('.board').innerText();
+
+    // 쉬는 시간: 평소 화면
+    await sim(p, 'break');
+    ok(await txt(p, '#time') === '10:35', 'break time 10:35', await txt(p, '#time'));
+    ok(await vis(p, '#view-normal') && !(await vis(p, '#view-clean')) && !(await vis(p, '#view-closing')) && !(await vis(p, '#view-mock')), 'normal view');
+    ok(await p.locator('#tt li').count() === 7, '7 periods');
+    ok(await txt(p, '#tt li:nth-child(5)') === '5교시 바뀜 음악', 'changed mark next to period', await txt(p, '#tt li:nth-child(5)'));
+    ok(await p.locator('#tt li.now').count() === 1 && (await txt(p, '#tt li.now')).includes('영어'), 'next period marked');
+    ok(await p.locator('#tt li.past').count() === 2, 'two past periods');
+    ok(!/감독|사감|날씨|미세먼지|시험 기간|시험 시간표|있습니다|그 밖에 \d+개|낼 것/.test(await body()), 'removed things are gone');
+    ok(/^기말고사 D-\d+ 겨울방학 D-20$/.test(await txt(p, '#ddays')), 'ddays', await txt(p, '#ddays'));
+    ok(await p.locator('#rows li').count() === 4, '4 notices');
+    ok(await txt(p, '#ac-label') === '방과후 휴강' && await txt(p, '#ac-text') === '영어 회화', 'afterschool: cancelled only', await txt(p, '#ac-box'));
+    ok(await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2, 'all perf and letters shown');
+    const bord = await p.evaluate(() => [...document.querySelectorAll('#tt li')].map(li => { const c = getComputedStyle(li); return [li.classList.contains('now'), c.borderTopColor, parseFloat(c.borderTopWidth), c.backgroundColor]; }));
+    ok(bord.filter(b => b[0]).length === 1 && bord.filter(b => b[0]).every(b => b[3] !== 'rgba(0, 0, 0, 0)' && b[1] === b[3] && b[2] >= 2) && bord.filter(b => !b[0]).every(b => b[1] === 'rgba(0, 0, 0, 0)' && b[3] === 'rgba(0, 0, 0, 0)' && b[2] >= 2), 'current period is a filled cell, others keep a transparent border', JSON.stringify(bord));
+    ok((await p.evaluate(() => [...document.fonts].map(f => f.status))).join() === 'loaded,loaded', 'both weights of the bundled font are loaded');
+    const tops = await p.evaluate(() => [...document.querySelectorAll('#tt .sub')].map(e => Math.round(e.getBoundingClientRect().top)));
+    ok(new Set(tops).size === 1, 'border does not shift the subject line', JSON.stringify(tops));
+    ok(/, /.test(await txt(p, '#lunch')) && /, /.test(await txt(p, '#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await txt(p, '#meal-box'));
+    const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
+    ok(order.join() === 'ac-box,bday-box,meal-box,sched-box', 'right column: afterschool, birthday, meals, school schedule', order.join());
+    // 학사일정: 날짜는 왼쪽, 이름은 오른쪽. 자리가 모자라면 먼 일정부터 빠지지만 가장 가까운 것은 남고, 이름은 잘리지 않는다
+    const sched = await p.evaluate(() => [...document.querySelectorAll('#sched li')].map(li => [...li.children].map(c => c.textContent)));
+    ok(sched.length >= 1 && sched.length <= 4 && sched[0][1] === '기말고사' && /^\d+\/\d+~\d+(\/\d+)?$/.test(sched[0][0]), 'school schedule lists the nearest events first', JSON.stringify(sched));
+    ok(await p.evaluate(() => [...document.querySelectorAll('#sched .what')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getClientRects().length === 1)), 'schedule names are whole');
+    ok(await p.evaluate(() => { const z = document.querySelector('#sched-box'); return z.scrollHeight <= z.clientHeight + 1; }), 'schedule panel does not overflow');
+    const geo = await p.evaluate(() => { const n = document.querySelector('.zone-notice').getBoundingClientRect(), s = document.querySelector('#col-side').getBoundingClientRect(), b = document.querySelector('#bday-box').getBoundingClientRect(), m = document.querySelector('#meal-box').getBoundingClientRect(), bd = document.querySelector('.board').clientWidth; return { ratio: n.width / s.width, side: s.width / bd, bdayH: b.height / bd * 100, mealH: m.height / bd * 100, sameBottom: Math.abs(n.bottom - s.bottom) }; });
+    ok(geo.ratio > 1.2 && geo.ratio < 1.5 && geo.sameBottom < 2, 'notices wider than the right column', JSON.stringify(geo));
+    ok(geo.bdayH < 9, 'birthday panel is compact', JSON.stringify(geo));
+    const todayLine = await p.evaluate(() => { const e = document.querySelector('#bday-today'); return e.hidden ? null : e.getClientRects().length && Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); });
+    ok(todayLine === null || todayLine === 1, 'birthday greeting on one line', String(todayLine));
+    await fits(p, 'normal');
+    await shot('normal');
+
+    // 수업 중: 가림, 가운데 버튼
+    await sim(p, 'class');
+    ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'hidden in class');
+    await p.click('#btn-show');
+    ok(await vis(p, '#widget') && await vis(p, '#btn-hide') && await txt(p, '#time') === '10:50', 'shown again');
+    await fits(p, 'class shown');
+    await p.click('#btn-hide');
+    ok(!(await vis(p, '#widget')), 'hidden again');
+    await sec(p, 'hide', false);
+    ok(await vis(p, '#widget') && !(await vis(p, '#btn-show')) && !(await vis(p, '#btn-hide')), 'hide switched off');
+    await sec(p, 'hide', true);
+
+    // 청소 시간
+    await sim(p, 'clean');
+    ok(await txt(p, '#time') === '16:11' && await vis(p, '#view-clean') && !(await vis(p, '#bottom')), 'clean view at 16:11');
+    ok(await txt(p, '#view-tag') === '청소 시간' && await p.locator('#zones div').count() === 6, 'clean tag, 6 zones');
+    await fits(p, 'clean');
+    await shot('clean');
+    ok(await txt(p, '#btn-swap') === '평소 화면 보기', 'swap label');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-normal') && await vis(p, '#bottom') && await txt(p, '#btn-swap') === '청소 구역 보기' && !(await vis(p, '#view-tag')), 'swap to normal');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-clean'), 'swap back');
+    await sec(p, 'clean', false);
+    ok(await vis(p, '#view-normal') && !(await vis(p, '#btn-swap')), 'clean switched off');
+    await sec(p, 'clean', true);
+
+    // 종례: 전달사항 + 내일 시간표 + 아래 줄은 평소 그대로
+    await sim(p, 'closing');
+    ok(await txt(p, '#time') === '16:20' && await vis(p, '#view-closing') && await txt(p, '#view-tag') === '종례', 'closing view at 16:20');
+    ok(await p.locator('#closing-rows li').count() === 4, 'closing notices');
+    ok(await p.locator('#due').count() === 0, 'no "due" list');
+    ok(await vis(p, '#bottom') && await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2 && await vis(p, '#btn-add'), 'bottom strips stay on closing');
+    ok(/ 시간표$/.test(await txt(p, '#closing-tt-label')) && await p.locator('#closing-tt li').count() === 7, 'tomorrow timetable');
+    await fits(p, 'closing');
+    await shot('closing');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-normal') && await txt(p, '#btn-swap') === '종례 화면 보기', 'closing → normal');
+    await p.click('#btn-swap');
+    await sec(p, 'tt', false);
+    ok(!(await vis(p, '#closing-tt-box')), 'tomorrow timetable off');
+    await fits(p, 'closing, no timetable');
+    await sec(p, 'tt', true);
+    await sec(p, 'closing', false);
+    ok(await vis(p, '#view-normal'), 'closing switched off');
+    await sec(p, 'closing', true);
+
+    // 단축수업
+    await st(p, 'short');
+    ok(await txt(p, '#time') === '15:20' && await txt(p, '#day-tag') === '단축수업', 'short: closing at 15:20', await txt(p, '#time'));
+    await sim(p, 'clean');
+    ok(await txt(p, '#time') === '15:11' && await vis(p, '#view-clean'), 'short: clean at 15:11');
+    await fits(p, 'short clean, widest head');
+    await p.click('#btn-swap');
+    await fits(p, 'short, swapped, widest head');
+    await p.click('#btn-swap');
+    await sim(p, 'break');
+    ok(await txt(p, '#time') === '10:15', 'short: break 10:15', await txt(p, '#time'));
+    ok(await txt(p, '#tt li:nth-child(5)') === '5교시 바뀜 12:50 음악', 'short: start times', await txt(p, '#tt li:nth-child(5)'));
+    await fits(p, 'short normal');
+    await shot('short');
+    await sim(p, 'class');
+    ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'short: hidden in class');
+    await st(p, 'short', false);
+
+    // 모의고사 날
+    await st(p, 'mock');
+    await sim(p, 'break');
+    ok(await txt(p, '#mock-clock') === '10:25' && await vis(p, '#view-mock') && !(await vis(p, '#bottom')), 'mock view at 10:25', await txt(p, '#mock-clock'));
+    ok(!(await vis(p, '#time')) && await vis(p, '#date'), 'mock: small header clock is gone, date stays');
+    ok(await txt(p, '#day-tag') === '모의고사' && !(await vis(p, '#view-tag')), 'mock tag');
+    ok(await txt(p, '.mock-now') === '10:25 다음 2교시 수학 10:30에 시작, 5분 뒤', 'mock: next', await txt(p, '.mock-now'));
+    ok(await p.locator('#mock-list li').count() === 6 && await p.locator('#mock-list li.past').count() === 1 && await p.locator('#mock-list li.now').count() === 0, 'mock list');
+    await fits(p, 'mock break');
+    await sim(p, 'class');
+    ok(await vis(p, '#widget') && !(await vis(p, '#btn-show')), 'mock: not hidden during the exam');
+    ok(await txt(p, '.mock-now') === '10:40 지금 2교시 수학 12:10까지, 1시간 30분 남음', 'mock: now', await txt(p, '.mock-now'));
+    const mc = await p.evaluate(() => {
+      const z = document.querySelector('.mock-now').getBoundingClientRect(), mid = z.left + z.width / 2, bd = document.querySelector('.board').clientWidth;
+      const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+      const off = ['#mock-clock', '.mock-what', '#mock-when'].map(q => { const r = box(document.querySelector(q)); return Math.round(Math.abs((r.left + r.right) / 2 - mid)); });
+      const size = q => parseFloat(getComputedStyle(document.querySelector(q)).fontSize);
+      const all = [...document.querySelectorAll('#widget *')].filter(e => e.getClientRects().length && e.id !== 'mock-clock').map(e => parseFloat(getComputedStyle(e).fontSize));
+      const c = box(document.querySelector('#mock-clock')), w = box(document.querySelector('.mock-what'));
+      return { off, clock: size('#mock-clock') / bd * 100, biggestOther: Math.max(...all) / bd * 100, clockAbove: c.bottom <= w.top + 1, vmid: Math.round(Math.abs((c.top + box(document.querySelector('#mock-when')).bottom) / 2 - (z.top + z.height / 2))) };
+    });
+    ok(mc.off.every(d => d <= 2), 'mock: clock, period and remaining time are centred', JSON.stringify(mc));
+    ok(mc.clock > 10 && mc.clock > mc.biggestOther * 2 && mc.clockAbove, 'mock: clock is by far the biggest thing on the screen', JSON.stringify(mc));
+    ok(mc.vmid <= 12, 'mock: the group sits in the middle of its panel', JSON.stringify(mc));
+    ok(await txt(p, '#mock-list li.now') === '2교시 수학 10:30 ~ 12:10', 'mock: now row', await txt(p, '#mock-list li.now'));
+    const mb = await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#mock-list li.now')), z = document.querySelector('#mock-list').closest('.zone').getBoundingClientRect(), r = document.querySelector('#mock-list li.now').getBoundingClientRect(); return { color: c.borderTopColor, inside: r.left >= z.left - 1 && r.right <= z.right + 1 }; });
+    ok(mb.color !== 'rgba(0, 0, 0, 0)' && mb.inside, 'mock: now row has a border inside its panel', JSON.stringify(mb));
+    await fits(p, 'mock exam');
+    await shot('mock');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-normal') && await txt(p, '#btn-swap') === '모의고사 화면 보기' && await txt(p, '#time') === '10:40', 'mock → normal (header clock back)');
+    ok(await p.locator('#tt li').count() === 5 && await txt(p, '#tt li:nth-child(1)') === '1교시 08:40 국어' && await txt(p, '#tt li:nth-child(5)') === '15:35 탐구', 'mock timetable row', await txt(p, '#tt'));
+    await fits(p, 'mock, normal view');
+    await shot('mock-normal');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-mock') && !(await vis(p, '#time')), 'back to mock');
+    await sim(p, 'clean');
+    ok(await txt(p, '#time') === '16:41' && await vis(p, '#view-clean'), 'mock day: cleaning after the last exam', await txt(p, '#time'));
+    await sim(p, 'closing');
+    ok(await txt(p, '#time') === '16:50' && await vis(p, '#view-closing'), 'mock day: closing');
+    await fits(p, 'mock day closing');
+    await st(p, 'mock', false);
+    await sim(p, 'break');
+    ok(await vis(p, '#view-normal') && !(await vis(p, '#day-tag')) && await p.locator('#tt li').count() === 7, 'mock off');
+
+    // 칸 켜고 끄기
+    const rowsW = () => p.locator('#rows').evaluate(e => e.getBoundingClientRect().width);
+    const w0 = await rowsW();
+    await sec(p, 'tt', false);
+    ok(!(await vis(p, '#tt')), 'timetable off');
+    await fits(p, 'no timetable');
+    await sec(p, 'tt', true);
+    await sec(p, 'meal', false);
+    ok(!(await vis(p, '#meal-box')) && Math.abs(await rowsW() - w0) < 2, 'meal off → right column stays');
+    ok(await p.locator('#sched-box.fill').count() === 1 && await p.locator('#sched li').count() >= 3, 'last visible side panel fills the height, and the schedule uses the room', String(await p.locator('#sched li').count()));
+    await sec(p, 'sched', false);
+    ok(!(await vis(p, '#sched-box')) && await p.locator('#bday-box.fill').count() === 1, 'schedule off → the panel above fills the height');
+    await fits(p, 'no meal');
+    await sec(p, 'ac', false);
+    ok(!(await vis(p, '#ac-box')) && await vis(p, '#bday-box'), 'ac off, birthday stays');
+    const lab = await p.evaluate(() => Math.abs(document.querySelector('#bday-box').getBoundingClientRect().top - document.querySelector('.zone-notice').getBoundingClientRect().top));
+    ok(lab < 3, 'birthday moves to the top of its column', String(lab));
+    await sec(p, 'bday', false);
+    ok(!(await vis(p, '#col-side')) && await rowsW() > w0 + 20, 'side column hidden → notices wider');
+    await sec(p, 'dday', false);
+    ok(!(await vis(p, '#ddays')), 'dday off');
+    await sec(p, 'perf', false);
+    ok(!(await vis(p, '#perf-box')) && !(await vis(p, '#btn-add-empty')), 'perf off (no register button)');
+    await sec(p, 'letter', false);
+    ok(!(await vis(p, '#letter-box')) && !(await vis(p, '#bottom')), 'letter off, bottom zone gone');
+    await fits(p, 'only notices + timetable');
+    for (const k of ['meal', 'sched', 'ac', 'bday', 'dday', 'perf', 'letter']) await sec(p, k, true);
+    ok(await vis(p, '#meal-box') && await vis(p, '#col-side') && await vis(p, '#perf-box'), 'all back on');
+
+    // 상황 체크 상자
+    await st(p, 'noac');
+    ok(await txt(p, '#ac-box') === '방과후 오늘은 없습니다', 'no afterschool', await txt(p, '#ac-box'));
+    await st(p, 'noac', false);
+    await st(p, 'nobday');
+    ok(!(await vis(p, '#bday-box')), 'no birthday');
+    await st(p, 'nobday', false);
+    await st(p, 'noletter');
+    ok(!(await vis(p, '#letter-box')), 'no letters');
+    await st(p, 'noletter', false);
+
+    // 수행평가 등록
+    await st(p, 'noperf');
+    ok(!(await vis(p, '#perf-box')) && await vis(p, '#btn-add-empty'), 'no perf → empty register button');
+    await fits(p, 'no perf');
+    await p.click('#btn-add-empty');
+    await p.click('#form button[type=submit]');
+    ok(await txt(p, '#form-msg') === '과목을 써 주세요.', 'form needs subject');
+    await p.fill('#f-subj', '음악'); await p.fill('#f-text', '가창 평가');
+    await p.click('#form button[type=submit]');
+    ok(await txt(p, '#form-msg') === '날짜를 골라 주세요.', 'form needs date');
+    await p.keyboard.press('Escape');
+    ok(!(await vis(p, '#form')), 'escape closes form');
+    await addPerf(p, '음악', '가창 평가', 2);
+    ok(!(await vis(p, '#form')) && (await txt(p, '#perf')).includes('가창 평가') && !(await p.locator('#chk-noperf').isChecked()), 'registered');
+    await st(p, 'noperf'); await st(p, 'noperf', false);
+    ok(await p.locator('#perf li').count() === 3, 'sample perfs restored');
+    // 일정이 많을 때: 전부 보이고, 화면도 넘치지 않는지 (수행평가 8개 = 4줄)
+    const more = [['수학', '단원 평가'], ['한국사', '발표'], ['체육', '줄넘기'], ['미술', '소묘'], ['음악', '가창 평가']];
+    for (let k = 0; k < more.length; k++) await addPerf(p, more[k][0], more[k][1], 3 + k);
+    ok(await p.locator('#perf li').count() === 8, '8 perfs all shown');
+    await fits(p, 'normal, 8 perfs');
+    await shot('many');
+    await sim(p, 'closing');
+    await fits(p, 'closing, 8 perfs');
+    await shot('many-closing');
+    await sim(p, 'break');
+
+    // 긴급 띠
+    await sim(p, 'class');
+    await p.click('#btn-urgent');
+    ok(await vis(p, '#banner') && !(await vis(p, '#widget')), 'banner over hidden board');
+    await p.click('#btn-close');
+    ok(!(await vis(p, '#banner')), 'banner closed');
+
+    ok(errs.length === 0, 'no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+
+  // 실제 시각으로: 7교시 → 청소 → 종례 → 평소
+  console.log('[real clock]');
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 16, 9, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), '16:09 hidden (7교시)');
+    await p.clock.runFor(60000);
+    ok(await vis(p, '#view-clean') && await txt(p, '#time') === '16:10', '16:10 clean', await txt(p, '#time'));
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-normal'), '16:10 swapped to normal');
+    await p.clock.runFor(120000);
+    ok(await vis(p, '#view-normal') && await txt(p, '#time') === '16:12', '16:12 still normal (swapped)');
+    await p.clock.runFor(60000);
+    ok(await vis(p, '#view-closing') && await txt(p, '#time') === '16:13', '16:13 closing (swap released)');
+    await p.clock.runFor(16 * 60000);
+    ok(await vis(p, '#view-closing') && await txt(p, '#time') === '16:29', '16:29 closing');
+    await p.clock.runFor(60000);
+    ok(await vis(p, '#view-normal') && !(await vis(p, '#btn-swap')) && await txt(p, '#time') === '16:30', '16:30 normal');
+    ok(await p.locator('#tt li.past').count() === 7, 'all periods past');
+    await p.click('#btn-urgent');
+    ok(await vis(p, '#banner'), 'banner shown');
+    await p.clock.runFor(10000);
+    ok(!(await vis(p, '#banner')), 'banner gone after 10 s');
+    ok(errs.length === 0, 'no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+  // 모의고사 날을 실제 시각으로: 마지막 교시 → 평소 → 청소 → 종례 → 평소
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 12, 30, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await st(p, 'mock');
+    ok(await vis(p, '#view-mock') && await txt(p, '.mock-now') === '12:30 다음 3교시 영어 13:10에 시작, 40분 뒤', 'mock 12:30 lunch → next', await txt(p, '.mock-now'));
+    ok(await p.locator('#mock-list li.past').count() === 2 && await p.locator('#mock-list li.now').count() === 0, 'mock lunch: two past rows');
+    await p.clock.runFor((4 * 60 + 6) * 60000);
+    {
+      const q = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await q.clock.install({ time: new Date(2026, 11, 10, 10, 58, 47) });
+      await q.goto(FILE); await q.evaluate(() => document.fonts.ready);
+      await st(q, 'mock');
+      const a = await txt(q, '#mock-clock');
+      await q.clock.runFor(12000);
+      const c = await txt(q, '#mock-clock');
+      await q.clock.runFor(1000);
+      const d = await txt(q, '#mock-clock');
+      await q.clock.runFor(60000);
+      ok(a === '10:58' && c === '10:58' && d === '10:59' && await txt(q, '#mock-clock') === '11:00', 'clock flips exactly on the minute', [a, c, d, await txt(q, '#mock-clock')].join());
+      ok((await txt(q, '#mock-when')) === '12:10까지, 1시간 10분 남음', 'remaining time follows', await txt(q, '#mock-when'));
+      await q.close();
+    }
+    ok(await txt(p, '.mock-now') === '16:36 지금 탐구 16:37까지, 1분 남음', 'mock 16:36 last minute', await txt(p, '.mock-now'));
+    await p.clock.runFor(60000);
+    ok(await vis(p, '#view-normal') && !(await vis(p, '#btn-swap')), 'mock 16:37 → normal');
+    await p.clock.runFor(3 * 60000);
+    ok(await vis(p, '#view-clean'), 'mock day 16:40 clean');
+    await p.clock.runFor(3 * 60000);
+    ok(await vis(p, '#view-closing'), 'mock day 16:43 closing');
+    await p.clock.runFor(17 * 60000);
+    ok(await vis(p, '#view-normal') && await txt(p, '#time') === '17:00', 'mock day 17:00 normal');
+    ok(errs.length === 0, 'no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+  // 금요일과 주말에도 오류 없이 열리는지
+  for (const [y, m, d, h, name] of [[2026, 11, 12, 11, 'Saturday'], [2026, 11, 11, 16, 'Friday closing']]) {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(y, m, d, h, 20, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    if (name === 'Friday closing') ok(await vis(p, '#view-closing') && await txt(p, '#closing-tt-label') === '월요일 시간표', 'Friday: label says 월요일', await txt(p, '#closing-tt-label'));
+    await sim(p, 'break'); await st(p, 'mock');
+    const bad = await fit(p);
+    ok(errs.length === 0 && bad.length === 0, `${name}: opens and fits`, JSON.stringify([errs, bad]));
+    await p.close();
+  }
+  await b.close();
+  console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
+})();

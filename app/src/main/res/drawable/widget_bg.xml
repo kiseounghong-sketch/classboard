@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 바탕: 칠판 빛깔, 둥근 모서리 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/chalk_bg" />
+    <corners android:radius="22dp" />
+</shape>

@@ -1,0 +1,85 @@
+# 자료 구조 (v2)
+
+입력 페이지(`web/`)가 쓰고 칠판 앱(`app/`)이 읽는 파이어베이스 Realtime Database 구조. 보안 규칙은 `database.rules.json`.
+
+학교 하나가 데이터베이스 하나를 쓴다. 선생님은 공용 비밀번호 하나로 들어오고, 들어온 선생님은 모든 반의 자료를 넣고 고칠 수 있다. 칠판은 로그인 없이 반 코드로 읽는다.
+
+## 들어오기 (공용 비밀번호)
+
+- 입력 페이지는 파이어베이스 익명 로그인으로 `uid` 를 받는다 (REST: Identity Toolkit `accounts:signUp`, 토큰 갱신은 `securetoken`)
+- 비밀번호는 `sha256("classboard|" + 비밀번호)` 의 16진수 64자로만 주고받는다
+- `/v2/auth/pw` 는 아무도 읽지 못한다. `/v2/auth/members/{uid}` 에 같은 값을 써 넣는 데 성공하면 그 `uid` 가 "들어온 선생님"이다
+- 비밀번호를 바꾸면 `pw` 가 바뀌어, 예전 값을 써 둔 사람은 모두 다시 입력해야 한다
+- `/v2/auth/ready` 가 `true` 가 아니면 아직 비밀번호를 정하지 않은 것이다. 처음 연 사람이 정한다
+
+```
+/v2/auth
+  ready: true                      누구나 읽음. pw 와 함께만 쓸 수 있다
+  pw: "<64자>"                     읽기 불가. 없을 때는 로그인한 누구나, 있을 때는 들어온 선생님만 쓴다
+  members/{uid}: "<64자>"          본인만 읽고 쓴다. pw 와 같은 값만 쓸 수 있다 (지우기는 가능)
+```
+
+"들어온 선생님" 조건: `auth != null && members/{auth.uid} === pw`
+
+## 반 (반 코드를 아는 사람은 읽는다, 들어온 선생님만 쓴다)
+
+반 코드는 추측할 수 없는 8자(`abcd-efgh`, 소문자와 숫자). `/v2/classes` 를 통째로 읽을 수는 없다.
+
+```
+/v2/classes/{code}
+  name: "1학년 3반"                                  40자까지
+  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt? }
+      text 300자까지, showAt·expireAt·createdAt 은 밀리초 시각, due 는 "YYYY-MM-DD", bannerSec 은 10~3600
+  perfs/{id}:     { subject, text?, date }           수행평가. subject 12자, text 40자, date "YYYY-MM-DD"
+  letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
+  birthdays/{id}: { name, md }                       name 20자, md 는 "MM-DD"
+  zones: "교실 쓸기: 1~5번\n복도: 6~10번"            청소 구역. 한 줄에 "구역: 맡은 사람". 600자까지
+  on: { tt, dday, meal, sched, ac, bday, perf, letter, hide, clean, closing }
+      칸 켜고 끄기. 끈 것만 false 로 적는다 (없으면 켜진 것)
+
+/v2/index/{code}: "1학년 3반"        반 목록. 들어온 선생님만 읽고 쓴다
+```
+
+## 학교 공통 (누구나 읽는다, 들어온 선생님만 쓴다. 학생 이름을 넣지 않는다)
+
+```
+/v2/school
+  day: { date: "YYYY-MM-DD", mode: "short" | "mock" }     그 날짜에만 적용. 다음 날에는 저절로 평소로 돌아간다
+  bells:
+    normal: { starts: ["08:40", ...], classMin: 50, clean: "16:10", closingEnd: "16:30" }
+    short:  { starts: [...], classMin: 40, clean: "15:10", closingEnd: "15:30" }
+    mock:   { items: [{ no: "1교시", sub: "국어", start: "08:40", end: "10:00", rest?: true }], clean: "16:40", closingEnd: "17:00" }
+      없는 것은 화면의 기본값을 쓴다 (board/board.html 의 SCHEDULES)
+  afterOff/{id}: { date: "YYYY-MM-DD", name }             그날 휴강인 방과후 강좌. name 30자
+  events/{id}:   { name, date }                           머리줄 D-day 로 보일 시험·방학. name 20자
+```
+
+## 칠판이 쓰는 것 (로그인 없이)
+
+```
+/v2/presence/{code}: { seen: <서버 시각>, ver: "2.3" }    1분마다. 들어온 선생님만 읽는다
+/v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
+```
+
+## 선생님끼리 쓰는 것 (들어온 선생님만 읽고 쓴다. 칠판은 읽지 않는다)
+
+```
+/v2/staff
+  presets: ["종례가 10분 늦어집니다", ...]     입력 페이지의 "자주 쓰는 문구". 30개까지, 하나에 100자까지. 없으면 페이지의 기본 문구를 쓴다
+  clock/{uid}: <서버 시각>                     입력 페이지가 들어올 때 서버 시각을 받으려고 잠깐 썼다가 지운다 (본인 것만 쓴다)
+```
+
+## 규칙이 더 막는 것
+
+- 반 코드는 `A-Z a-z 0-9 _ -` 로 된 4~64자만 받는다 (칠판 앱의 설정 화면이 받는 꼴과 같다). 입력 페이지는 `abcd-efgh` 꼴만 만든다
+- `/v2/presence/{code}` 는 그 반의 `name` 이 있을 때만 로그인 없이 쓸 수 있다 (없는 코드로 신호를 쌓지 못하게)
+- `/v2/acks/{code}/{noticeId}` 는 그 공지가 있을 때만 쓸 수 있다
+- `bells.normal`, `bells.short` 는 `starts`, `classMin`(10~120), `clean`, `closingEnd` 가 모두 있어야 하고, `bells.mock` 은 `items`, `clean`, `closingEnd` 가 모두 있어야 한다. 시각은 `HH:MM`
+- 정해지지 않은 항목은 어디에도 쓸 수 없다
+
+## 칠판 앱이 읽는 방법
+
+- `/v2/classes/{code}` 를 실시간(SSE)으로 받는다
+- `/v2/school` 은 1분마다 읽는다
+- 둘 다 기기에 저장해 두어, 인터넷이 끊겨도 마지막으로 받은 것을 보여 준다
+- 급식과 학사일정은 데이터베이스를 거치지 않고 칠판이 나이스에서 직접 받는다. 시간표는 컴시간에서 받는다

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 안의 구역 하나: 바탕보다 조금 밝은 판 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/chalk_panel" />
+    <corners android:radius="14dp" />
+</shape>

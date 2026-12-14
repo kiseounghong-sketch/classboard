@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 화면. 기기 기본 테마의 글상자·버튼을 그대로 쓴다. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="교실 알림판 설정"
+            android:textColor="@color/ink"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_board"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="알림판 보기"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/ink" />
+
+    <ScrollView
+        android:id="@+id/settings"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="40dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="16dp"
+                android:text="시간표"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tt_setting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/btn_timetable"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="컴시간 시간표 연결"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="28dp"
+                android:text="급식과 학사일정"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/meal_setting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_meal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:text="학교 찾기"
+                    android:textSize="22sp" />
+
+                <Button
+                    android:id="@+id/btn_neis"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:text="지금 다시 받기"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="28dp"
+                android:text="알림판 화면"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <CheckBox
+                android:id="@+id/in_demo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="예시 자료로 보기 (화면 모양을 먼저 확인할 때)"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/perf_setting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/btn_perfs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="칠판에서 등록한 수행평가 지우기"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="28dp"
+                android:text="공지 받기"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink"
+                android:textSize="18sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="8dp"
+                android:text="반 코드: 입력 페이지의 ‘우리 반’ 탭 아래쪽 ‘칠판 연결’에 나오는 코드를 그대로 적습니다."
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <EditText
+                android:id="@+id/in_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="예: ydpt-yj8p"
+                android:imeOptions="actionDone"
+                android:inputType="textNoSuggestions"
+                android:maxLines="1"
+                android:minHeight="64dp"
+                android:textSize="24sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="8dp"
+                android:text="데이터베이스 주소: 이미 채워져 있으면 그대로 둡니다."
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <EditText
+                android:id="@+id/in_db"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="https://….firebasedatabase.app"
+                android:imeOptions="actionDone"
+                android:inputType="textNoSuggestions|textUri"
+                android:maxLines="1"
+                android:minHeight="64dp"
+                android:textSize="24sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="28dp"
+                android:text="긴급 띠와 위젯"
+                android:textColor="@color/ink"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="글자 크기"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <RadioGroup
+                android:id="@+id/in_scale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <RadioButton android:id="@+id/scale0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="작게" android:textSize="20sp" />
+                <RadioButton android:id="@+id/scale1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="보통" android:textSize="20sp" />
+                <RadioButton android:id="@+id/scale2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="크게" android:textSize="20sp" />
+                <RadioButton android:id="@+id/scale3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="아주 크게" android:textSize="20sp" />
+            </RadioGroup>
+
+            <CheckBox
+                android:id="@+id/in_sound"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="긴급 공지가 오면 알림음 내기"
+                android:textSize="20sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingTop="8dp">
+
+                <Button
+                    android:id="@+id/btn_save"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:text="저장"
+                    android:textSize="22sp" />
+
+                <Button
+                    android:id="@+id/btn_test"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="16dp"
+                    android:minHeight="64dp"
+                    android:text="긴급 띠 시험"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/perm_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="16dp"
+                android:textColor="@color/ink"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/btn_perm"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="‘다른 앱 위에 표시’ 허용하기"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="24dp"
+                android:text="홈 화면에 놓기: 칠판 홈 화면의 빈 곳을 길게 누르고 ‘위젯’에서 ‘교실 알림판’을 고르면 알림판 화면의 내용(시간표, 공지, 급식, 학사일정, 수행평가 등)이 홈 화면에 보입니다. 위젯은 크게 늘릴수록 글자도 커집니다. 위젯을 놓을 수 없는 칠판에서는 이 앱의 알림판 화면을 열어 둡니다."
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="24dp"
+                android:textColor="@color/ink_soft"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

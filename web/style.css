@@ -1,0 +1,120 @@
+/*
+ * 칠판 알림판(board/board.html)과 같은 빛깔과 글꼴: 어두운 풀빛 바탕, 분필 흰색 글자, 색분필 빛깔 몇 가지.
+ * 입력 요소는 기본 꼴에 빛깔과 둥근 모서리만 입혔다. 글꼴은 나눔스퀘어라운드(같은 폴더의 fonts/, 없으면 기기 글꼴로 보인다).
+ */
+@font-face { font-family: "Round"; src: url("fonts/NanumSquareRoundR.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Round"; src: url("fonts/NanumSquareRoundB.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  color-scheme: dark;
+  --bg: #26322d; --panel: #32413a; --field: #1e2823; --btn: #42544b; --line: #53655b;
+  --ink: #f2eee3; --sub: #b3beb5;
+  --butter: #f2d88f; --on-butter: #2b2a1c; --pink: #f4a99e; --sky: #a9d0e0;
+}
+html { background: var(--bg); }
+body {
+  margin: 0 auto; max-width: 46rem; padding: 14px 14px 48px;
+  color: var(--ink);
+  font: 16px/1.6 "Round", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+[hidden] { display: none !important; }
+
+h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
+h2, summary { font-size: 1rem; font-weight: bold; margin: 1.8rem 0 .5rem; }
+h2 span, summary span { font-weight: normal; color: var(--sub); }
+summary { cursor: pointer; }
+.more { margin-top: 2rem; border-bottom: 1px solid var(--line); }
+.more details { border-top: 1px solid var(--line); }
+.more summary { margin: .7rem 0; }
+.more details > :last-child { margin-bottom: 1rem; }
+p { margin: .5rem 0; }
+p:empty { display: none; }
+code { font: inherit; color: var(--sky); word-break: break-all; }
+a { color: var(--sky); }
+
+.note { color: var(--sub); font-size: .9rem; }
+.warn { color: var(--pink); }
+.err { color: var(--pink); font-weight: bold; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+input, select, textarea, button { font: inherit; color: var(--ink); }
+input, select, button { min-height: 2.5rem; padding: 0 .7rem; box-sizing: border-box; max-width: 100%; }
+input, select, textarea { background: var(--field); border: 1px solid var(--line); border-radius: .7rem; }
+input::placeholder, textarea::placeholder { color: #84938a; }
+input[type="checkbox"] { min-height: 0; width: 1.15rem; height: 1.15rem; padding: 0; vertical-align: -.15rem; accent-color: var(--butter); }
+textarea { display: block; width: 100%; box-sizing: border-box; padding: .6rem .8rem; margin: .6rem 0; }
+button { background: var(--btn); border: 0; border-radius: 99rem; padding: 0 1.1rem; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--butter); color: var(--on-butter); font-weight: bold; padding: 0 1.8rem; min-height: 2.8rem; }
+:focus-visible { outline: 2px solid var(--butter); outline-offset: 2px; }
+
+/* 머리줄: 반 고르기와 칠판 상태. 그 아래가 넣을 것을 고르는 줄 */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding-bottom: .6rem; border-bottom: 2px solid var(--line); }
+.head select { font-size: 1.2rem; font-weight: bold; min-width: 9rem; }
+.head p { margin: 0 0 0 auto; }
+.tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tabs button {
+  min-height: 2.7rem; padding: 0 .85rem; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px;
+  background: none; color: var(--sub); cursor: pointer;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: bold; border-bottom-color: var(--butter); }
+
+.line { display: flex; gap: .4rem; margin: .5rem 0; }
+.line input, .line select { flex: 1; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .5rem 0; }
+.row input:not([type="date"]):not([type="time"]) { flex: 1 1 7rem; min-width: 0; }
+.row .grow { flex: 3 1 12rem !important; }
+.narrow { max-width: 26rem; }
+.form { display: grid; grid-template-columns: max-content 1fr; gap: .6rem .9rem; align-items: baseline; margin: .6rem 0; }
+.form .line { margin: 0; }
+.send { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: .8rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem 1rem; margin: .6rem 0; }
+
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left; vertical-align: top; }
+th { background: var(--panel); color: var(--sub); white-space: nowrap; }
+.kv { margin: .4rem 0; }
+.list { width: 100%; margin: .6rem 0; }
+.list td { vertical-align: middle; }
+.list td.text { white-space: pre-wrap; }
+.list td.when { white-space: nowrap; }
+.list td:last-child { width: 1%; white-space: nowrap; }
+.list .past td.text { color: var(--sub); }
+.list .soon { font-weight: bold; }
+/* 일과표처럼 칸마다 입력이 든 표 */
+.grid { margin: .6rem 0; }
+.grid th, .grid td { padding: .25rem .4rem; vertical-align: middle; }
+.grid input[type="text"] { width: 6.5rem; }
+.grid input[type="number"] { width: 5rem; }
+.grid td.center { text-align: center; }
+
+@media (max-width: 34rem) {
+  .form { grid-template-columns: 1fr; gap: .2rem; }
+  .form > label { margin-top: .5rem; font-weight: bold; }
+  .form > span:empty { display: none; }
+  .tabs button { padding: 0 .6rem; }
+  /* 좁은 화면에서는 표의 한 줄을 한 묶음으로 쌓는다 */
+  .list thead { display: none; }
+  .list tr { display: block; border: 1px solid var(--line); margin-top: -1px; padding: .5rem .6rem; }
+  .list td { display: block; border: 0; padding: 0; }
+  .list td:last-child { width: auto; margin-top: .4rem; }
+  .list td[data-label] { color: var(--sub); font-size: .9rem; }
+  .list td[data-label]::before { content: attr(data-label) " "; }
+  /* 입력이 든 표는 칸을 줄여 한 화면에 넣는다 */
+  .grid { width: 100%; }
+  .grid th, .grid td { padding: .2rem; }
+  .grid input { width: 100% !important; min-width: 0; padding: 0 .2rem; }
+  .grid input[type="checkbox"] { width: 1.15rem !important; }
+  /* 칸이 여섯인 모의고사 시간표는 한 줄을 세 줄로 접는다: 교시·과목 / 시작·끝 / 쉬는 시간·빼기 */
+  .stack thead { display: none; }
+  .stack, .stack tbody { display: block; }
+  .stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; border: 1px solid var(--line); margin-top: -1px; padding: .5rem; }
+  .stack td { display: flex; align-items: center; gap: .35rem; border: 0; padding: 0; min-width: 0; }
+  .stack td[data-label]::before { content: attr(data-label); color: var(--sub); font-size: .9rem; white-space: nowrap; }
+  .stack td:nth-child(1) { flex: 1 1 5rem; }
+  .stack td:nth-child(2) { flex: 2 1 8rem; }
+  .stack td:nth-child(3), .stack td:nth-child(4) { flex: 1 1 40%; }
+  .stack td:nth-child(5) { flex: 1 1 auto; justify-content: flex-start; }
+  .stack input { flex: 1; }
+  .stack input[type="checkbox"] { flex: none; }
+}

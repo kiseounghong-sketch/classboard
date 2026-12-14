@@ -1,0 +1,99 @@
+package app.classboard
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/**
+ * 입력 페이지에서 넣은 자료(파이어베이스)를 기기에 저장해 둔 것에서 꺼낸다. 모양은 docs/data-v2.md.
+ *  - 반 자료(/v2/classes/{code}): 공지, 수행평가, 가정통신문, 생일, 청소 구역, 칸 켜고 끄기
+ *  - 학교 공통(/v2/school): 오늘 일과(단축수업·모의고사), 일과표, 방과후 휴강, 시험·방학 D-day
+ * 모양이 틀린 항목은 건너뛴다.
+ */
+object Cloud {
+    private fun obj(s: String): JSONObject = try { JSONObject(s) } catch (_: Exception) { JSONObject() }
+
+    fun klass(prefs: Prefs): JSONObject = obj(prefs.classJson)
+    fun school(prefs: Prefs): JSONObject = obj(prefs.schoolJson)
+
+    /** {id: {...}} 를 id 순으로 늘어놓는다. */
+    private fun children(o: JSONObject?): List<Pair<String, JSONObject>> {
+        if (o == null) return emptyList()
+        return o.keys().asSequence().toList().sorted().mapNotNull { id -> o.optJSONObject(id)?.let { id to it } }
+    }
+
+    private fun date(s: String): LocalDate? = try { LocalDate.parse(s.trim()) } catch (_: Exception) { null }
+
+    /** 입력 페이지에서 넣은 수행평가 가운데 오늘 이후의 것. */
+    fun perfs(prefs: Prefs, today: LocalDate): List<Perfs.Item> = children(klass(prefs).optJSONObject("perfs")).mapNotNull { (id, o) ->
+        val d = date(o.optString("date")) ?: return@mapNotNull null
+        val subject = o.optString("subject").trim()
+        if (subject.isEmpty() || d < today) null else Perfs.Item(id, subject, o.optString("text").trim(), d.toString())
+    }
+
+    /** 가정통신문: (내용, 내는 날). 오늘 이후의 것만. */
+    fun letters(prefs: Prefs, today: LocalDate): List<Pair<String, LocalDate>> = children(klass(prefs).optJSONObject("letters")).mapNotNull { (_, o) ->
+        val d = date(o.optString("date")) ?: return@mapNotNull null
+        val text = o.optString("text").trim()
+        if (text.isEmpty() || d < today) null else text to d
+    }.sortedBy { it.second }
+
+    /** 생일: (이름, 다가오는 생일 날짜). 오늘이 생일이면 오늘. */
+    fun birthdays(prefs: Prefs, today: LocalDate): List<Pair<String, LocalDate>> = children(klass(prefs).optJSONObject("birthdays")).mapNotNull { (_, o) ->
+        val name = o.optString("name").trim()
+        val m = Regex("""^(\d{1,2})-(\d{1,2})$""").find(o.optString("md").trim()) ?: return@mapNotNull null
+        if (name.isEmpty()) return@mapNotNull null
+        fun on(year: Int): LocalDate? = try {
+            LocalDate.of(year, m.groupValues[1].toInt(), m.groupValues[2].toInt())
+        } catch (_: Exception) {
+            // 2월 29일생은 평년에 2월 28일로 본다
+            if (m.groupValues[1].toInt() == 2 && m.groupValues[2].toInt() == 29) LocalDate.of(year, 2, 28) else null
+        }
+        val thisYear = on(today.year) ?: return@mapNotNull null
+        name to (if (thisYear >= today) thisYear else on(today.year + 1) ?: return@mapNotNull null)
+    }.sortedBy { it.second }
+
+    /** 청소 구역: 한 줄에 "구역: 맡은 사람". */
+    fun zones(prefs: Prefs): List<Pair<String, String>> = klass(prefs).optString("zones").lines().mapNotNull { line ->
+        val i = line.indexOfFirst { it == ':' || it == '：' }
+        if (i <= 0) return@mapNotNull null
+        val zone = line.substring(0, i).trim()
+        val who = line.substring(i + 1).trim()
+        if (zone.isEmpty() || who.isEmpty()) null else zone to who
+    }
+
+    /** 칸 켜고 끄기. 적혀 있는 것만 들어 있다(없으면 켜진 것). */
+    fun on(prefs: Prefs): JSONObject? = klass(prefs).optJSONObject("on")?.let { src ->
+        JSONObject().apply { for (k in src.keys()) if (src.opt(k) is Boolean) put(k, src.getBoolean(k)) }
+    }
+
+    /** 그 칸이 켜져 있는지 (위젯용). */
+    fun isOn(prefs: Prefs, key: String): Boolean = klass(prefs).optJSONObject("on")?.optBoolean(key, true) ?: true
+
+    /** 오늘 휴강인 방과후 강좌 이름. */
+    fun afterOff(prefs: Prefs, today: LocalDate): List<String> = children(school(prefs).optJSONObject("afterOff")).mapNotNull { (_, o) ->
+        o.optString("name").trim().takeIf { it.isNotEmpty() && date(o.optString("date")) == today }
+    }
+
+    /** 입력 페이지에서 넣은 시험·방학 D-day: (이름, 날짜). 오늘 이후의 것만. */
+    fun events(prefs: Prefs, today: LocalDate): List<Pair<String, LocalDate>> = children(school(prefs).optJSONObject("events")).mapNotNull { (_, o) ->
+        val d = date(o.optString("date")) ?: return@mapNotNull null
+        val name = o.optString("name").trim()
+        if (name.isEmpty() || d < today) null else name to d
+    }.sortedBy { it.second }
+
+    /** 오늘 일과: "normal", "short"(단축수업), "mock"(모의고사). 날짜가 오늘인 것만 따른다. */
+    fun day(prefs: Prefs, today: LocalDate): String {
+        val d = school(prefs).optJSONObject("day") ?: return "normal"
+        if (date(d.optString("date")) != today) return "normal"
+        return d.optString("mode").takeIf { it == "short" || it == "mock" } ?: "normal"
+    }
+
+    /** 입력 페이지에서 고친 일과표. 화면의 schedules 와 같은 모양이라 그대로 넘긴다. 없으면 null(화면의 기본값). */
+    fun bells(prefs: Prefs): JSONObject? = school(prefs).optJSONObject("bells")?.takeIf { it.length() > 0 }
+
+    /** 받아 둔 자료가 바뀌었는지 알아보는 값. */
+    fun signature(prefs: Prefs): String = "${prefs.classJson.hashCode()}:${prefs.schoolJson.hashCode()}"
+
+    internal fun strings(a: JSONArray?): List<String> = if (a == null) emptyList() else List(a.length()) { a.optString(it) }
+}

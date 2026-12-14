@@ -1,0 +1,314 @@
+package app.classboard
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.webkit.WebView
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import app.classboard.comcigan.SchoolZone
+import java.time.LocalDate
+
+/** 설정 화면: 시간표·급식 연결, 공지 받을 반, 긴급 띠. 알림판 화면(BoardActivity)의 "설정"에서 연다. */
+class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
+    private lateinit var prefs: Prefs
+    private val scaleIds = intArrayOf(R.id.scale0, R.id.scale1, R.id.scale2, R.id.scale3)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        setContentView(R.layout.activity_main)
+
+        findViewById<Button>(R.id.btn_board).setOnClickListener { openBoard() }
+        findViewById<Button>(R.id.btn_save).setOnClickListener { save() }
+        findViewById<Button>(R.id.btn_test).setOnClickListener {
+            applyDisplayOptions()
+            BoardService.start(this, BoardService.ACTION_TEST_BANNER)
+        }
+        findViewById<Button>(R.id.btn_perm).setOnClickListener { requestOverlay() }
+        findViewById<Button>(R.id.btn_timetable).setOnClickListener {
+            startActivity(Intent(this, TimetableActivity::class.java))
+        }
+        findViewById<Button>(R.id.btn_meal).setOnClickListener { askMealSchool() }
+        findViewById<Button>(R.id.btn_neis).setOnClickListener { fetchNeisNow() }
+        findViewById<Button>(R.id.btn_perfs).setOnClickListener { choosePerfsToRemove() }
+        findViewById<CheckBox>(R.id.in_demo).apply {
+            isChecked = prefs.demo
+            setOnCheckedChangeListener { _, on -> prefs.demo = on }
+        }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
+        findViewById<EditText>(R.id.in_code).setText(prefs.classCode)
+        findViewById<EditText>(R.id.in_db).setText(prefs.dbUrl)
+        findViewById<RadioGroup>(R.id.in_scale).check(scaleIds[prefs.textScale])
+        findViewById<CheckBox>(R.id.in_sound).isChecked = prefs.soundOn
+        Seed.applyOnce(prefs)
+        BoardService.start(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        showState()
+    }
+
+    override fun onPause() {
+        prefs.sp.unregisterOnSharedPreferenceChangeListener(this)
+        super.onPause()
+    }
+
+    override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
+        runOnUiThread { showState() }
+    }
+
+    /** 알림판 화면으로 간다. 그 화면에서 왔으면 돌아가고, 아니면 새로 연다. */
+    private fun openBoard() {
+        startActivity(Intent(this, BoardActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    // ---------------------------------------------------------------- 지금 상태 보여 주기
+
+    private fun showState() {
+        val sel = Timetable.selection(prefs)
+        findViewById<TextView>(R.id.tt_setting).text = when {
+            sel == null -> "컴시간알리미를 연결하면 오늘 시간표와 바뀐 수업이 알림판에 나오고, 수업 중에는 알림판이 저절로 가려집니다."
+            prefs.timetableError.isNotBlank() -> "${sel.school.name} ${sel.label} 시간표가 연결되어 있습니다. 마지막으로 받을 때 문제가 있었습니다: ${prefs.timetableError}"
+            else -> "${sel.school.name} ${sel.label} 시간표가 연결되어 있습니다."
+        }
+
+        val school = Meals.school(prefs)
+        findViewById<TextView>(R.id.meal_setting).text = when {
+            school == null && sel != null && prefs.mealSchoolError.isNotBlank() ->
+                "컴시간에서 고른 학교를 나이스에서 찾지 못했습니다(${prefs.mealSchoolError}). 10분 뒤에 다시 찾아봅니다. 아래에서 직접 찾아도 됩니다."
+            school == null && sel != null -> "컴시간에서 고른 학교 이름으로 나이스에서 학교를 찾는 중입니다. 몇 분 뒤에도 연결되지 않으면 아래에서 직접 찾아 주세요."
+            school == null -> "아직 학교를 정하지 않았습니다. 아래 ‘학교 찾기’로 학교를 고르면 오늘 급식과 학사일정이 알림판에 나옵니다 (나이스 교육정보 개방 포털)."
+            else -> listOf(
+                "${school.name}(${school.region})의 급식과 학사일정을 나이스에서 받아 옵니다.",
+                mealState(),
+                scheduleState(),
+            ).joinToString("\n")
+        }
+
+        val perfs = Perfs.upcoming(prefs, LocalDate.now(SchoolZone)).size
+        findViewById<TextView>(R.id.perf_setting).text =
+            if (perfs == 0) "칠판에서 등록한 수행평가가 없습니다. 알림판의 ‘수행평가 등록’으로 넣습니다."
+            else "칠판에서 등록한 수행평가가 ${perfs}개 있습니다. 잘못 넣은 것은 여기에서 지웁니다."
+        findViewById<View>(R.id.btn_perfs).visibility = if (perfs == 0) View.GONE else View.VISIBLE
+
+        findViewById<TextView>(R.id.status).text = when {
+            !prefs.configured -> "아직 반이 연결되지 않았습니다. 입력 페이지를 만든 뒤 아래에 반 코드를 입력해 주세요. 반을 연결하지 않아도 시간표와 급식, 학사일정은 나옵니다."
+            !prefs.connected -> "${prefs.className.ifBlank { "반" }} 연결을 확인하는 중입니다."
+            else -> "${prefs.className.ifBlank { "반" }}에 연결되어 있습니다."
+        }
+        updatePermissionRow()
+
+        val engine = try {
+            if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.versionName else null
+        } catch (_: Throwable) {
+            null
+        }
+        findViewById<TextView>(R.id.about).text = listOfNotNull(
+            "교실 알림판 ${BuildConfigCompat.VERSION} · 안드로이드 ${Build.VERSION.RELEASE} · 화면 엔진 ${engine ?: "알 수 없음"}",
+            prefs.pageError.takeIf { it.isNotBlank() }?.let { "알림판 화면 오류: $it" },
+        ).joinToString("\n")
+    }
+
+    private fun mealState(): String {
+        val day = Meals.live(prefs)
+        val kept = Meals.today(prefs) // 나이스에서 못 받았을 때 앱에 담아 둔 자료
+        val why = prefs.mealsError.takeIf { it.isNotBlank() }
+        return when {
+            day != null && !day.empty -> "오늘 급식: 받았습니다 (중식 ${day.lunch.size}가지, 석식 ${day.dinner.size}가지)."
+            day != null -> "오늘 급식: 나이스에 올라온 급식이 없습니다."
+            kept != null && !kept.empty ->
+                "오늘 급식: 앱에 담아 둔 자료를 보여 줍니다(${seedMade()}에 받은 것)." + (why?.let { " 나이스에서는 받지 못했습니다($it)." } ?: "")
+            why != null -> "오늘 급식: 받지 못했습니다($why). 30분 뒤에 다시 받아 봅니다."
+            else -> "오늘 급식: 받는 중입니다."
+        }
+    }
+
+    private fun scheduleState(): String {
+        val live = Schedule.live(prefs)
+        val s = Schedule.stored(prefs)
+        val problem = prefs.scheduleError.takeIf { it.isNotBlank() }?.let { " 마지막으로 받을 때 문제가 있었습니다($it)." }.orEmpty()
+        val shown = Schedule.upcoming(prefs, LocalDate.now(SchoolZone), Timetable.selection(prefs)?.grade).size
+        return when {
+            live != null -> "학사일정: ${Schedule.md(live.to)}까지 받았습니다 (알림판에 보일 일정 ${shown}개).$problem"
+            s != null -> "학사일정: 앱에 담아 둔 자료를 보여 줍니다(${seedMade()}에 받은 것, 일정 ${shown}개)." +
+                (prefs.scheduleError.takeIf { it.isNotBlank() }?.let { " 나이스에서는 받지 못했습니다($it)." } ?: "")
+            problem.isNotEmpty() -> "학사일정: 받지 못했습니다.$problem 30분 뒤에 다시 받아 봅니다."
+            else -> "학사일정: 받는 중입니다."
+        }
+    }
+
+    /** 앱에 담아 둔 자료를 받은 날: "12월 14일". */
+    private fun seedMade(): String = runCatching { LocalDate.parse(Seed.get(this)?.madeAt.orEmpty()) }.getOrNull()
+        ?.let { "${it.monthValue}월 ${it.dayOfMonth}일" } ?: "미리"
+
+    /** 때를 기다리지 않고 지금 나이스에서 급식과 학사일정을 다시 받는다. 결과는 위의 글에 나온다. */
+    private fun fetchNeisNow() {
+        if (Meals.school(prefs) == null && Timetable.selection(prefs) == null) {
+            toast("먼저 ‘학교 찾기’로 학교를 골라 주세요.")
+            return
+        }
+        val button = findViewById<Button>(R.id.btn_neis)
+        button.isEnabled = false
+        button.text = "받는 중입니다"
+        Thread({
+            val ran = runCatching { NeisSync.sync(prefs, force = true) }.getOrDefault(true)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                button.isEnabled = true
+                button.text = "지금 다시 받기"
+                showState()
+                val failed = prefs.mealsError.isNotBlank() || prefs.scheduleError.isNotBlank() || prefs.mealSchoolError.isNotBlank()
+                toast(
+                    when {
+                        !ran -> "이미 받는 중입니다. 잠시 뒤 위의 글을 확인해 주세요."
+                        failed -> "받지 못한 것이 있습니다. 위의 글에 까닭이 적혀 있습니다."
+                        else -> "다시 받았습니다."
+                    }
+                )
+            }
+        }, "classboard-neis-now").start()
+    }
+
+    // ---------------------------------------------------------------- 공지 받을 반, 긴급 띠
+
+    private fun applyDisplayOptions() {
+        val idx = scaleIds.indexOf(findViewById<RadioGroup>(R.id.in_scale).checkedRadioButtonId)
+        if (idx >= 0) prefs.textScale = idx
+        prefs.soundOn = findViewById<CheckBox>(R.id.in_sound).isChecked
+    }
+
+    private fun save() {
+        val code = findViewById<EditText>(R.id.in_code).text.toString().trim()
+        val db = RtdbClient.normalize(findViewById<EditText>(R.id.in_db).text.toString())
+        applyDisplayOptions()
+        NoticeWidget.updateAll(this)
+        // 반 코드를 비워 두면 글자 크기와 알림음만 저장한다 (반을 아직 연결하지 않은 칠판)
+        if (code.isEmpty() && !prefs.configured) {
+            toast("저장했습니다.")
+            return
+        }
+        if (code.isEmpty() || db.isEmpty()) {
+            toast("반 코드와 데이터베이스 주소를 모두 입력해 주세요.")
+            return
+        }
+        if (!Regex("^[A-Za-z0-9_-]{4,64}$").matches(code)) {
+            toast("반 코드는 영문, 숫자, - 만 쓸 수 있습니다.")
+            return
+        }
+        if (code != prefs.classCode || db != prefs.dbUrl) {
+            prefs.clearClassData()
+            prefs.classCode = code
+            prefs.dbUrl = db
+        }
+        BoardService.start(this, BoardService.ACTION_RECONFIG)
+        NoticeWidget.updateAll(this)
+        toast("저장했습니다.")
+    }
+
+    private fun canDrawOverlays() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+
+    private fun updatePermissionRow() {
+        val ok = canDrawOverlays()
+        findViewById<TextView>(R.id.perm_text).text =
+            if (ok) "‘다른 앱 위에 표시’ 권한이 허용되어 있습니다. 다른 앱을 쓰는 중에도 긴급 공지가 화면 위에 뜹니다."
+            else "‘다른 앱 위에 표시’ 권한이 아직 없습니다. 허용해야 다른 앱을 쓰는 중에도 긴급 공지가 화면 위에 뜹니다."
+        findViewById<View>(R.id.btn_perm).visibility = if (ok) View.GONE else View.VISIBLE
+    }
+
+    private fun requestOverlay() {
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } catch (e2: Exception) {
+                toast("칠판의 설정 > 앱 > 교실 알림판에서 ‘다른 앱 위에 표시’를 켜 주세요.")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 급식 학교
+
+    /** 학교 이름을 받아 나이스에서 찾고, 여러 곳이면 고르게 한다. */
+    private fun askMealSchool() {
+        val input = EditText(this).apply {
+            setSingleLine()
+            textSize = 22f
+            hint = "학교 이름 (예: ○○고등학교)"
+            setText(Meals.school(prefs)?.name ?: Timetable.selection(prefs)?.school?.name.orEmpty())
+        }
+        val builder = AlertDialog.Builder(this).setTitle("급식·학사일정 학교 찾기").setView(input)
+            .setPositiveButton("찾기") { _, _ -> searchMealSchool(input.text.toString()) }
+            .setNegativeButton("취소", null)
+        if (Meals.school(prefs) != null) {
+            builder.setNeutralButton("연결 끊기") { _, _ ->
+                Meals.saveSchool(prefs, null)
+                prefs.mealSchoolTriedAt = prefs.now() // 곧바로 저절로 다시 연결되지 않게
+            }
+        }
+        builder.show()
+    }
+
+    private fun searchMealSchool(name: String) {
+        if (name.trim().length < 2) {
+            toast("학교 이름을 두 글자 이상 입력해 주세요.")
+            return
+        }
+        toast("나이스에서 학교를 찾는 중입니다.")
+        Thread({
+            val result = runCatching { Meals.searchSchools(name) }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val found = result.getOrNull()
+                when {
+                    found == null -> toast("학교를 찾지 못했습니다. (${result.exceptionOrNull()?.let(NeisSync::describe).orEmpty()})")
+                    found.isEmpty() -> toast("그 이름의 학교가 없습니다. 이름을 다시 확인해 주세요.")
+                    else -> AlertDialog.Builder(this).setTitle("학교를 골라 주세요")
+                        .setItems(found.map { "${it.name} (${it.region})" }.toTypedArray()) { _, i ->
+                            Meals.saveSchool(prefs, found[i].copy(fromComci = Meals.MANUAL))
+                            BoardService.start(this)
+                            toast("${found[i].name}의 급식과 학사일정을 연결했습니다.")
+                            fetchNeisNow()
+                        }
+                        .setNegativeButton("취소", null).show()
+                }
+            }
+        }, "classboard-meal-search").start()
+    }
+
+    // ---------------------------------------------------------------- 수행평가 지우기
+
+    private fun choosePerfsToRemove() {
+        val items = Perfs.upcoming(prefs, LocalDate.now(SchoolZone))
+        if (items.isEmpty()) return
+        val picked = HashSet<String>()
+        AlertDialog.Builder(this).setTitle("지울 수행평가를 골라 주세요")
+            .setMultiChoiceItems(items.map { "${it.date.substring(5).replace("-", "/")} ${it.subject} ${it.text}".trim() }.toTypedArray(), null) { _, i, on ->
+                if (on) picked.add(items[i].id) else picked.remove(items[i].id)
+            }
+            .setPositiveButton("지우기") { _, _ -> if (picked.isNotEmpty()) Perfs.remove(prefs, picked) }
+            .setNegativeButton("취소", null).show()
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}

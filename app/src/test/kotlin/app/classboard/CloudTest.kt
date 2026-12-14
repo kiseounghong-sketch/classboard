@@ -1,0 +1,144 @@
+package app.classboard
+
+import android.content.Context
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** 입력 페이지에서 넣은 자료(docs/data-v2.md 의 모양)가 알림판에 넘기는 자료로 바르게 옮겨지는지. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CloudTest {
+    private lateinit var prefs: Prefs
+    private val today = LocalDate.of(2026, 12, 10)
+    private val now = LocalDateTime.of(2026, 12, 10, 12, 30).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+
+    private fun o() = JSONObject()
+
+    @Before fun setUp() {
+        TestNet.block()
+        val ctx: Context = RuntimeEnvironment.getApplication()
+        prefs = Prefs(ctx)
+        prefs.sp.edit().clear().commit()
+        prefs.clockOffset = now - System.currentTimeMillis()
+    }
+
+    @Test fun nothingStored_meansNoExtraPanels() {
+        val d = BoardData.build(prefs, now)
+        for (key in listOf("afterschool", "birthdays", "letters", "zones", "on", "schedules")) assertFalse(key, d.has(key))
+        assertEquals("normal", d.optString("day", "normal"))
+        assertEquals("normal", Cloud.day(prefs, today))
+        assertNull(Cloud.bells(prefs))
+        assertTrue(Cloud.isOn(prefs, "meal"))
+
+        // 깨진 글이 저장돼 있어도 멈추지 않는다
+        prefs.classJson = "{ 깨짐"
+        prefs.schoolJson = "[]"
+        assertEquals(0, BoardData.build(prefs, now).optJSONArray("letters")?.length() ?: 0)
+    }
+
+    @Test fun classData_becomesBoardPanels() {
+        prefs.classJson = o()
+            .put("name", "1학년 3반")
+            .put("perfs", o()
+                .put("p2", o().put("subject", "수학").put("text", "단원 평가").put("date", "2026-12-15"))
+                .put("p1", o().put("subject", "영어").put("date", "2026-12-11"))
+                .put("old", o().put("subject", "국어").put("text", "지난 것").put("date", "2026-12-09"))
+                .put("bad", o().put("subject", "").put("date", "2026-12-20")))
+            .put("letters", o()
+                .put("l1", o().put("text", "체험학습 동의서").put("date", "2026-12-12"))
+                .put("l0", o().put("text", "지난 통신문").put("date", "2026-12-01"))
+                .put("l2", o().put("text", "방과후 신청서").put("date", "2026-12-10")))
+            .put("birthdays", o()
+                .put("b1", o().put("name", "김민지").put("md", "12-10"))
+                .put("b2", o().put("name", "이서준").put("md", "12-13"))
+                .put("b3", o().put("name", "박하늘").put("md", "03-02"))
+                .put("b4", o().put("name", "윤이월").put("md", "02-29"))
+                .put("b5", o().put("name", "틀린 날짜").put("md", "13-40")))
+            .put("zones", "교실: 1~6번\n복도 ： 7~10번\n\n잘못 쓴 줄\n특별실:   11~14번  ")
+            .put("on", o().put("meal", false).put("ac", true).put("이상한 값", "x"))
+            .toString()
+        // 칠판에서 등록한 수행평가도 함께 나온다
+        Perfs.add(prefs, "국어", "독서 보고서", today.plusDays(3), today)
+
+        val d = BoardData.build(prefs, now)
+        val perfs = d.getJSONArray("perfs")
+        assertEquals(
+            listOf("영어||2026-12-11", "국어|독서 보고서|2026-12-13", "수학|단원 평가|2026-12-15"),
+            List(perfs.length()) { perfs.getJSONObject(it) }.map { "${it.getString("subject")}|${it.optString("text")}|${it.getString("date")}" },
+        )
+        val letters = d.getJSONArray("letters")
+        assertEquals(listOf("방과후 신청서 2026-12-10", "체험학습 동의서 2026-12-12"), List(letters.length()) { letters.getJSONObject(it) }.map { "${it.getString("text")} ${it.getString("date")}" })
+        val bdays = d.getJSONArray("birthdays")
+        assertEquals(
+            // 올해 생일이 지났으면 내년 날짜로, 2월 29일생은 평년에 2월 28일로
+            listOf("김민지 2026-12-10", "이서준 2026-12-13", "윤이월 2027-02-28", "박하늘 2027-03-02"),
+            List(bdays.length()) { bdays.getJSONObject(it) }.map { "${it.getString("name")} ${it.getString("date")}" },
+        )
+        val zones = d.getJSONArray("zones")
+        assertEquals(listOf("교실=1~6번", "복도=7~10번", "특별실=11~14번"), List(zones.length()) { zones.getJSONArray(it) }.map { "${it.getString(0)}=${it.getString(1)}" })
+        val on = d.getJSONObject("on")
+        assertEquals(false, on.getBoolean("meal"))
+        assertEquals(true, on.getBoolean("ac"))
+        assertFalse(on.has("이상한 값"))
+        assertFalse(Cloud.isOn(prefs, "meal"))
+        assertTrue(Cloud.isOn(prefs, "sched"))
+    }
+
+    @Test fun schoolData_setsTheDayAndCommonPanels() {
+        val bells = o().put("normal", o().put("starts", org.json.JSONArray(listOf("08:30", "09:30"))).put("classMin", 50).put("clean", "16:10").put("closingEnd", "16:30"))
+        prefs.schoolJson = o()
+            .put("day", o().put("date", "2026-12-10").put("mode", "short"))
+            .put("bells", bells)
+            .put("afterOff", o()
+                .put("a1", o().put("date", "2026-12-10").put("name", "영어 회화"))
+                .put("a2", o().put("date", "2026-12-11").put("name", "내일 휴강"))
+                .put("a3", o().put("date", "2026-12-10").put("name", "  ")))
+            .put("events", o()
+                .put("e1", o().put("name", "2학기 기말고사").put("date", "2026-12-14"))
+                .put("e2", o().put("name", "지난 행사").put("date", "2026-12-01")))
+            .toString()
+        var d = BoardData.build(prefs, now)
+        assertEquals("short", d.getString("day"))
+        assertEquals(50, d.getJSONObject("schedules").getJSONObject("normal").getInt("classMin"))
+        val after = d.getJSONArray("afterschool")
+        assertEquals(1, after.length())
+        assertEquals("영어 회화", after.getJSONObject(0).getString("name"))
+        assertTrue(after.getJSONObject(0).getBoolean("off"))
+        val events = d.getJSONArray("events")
+        assertEquals("2학기 기말고사 2026-12-14", events.getJSONObject(0).let { "${it.getString("name")} ${it.getString("date")}" })
+        assertEquals(1, events.length())
+
+        // 오늘 날짜가 아닌 "오늘 일과"는 따르지 않는다 (다음 날 저절로 평소로 돌아온다)
+        prefs.schoolJson = o().put("day", o().put("date", "2026-12-09").put("mode", "mock")).toString()
+        d = BoardData.build(prefs, now)
+        assertEquals("normal", d.optString("day", "normal"))
+        prefs.schoolJson = o().put("day", o().put("date", "2026-12-10").put("mode", "mock")).toString()
+        assertEquals("mock", BoardData.build(prefs, now).getString("day"))
+        prefs.schoolJson = o().put("day", o().put("date", "2026-12-10").put("mode", "이상한 값")).toString()
+        assertEquals("normal", Cloud.day(prefs, today))
+    }
+
+    @Test fun ddays_mixWebEntriesWithNeis_withoutRepeats() {
+        Meals.saveSchool(prefs, Meals.School("M10", "8000001", "테스트고등학교", "충청북도", "고등학교"))
+        Schedule.save(prefs, Schedule.Stored(today, today.plusDays(42), listOf(
+            Schedule.Event(today.plusDays(4), "2학기 기말고사", false), Schedule.Event(today.plusDays(20), "겨울방학식", false),
+        )))
+        prefs.schoolJson = o().put("events", o()
+            .put("e1", o().put("name", "2학기 기말고사").put("date", today.plusDays(4).toString()))
+            .put("e2", o().put("name", "수능").put("date", today.plusDays(2).toString()))).toString()
+        val events = BoardData.build(prefs, now).getJSONArray("events")
+        assertEquals(listOf("수능", "2학기 기말고사", "겨울방학"), List(events.length()) { events.getJSONObject(it).getString("name") })
+    }
+}

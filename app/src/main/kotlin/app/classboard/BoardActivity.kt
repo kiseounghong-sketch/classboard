@@ -1,0 +1,205 @@
+package app.classboard
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.os.Bundle
+import android.text.InputFilter
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import app.classboard.comcigan.SchoolZone
+import java.time.LocalDate
+
+/**
+ * 알림판 화면. 예시 화면과 같은 파일(assets/board.html)을 그대로 띄우고, 기기에 저장된 자료를 넘겨준다.
+ * 화면이 바뀌는 때(수업 중 가림, 청소, 종례)는 그 파일 안에서 시각을 보고 정한다.
+ */
+class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
+    private lateinit var prefs: Prefs
+    private var web: WebView? = null
+    private var loaded = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Seed.applyOnce(prefs)
+        BoardService.start(this)
+
+        val view = try {
+            WebView(this)
+        } catch (e: Throwable) {
+            // 화면을 그리는 부품(Android System WebView)이 없거나 고장 난 칠판
+            showNoWebView(e)
+            return
+        }
+        view.settings.javaScriptEnabled = true
+        view.settings.textZoom = 100 // 기기의 글자 크기 설정과 상관없이 화면 비율대로 그린다
+        view.settings.allowContentAccess = false
+        view.setBackgroundColor(Color.rgb(0x26, 0x32, 0x2d)) // 화면이 뜨기 전에도 칠판 빛깔 (board.html 의 --bg)
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
+        view.overScrollMode = View.OVER_SCROLL_NEVER
+        view.setOnLongClickListener { true } // 길게 눌러 글자를 고르는 메뉴가 뜨지 않게
+        view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String) { loaded = true }
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) = true // 다른 주소로는 가지 않는다
+        }
+        view.addJavascriptInterface(Bridge(), "ClassBoard")
+        setContentView(view)
+        prefs.pageError = ""
+        view.loadUrl(PAGE)
+        web = view
+
+        // 처음 설치해서 아직 아무것도 연결하지 않았으면 설정부터 연다
+        if (savedInstanceState == null && !prefs.configured && Timetable.selection(prefs) == null && !prefs.demo) {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        web?.onResume()
+        update()
+        // 칠판이 서비스를 꺼 두었더라도 화면을 열 때마다 급식과 학사일정을 받을 때가 됐는지 본다
+        if (NeisSync.due(prefs) && !NeisSync.busy) Thread({ runCatching { NeisSync.sync(prefs) } }, "classboard-neis-open").start()
+    }
+
+    override fun onPause() {
+        prefs.sp.unregisterOnSharedPreferenceChangeListener(this)
+        web?.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        web?.destroy()
+        web = null
+        super.onDestroy()
+    }
+
+    override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
+        if (key in WATCHED) runOnUiThread { update() }
+    }
+
+    /** 화면에 자료를 다시 읽어 그리라고 알린다. */
+    private fun update() {
+        if (loaded) web?.evaluateJavascript("window.boardUpdate&&boardUpdate()", null)
+    }
+
+    /** 화면(자바스크립트)에서 부르는 것들. 화면을 그리는 쪽 스레드에서 불린다. */
+    inner class Bridge {
+        @JavascriptInterface fun data(): String = BoardData.json(prefs)
+
+        @JavascriptInterface fun addPerf() = runOnUiThread { showPerfDialog() }
+
+        @JavascriptInterface fun openSettings() = runOnUiThread {
+            startActivity(Intent(this@BoardActivity, MainActivity::class.java))
+        }
+
+        @JavascriptInterface fun pageError(message: String) { prefs.pageError = message.take(300) }
+    }
+
+    // ---------------------------------------------------------------- 수행평가 등록
+
+    /** 기기 기본 입력 창으로 과목·내용·날짜를 받는다 (화면 자판이 올라와도 가려지지 않는다). */
+    private fun showPerfDialog() {
+        if (isFinishing) return
+        val today = LocalDate.now(SchoolZone)
+        var date: LocalDate? = null
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        fun field(hint: String, max: Int) = EditText(this).apply {
+            this.hint = hint
+            setSingleLine()
+            textSize = 22f
+            filters = arrayOf(InputFilter.LengthFilter(max))
+        }
+        val subject = field("과목 (예: 국어)", Perfs.SUBJECT_MAX)
+        val text = field("내용 (예: 독서 보고서 제출)", Perfs.TEXT_MAX)
+        val message = TextView(this).apply { textSize = 18f; setTextColor(getColor(R.color.urgent)) }
+        val pick = Button(this).apply { this.text = "날짜 고르기"; textSize = 22f; minHeight = (56 * resources.displayMetrics.density).toInt() }
+        pick.setOnClickListener {
+            val start = date ?: today
+            DatePickerDialog(this, { _, y, m, d ->
+                date = LocalDate.of(y, m + 1, d)
+                pick.text = "${m + 1}월 ${d}일"
+                message.text = ""
+            }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
+                datePicker.minDate = today.atStartOfDay(SchoolZone).toInstant().toEpochMilli()
+            }.show()
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(subject)
+            addView(text)
+            addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
+            addView(message)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("수행평가 등록").setView(body)
+            .setPositiveButton("등록", null).setNegativeButton("취소", null).create()
+        dialog.setOnShowListener {
+            // 잘못 넣었을 때 창이 닫히지 않게, 누름을 직접 받는다
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val problem = Perfs.problem(subject.text.toString(), date, today)
+                if (problem != null) {
+                    message.text = problem
+                } else {
+                    Perfs.add(prefs, subject.text.toString(), text.text.toString(), date!!, today)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+        perfDialog = dialog
+    }
+
+    /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
+    internal var perfDialog: AlertDialog? = null
+
+    // ---------------------------------------------------------------- 화면 부품이 없을 때
+
+    private fun showNoWebView(e: Throwable) {
+        prefs.pageError = "WebView: ${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(300)
+        val pad = (32 * resources.displayMetrics.density).toInt()
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            addView(TextView(context).apply {
+                textSize = 24f
+                setTextColor(getColor(R.color.ink))
+                text = "이 칠판에서는 알림판 화면을 그릴 수 없습니다. 화면을 그리는 부품(Android System WebView)이 없거나 꺼져 있습니다. " +
+                    "이 화면을 사진으로 찍어 보내 주세요.\n\n${prefs.pageError}"
+            })
+            addView(Button(context).apply {
+                text = "설정 열기"
+                textSize = 22f
+                setOnClickListener { startActivity(Intent(context, MainActivity::class.java)) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+    }
+
+    companion object {
+        const val PAGE = "file:///android_asset/board.html"
+
+        /** 이 값들이 바뀌면 화면을 다시 그린다. */
+        private val WATCHED = setOf(
+            "notices", "connected", "className", "classCode", "timetable", "timetableNext", "comci",
+            "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset",
+        )
+    }
+}
