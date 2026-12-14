@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.9 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 3.0 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -105,7 +105,7 @@ class AppUiTest {
         prefs.pageError = "ReferenceError: x is not defined"
         idle()
         assertEquals(
-            "테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다.\n오늘 급식: 받는 중입니다.\n학사일정: 받는 중입니다.",
+            "테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다.\n오늘 급식: 받는 중입니다.\n학사일정: 받는 중입니다.\n날씨: 학교가 있는 지역을 찾는 중입니다.",
             text(R.id.meal_setting),
         )
         assertTrue(text(R.id.perf_setting).contains("수행평가가 1개 있습니다"))
@@ -225,7 +225,7 @@ class AppUiTest {
             val saved = Meals.school(prefs)!!
             assertEquals(listOf("M10", "8000001", Meals.MANUAL), listOf(saved.office, saved.code, saved.fromComci))
             assertTrue(act.findViewById<TextView>(R.id.meal_setting).text.startsWith("테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다."))
-            assertEquals(1, asked.count { "schoolInfo" in it })
+            assertEquals("학교 찾기는 한 번", 1, asked.count { "schoolInfo" in it && "SCHUL_NM=" in it })
 
             // 학교를 고르면 기다리지 않고 바로 급식과 학사일정을 받는다
             waitFor("고르자마자 받아 옴") { Meals.live(prefs) != null && Schedule.live(prefs) != null && !NeisSync.busy }

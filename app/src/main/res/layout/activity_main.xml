@@ -79,7 +79,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:paddingTop="28dp"
-                android:text="급식과 학사일정"
+                android:text="급식, 학사일정, 날씨"
                 android:textColor="@color/ink"
                 android:textSize="22sp"
                 android:textStyle="bold" />

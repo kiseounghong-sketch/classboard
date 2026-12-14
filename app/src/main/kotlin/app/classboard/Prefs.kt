@@ -118,6 +118,29 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("mealSchoolTriedAt", 0L)
         set(v) = sp.edit().putLong("mealSchoolTriedAt", v).apply()
 
+    // ---- 날씨 (Weather): 눈 오는 날 테마
+    /** 날씨를 받을 곳(학교가 있는 시·군·구의 이름과 좌표, 어느 학교의 것인지). */
+    var weatherPlace: String
+        get() = sp.getString("weatherPlace", "") ?: ""
+        set(v) = sp.edit().putString("weatherPlace", v).apply()
+
+    var weatherPlaceTriedAt: Long
+        get() = sp.getLong("weatherPlaceTriedAt", 0L)
+        set(v) = sp.edit().putLong("weatherPlaceTriedAt", v).apply()
+
+    /** 마지막으로 받은 날씨 (눈·비·없음, 지금 내리는지, 받은 때). */
+    var weatherJson: String
+        get() = sp.getString("weather", "") ?: ""
+        set(v) = sp.edit().putString("weather", v).apply()
+
+    var weatherTriedAt: Long
+        get() = sp.getLong("weatherTriedAt", 0L)
+        set(v) = sp.edit().putLong("weatherTriedAt", v).apply()
+
+    var weatherError: String
+        get() = sp.getString("weatherError", "") ?: ""
+        set(v) = sp.edit().putString("weatherError", v).apply()
+
     /** 급식 학교를 저절로 찾다가 생긴 문제 (없으면 빈 글). */
     var mealSchoolError: String
         get() = sp.getString("mealSchoolError", "") ?: ""

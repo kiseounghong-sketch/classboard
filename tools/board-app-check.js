@@ -533,6 +533,106 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날 테마가 켜진다
+  {
+    console.log('[weather in the app page]');
+    const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
+    const at = (d, min = 0) => Date.parse(D(d)) + min * 60000;
+    const withOn = (extra, more) => Object.assign({}, real, { on: Object.assign({}, real.on, extra) }, more);
+    const SNOW = '#2e3947', CHALK = '#32413a';
+    const look = p => p.evaluate(() => {
+      const box = document.querySelector('#snowfall'), flakes = [...box.children], board = document.querySelector('.board').getBoundingClientRect(), foot = document.querySelector('#deco-foot');
+      const zone = getComputedStyle(document.querySelector('.zone-notice')), anims = document.getAnimations();
+      const props = new Set();
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return {
+        theme: document.documentElement.dataset.theme || 'chalk', panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
+        flakes: flakes.length, shown: !box.hidden, running: anims.filter(a => a.playState === 'running').length, props: [...props].sort().join(),
+        // 길이 단위를 바꾼 뒤에도 눈송이의 크기와 떨어지는 거리, 판 위에 쌓인 눈의 크기가 살아 있는지
+        size: flakes.length ? Math.max(...flakes.map(f => f.getBoundingClientRect().width)) / board.width * 100 : 0,
+        fall: parseFloat(box.style.getPropertyValue('--fall')) / board.height || 0,
+        cap: zone.backgroundImage.includes('svg') ? zone.backgroundSize.split(' ').map(x => parseFloat(x) / board.width * 100).map(x => +x.toFixed(2)).join('x') : '',
+        snowman: !foot.hidden && foot.querySelectorAll('svg circle').length >= 2, bulbs: document.querySelectorAll('#deco svg g').length,
+      };
+    });
+    // 지금 눈이 온다: 눈 오는 날 테마와 눈송이
+    let p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(10) } }), D(10));
+    let l = await look(p);
+    ok(l.theme === 'snow' && l.panel === SNOW && !l.snowman, 'snow now → the snow theme (no corner drawing without the app row)', JSON.stringify(l));
+    ok(l.shown && l.flakes === 26 && l.running === 26 && l.props === 'opacity,transform', 'snow now → 26 flakes fall, moving only transform and opacity', JSON.stringify(l));
+    ok(l.size > .2 && l.size < 1 && l.fall > 1 && l.fall < 1.2 && l.cap === '9x0.72', 'the packaged page keeps the flake size, the fall distance and the snow caps', JSON.stringify(l));
+    await fits(p, 'snow, real data');
+    // 즐겨찾는 앱 줄이 있으면 아래 구석에 눈사람이 선다
+    const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+    l = await look(p);
+    ok(l.snowman && l.flakes === 26, 'with the app row: the snowman stands in the corner', JSON.stringify(l));
+    await fits(p, 'snow with the app row, real data');
+    await shot(p, 'theme-snow');
+    // 다음에 받은 날씨: 그쳤다 → 눈 쌓인 화면은 남고 눈송이는 없다
+    await p.evaluate(a => { window.__data.weather = { kind: 'snow', now: false, at: a }; window.boardUpdate(); }, at(10));
+    l = await look(p);
+    ok(l.theme === 'snow' && l.flakes === 0 && !l.shown && l.running === 0, 'snow stopped within two hours → still the snow theme, no flakes', JSON.stringify(l));
+    // 날씨가 더 오지 않는다(맑아졌거나 앱이 받지 못한다) → 바탕 테마로
+    await p.evaluate(() => { delete window.__data.weather; window.boardUpdate(); });
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.panel === CHALK && l.flakes === 0 && !l.snowman && l.cap === '', 'no weather → back to chalk, nothing left behind', JSON.stringify(l));
+    ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'weather: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
+
+    // 받은 지 90분이 넘은 날씨는 쓰지 않는다 (앱이 넘기지 않지만 화면도 한 번 더 본다). 켜 둔 채로 시간이 지나도 꺼진다
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(10, -88) } }), D(10));
+    l = await look(p);
+    ok(l.theme === 'snow' && l.flakes === 26, 'weather 88 minutes old: still used', JSON.stringify(l));
+    await p.clock.runFor(3 * 60000);
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0, 'the same weather three minutes later (91 minutes old): no longer used', JSON.stringify(l));
+    await p.context().close();
+    for (const [name, weather] of [['91 minutes old', { kind: 'snow', now: true, at: at(10, -91) }], ['from two hours ahead (a wrong clock)', { kind: 'snow', now: true, at: at(10, 120) }],
+      ['rain (no rain theme yet)', { kind: 'rain', now: true, at: at(10) }], ['an unknown kind', { kind: 'hail', now: true, at: at(10) }],
+      ['without a time', { kind: 'snow', now: true }], ['not an object', 'snow'], ['null', null]]) {
+      p = await open(Object.assign({}, real, { weather }), D(10));
+      l = await look(p);
+      ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0 && p.errs.length === 0, `weather ${name}: stays chalk, nothing moves, no errors`, JSON.stringify([l, p.errs]));
+      await p.context().close();
+    }
+
+    // 저절로 바꾸기를 끈 반: 눈이 와도 고른 바탕 테마 그대로
+    p = await open(withOn({ themeNight: true, themeAuto: false }, { weather: { kind: 'snow', now: true, at: at(10) } }), D(10));
+    l = await look(p);
+    ok(l.theme === 'night' && l.flakes === 0 && l.running === 0, 'on.themeAuto = false: snow does not change the theme', JSON.stringify(l));
+    await p.context().close();
+    // 바탕 테마를 고른 반: 눈이 오는 동안에는 눈 오는 날, 그치고 날씨가 사라지면 고른 테마
+    p = await open(withOn({ themeNight: true }, { weather: { kind: 'snow', now: true, at: at(10) } }), D(10));
+    l = await look(p);
+    ok(l.theme === 'snow' && l.flakes === 26, 'on.themeNight while it snows: the snow theme', JSON.stringify(l));
+    await p.evaluate(() => { delete window.__data.weather; window.boardUpdate(); });
+    l = await look(p);
+    ok(l.theme === 'night' && l.flakes === 0, 'on.themeNight after the snow: 밤하늘 again', JSON.stringify(l));
+    await p.context().close();
+
+    // 시기별 테마가 먼저다: 크리스마스 주간에는 크리스마스 테마 위에 눈송이만 내린다
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(21) } }), D(21));
+    l = await look(p);
+    ok(l.theme === 'xmas' && l.bulbs > 20 && l.flakes === 26 && l.running === 26, '12/21 while it snows: xmas with flakes', JSON.stringify(l));
+    await fits(p, 'xmas with snow, real data');
+    await shot(p, 'theme-xmas-snow');
+    await p.context().close();
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: false, at: at(21) } }), D(21));
+    l = await look(p);
+    ok(l.theme === 'xmas' && l.flakes === 0 && l.running === 0, '12/21 after the snow stopped: xmas, nothing moves', JSON.stringify(l));
+    await p.context().close();
+
+    // 수업 중 가려 둔 동안에는 눈송이도 없다
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(10, 20) } }), D(10, '10:55'));
+    l = await look(p);
+    ok(!(await vis(p, '#widget')) && l.theme === 'snow' && l.flakes === 0 && l.running === 0, 'class time while it snows: the board is covered and nothing moves', JSON.stringify(l));
+    await p.click('#btn-show');
+    l = await look(p);
+    ok(await vis(p, '#widget') && l.flakes === 26, 'shown again: the snow falls', JSON.stringify(l));
+    await p.context().close();
+  }
+
   // ---------------------------------------------------------------- 넣은 파일 자체
   {
     const html = fs.readFileSync(FILE.replace('file://', ''), 'utf8');

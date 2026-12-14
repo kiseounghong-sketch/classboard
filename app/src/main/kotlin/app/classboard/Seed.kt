@@ -10,7 +10,8 @@ import java.time.LocalDate
  * 나이스에서 받은 것이 있으면 언제나 그쪽이 먼저다.
  */
 object Seed {
-    class Data(val madeAt: String, val school: Meals.School, val meals: Map<String, Meals.Day>, val schedule: Schedule.Stored?)
+    /** address 는 학교의 도로명주소(없으면 빈 글): 날씨를 받을 시·군을 알아내는 데만 쓴다. */
+    class Data(val madeAt: String, val school: Meals.School, val meals: Map<String, Meals.Day>, val schedule: Schedule.Stored?, val address: String = "")
 
     /** 담아 둔 파일의 글을 읽는 곳. 시험에서는 바꿔 끼운다. */
     @Volatile var source: (Context) -> String? = { ctx ->
@@ -45,7 +46,7 @@ object Seed {
         val schedule = o.optJSONObject("schedule")?.let { sc ->
             Schedule.Stored(LocalDate.parse(sc.getString("from")), LocalDate.parse(sc.getString("to")), Schedule.parse(sc.getJSONArray("rows")).sortedBy { it.date })
         }
-        Data(o.optString("madeAt"), school, meals, schedule)
+        Data(o.optString("madeAt"), school, meals, schedule, s.optString("address"))
     } catch (_: Exception) {
         null
     }

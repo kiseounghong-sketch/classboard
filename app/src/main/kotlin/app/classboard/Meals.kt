@@ -49,6 +49,14 @@ object Meals {
         return parseSchools(http(url))
     }
 
+    /** 그 학교의 도로명주소("○○도 ○○군 …"). 날씨를 받을 시·군을 알아내는 데 쓴다. 찾지 못하면 빈 글. */
+    fun address(school: School): String {
+        val url = "$HOST/schoolInfo?Type=json&pIndex=1&pSize=5" +
+            "&ATPT_OFCDC_SC_CODE=${enc(school.office)}&SD_SCHUL_CODE=${enc(school.code)}"
+        val rows = rows(http(url), "schoolInfo")
+        return if (rows.length() > 0) rows.getJSONObject(0).optString("ORG_RDNMA") else ""
+    }
+
     /** 그 학교의 그날 급식. 급식이 없는 날이면 빈 목록. */
     fun fetch(school: School, date: LocalDate): Day {
         val ymd = date.toString().replace("-", "")
@@ -154,6 +162,7 @@ object Meals {
         prefs.mealsError = ""
         prefs.mealSchoolError = ""
         Schedule.clear(prefs)
+        Weather.clear(prefs)
     }
 
     fun save(prefs: Prefs, d: Day) {

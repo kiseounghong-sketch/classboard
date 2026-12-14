@@ -667,6 +667,125 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(a.stars === stars && n === lines && a.inside, `night in month ${month + 1}: ${stars} stars, ${lines} lines`, JSON.stringify([a, n]));
       await p.close();
     }
+
+    // 눈 오는 날: 눈이 내리는 동안 켜지는 테마. 눈송이만 조금 움직인다
+    console.log('[snow]');
+    const SNOW = '#2e3947';
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const sky = p => p.evaluate(() => {
+      const box = document.querySelector('#snowfall'), flakes = [...box.children], anims = document.getAnimations();
+      const props = new Set();
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      const board = document.querySelector('.board').getBoundingClientRect();
+      const sizes = flakes.map(f => f.getBoundingClientRect().width / board.width * 100);
+      return {
+        shown: !box.hidden, flakes: flakes.length, running: anims.filter(a => a.playState === 'running').length,
+        onlyFlakes: anims.every(a => a.effect.target && a.effect.target.parentElement === box), props: [...props].sort().join(),
+        first: document.querySelector('.board').firstElementChild === box, through: getComputedStyle(box).pointerEvents === 'none',
+        biggest: sizes.length ? Math.max(...sizes) : 0, kept: flakes.length ? flakes[0].dataset.kept || '' : '',
+        seconds: flakes.map(f => parseFloat(getComputedStyle(f).animationDuration)).filter(x => x > 0),
+      };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      let k = await sky(p);
+      ok(await theme(p) === 'chalk' && !k.shown && k.flakes === 0 && k.running === 0, `[${width}] no snow: chalk, no flakes made`, JSON.stringify(k));
+
+      await p.selectOption('#theme-pick', 'snow');
+      k = await sky(p);
+      const c = await tone(p), a = await art(p);
+      ok(await theme(p) === 'snow' && c.panel === SNOW, `[${width}] picked snow`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
+        `[${width}] snow: dark, text contrast high enough on every panel`, JSON.stringify(c));
+      ok(c.off <= 3, `[${width}] snow: --panel matches the see-through panel over the board`, JSON.stringify(c));
+      ok(a.svgs === 0 && a.foot, `[${width}] snow: nothing in the header, the snowman in the corner`, JSON.stringify(a));
+      ok(k.shown && k.flakes === 26 && k.running === 26 && k.onlyFlakes && k.props === 'opacity,transform', `[${width}] snow: 26 flakes fall, moving only transform and opacity`, JSON.stringify(k));
+      ok(k.first && k.through, `[${width}] snow: the flakes are behind the panels and let touches through`, JSON.stringify(k));
+      ok(k.biggest < 1 && Math.min(...k.seconds) >= 24 && Math.max(...k.seconds) <= 40, `[${width}] snow: small flakes, 24 to 40 seconds each`, JSON.stringify(k));
+      await fits(p, 'snow break');
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-snow.png` });
+
+      // 다시 그려도 눈송이를 새로 만들지 않는다 (만들면 처음부터 다시 떨어진다)
+      await p.evaluate(() => { document.querySelector('#snowfall').firstElementChild.dataset.kept = 'yes'; });
+      await p.clock.runFor(61000);
+      k = await sky(p);
+      ok(k.flakes === 26 && k.kept === 'yes', `[${width}] snow: flakes are kept across redraws`, JSON.stringify(k));
+
+      await st(p, 'mock');
+      await fits(p, 'snow mock');
+      ok(await vis(p, '#view-mock') && (await sky(p)).flakes === 26, `[${width}] snow mock day`);
+      await st(p, 'mock', false);
+      await sim(p, 'clean');
+      await fits(p, 'snow clean');
+      await sim(p, 'closing');
+      await fits(p, 'snow closing');
+      await p.click('#btn-swap');
+      ok(await vis(p, '#view-normal'), `[${width}] snow: a header button under the falling snow still works`);
+      await p.click('#btn-swap');
+
+      // 수업 중: 알림판과 함께 눈도 멈춘다 (가려 둔 화면에서 움직이는 것이 없게)
+      await sim(p, 'class');
+      k = await sky(p);
+      ok(!(await vis(p, '#widget')) && !k.shown && k.flakes === 0 && k.running === 0 && await theme(p) === 'snow', `[${width}] snow class time: no flakes while the board is covered`, JSON.stringify(k));
+      await p.click('#btn-show');
+      k = await sky(p);
+      ok(k.shown && k.flakes === 26 && k.running === 26, `[${width}] snow: falls again when the board is shown`, JSON.stringify(k));
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] snow: the urgent banner shows`);
+      await p.click('#btn-close');
+
+      // 자동: "눈 오는 중"을 켜면 눈 오는 날, 끄면 고른 바탕 테마
+      await p.selectOption('#theme-pick', '');
+      ok(await theme(p) === 'chalk' && (await sky(p)).flakes === 0, `[${width}] 자동 without snow: chalk again, flakes removed`);
+      await st(p, 'snowing');
+      k = await sky(p);
+      ok(await theme(p) === 'snow' && k.flakes === 26 && k.running === 26, `[${width}] 자동 while it snows: the snow theme with flakes`, JSON.stringify(k));
+      // 바탕 테마를 골라 보는 동안에는 눈이 내리지 않는다 (고른 테마를 그대로 보여 준다)
+      await p.selectOption('#theme-pick', 'night');
+      k = await sky(p);
+      ok(await theme(p) === 'night' && k.flakes === 0 && k.running === 0, `[${width}] a picked base theme stays still even while it snows`, JSON.stringify(k));
+      await p.selectOption('#theme-pick', 'xmas');
+      k = await sky(p);
+      ok(await theme(p) === 'xmas' && k.flakes === 26, `[${width}] picked xmas while it snows: flakes over the season theme`, JSON.stringify(k));
+      await fits(p, 'xmas with snow');
+      await p.selectOption('#theme-pick', '');
+      await st(p, 'snowing', false);
+      k = await sky(p);
+      ok(await theme(p) === 'chalk' && !k.shown && k.flakes === 0 && k.running === 0, `[${width}] snow stopped: back to chalk, nothing moves`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] snow: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 시기별 테마가 먼저다: 크리스마스 주간에 눈이 오면 크리스마스 테마 위에 눈송이만 내린다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2026, 11, 21, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await st(p, 'snowing');
+      const k = await sky(p);
+      ok(await theme(p) === 'xmas' && k.flakes === 26 && k.running === 26 && k.props === 'opacity,transform' && await p.evaluate(() => document.querySelectorAll('#deco svg g').length > 20),
+        '12/21 while it snows: xmas theme, lights kept, flakes fall', JSON.stringify(k));
+      await fits(p, '12/21 xmas with snow');
+      await p.locator('.board').screenshot({ path: `${out}/w-xmas-snow.png` });
+      await p.close();
+    }
+    // 움직임을 줄이라고 한 기기: 눈송이는 있되 멈춰 있다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 }, reducedMotion: 'reduce' });
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'snow');
+      const k = await sky(p);
+      const spread = await p.evaluate(() => { const b = document.querySelector('.board').getBoundingClientRect(); const ys = [...document.querySelectorAll('#snowfall i')].map(f => (f.getBoundingClientRect().top - b.top) / b.height); return [Math.min(...ys), Math.max(...ys)]; });
+      ok(k.flakes === 26 && k.running === 0 && spread[0] >= 0 && spread[1] <= 1 && spread[1] - spread[0] > .5, 'reduced motion: flakes stand still, spread over the board', JSON.stringify([k, spread]));
+      await p.close();
+    }
   }
 
   // 놀이 칸: 켠 반에만, 앨범 자리에. 넘기기, 크게·작게, 놀이 넷

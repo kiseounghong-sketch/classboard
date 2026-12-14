@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 깃허브에서 자동으로 만들 때마다 번호가 올라가서, 칠판에 덮어 설치(업데이트)할 수 있다.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(13) ?: 13
-        versionName = "2.9"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(14) ?: 14
+        versionName = "3.0"
     }
 
     signingConfigs {
@@ -116,4 +116,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("boardPageSrc", rootProject.file("board/board.html").absolutePath)
     // 게시된 알림판 화면을 진짜로 받아 보는 시험은 달라고 할 때만 돈다: -PpageLive=1
     systemProperty("pageLive", (project.findProperty("pageLive") ?: "").toString())
+    // 진짜 날씨 서버에서 받아 보는 시험은 달라고 할 때만 돈다: -PweatherLive=1
+    systemProperty("weatherLive", (project.findProperty("weatherLive") ?: "").toString())
 }

@@ -27,7 +27,7 @@
      크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland) */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -98,6 +98,64 @@
     background-repeat: no-repeat;
   }
   :root[data-theme="grid"] .dock { border-radius: .7cqw; box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(160, 190, 220, .22); }
+
+  /* 눈 오는 날: 실제로 눈이 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 눈구름 낀 겨울 하늘 빛 바탕에 성에 낀 유리 같은 판을 놓고,
+     판 위쪽에는 눈이 소복이 얹힌다. 아래에는 눈 쌓인 언덕과 눈사람(아래 SNOWMAN). 눈이 그친 뒤에도 두 시간은 이 테마로 둔다 */
+  :root[data-theme="snow"] {
+    --page: #10141a; --bg: #1e2732; --panel: #2e3947; --panel-2: #435062; --zone: rgba(57, 69, 85, .6);
+    --ink: #f2f5f8; --sub: #b5c0cc; --past: #7a8795; --line: #43505f;
+    --butter: #f3d993; --on-butter: #2b2613; --pink: #f3a9a7; --on-pink: #3b1b1d;
+    --sky: #a9cde6; --mint: #a9d6c4; --lav: #cdc0ea; --rose: #54415c; --red: #bd5560;
+    --r: 1.5cqw; --r-s: 1.1cqw;
+  }
+  :root[data-theme="snow"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 8' preserveAspectRatio='none'%3E%3Cg fill='%23fff'%3E%3Cpath fill-opacity='.08' d='M0 8V4.5C22 1.5 44 1.2 70 3.4C96 5.6 126 5.2 160 2.2V8Z'/%3E%3Cpath fill-opacity='.09' d='M0 8V6.4C30 4.6 60 5.6 92 6.2C120 6.7 142 5.2 160 4.6V8Z'/%3E%3C/g%3E%3C/svg%3E") bottom center / 100% 3.6cqw no-repeat,
+      linear-gradient(180deg, rgba(226, 220, 240, 0) 50%, rgba(226, 220, 240, .06) 100%);
+  }
+  :root[data-theme="snow"] .zone:not(.tally-cell), :root[data-theme="snow"] .play.big {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 8' preserveAspectRatio='none'%3E%3Cpath fill='%23eef1f6' fill-opacity='.9' d='M0 0H90V4.4C85 6.6 80 6.9 75 5.3C70 3.7 66 3.5 61 5.6C56 7.7 50 7.5 45 5.5C40 3.7 36 3.9 31 5.9C25 8 19 7.1 14 5.1C9 3.3 4.5 3 0 4.4Z'/%3E%3C/svg%3E");
+    background-size: 9cqw .72cqw; background-position: top left; background-repeat: repeat-x;
+  }
+
+  /* 눈송이: 눈이 내리는 동안에만 만든다(아래 renderSnow). 판 뒤에서 천천히 떨어지며, 머리줄을 지나는 동안에는 흐리다.
+     transform 과 opacity 만 움직여서 화면을 다시 그리지 않는다. 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
+  .snowfall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .snowfall i {
+    position: absolute; top: -1.5cqw; left: calc(var(--x) * 1%); width: calc(var(--d) * 1cqw); height: calc(var(--d) * 1cqw); border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 246, 250, .95) 0, rgba(244, 246, 250, .55) 45%, rgba(244, 246, 250, 0) 72%);
+    will-change: transform, opacity;
+    animation: snow-a calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite;
+  }
+  .snowfall i:nth-child(3n + 1) { animation-name: snow-b; }
+  .snowfall i:nth-child(3n + 2) { animation-name: snow-c; }
+  @keyframes snow-a {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    35% { transform: translate3d(1.3cqw, calc(var(--fall) * .35), 0); }
+    70% { transform: translate3d(-.4cqw, calc(var(--fall) * .7), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(.7cqw, var(--fall), 0); opacity: 0; }
+  }
+  @keyframes snow-b {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    30% { transform: translate3d(-1.1cqw, calc(var(--fall) * .3), 0); }
+    60% { transform: translate3d(.3cqw, calc(var(--fall) * .6), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(-1.4cqw, var(--fall), 0); opacity: 0; }
+  }
+  @keyframes snow-c {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    45% { transform: translate3d(.9cqw, calc(var(--fall) * .45), 0); }
+    80% { transform: translate3d(1.9cqw, calc(var(--fall) * .8), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(1.2cqw, var(--fall), 0); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .snowfall i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); }
+  }
 
   :root[data-theme="xmas"] {
     --page: #11161e; --bg: #1a222f; --panel: #24342f; --panel-2: #34483f;
@@ -181,7 +239,7 @@
   /* 테마 장식: 알림판 맨 위에 얹는 그림 한 겹(칠판 너비 전체). 자리를 차지하지 않고 눌리지도 않는다 */
   .deco { position: absolute; left: -1.6cqw; right: -1.6cqw; top: -1.2cqw; pointer-events: none; }
   .deco svg { display: block; width: 100%; height: auto; overflow: visible; }
-  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
+  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무, 밤하늘: 초승달, 눈 오는 날: 눈사람). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
   .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; pointer-events: none; }
   .deco-foot svg { display: block; width: 100%; height: auto; }
 
@@ -461,6 +519,7 @@
   <label><input type="checkbox" data-state="nophoto"> 사진 없음</label>
   <label><input type="checkbox" data-state="tallphoto"> 세로 사진</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
+  <label><input type="checkbox" data-state="snowing"> 눈 오는 중</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
 <div class="controls" role="group" aria-label="테마 바꿔 보기">
@@ -473,6 +532,7 @@
       <option value="jogakbo">조각보</option>
       <option value="grid">모눈종이</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
+      <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
 </div>
@@ -495,6 +555,7 @@
 
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
+    <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
     <div class="widget" id="widget">
       <div class="deco" id="deco" aria-hidden="true"></div>
       <div class="head" id="head">
@@ -712,6 +773,7 @@
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>위쪽 "놀이 칸"을 켜면 앨범 자리에 놀이 칸이 놓입니다. ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
@@ -745,8 +807,9 @@
     });
   }
   const SIMS = ["real", "break", "class", "clean", "closing", "after"];
-  // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마는 그 기간에만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
+  // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마와 날씨 테마는 그때만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
   const BASES = ["chalk", "night", "jogakbo", "grid"];
+  const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
   ];
@@ -794,7 +857,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false }; // 놀이 칸만 켜야 보인다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -864,6 +927,8 @@
       ],
       // 머리줄 D-day: 나이스 학사일정의 가장 가까운 시험·방학과 입력 페이지에서 넣은 일정 (두 개까지)
       events: [{ name: "기말고사", date: school(4) }, { name: "겨울방학", date: at(20) }],
+      // 날씨(앱이 받아 넘긴다): 눈이 오면 눈 오는 날 테마가 켜진다
+      weather: state.snowing ? { kind: "snow", now: true, at: clock().getTime() } : null,
       on,
     };
   }
@@ -897,6 +962,9 @@
       on: Object.assign({}, ALL_ON, d.on || {}),
       // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
       theme: themeOf(d),
+      // 날씨: { kind: "snow" 눈 | "rain" 비, now: 지금 내리는지(거짓이면 조금 전에 그침), at: 앱이 받은 시각(ms) }. 앱 3.0 부터 준다
+      weather: d.weather && typeof d.weather === "object" && WEATHERS.includes(d.weather.kind) && isFinite(+d.weather.at)
+        ? { kind: d.weather.kind, now: d.weather.now !== false, at: +d.weather.at } : null,
     };
   }
   // 반에서 고른 테마. 입력 페이지는 칸 켜고 끄기(on)에 참·거짓으로 적는다(themeNight·themeWalnut·themeInk 가운데 참인 것, themeAuto 가 거짓이면 시기별 테마를 끈다):
@@ -1450,6 +1518,7 @@
     fit();
     syncPlay();
     renderDeco();
+    renderSnow();
   }
   // ---- 놀이 칸: 낙서장, 뽑기, 오늘의 질문, 오목. 앨범 자리에 놓이고 그 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
@@ -1714,11 +1783,18 @@
     node.addEventListener("pointercancel", () => { from = null; });
   }
 
-  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
+  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 눈이 오면 눈 오는 날을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
+  // 날씨는 "저절로 바꾸기"를 켠 반에서만 쓰고, 받은 지 오래된 것은 쓰지 않는다
+  function weatherNow() {
+    const w = data.weather;
+    return w && data.theme.auto && Math.abs(clock().getTime() - w.at) <= WEATHER_FRESH ? w : null;
+  }
   function themeNow() {
     if (state.theme) return state.theme; // 예시 화면에서 고른 것
     const t = nowDate(), season = data.theme.auto && SEASONS.find(s => s.on(t));
-    return season ? season.name : data.theme.base;
+    if (season) return season.name;
+    const w = weatherNow();
+    return w && w.kind === "snow" ? "snow" : data.theme.base;
   }
   function pickTheme() {
     const root = document.documentElement, name = themeNow();
@@ -1750,8 +1826,45 @@
     const key = `${name}|${left.toFixed(1)}|${right.toFixed(1)}|${art.key ? art.key() : ""}`;
     if (key === decoKey) return;
     decoKey = key;
-    deco.innerHTML = art.head(left + 1.5, right - 1.5);
+    deco.innerHTML = art.head ? art.head(left + 1.5, right - 1.5) : "";
   }
+  // ---- 눈송이: 지금 눈이 내리는 동안에만 만든다(크리스마스 같은 시기별 테마 위에도 내린다). 수업 중 가려 둔 동안에는 없다 ----
+  // 자리와 빠르기는 늘 같은 순서로 정해서(난수 씨앗 고정) 다시 그려도 그대로다
+  const FLAKES = 26;
+  function renderSnow() {
+    const sky = $("snowfall"), w = weatherNow();
+    // 예시에서 테마를 골라 볼 때: "눈 오는 날"은 늘 내리고, 시기별 테마는 "눈 오는 중"을 켰을 때만 내린다(바탕 테마는 눈이 오면 "눈 오는 날"이 되므로 내리지 않는다)
+    const picked = state.theme === "snow" || (state.snowing && SEASONS.some(s => s.name === state.theme));
+    const fall = (state.theme ? picked : !!(w && w.kind === "snow" && w.now)) && !$("widget").hidden;
+    if (!fall) {
+      if (sky.firstChild) sky.replaceChildren();
+      sky.hidden = true;
+      return;
+    }
+    sky.hidden = false;
+    sky.style.setProperty("--fall", `${Math.round(sky.clientHeight * 1.06)}px`);
+    if (sky.firstChild) return;
+    let seed = 20261214;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < FLAKES; i++) {
+      const f = document.createElement("i"), t = 24 + rnd() * 16, big = i % 9 === 4;
+      f.style.setProperty("--x", ((i + .15 + rnd() * .7) * 100 / FLAKES).toFixed(1));
+      f.style.setProperty("--y", (rnd() * 96).toFixed(1));
+      f.style.setProperty("--d", (big ? .62 + rnd() * .2 : .26 + rnd() * .26).toFixed(2));
+      f.style.setProperty("--o", (big ? .5 + rnd() * .15 : .4 + rnd() * .4).toFixed(2));
+      f.style.setProperty("--t", t.toFixed(1));
+      f.style.setProperty("--at", (-rnd() * t).toFixed(1));
+      sky.append(f);
+    }
+  }
+  // 눈사람: 양동이 모자, 목도리, 나뭇가지 팔
+  const SNOWMAN = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<g stroke="var(--past)" stroke-width="1.1" stroke-linecap="round"><path d="M9 25L3.4 19.6M5.6 21.7L3.2 22.6"/><path d="M27 25L32.6 19.6M30.4 21.7L32.8 22.6"/></g>` +
+    `<circle cx="18" cy="29" r="10.4" fill="var(--ink)"/><circle cx="18" cy="14.2" r="7" fill="var(--ink)"/>` +
+    `<path d="M13.4 4.6h9.2v4.2h-9.2z" fill="var(--panel-2)"/><rect x="11.4" y="7.9" width="13.2" height="1.7" rx=".85" fill="var(--panel-2)"/>` +
+    `<circle cx="15.6" cy="13.2" r=".95" fill="var(--bg)"/><circle cx="20.4" cy="13.2" r=".95" fill="var(--bg)"/><path d="M18 14.9L22.6 16L18 16.9Z" fill="var(--butter)"/>` +
+    `<rect x="10.8" y="19.2" width="14.4" height="3.4" rx="1.7" fill="var(--pink)"/><rect x="20.6" y="20.4" width="3.3" height="7" rx="1.4" fill="var(--pink)"/>` +
+    `<circle cx="16.2" cy="27.6" r=".9" fill="var(--past)"/><circle cx="16.2" cy="32" r=".9" fill="var(--past)"/></svg>`;
   // 전나무: 세 겹의 가지, 꼭대기의 별, 방울 몇 개
   const FIR = `<svg viewBox="0 0 36 43" xmlns="http://www.w3.org/2000/svg">` +
     `<rect x="15.6" y="36" width="4.8" height="6" rx="1.2" fill="var(--past)"/>` +
@@ -1828,6 +1941,7 @@
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
+    snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },
   };
