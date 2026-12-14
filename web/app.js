@@ -615,6 +615,8 @@ function renderAll() {
 
 const WIDE = window.matchMedia("(min-width: 76rem)");
 const preview = { asked: false, ready: false, open: false, photosFor: null };
+// 보내고 받을 곳은 내 주소(origin)로 못 박는다. 주소가 없는 곳(가두어 둔 틀 안의 예시 화면)에서는 그럴 수 없어 틀의 창만 확인한다
+const HOME = !self.origin || self.origin === "null" ? "*" : self.origin;
 const PREVIEW_LESSONS = ["국어", "수학", "영어", "한국사", "음악", "통합과학", "창체"];
 const PREVIEW_NEXT = ["수학", "체육", "국어", "통합사회", "영어", "미술", "미술"];
 const PREVIEW_MEALS = {
@@ -688,14 +690,14 @@ function previewBoard() {
 function renderPreview() {
   if (!entered || $("view-main").hidden || !(WIDE.matches || preview.open)) return; // 보이지 않을 때는 아무것도 받지 않는다
   const frame = $("preview-board");
-  if (!preview.asked) { preview.asked = true; frame.src = "board.html?embed"; }
+  if (!preview.asked) { preview.asked = true; frame.src = "board.html#embed"; }
   // 사진은 따로 둔 자료라 미리보기가 보일 때 한 번 읽는다
   if (photoEntries().length && !(state.photos && state.photos.code === state.code) && !state.photosLoading && preview.photosFor !== state.code) {
     preview.photosFor = state.code; // 반마다 한 번만 해 본다 (읽지 못해도 되풀이하지 않는다)
     state.photosLoading = true;
     loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPreview(); if (state.tab === "class") renderPhotos(); });
   }
-  if (preview.ready) frame.contentWindow.postMessage({ type: "classboard-preview", board: previewBoard(), sim: $("preview-sim").value }, location.origin);
+  if (preview.ready) frame.contentWindow.postMessage({ type: "classboard-preview", board: previewBoard(), sim: $("preview-sim").value }, HOME);
 }
 function openPreview(open) {
   preview.open = open;
@@ -1304,7 +1306,7 @@ function bindUi() {
   $("preview-sim").addEventListener("change", renderPreview);
   WIDE.addEventListener("change", renderPreview);
   window.addEventListener("message", (e) => { // 알림판 화면이 다 떴다고 알리면 자료를 넘긴다
-    if (e.origin !== location.origin || e.source !== $("preview-board").contentWindow || !e.data || e.data.type !== "classboard-preview-ready") return;
+    if ((HOME !== "*" && e.origin !== HOME) || e.source !== $("preview-board").contentWindow || !e.data || e.data.type !== "classboard-preview-ready") return;
     preview.ready = true;
     renderPreview();
   });

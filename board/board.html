@@ -506,14 +506,16 @@
   //  - 예시 화면: 브라우저에서 그대로 연다. 위쪽 조작으로 시각과 상황을 바꿔 보며, 자료는 아래의 예시 자료다.
   //  - 칠판 앱: 안드로이드 앱이 이 파일을 화면으로 띄우고 window.ClassBoard 를 넣어 준다.
   //    자료는 ClassBoard.data() 가 주는 JSON 이고, 바뀌면 앱이 boardUpdate() 를 부른다.
-  //  - 입력 페이지의 미리보기: 같은 주소의 입력 페이지가 이 파일을 틀(iframe) 안에 ?embed 로 띄우고,
+  //  - 입력 페이지의 미리보기: 같은 주소의 입력 페이지가 이 파일을 틀(iframe) 안에 #embed 로 띄우고,
   //    칠판 앱이 주는 것과 같은 모양의 자료를 postMessage 로 넘겨준다. 그 밖에는 칠판 앱 안에서와 똑같이 그린다.
-  const EMBED = !window.ClassBoard && window.parent !== window && /[?&]embed(&|=|$)/.test(location.search);
+  const EMBED = !window.ClassBoard && window.parent !== window && (location.hash === "#embed" || /[?&]embed(&|=|$)/.test(location.search));
+  // 보내고 받을 곳은 내 주소(origin)로 못 박는다. 주소가 없는 곳(가두어 둔 틀, 파일로 연 화면)에서는 그럴 수 없어 보낸 창만 확인한다
+  const HOME = !self.origin || self.origin === "null" ? "*" : self.origin;
   if (EMBED) {
     let board = "null";
     window.ClassBoard = { data: () => board, apps: () => "[]", launch() {}, openSettings() {}, addPerf() {}, pageError() {} };
     window.addEventListener("message", e => {
-      if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.type !== "classboard-preview") return;
+      if (e.source !== window.parent || (HOME !== "*" && e.origin !== HOME) || !e.data || e.data.type !== "classboard-preview") return;
       board = JSON.stringify(e.data.board || {});
       state.sim = SIMS.includes(e.data.sim) ? e.data.sim : "real"; // 미리 볼 때: 평소, 수업 중, 청소, 종례, 방과 후
       normalFor = null;
@@ -1190,7 +1192,7 @@
     window.addEventListener("error", e => { try { ClassBoard.pageError(String(e.message || e)); } catch (_) { /* 알릴 곳이 없으면 그만둔다 */ } });
     $("btn-settings").hidden = EMBED;
     $("btn-settings").addEventListener("click", () => ClassBoard.openSettings());
-    if (EMBED) window.parent.postMessage({ type: "classboard-preview-ready" }, location.origin); // 이제 자료를 받을 수 있다
+    if (EMBED) window.parent.postMessage({ type: "classboard-preview-ready" }, HOME); // 이제 자료를 받을 수 있다
   }
 
   if (!APP) renderDock(SAMPLE_APPS);

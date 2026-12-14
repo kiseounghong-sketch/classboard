@@ -129,7 +129,7 @@
 
 ## 입력 페이지의 칠판 미리보기 (2.8)
 
-- 입력 페이지가 이 파일(`board.html?embed`)을 틀(iframe) 안에 띄우고, 칠판 앱이 넘기는 것과 같은 모양의 자료를 `postMessage`로 넘긴다(`type: "classboard-preview"`, `board`, `sim`). 같은 주소(origin)의 부모 창이 보낸 것만 받는다. 화면이 뜨면 부모에게 `classboard-preview-ready`를 보낸다
+- 입력 페이지가 이 파일(`board.html#embed`)을 틀(iframe) 안에 띄우고, 칠판 앱이 넘기는 것과 같은 모양의 자료를 `postMessage`로 넘긴다(`type: "classboard-preview"`, `board`, `sim`). 같은 주소(origin)의 부모 창이 보낸 것만 받는다. 화면이 뜨면 부모에게 `classboard-preview-ready`를 보낸다
 - 넘기는 자료는 입력 페이지가 저장해 둔 것으로 만든다(`web/app.js`의 `previewBoard`, 앱의 `BoardData.kt`·`Cloud.kt`와 같은 셈). 시간표와 급식은 칠판이 직접 받아 오는 것이라 예시를 쓰고, 그렇다고 미리보기 아래에 적어 둔다
 - 넓은 화면(76rem 이상)에서는 입력 칸 오른쪽에 늘 붙어 있고, 좁은 화면에서는 오른쪽 아래 "칠판 미리보기" 단추를 눌러야 화면 가득 열린다(그 전에는 알림판 화면 파일도 사진도 받지 않는다)
 - "미리 볼 때"에서 평소 화면, 수업 중, 청소 시간, 종례, 방과 후, 지금 시각 그대로를 고른다
