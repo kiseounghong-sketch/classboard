@@ -137,9 +137,13 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(await tags() === '중식,석식' && await p.locator('#meal-box.one').count() === 0, 'both again');
       await sim(p, was);
     }
+    // 글자 크기: 공지는 3cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 1.71cqw
+    const sizes = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) / u;
+      return { notice: f('#rows li'), meal: f('#lunch'), title: f('#meal-title'), fits: document.querySelector('.zone-notice').scrollHeight <= document.querySelector('.zone-notice').clientHeight + 1 }; });
+    ok(Math.abs(sizes.notice - 3) < .03 && Math.abs(sizes.meal - 1.71) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text 1.2x, meal text 0.9x', JSON.stringify(sizes));
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
     const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
-    ok(order.join() === 'album,meal-box' && mainOrder.join() === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
+    ok(order.join() === 'album,meal-box' && mainOrder.join().replace(/ dense\w*/g, '') === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
     ok(await p.locator('#sched-box, #sched').count() === 0 && !/학사일정/.test(await p.locator('#widget').innerText()), 'no school schedule panel (only the header D-days)');
     // 앨범: 오른쪽 위 판을 채우고, 그 안 가운데에 사진 비율 그대로 액자
     const fr = await p.evaluate(() => {
@@ -293,6 +297,33 @@ const addPerf = async (p, subj, text, inDays) => {
     await fits(p, 'no photo');
     await sec(p, 'photo', true);
     ok(await vis(p, '#album') && await p.locator('#col-main #bday-box').count() === 1, 'photo on → album again');
+
+    // 세로 사진: 앨범이 공지와 오른쪽 칸 사이에 줄 높이만큼 서고, 방과후 휴강·생일은 오른쪽 칸 그대로
+    const frameArea = () => p.evaluate(() => { const r = document.querySelector('#frame').getBoundingClientRect(); return r.width * r.height; });
+    const wideArea = await frameArea();
+    await st(p, 'tallphoto');
+    const tall = await p.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const a = r('#album'), f = r('#frame'), n = r('.zone-notice'), sd = r('#col-side'), img = document.querySelector('#photo');
+      return {
+        cls: document.querySelector('#album').className, order: [...document.querySelector('#view-normal .cols').children].map(e => e.id).join(),
+        side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join(), main: document.querySelectorAll('#col-main > .zone').length,
+        between: n.right <= a.left + 1 && a.right <= sd.left + 1, sameRow: Math.abs(a.top - n.top) < 2 && Math.abs(a.bottom - n.bottom) < 2,
+        inside: f.left >= a.left && f.right <= a.right + 1 && f.top >= a.top && f.bottom <= a.bottom + 1,
+        ratio: f.height / f.width, natural: img.naturalHeight / img.naturalWidth, fw: f.width, aw: a.width, bw: r('.board').width,
+        ncls: document.querySelector('.zone-notice').className, scls: document.querySelector('#col-side').className,
+      };
+    });
+    ok(/\btall\b/.test(tall.cls) && tall.order === 'col-main,album,col-side' && tall.side === 'ac-box,bday-box,meal-box' && tall.main === 1, 'portrait photo → album stands as its own column', JSON.stringify(tall));
+    ok(tall.between && tall.sameRow && tall.inside, 'portrait album sits between notices and the side column', JSON.stringify(tall));
+    ok(tall.ratio > 1.15 && tall.aw <= tall.bw * .24 && !/denser/.test(tall.ncls) && !/small/.test(tall.scls) && /narrow/.test(tall.scls), 'portrait frame keeps its shape, notice text not shrunk', JSON.stringify(tall));
+    ok(await frameArea() > wideArea * 1.5, 'portrait photo is shown larger than the landscape slot would allow', `${await frameArea()} vs ${wideArea}`);
+    await fits(p, 'portrait photo');
+    await shot('portrait-photo');
+    // 공지가 많아 글자를 줄여야 하면 세워 두지 않고 오른쪽 위 앨범 배치로 (그래도 모자라면 앨범을 접는다)
+    await st(p, 'tallphoto', false);
+    ok(!/\btall\b/.test(await p.locator('#album').getAttribute('class')) && await p.locator('#col-side > #album').count() === 1 && await p.locator('#col-main #bday-box').count() === 1
+      && !(await p.locator('#col-side').getAttribute('class')).includes('narrow') && (await p.locator('#album').getAttribute('style') || '') === '', 'landscape photo → album back at the top right');
 
     // 칸 켜고 끄기 (사진 없는 배치에서)
     await st(p, 'nophoto');

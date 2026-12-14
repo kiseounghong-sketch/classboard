@@ -57,9 +57,11 @@ jobs:
           fi
       - if: steps.pages.outputs.on == 'true'
         uses: actions/configure-pages@v5
-      # 입력 페이지도 알림판과 같은 글꼴을 쓴다 (원본은 board/fonts 한 곳에만 둔다)
-      - name: Copy fonts
-        run: cp -r board/fonts web/fonts
+      # 입력 페이지도 알림판과 같은 글꼴을 쓰고, 미리보기로 알림판 화면 파일을 띄운다 (원본은 board/ 한 곳에만 둔다)
+      - name: Copy fonts and the board page
+        run: |
+          cp -r board/fonts web/fonts
+          cp board/board.html web/board.html
       - if: steps.pages.outputs.on == 'true'
         uses: actions/upload-pages-artifact@v3
         with:

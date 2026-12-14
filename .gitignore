@@ -9,3 +9,5 @@ dist/
 # 입력 페이지의 글꼴은 board/fonts 에서 옮겨 온다 (게시할 때는 워크플로가, 내 컴퓨터에서 볼 때는 직접: cp -r board/fonts web/fonts)
 web/fonts/
 .kotlin/
+# 미리보기가 띄우는 알림판 화면도 board/ 에서 옮겨 온다 (게시할 때는 워크플로가, 내 컴퓨터에서 볼 때는 직접: cp board/board.html web/board.html)
+web/board.html

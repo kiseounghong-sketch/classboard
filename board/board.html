@@ -128,6 +128,8 @@
   .col-main > .side-row { flex: 0 0 auto; padding: .85cqw 1.4cqw; }
   /* 앨범: 오른쪽 위 판 안에 사진 비율 그대로 액자처럼(fit). 판이 너무 작아지면 앨범을 접고 원래 배치로 돌아간다 */
   .zone-album { position: relative; min-height: 0; }
+  /* 세로 사진: 앨범이 공지와 오른쪽 칸 사이에 줄 높이만큼 선 칸이 된다. 너비는 사진 비율에 맞춰 정한다(sizeTall) */
+  .cols > .zone-album.tall { flex: 0 0 auto; padding: .5cqw; }
   .frame { position: absolute; margin: 0; box-sizing: border-box; padding: .7cqw; background: var(--ink); border-radius: .6cqw; box-shadow: 0 .25cqw .9cqw rgba(0, 0, 0, .3); }
   .frame img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: .25cqw; }
   .col-side { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--gap); }
@@ -136,31 +138,36 @@
   /* 오른쪽 판들은 제목을 왼쪽에, 내용을 오른쪽에 둔다 (맨 아래 판과 같은 방식). 세로 자리를 아끼려는 것 */
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
+  .col-side.narrow > .side-row { grid-template-columns: auto minmax(0, 1fr); } /* 세로 사진 옆의 좁은 칸: 제목 칸을 글자 너비만큼만 */
   /* 급식: 가운데 정렬. 제목 양옆에 가는 분필 줄을 긋고, 중식·석식은 알약 모양 이름표 아래에 메뉴를 쓴다 */
   .meal { display: flex; flex-direction: column; text-align: center; }
-  .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: var(--m); line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
+  .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: 1.71cqw; line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
   .meal-title::before, .meal-title::after { content: ""; flex: 1; height: .14cqw; border-radius: 1cqw; background: var(--mint); opacity: .35; }
   .meal-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: .7cqw; }
-  .meal-tag { display: inline-block; padding: .1em .9em .05em; border-radius: 99cqw; background: var(--mint); color: var(--bg); font-size: var(--s); font-weight: bold; line-height: 1.5; }
-  .meal.one .meal-item p { font-size: 2.2cqw; margin-top: .5cqw; } /* 하나만 보일 때는 메뉴를 조금 크게 */
-  .meal-item p { margin-top: .3cqw; text-wrap: balance; } /* 마지막 줄에 반찬 하나만 남지 않게 줄 길이를 고르게 나눈다 */
+  .meal-tag { display: inline-block; padding: .1em .9em .05em; border-radius: 99cqw; background: var(--mint); color: var(--bg); font-size: 1.35cqw; font-weight: bold; line-height: 1.5; }
+  .meal.one .meal-item p { font-size: 1.98cqw; margin-top: .5cqw; } /* 하나만 보일 때는 메뉴를 조금 크게 */
+  .meal-item p { font-size: 1.71cqw; margin-top: .3cqw; text-wrap: balance; } /* 마지막 줄에 반찬 하나만 남지 않게 줄 길이를 고르게 나눈다 */
   /* 아래 판이 길어지거나 급식 메뉴가 길어 자리가 모자라면 오른쪽 판들의 여백을 줄이고, 그래도 모자라면 글자를 한 단계 줄인다 */
   .col-side.tight { gap: .5cqw; }
   .col-side.tight > .zone { padding: .45cqw 1.4cqw; }
   .col-side.tight .meal-title { margin-bottom: .2cqw; }
   .col-side.tight .meal-list { gap: .35cqw; }
   .col-side.tight .meal-item p { margin-top: .1cqw; }
-  .col-side.tight .meal.one .meal-item p { font-size: inherit; }
-  .col-side.small .meal-item p, .col-side.small .meal.one .meal-item p, .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
-  .col-side.small .meal-title { font-size: var(--s); }
-  .col-side.small .meal-tag { font-size: 1.25cqw; }
+  .col-side.tight .meal.one .meal-item p { font-size: 1.71cqw; }
+  .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
+  .col-side.small .meal-item p, .col-side.small .meal.one .meal-item p, .col-side.small .meal-title { font-size: 1.35cqw; }
+  .col-side.small .meal-tag { font-size: 1.13cqw; }
 
   /* 공지: 이 화면에서 가장 큰 글자. 공지가 많아 판에 다 들어가지 않으면 글자를 한 단계 줄인다 */
   .zone-notice, .closing-main { overflow: hidden; }
-  .rows li { font-size: var(--l); letter-spacing: -.01em; padding: .55cqw 0; }
+  .rows li { font-size: 3cqw; letter-spacing: -.01em; padding: .55cqw 0; } /* 공지는 화면에서 가장 큰 줄글 */
   .rows li:first-child { padding-top: 0; }
   .rows .none { font-size: var(--m); color: var(--sub); letter-spacing: 0; }
-  .zone-notice.dense .rows li { font-size: var(--m); padding: .3cqw 0; }
+  /* 자리가 모자라면 먼저 줄 사이를 좁히고, 그래도 모자라면 글자를 한 단계씩 줄인다 */
+  .zone-notice.dense .rows li { padding: .2cqw 0; line-height: 1.25; }
+  .zone-notice.denser .rows li { font-size: var(--l); padding: .4cqw 0; line-height: 1.3; }
+  .zone-notice.densest .rows li { font-size: var(--m); padding: .3cqw 0; }
+  .zone-notice.dense .rows li:first-child { padding-top: 0; }
   .rows .urgent {
     display: inline-block; vertical-align: .2em; margin-right: .8cqw; padding: .1em .75em .05em; border-radius: 99cqw;
     background: var(--pink); color: var(--on-pink); font-size: .62em; font-weight: bold; letter-spacing: 0; line-height: 1.5;
@@ -175,8 +182,8 @@
   /* 생일: 일주일 전부터 보이고, 당일에는 판 전체가 분홍빛이 된다. 색 바탕은 이 판 하나뿐이다 */
   .zone-bday.today { background: var(--rose); --c: var(--pink); }
   .bday-msg { font-size: var(--s); margin-left: .3cqw; white-space: nowrap; }
-  .bday-soon li { display: flex; align-items: baseline; gap: .8cqw; }
-  .bday-soon .d { font-weight: bold; color: var(--butter); }
+  .bday-soon li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .8cqw; }
+  .bday-soon .d { font-weight: bold; color: var(--butter); white-space: nowrap; }
   .bday-soon .date, .bday-soon .more { font-size: var(--s); color: var(--sub); }
 
   /* 맨 아래 판: 수행평가 줄과 가정통신문 줄. 가까운 순으로 전부 보이고, 한 줄에 두 개씩 놓는다. 일정이 없는 줄은 숨긴다.
@@ -233,11 +240,11 @@
   .closing-cols { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
   .closing-main { flex: 2.4 1 0; }
   .closing-side { flex: 1 1 0; }
-  .closing-main .rows li { font-size: var(--xl); padding: .7cqw 0; }
+  .closing-main .rows li { font-size: 3.36cqw; padding: .7cqw 0; }
   .closing-main .rows li:first-child { padding-top: 0; }
   .closing-main .rows .none { font-size: var(--m); }
-  .closing-main.dense .rows li { font-size: var(--l); padding: .5cqw 0; }
-  .closing-main.denser .rows li { font-size: var(--m); padding: .3cqw 0; }
+  .closing-main.dense .rows li { font-size: var(--xl); padding: .5cqw 0; }
+  .closing-main.denser .rows li { font-size: 2.3cqw; padding: .3cqw 0; }
   .next-tt li { display: grid; grid-template-columns: 6cqw minmax(0, 1fr); align-items: baseline; padding: .12cqw 0; }
   .next-tt .no { font-size: var(--s); color: var(--sub); }
 
@@ -295,6 +302,7 @@
   <label><input type="checkbox" data-state="noperf" id="chk-noperf"> 수행평가 없음</label>
   <label><input type="checkbox" data-state="noletter"> 가정통신문 없음</label>
   <label><input type="checkbox" data-state="nophoto"> 사진 없음</label>
+  <label><input type="checkbox" data-state="tallphoto"> 세로 사진</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
@@ -498,6 +506,21 @@
   //  - 예시 화면: 브라우저에서 그대로 연다. 위쪽 조작으로 시각과 상황을 바꿔 보며, 자료는 아래의 예시 자료다.
   //  - 칠판 앱: 안드로이드 앱이 이 파일을 화면으로 띄우고 window.ClassBoard 를 넣어 준다.
   //    자료는 ClassBoard.data() 가 주는 JSON 이고, 바뀌면 앱이 boardUpdate() 를 부른다.
+  //  - 입력 페이지의 미리보기: 같은 주소의 입력 페이지가 이 파일을 틀(iframe) 안에 ?embed 로 띄우고,
+  //    칠판 앱이 주는 것과 같은 모양의 자료를 postMessage 로 넘겨준다. 그 밖에는 칠판 앱 안에서와 똑같이 그린다.
+  const EMBED = !window.ClassBoard && window.parent !== window && /[?&]embed(&|=|$)/.test(location.search);
+  if (EMBED) {
+    let board = "null";
+    window.ClassBoard = { data: () => board, apps: () => "[]", launch() {}, openSettings() {}, addPerf() {}, pageError() {} };
+    window.addEventListener("message", e => {
+      if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.type !== "classboard-preview") return;
+      board = JSON.stringify(e.data.board || {});
+      state.sim = SIMS.includes(e.data.sim) ? e.data.sim : "real"; // 미리 볼 때: 평소, 수업 중, 청소, 종례, 방과 후
+      normalFor = null;
+      if (window.boardUpdate) window.boardUpdate();
+    });
+  }
+  const SIMS = ["real", "break", "class", "clean", "closing", "after"];
   const APP = !!window.ClassBoard;
   const DAY = 86400000;
   const HIDE_AFTER = 5; // 수업 시작 몇 분 뒤부터 가릴지
@@ -542,14 +565,19 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false };
+  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
-  const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx) => ({ w: 320, h: 240, src: "data:image/svg+xml;base64," + btoa(
+  const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="240" height="320" fill="url(#s)"/><circle cx="${sx}" cy="95" r="30" fill="${sun}"/><path d="M0 235 Q60 185 130 228 T240 212 V320 H0Z" fill="${hill1}"/><path d="M0 278 Q85 238 165 272 T240 266 V320 H0Z" fill="${hill2}"/></svg>`) }) : ({ w: 320, h: 240, src: "data:image/svg+xml;base64," + btoa(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="320" height="240" fill="url(#s)"/><circle cx="${sx}" cy="80" r="30" fill="${sun}"/><path d="M0 170 Q80 120 170 165 T320 150 V240 H0Z" fill="${hill1}"/><path d="M0 205 Q110 165 220 200 T320 195 V240 H0Z" fill="${hill2}"/></svg>`) });
   const SAMPLE_PHOTOS = [
     samplePhoto("#9cc8de", "#e8dcc0", "#f6d38a", "#6f9a74", "#4f7a5a", 230),
     samplePhoto("#f2b8a2", "#f7e2c4", "#fff1c9", "#8a9f78", "#5f7b5c", 90),
+  ];
+  const SAMPLE_TALL_PHOTOS = [
+    samplePhoto("#9cc8de", "#e8dcc0", "#f6d38a", "#6f9a74", "#4f7a5a", 170, true),
+    samplePhoto("#f2b8a2", "#f7e2c4", "#fff1c9", "#8a9f78", "#5f7b5c", 70, true),
   ];
   const samplePerfs = () => [
     { subject: "국어", text: "독서 보고서 제출", date: school(1) },
@@ -594,7 +622,7 @@
       // 방과후: 휴강인 강좌. 전체 휴강인 날에는 all 이 참이고 keep 에 그래도 하는 강좌가 든다
       after: state.noac ? null : state.acall ? { all: true, keep: ["수학 심화"] } : { off: ["영어 회화"] },
       birthdays: state.nobday ? [] : [{ name: "김민지", date: at(0) }, { name: "이서준", date: at(3) }],
-      photos: state.nophoto ? [] : SAMPLE_PHOTOS,
+      photos: state.nophoto ? [] : state.tallphoto ? SAMPLE_TALL_PHOTOS : SAMPLE_PHOTOS,
       perfs,
       letters: state.noletter ? [] : [
         { text: "수학여행 참가 동의서", date: school(1) },
@@ -670,7 +698,8 @@
   // 예시 화면에서 "지금"이 아닌 시각을 고르면 그 상황에 맞는 시각으로 바꿔 보여 준다
   function simMinutes() {
     if (state.sim === "real") return null;
-    const clean = mins(sched().clean), ref = periods()[data.day === "mock" ? 1 : 2].start;
+    const ps = periods(), p = ps[Math.min(ps.length - 1, data.day === "mock" ? 1 : 2)];
+    const clean = mins(sched().clean), ref = p ? p.start : 10 * 60 + 40; // 수업이 없는 날(미리보기)에는 3교시 무렵으로
     return { break: ref - 5, class: ref + 10, clean: clean + 1, closing: clean + CLEAN_MIN + 7, after: mins(sched().closingEnd) + 10 }[state.sim];
   }
   const nowDate = () => {
@@ -701,6 +730,7 @@
     const ps = data.on.photo ? data.photos : [], frame = $("frame"), img = $("photo");
     frame.dataset.on = ps.length ? "1" : "";
     frame.dataset.small = "";
+    frame.dataset.wide = "";
     if (!ps.length) return;
     const p = ps[Math.floor(nowDate().getTime() / (PHOTO_MIN * 60000)) % ps.length];
     if (img.getAttribute("src") !== p.src) {
@@ -711,17 +741,23 @@
     frame.dataset.w = p.w; frame.dataset.h = p.h;
   }
 
-  // 앨범이 있으면 방과후 휴강·생일을 공지 아래로 내리고 오른쪽 위에 앨범을, 없으면 원래대로 오른쪽에 둔다
+  // 앨범이 있으면 방과후 휴강·생일을 공지 아래로 내리고 오른쪽 위에 앨범을, 없으면 원래대로 오른쪽에 둔다.
+  // 세로 사진은 오른쪽 위 판에 넣으면 작아지므로, 공지와 오른쪽 칸 사이에 줄 높이만큼 세워서 따로 둔다 (방과후 휴강·생일은 오른쪽 그대로)
+  const TALL = 1.1; // 높이가 너비의 이 배를 넘으면 세로 사진
   function arrange() {
     const f = $("frame"), album = !!f.dataset.on && !f.dataset.bad && !f.dataset.small;
-    const side = $("col-side"), meal = $("meal-box");
-    $("album").hidden = !album;
-    if (album) $("col-main").append($("ac-box"), $("bday-box"));
+    const tall = album && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
+    const side = $("col-side"), meal = $("meal-box"), box = $("album");
+    box.hidden = !album;
+    box.classList.toggle("tall", tall);
+    side.classList.toggle("narrow", tall);
+    if (tall) side.before(box); else { side.prepend(box); box.style.width = ""; }
+    if (album && !tall) $("col-main").append($("ac-box"), $("bday-box"));
     else { side.insertBefore($("ac-box"), meal); side.insertBefore($("bday-box"), meal); }
     const zones = [...side.children], shown = zones.filter(z => !z.hidden);
     side.hidden = !shown.length;
-    const filler = album ? $("album") : shown[shown.length - 1]; // 앨범이, 없으면 마지막 판이 남는 높이를 채운다
-    for (const z of zones) z.classList.toggle("fill", z === filler);
+    const filler = album && !tall ? box : shown[shown.length - 1]; // 앨범이, 없으면 마지막 판이 남는 높이를 채운다
+    for (const z of [...zones, box]) z.classList.toggle("fill", z === filler);
   }
 
   // ---- 급식(한 줄로 이어 쓴다), 청소 구역, D-day, 내일 시간표 ----
@@ -1037,24 +1073,45 @@
 
   // ---- 자리가 모자랄 때만 줄인다: 오른쪽 판들은 여백 → 글자 순으로, 공지는 글자를 한 단계씩 ----
   function fit() {
-    fitBoxes();
+    const notice = document.querySelector(".zone-notice"), box = $("album"), side = $("col-side");
+    const cut = () => notice.scrollHeight > notice.clientHeight + 1;
+    // 세로 사진을 세워 둔 배치: 공지 글자를 줄여야 하거나 오른쪽 판 글자가 가장 작아져야 하면, 오른쪽 위 앨범 배치로 돌아간다
+    if (!box.hidden && box.classList.contains("tall")) {
+      sizeTall();
+      fitBoxes();
+      if (cut() || notice.matches(".denser") || side.matches(".small") || !placePhoto()) {
+        $("frame").dataset.wide = "1";
+        arrange();
+      }
+    }
+    if (box.hidden || !box.classList.contains("tall")) fitBoxes();
     // 앨범 판이 너무 작거나(급식 메뉴가 길고 아래 판도 긴 날), 방과후·생일이 내려와 공지가 다 들어가지 않으면 앨범을 접고 원래 배치로
-    const notice = document.querySelector(".zone-notice");
-    if (!$("album").hidden && (notice.scrollHeight > notice.clientHeight + 1 || !placePhoto())) {
+    if (!box.hidden && !box.classList.contains("tall") && (cut() || !placePhoto())) {
       $("frame").dataset.small = "1";
       arrange();
       fitBoxes();
     }
   }
+  // 세로 사진 칸의 너비: 줄 높이에 사진 비율을 곱해 액자가 칸에 꼭 맞게. 공지가 좁아지지 않게 너비에 한도를 둔다
+  const TALL_MAX = 22; // 칠판 너비의 %
+  function sizeTall() {
+    const frame = $("frame"), box = $("album");
+    if (!box.getClientRects().length) return;
+    const u = document.querySelector(".board").clientWidth / 100, pad = .7 * u, room = .4 * u;
+    const cs = getComputedStyle(box), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const H = box.parentElement.clientHeight - py - 2 * room - 2 * pad; // 사진이 차지할 수 있는 높이
+    const w = Math.max(0, H) * +frame.dataset.w / +frame.dataset.h + 2 * pad + 2 * room; // 판 안쪽 너비 (.zone 은 content-box)
+    box.style.width = `${Math.min(w, TALL_MAX * u)}px`;
+  }
   function fitBoxes() {
     const side = $("col-side"), zones = [...side.children].filter(z => !z.hidden);
     const over = z => z.scrollHeight > z.clientHeight + 1;
+    $("frame").hidden = true; // 글자 크기를 먼저 정하고, 남는 자리에 사진을 맞춘다 (앞서 놓은 액자가 판 크기를 재는 데 끼어들지 않게 먼저 숨긴다)
     side.classList.remove("tight", "small");
     for (const c of ["tight", "small"]) if (zones.some(over)) side.classList.add(c);
-    $("frame").hidden = true; // 글자 크기를 먼저 정하고, 남는 자리에 사진을 맞춘다
     for (const box of document.querySelectorAll(".zone-notice, .closing-main, #mock-tt, #tt")) {
-      box.classList.remove("dense", "denser");
-      for (const c of ["dense", "denser"]) if (over(box)) box.classList.add(c);
+      box.classList.remove("dense", "denser", "densest");
+      for (const c of ["dense", "denser", "densest"]) if (over(box)) box.classList.add(c);
     }
   }
 
@@ -1131,8 +1188,9 @@
     window.boardUpdate = update;
     window.boardApps = () => { appsKey = null; update(); }; // 앱이 화면으로 돌아올 때 부른다 (지워진 앱, 바뀐 아이콘)
     window.addEventListener("error", e => { try { ClassBoard.pageError(String(e.message || e)); } catch (_) { /* 알릴 곳이 없으면 그만둔다 */ } });
-    $("btn-settings").hidden = false;
+    $("btn-settings").hidden = EMBED;
     $("btn-settings").addEventListener("click", () => ClassBoard.openSettings());
+    if (EMBED) window.parent.postMessage({ type: "classboard-preview-ready" }, location.origin); // 이제 자료를 받을 수 있다
   }
 
   if (!APP) renderDock(SAMPLE_APPS);

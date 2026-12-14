@@ -37,6 +37,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Bars.dark(window)
         prefs = Prefs(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Seed.applyOnce(prefs)

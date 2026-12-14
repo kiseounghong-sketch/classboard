@@ -12,7 +12,7 @@
 }
 html { background: var(--bg); }
 body {
-  margin: 0 auto; max-width: 46rem; padding: 14px 14px 48px;
+  margin: 0 auto; max-width: 46rem; padding: 14px 14px 84px;
   color: var(--ink);
   font: 16px/1.6 "Round", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   word-break: keep-all; overflow-wrap: anywhere;
@@ -92,6 +92,22 @@ th { background: var(--panel); color: var(--sub); white-space: nowrap; }
 .grid input[type="text"] { width: 6.5rem; }
 .grid input[type="number"] { width: 5rem; }
 .grid td.center { text-align: center; }
+
+/* 칠판 미리보기: 좁은 화면에서는 오른쪽 아래 단추로 화면 가득 열고, 넓은 화면에서는 입력 칸 오른쪽에 늘 붙어 있다 */
+.preview-open { position: fixed; right: 14px; bottom: 14px; z-index: 5; min-height: 2.8rem; padding: 0 1.1rem; border-radius: 2rem; background: var(--butter); color: var(--on-butter); border-color: var(--butter); font-weight: bold; box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .35); }
+.preview { display: none; }
+.preview.open { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 10; padding: 14px; background: var(--bg); overflow: auto; }
+.preview-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.preview-head h2 { margin: 0 auto 0 0; }
+.preview-frame { aspect-ratio: 16 / 9; width: 100%; max-width: calc((100vh - 9rem) * 16 / 9); margin: 0 auto; border: 1px solid var(--line); border-radius: .6rem; overflow: hidden; background: #1c2521; }
+.preview-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.preview-turn { display: none; }
+@media (orientation: portrait) and (max-width: 34rem) { .preview.open .preview-turn { display: block; } }
+@media (min-width: 76rem) {
+  body.side { margin: 0; padding-left: 24px; }
+  .preview-open, #btn-preview-close { display: none; }
+  .preview, .preview.open { display: block; position: fixed; inset: 14px 24px auto calc(46rem + 48px); max-width: 60rem; padding: 0; background: none; overflow: visible; }
+}
 
 @media (max-width: 34rem) {
   .form { grid-template-columns: 1fr; gap: .2rem; }

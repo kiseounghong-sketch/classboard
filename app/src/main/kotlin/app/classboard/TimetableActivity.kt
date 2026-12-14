@@ -35,6 +35,7 @@ class TimetableActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Bars.dark(window)
         prefs = Prefs(this)
         setContentView(R.layout.activity_timetable)
 

@@ -562,6 +562,78 @@ const overflow = (page) => page.evaluate(() => {
     await ctx.close();
   }
 
+  // ------------------------------------------------------------ 칠판 미리보기
+  console.log("칠판 미리보기");
+  const inBoard = (page) => page.frameLocator("#preview-board");
+  {
+    // 넓은 화면: 입력 칸 오른쪽에 늘 붙어 있고, 저장한 내용이 바로 비친다
+    const ctx = await browser.newContext({ ...LOOK, viewport: { width: 1500, height: 900 } });
+    const W = await ctx.newPage(); watch(W, "미리보기(넓은 화면)");
+    await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
+    const B = inBoard(W);
+    ok(await until(async () => (await B.locator("#rows li").count()) === 3), "넓은 화면: 미리보기에 지금 보이는 공지 세 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
+    const box = await W.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const m = r("#tab-notice"), f = r(".preview-frame");
+      return { beside: f.left >= m.right && f.top < 200, ratio: f.width / f.height, right: f.right, vw: innerWidth, open: getComputedStyle(document.querySelector("#btn-preview")).display, close: getComputedStyle(document.querySelector("#btn-preview-close")).display };
+    });
+    ok(box.beside && Math.abs(box.ratio - 16 / 9) < .03 && box.right <= box.vw && box.open === "none" && box.close === "none", "넓은 화면: 입력 칸 옆에 16:9 로 놓이고 여는 단추·닫기 단추는 없다", box);
+    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수") && await B.locator("#frame").isVisible()
+      && (await B.locator("#bday-names").innerText()) === "김민지" && !(await B.locator("#ac-box").isVisible()) && !(await B.locator("#btn-settings").isVisible()),
+      "미리보기: 반 이름, 긴급 공지 먼저, 앨범 사진, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
+    ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
+    await W.fill("#text", "미리보기에 바로 뜨는 공지"); await W.click("#btn-send");
+    ok(await until(async () => (await B.locator("#rows").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");
+    await W.click("#tabbtn-class"); await W.uncheck('input[data-on="meal"]');
+    ok(await until(async () => !(await B.locator("#meal-box").isVisible())), "칸을 끄면 미리보기에서도 사라진다");
+    await W.check('input[data-on="meal"]');
+    ok(await until(async () => B.locator("#meal-box").isVisible()), "다시 켜면 돌아온다");
+    await W.selectOption("#preview-sim", "clean");
+    ok(await until(async () => B.locator("#view-clean").isVisible()) && (await B.locator("#view-clean").innerText()).includes("교실 쓸기"), "‘청소 시간’을 고르면 청소 구역 화면");
+    await W.selectOption("#preview-sim", "class");
+    ok(await until(async () => !(await B.locator("#view-normal").isVisible())), "‘수업 중’을 고르면 알림판이 가려진다");
+    await W.selectOption("#preview-sim", "closing");
+    ok(await until(async () => B.locator("#view-closing").isVisible()), "‘종례’를 고르면 종례 화면");
+    await W.selectOption("#preview-sim", "break");
+    await W.selectOption("#class-select", { label: "1학년 4반" });
+    ok(await until(async () => (await B.locator("#class-name").innerText()) === "1학년 4반" && (await B.locator("#rows li").count()) <= 1 && !(await B.locator("#frame").isVisible())), "반을 바꾸면 그 반 칠판으로 바뀐다");
+    ok((await overflow(W)).length === 0, "넓은 화면: 가로로 넘치지 않는다", await overflow(W));
+    if (SHOTS) { await W.selectOption("#class-select", { label: "1학년 3반" }); await W.click("#tabbtn-notice"); await sleep(400); await W.screenshot({ path: `${SHOTS}/preview-wide.png` }); }
+    await ctx.close();
+  }
+  {
+    // 휴대폰: 단추를 눌러야 열리고, 그 전에는 알림판 화면을 받지 않는다
+    const ctx = await browser.newContext(phone);
+    const P = await ctx.newPage(); watch(P, "미리보기(휴대폰)");
+    const asked = [];
+    P.on("request", (r) => { if (new URL(r.url()).pathname.endsWith("/board.html")) asked.push(r.url()); });
+    await P.goto(`${BASE}/?demo`); await shown(P, "#view-main");
+    await sleep(400);
+    ok(await P.isVisible("#btn-preview") && !(await P.isVisible("#preview")) && asked.length === 0, "휴대폰: ‘칠판 미리보기’ 단추만 보이고 알림판 화면은 아직 받지 않는다", asked);
+    await P.click("#btn-preview");
+    const B = inBoard(P);
+    ok(await until(async () => (await B.locator("#rows li").count()) === 3) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
+    const full = await P.evaluate(() => { const r = document.querySelector("#preview").getBoundingClientRect(), f = document.querySelector(".preview-frame").getBoundingClientRect(); return { covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, ratio: f.width / f.height, inside: f.left >= 0 && f.right <= innerWidth }; });
+    ok(full.covers && full.inside && Math.abs(full.ratio - 16 / 9) < .03, "휴대폰: 창이 화면을 덮고 칠판은 16:9 로 너비에 맞는다", full);
+    ok(await P.isVisible(".preview-turn"), "휴대폰(세로): 가로로 돌리면 크게 보인다고 알려 준다");
+    if (SHOTS) await P.screenshot({ path: `${SHOTS}/preview-phone.png` });
+    await P.click("#btn-preview-close");
+    ok(!(await P.isVisible("#preview")) && await P.isVisible("#btn-preview"), "휴대폰: 닫기");
+    await ctx.close();
+  }
+  {
+    // 에뮬레이터 자료로: 실제로 저장된 공지와 반 이름이 미리보기에 나온다
+    const ctx = await browser.newContext({ ...LOOK, viewport: { width: 1500, height: 900 } });
+    const E = await ctx.newPage(); watch(E, "미리보기(에뮬레이터)");
+    await E.goto(`${BASE}/?emu`); await shown(E, "#view-password");
+    await enter(E, PW2); await shown(E, "#view-main");
+    const shownNow = await until(async () => { const t = await text(E, "#n-active"); return /^\(\d+건\)$/.test(t) ? +t.replace(/\D/g, "") : 0; });
+    const B = inBoard(E);
+    ok(shownNow > 0 && await until(async () => (await B.locator("#rows li").count()) === shownNow), "에뮬레이터: 칠판에 보이는 공지 수만큼 미리보기에 나온다", shownNow);
+    ok((await B.locator("#class-name").innerText()) === await E.locator("#class-select option:checked").innerText(), "에뮬레이터: 미리보기의 반 이름이 고른 반과 같다");
+    await ctx.close();
+  }
+
   // ------------------------------------------------------------ 스크린샷 (에뮬레이터 자료로)
   const now = Date.now();
   await db("PUT", `v2/classes/${code}/notices`, {

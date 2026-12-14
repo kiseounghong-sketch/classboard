@@ -360,6 +360,27 @@
       <h2>이 기기</h2>
       <p class="send"><button type="button" id="btn-leave">이 기기에서 나가기</button> <span class="note">다음에 열 때 비밀번호를 다시 묻습니다.</span></p>
     </section>
+
+    <!-- ============================================================ 칠판 미리보기 -->
+    <!-- 넓은 화면에서는 오른쪽에 늘 보이고, 좁은 화면에서는 아래 단추를 누르면 화면 가득 열린다 -->
+    <button type="button" id="btn-preview" class="preview-open">칠판 미리보기</button>
+    <aside id="preview" class="preview" aria-labelledby="preview-title">
+      <div class="preview-head">
+        <h2 id="preview-title">칠판 미리보기</h2>
+        <select id="preview-sim" aria-label="미리 볼 때">
+          <option value="break">평소 화면</option>
+          <option value="class">수업 중</option>
+          <option value="clean">청소 시간</option>
+          <option value="closing">종례</option>
+          <option value="after">방과 후</option>
+          <option value="real">지금 시각 그대로</option>
+        </select>
+        <button type="button" id="btn-preview-close">닫기</button>
+      </div>
+      <div class="preview-frame"><iframe id="preview-board" title="칠판 화면 미리보기"></iframe></div>
+      <p class="note">저장한 내용이 칠판에 이렇게 보입니다. 시간표와 급식은 칠판이 직접 받아 오므로 여기서는 예시입니다.</p>
+      <p class="note preview-turn">휴대폰을 가로로 돌리면 더 크게 보입니다.</p>
+    </aside>
   </main>
 
   <script src="config.js"></script>

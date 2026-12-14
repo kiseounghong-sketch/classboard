@@ -26,6 +26,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Bars.dark(window)
         prefs = Prefs(this)
         setContentView(R.layout.activity_main)
 

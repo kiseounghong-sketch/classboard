@@ -133,7 +133,11 @@ function say(id, msg, bad) {
 }
 
 const VIEWS = ["view-loading", "view-error", "view-password", "view-newclass", "view-main"];
-function show(view) { for (const v of VIEWS) $(v).hidden = v !== view; }
+function show(view) {
+  for (const v of VIEWS) $(v).hidden = v !== view;
+  document.body.classList.toggle("side", view === "view-main"); // 넓은 화면에서 오른쪽에 미리보기 자리를 낸다
+  if (view === "view-main") renderPreview();
+}
 
 // 이 기기에 남겨 두는 것(다시 열 때 비밀번호를 또 묻지 않게).
 // 예시 화면이거나 저장소를 못 쓰는 곳에서는 열려 있는 동안만 기억한다.
@@ -332,7 +336,7 @@ function demoData() {
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
     photos: { "abcd-efgh": { "-D00p": { data: samplePhoto(0) }, "-D00q": { data: samplePhoto(1) } } },
-    presence: { "abcd-efgh": { seen: now, ver: "2.7" } },
+    presence: { "abcd-efgh": { seen: now, ver: "2.8" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
   };
@@ -602,6 +606,101 @@ function renderAll() {
   renderClass();
   renderSchool();
   renderAdmin();
+  renderPreview();
+}
+
+// ------------------------------------------------------------------ 칠판 미리보기
+// 알림판 화면 파일(board.html, 칠판 앱이 띄우는 것과 같은 파일)을 틀 안에 띄우고, 칠판 앱이 넘기는 것과 같은 모양의 자료를 넘긴다
+// (app/…/BoardData.kt 와 Cloud.kt 가 하는 일과 같다). 시간표와 급식은 칠판이 직접 받아 오는 것이라 여기서는 예시를 쓴다.
+
+const WIDE = window.matchMedia("(min-width: 76rem)");
+const preview = { asked: false, ready: false, open: false, photosFor: null };
+const PREVIEW_LESSONS = ["국어", "수학", "영어", "한국사", "음악", "통합과학", "창체"];
+const PREVIEW_NEXT = ["수학", "체육", "국어", "통합사회", "영어", "미술", "미술"];
+const PREVIEW_MEALS = {
+  lunch: ["현미밥", "쇠고기미역국", "닭갈비", "계란말이", "배추김치", "귤"],
+  dinner: ["흰쌀밥", "김치찌개", "돈가스", "양배추샐러드", "깍두기"],
+};
+
+function previewBoard() {
+  const now = serverNow(), cls = state.cls || {}, school = state.school || {};
+  const str = (v) => String(v == null ? "" : v).trim();
+  const kids = (o) => Object.keys(o || {}).sort().filter((id) => o[id] && typeof o[id] === "object").map((id) => ({ id, ...o[id] }));
+  const left = (ymd) => daysTo(str(ymd)); // 오늘부터 며칠 뒤인지. 날짜가 아니면 null
+  const coming = (ymd) => { const n = left(ymd); return n != null && n >= 0; };
+  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const board = {
+    className: state.classes[state.code] || "",
+    status: "미리보기",
+    clockOffset: offset,
+    lessons: PREVIEW_LESSONS.map((sub) => ({ sub, changed: false })),
+    next: { label: "내일", lessons: PREVIEW_NEXT },
+    meals: PREVIEW_MEALS,
+  };
+  // 지금 보일 공지: 긴급 먼저, 그다음 최신순
+  board.notices = kids(cls.notices)
+    .filter((n) => (Number(n.showAt) || 0) <= now && (!Number(n.expireAt) || now < Number(n.expireAt)) && str(n.text))
+    .sort((a, b) => (b.urgent === true) - (a.urgent === true) || (Number(b.showAt) || 0) - (Number(a.showAt) || 0))
+    .map((n) => ({ text: str(n.text), urgent: n.urgent === true, due: str(n.due) }));
+  board.perfs = kids(cls.perfs).filter((p) => str(p.subject) && coming(p.date))
+    .map((p) => ({ subject: str(p.subject), text: str(p.text), date: str(p.date) })).sort(byDate);
+  board.letters = kids(cls.letters).filter((l) => str(l.text) && coming(l.date))
+    .map((l) => ({ text: str(l.text), date: str(l.date) })).sort(byDate);
+  // 생일: 다가오는 생일 날짜로 바꾼다. 2월 29일생은 평년에 2월 28일
+  const year = new Date(now).getFullYear();
+  const birthday = (y, m, d) => {
+    const t = new Date(y, m - 1, d, 12);
+    if (t.getMonth() === m - 1 && t.getDate() === d) return msToYmd(t.getTime());
+    return m === 2 && d === 29 ? `${y}-02-28` : null;
+  };
+  board.birthdays = kids(cls.birthdays).map((b) => {
+    const m = /^(\d{1,2})-(\d{1,2})$/.exec(str(b.md));
+    if (!m || !str(b.name)) return null;
+    const first = birthday(year, +m[1], +m[2]);
+    const date = first && coming(first) ? first : birthday(year + 1, +m[1], +m[2]);
+    return date && first ? { name: str(b.name), date } : null;
+  }).filter(Boolean).sort(byDate);
+  // 청소 구역: 한 줄에 "구역: 맡은 사람"
+  board.zones = String(cls.zones || "").split("\n").map((line) => {
+    const i = line.search(/[:：]/);
+    const zone = i > 0 ? line.slice(0, i).trim() : "", who = i > 0 ? line.slice(i + 1).trim() : "";
+    return zone && who ? [zone, who] : null;
+  }).filter(Boolean);
+  if (cls.on && typeof cls.on === "object") board.on = Object.fromEntries(Object.entries(cls.on).filter(([, v]) => typeof v === "boolean"));
+  // 학교 공통: 오늘 일과, 일과표, 방과후 휴강, 시험·방학 D-day(가까운 두 개)
+  const day = school.day || {};
+  if (left(day.date) === 0 && (day.mode === "short" || day.mode === "mock")) board.day = day.mode;
+  if (school.bells && Object.keys(school.bells).length) board.schedules = school.bells;
+  const uniq = (a) => [...new Set(a.map(str).filter(Boolean))];
+  const allDay = kids(school.afterAll).filter((a) => left(a.date) === 0);
+  const off = uniq(kids(school.afterOff).filter((a) => left(a.date) === 0).map((a) => a.name));
+  if (allDay.length) board.after = { all: true, off: [], keep: uniq(allDay.flatMap((a) => String(a.keep || "").split(/[,，、\n]+/))) };
+  else if (off.length) board.after = { all: false, off, keep: [] };
+  const seen = new Set();
+  board.events = kids(school.events).filter((e) => str(e.name) && coming(e.date)).map((e) => ({ name: str(e.name), date: str(e.date) }))
+    .sort(byDate).filter((e) => !seen.has(e.name) && seen.add(e.name)).slice(0, 2);
+  // 앨범 사진 (받아 둔 것만)
+  const have = state.photos && state.photos.code === state.code ? state.photos.map : {};
+  board.photos = photoEntries().filter((p) => have[p.id]).map((p) => ({ src: have[p.id], w: p.w, h: p.h }));
+  return board;
+}
+
+function renderPreview() {
+  if (!entered || $("view-main").hidden || !(WIDE.matches || preview.open)) return; // 보이지 않을 때는 아무것도 받지 않는다
+  const frame = $("preview-board");
+  if (!preview.asked) { preview.asked = true; frame.src = "board.html?embed"; }
+  // 사진은 따로 둔 자료라 미리보기가 보일 때 한 번 읽는다
+  if (photoEntries().length && !(state.photos && state.photos.code === state.code) && !state.photosLoading && preview.photosFor !== state.code) {
+    preview.photosFor = state.code; // 반마다 한 번만 해 본다 (읽지 못해도 되풀이하지 않는다)
+    state.photosLoading = true;
+    loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPreview(); if (state.tab === "class") renderPhotos(); });
+  }
+  if (preview.ready) frame.contentWindow.postMessage({ type: "classboard-preview", board: previewBoard(), sim: $("preview-sim").value }, location.origin);
+}
+function openPreview(open) {
+  preview.open = open;
+  $("preview").classList.toggle("open", open);
+  if (open) { renderPreview(); $("btn-preview-close").focus(); } else $("btn-preview").focus();
 }
 
 function selectTab(tab) {
@@ -758,7 +857,7 @@ function renderPhotos() {
   const have = state.photos && state.photos.code === state.code ? state.photos.map : null;
   if (!have && state.tab === "class" && !state.photosLoading) { // 처음 열 때 한 번 읽는다
     state.photosLoading = true;
-    loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPhotos(); });
+    loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPhotos(); renderPreview(); });
   }
   $("n-photo").textContent = list.length ? `(${list.length}/${PHOTO_MAX}장)` : "";
   $("btn-photo").disabled = list.length >= PHOTO_MAX || state.photoBusy;
@@ -1197,6 +1296,18 @@ function bindUi() {
   });
 
   for (const t of TABS) $(`tabbtn-${t}`).addEventListener("click", () => selectTab(t));
+
+  // 칠판 미리보기
+  $("btn-preview").addEventListener("click", () => openPreview(true));
+  $("btn-preview-close").addEventListener("click", () => openPreview(false));
+  $("preview").addEventListener("keydown", (e) => { if (e.key === "Escape" && preview.open) openPreview(false); });
+  $("preview-sim").addEventListener("change", renderPreview);
+  WIDE.addEventListener("change", renderPreview);
+  window.addEventListener("message", (e) => { // 알림판 화면이 다 떴다고 알리면 자료를 넘긴다
+    if (e.origin !== location.origin || e.source !== $("preview-board").contentWindow || !e.data || e.data.type !== "classboard-preview-ready") return;
+    preview.ready = true;
+    renderPreview();
+  });
   $("class-select").addEventListener("change", async (e) => {
     state.code = e.target.value;
     store.set("code", state.code);

@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.7 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.8 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -258,6 +258,11 @@ class AppUiTest {
     private fun bridge(act: BoardActivity): BoardActivity.Bridge =
         shadowOf(act.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView).getJavascriptInterface("ClassBoard") as BoardActivity.Bridge
 
+    @Test fun settingsScreens_alsoHaveDarkSystemBars() {
+        assertEquals(Bars.COLOR, Robolectric.buildActivity(MainActivity::class.java).setup().get().window.statusBarColor)
+        assertEquals(Bars.COLOR, Robolectric.buildActivity(TimetableActivity::class.java).setup().get().window.statusBarColor)
+    }
+
     @Test fun board_firstRun_opensSettings_andShowsThePage() {
         val act = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
         idle()
@@ -266,6 +271,11 @@ class AppUiTest {
         assertTrue(web.settings.javaScriptEnabled)
         assertTrue("모의고사 날 손글씨를 그날 동안 남긴다", web.settings.domStorageEnabled)
         assertTrue("화면이 꺼지지 않게 한다", act.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+        // 밝은 테마 그대로면 칠판에서 상태 표시줄이 하얗게 떠서 보이지 않는다: 어둡게 칠하고 아이콘은 밝게
+        assertEquals("상태 표시줄은 어둡게", Bars.COLOR, act.window.statusBarColor)
+        assertEquals(Bars.COLOR, act.window.navigationBarColor)
+        @Suppress("DEPRECATION")
+        assertEquals("밝은 표시줄 표시는 지운다", 0, act.window.decorView.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
         assertEquals("아무것도 연결하지 않았으면 설정부터", MainActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
         assertTrue(JSONObject(bridge(act).data()).getString("status").contains("아직 연결한 것이 없습니다"))
 
@@ -506,12 +516,13 @@ class AppUiTest {
         // 글자 크기: 위젯 크기를 모르면 설정의 글자 크기를 따르고, 공지는 다른 줄보다 크다
         val sd = ctx.resources.displayMetrics.scaledDensity
         assertEquals(WidgetRows.fallbackSp(1) * WidgetRows.BIG, left[0].second.textSize / sd, 0.5f)
-        assertEquals(WidgetRows.fallbackSp(1), right[2].second.textSize / sd, 0.5f)
+        assertEquals(WidgetRows.fallbackSp(1), right[0].second.textSize / sd, 0.5f)
+        assertEquals("급식 줄은 조금 작게", WidgetRows.fallbackSp(1) * WidgetRows.MEAL, right[2].second.textSize / sd, 0.5f)
         // 위젯 크기를 알면 그 크기에 맞춘다 (가로 1000dp 위젯의 줄글 20dp)
         val density = ctx.resources.displayMetrics.density
         assertEquals(20f, WidgetRows.bodyDp(1000f, 1), 0.01f)
         assertTrue(WidgetRows.bodyDp(1000f, 3) > WidgetRows.bodyDp(1000f, 1))
-        assertEquals(20f, widgetRows(NoticeWidget.PART_SIDE, 20f)[2].second.textSize / density, 0.5f)
+        assertEquals(20f, widgetRows(NoticeWidget.PART_SIDE, 20f)[0].second.textSize / density, 0.5f)
         assertEquals(20f, widgetView(100f, 20f).findViewById<TextView>(R.id.widget_perf_text).textSize / density, 0.5f)
 
         // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만

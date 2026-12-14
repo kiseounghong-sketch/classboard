@@ -16,7 +16,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** 위젯 목록의 한 줄: 왼쪽에 작은 이름표, 오른쪽에 내용. big 은 공지처럼 크게 보일 줄(이름표가 없다). tint 는 이름표의 빛깔. */
-class WidgetRow(val label: String, val body: CharSequence, val big: Boolean = false, val tint: Int = R.color.chalk_soft)
+class WidgetRow(val label: String, val body: CharSequence, val big: Boolean = false, val tint: Int = R.color.chalk_soft, val scale: Float = 1f)
 
 /**
  * 위젯에 보일 것. 알림판 화면에 넘기는 것과 같은 자료(BoardData)로 만들어서, 앱을 열었을 때 나오는 것이 위젯에도 그대로 나온다.
@@ -144,7 +144,7 @@ object WidgetRows {
             }
             // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지 중식만, 그 뒤에는 석식만 (한쪽만 있는 날에는 있는 쪽)
             val only = if (rows.size == 2) Cloud.mealNow(prefs, now) else null
-            for ((label, key, text) in rows) if (only == null || only == key) side += WidgetRow(label, text, tint = R.color.chalk_mint)
+            for ((label, key, text) in rows) if (only == null || only == key) side += WidgetRow(label, text, tint = R.color.chalk_mint, scale = MEAL)
         }
 
         // 수행평가, 가정통신문: 맨 아래에 같은 꼴로
@@ -171,7 +171,9 @@ object WidgetRows {
 
     private val SCALE = floatArrayOf(0.8f, 1f, 1.2f, 1.4f)
     /** 공지 글자는 줄글의 몇 배인지. */
-    const val BIG = 1.35f
+    const val BIG = 1.62f
+    /** 급식 줄 글자는 줄글의 몇 배인지. */
+    const val MEAL = 0.9f
     /** 이름표 글자는 줄글의 몇 배인지. */
     const val LABEL = 0.8f
 
@@ -187,7 +189,7 @@ object WidgetRows {
         rv.setTextColor(R.id.row_label, ctx.getColor(row.tint))
         rv.setTextViewTextSize(R.id.row_label, unit, body * LABEL)
         rv.setTextViewText(R.id.row_body, row.body)
-        rv.setTextViewTextSize(R.id.row_body, unit, body * (if (row.big) BIG else 1f))
+        rv.setTextViewTextSize(R.id.row_body, unit, body * (if (row.big) BIG else row.scale))
         // 줄 사이 여백도 글자 크기를 따라간다
         val pad = TypedValue.applyDimension(unit, body * (if (row.big) 0.32f else 0.18f), ctx.resources.displayMetrics).toInt()
         rv.setViewPadding(R.id.row_root, 0, pad, 0, pad)
