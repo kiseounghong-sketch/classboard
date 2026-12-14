@@ -471,9 +471,23 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
     // 바탕 테마와 놀이 칸은 칸 켜고 끄기(on)의 참·거짓으로 온다 (지금 깔린 앱이 그대로 넘겨주는 값)
     const withOn = extra => Object.assign({}, real, { on: Object.assign({}, real.on, extra) });
+    // 테마의 생김새가 앱에 넣은 화면(길이 단위를 바꾼 것)에서도 그대로 먹는지: 바탕 그림, 판의 모서리와 틈, 바늘땀·꺾쇠, 별
+    const skinOf = p => p.evaluate(() => {
+      const board = document.querySelector('.board'), before = getComputedStyle(board, '::before'), zones = [...document.querySelectorAll('#widget .zone')].filter(z => !z.closest('[hidden]'));
+      const zs = getComputedStyle(document.querySelector('.zone-notice')), count = (t, w) => t === 'none' ? 0 : t.split(w).length - 1;
+      const a = zs.backgroundColor.match(/[\d.]+/g);
+      return {
+        backdrop: before.content !== 'none' && before.backgroundImage !== 'none', layers: before.content === 'none' ? 0 : count(before.backgroundImage, 'linear-gradient('),
+        radius: parseFloat(zs.borderTopLeftRadius), gap: parseFloat(getComputedStyle(document.querySelector('.body')).columnGap), alpha: a.length > 3 ? +a[3] : 1,
+        stitches: count(zs.backgroundImage, 'repeating-linear-gradient('), brackets: count(zs.backgroundImage, 'linear-gradient(') - count(zs.backgroundImage, 'repeating-linear-gradient('),
+        tones: new Set(zones.map(z => getComputedStyle(z).backgroundColor)).size, stars: document.querySelectorAll('#deco svg > circle, #deco svg > path[fill^="var"]').length,
+      };
+    });
     p = await open(withOn({ themeNight: true, play: true }), D(10));
     l = await look(p);
-    ok(l.theme === 'night' && l.panel === '#2a3047' && l.bulbs === 0, 'on.themeNight → 밤하늘', JSON.stringify(l));
+    ok(l.theme === 'night' && l.panel === '#222845' && l.bulbs === 0, 'on.themeNight → 밤하늘', JSON.stringify(l));
+    let skin = await skinOf(p);
+    ok(skin.backdrop && skin.stars === 7 && skin.radius > 15 && skin.alpha < 1, '밤하늘 in the app page: stars behind see-through round panels, Orion in the header', JSON.stringify(skin));
     ok(await vis(p, '#play') && (await p.locator('#play-dots i').count()) >= 4, 'on.play → the play panel is there');
     await fits(p, 'night with the play panel');
     for (let i = 0; i < 5 && await txt(p, '#play-title') !== '오목'; i++) await p.click('#play-next');
@@ -499,11 +513,19 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
     p = await open(withOn({ themeWalnut: true, themeAuto: false }), D(20));
     l = await look(p);
-    ok(l.theme === 'walnut' && l.panel === '#382e26' && l.bulbs === 0 && !(await vis(p, '#play')), '12/20 with on.themeAuto = false: stays 호두, and no play panel unless on.play', JSON.stringify(l));
+    ok(l.theme === 'jogakbo' && l.panel === '#35302c' && l.bulbs === 0 && !(await vis(p, '#play')), '12/20 with on.themeAuto = false: stays 조각보(themeWalnut), and no play panel unless on.play', JSON.stringify(l));
+    skin = await skinOf(p);
+    ok(!skin.backdrop && skin.stitches === 4 && skin.tones >= 3 && skin.radius < 8 && skin.gap < 9, '조각보 in the app page: dyed pieces with stitches and narrow seams', JSON.stringify(skin));
+    await fits(p, 'jogakbo, real data');
+    await shot(p, 'theme-jogakbo');
     await p.context().close();
     p = await open(withOn({ themeInk: true, play: 'yes' }), D(10));
     l = await look(p);
-    ok(l.theme === 'ink' && !(await vis(p, '#play')), 'on.themeInk → 먹; a non-boolean play value does not turn the panel on', JSON.stringify(l));
+    ok(l.theme === 'grid' && l.panel === '#1e2630' && !(await vis(p, '#play')), 'on.themeInk → 모눈종이; a non-boolean play value does not turn the panel on', JSON.stringify(l));
+    skin = await skinOf(p);
+    ok(skin.backdrop && skin.layers === 5 && skin.brackets === 8 && skin.alpha < 1, '모눈종이 in the app page: grid and ruler behind bracketed panels', JSON.stringify(skin));
+    await fits(p, 'grid, real data');
+    await shot(p, 'theme-grid');
     await p.context().close();
     p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
     l = await look(p);

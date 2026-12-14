@@ -281,11 +281,11 @@ const overflow = (page) => page.evaluate(() => {
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === null), "끄면 지운다");
   // 칠판 테마: 고른 것 하나만 true, 칠판이면 모두 지운다. 시기별 테마는 끈 것만 false
   ok((await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")), "테마는 칠판, 시기별 테마는 켜져 있다");
-  await A.selectOption("#theme-base", "walnut");
-  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeWalnut === true && !("themeNight" in o) && !("themeInk" in o) && !("themeAuto" in o); }), "호두를 고르면 themeWalnut 만 true");
+  await A.selectOption("#theme-base", "jogakbo");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeWalnut === true && !("themeNight" in o) && !("themeInk" in o) && !("themeAuto" in o); }), "조각보를 고르면 themeWalnut 만 true (저장하는 이름은 예전 그대로)");
   await until(async () => (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.selectOption("#theme-base", "night");
-  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeWalnut" in o); }), "밤하늘로 바꾸면 호두는 지워진다");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeWalnut" in o); }), "밤하늘로 바꾸면 조각보(themeWalnut)는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
@@ -611,6 +611,10 @@ const overflow = (page) => page.evaluate(() => {
     // 테마와 놀이 칸도 고르는 대로 미리보기에 비친다
     const themeOf = () => B.locator("html").evaluate((h) => h.dataset.theme || "chalk");
     ok((await themeOf()) === "chalk" && !(await B.locator("#play").isVisible()), "미리보기: 처음에는 칠판 테마이고 놀이 칸은 없다");
+    await W.selectOption("#theme-base", "grid");
+    ok(await until(async () => (await themeOf()) === "grid"), "테마를 모눈종이로 바꾸면 미리보기도 바뀐다 (themeInk)", await themeOf());
+    await W.selectOption("#theme-base", "jogakbo");
+    ok(await until(async () => (await themeOf()) === "jogakbo"), "조각보로 바꾸면 미리보기도 바뀐다 (themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
     await W.check('input[data-on="play"]');

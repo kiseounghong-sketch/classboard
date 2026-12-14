@@ -541,33 +541,132 @@ const addPerf = async (p, subj, text, inDays) => {
     }
   }
 
-  // 바탕 테마 넷: 골라 보기, 대비
+  // 바탕 테마 넷: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림
   console.log('[base themes]');
   {
-    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
-    const errs = []; p.on('pageerror', e => errs.push(String(e)));
-    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
-    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
-    await sim(p, 'break');
-    const lum = p => p.evaluate(() => {
-      const cs = getComputedStyle(document.documentElement);
-      const l = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
-      const r = (a, c) => { const [x, y] = [l(a), l(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
-      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: l('--bg'), panel: cs.getPropertyValue('--panel').trim() };
+    // 보이는 판마다 바탕 빛깔(속이 비치면 칠판 바탕에 겹친 빛깔)과 글자의 밝기 대비를 잰다
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const over = (top, under) => top.slice(0, 3).map((x, i) => under[i] + (x - under[i]) * (top.length > 3 ? top[3] : 1));
+      const bg = rgb(v('--bg')), ink = rgb(v('--ink')), sub = rgb(v('--sub')), past = rgb(v('--past')), panel = rgb(v('--panel'));
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => over(rgb(getComputedStyle(z).backgroundColor), bg));
+      const worst = f => Math.min(...zones.map(f));
+      // 흐린 글자(지난 교시)는 시간표 판에만 쓴다
+      const tt = [...document.querySelectorAll('#tt-box, #mock-tt, #closing-tt-box')].filter(shown).map(z => over(rgb(getComputedStyle(z).backgroundColor), bg))[0] || panel;
+      const board = document.querySelector('.board'), zone = document.querySelector('.zone-notice, .closing-main, .mock-now, .zones > .zone'), zs = getComputedStyle(zone);
+      return {
+        zones: zones.length, tones: new Set(zones.map(z => z.map(Math.round).join())).size,
+        ink: worst(z => ratio(ink, z)), sub: worst(z => ratio(sub, z)), past: ratio(past, tt), inkBg: ratio(ink, bg), inkPanel: ratio(ink, panel),
+        now: ratio(rgb(v('--on-butter')), rgb(v('--butter'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), bg: lum(bg),
+        // 속이 비치는 판을 바탕에 겹친 빛깔이 --panel 과 같은지 (비치면 안 되는 곳에 --panel 을 쓰므로)
+        off: Math.max(...over(rgb(v('--zone').startsWith('var') ? v('--panel') : v('--zone')), bg).map((x, i) => Math.abs(x - panel[i]))),
+        panel: v('--panel'),
+        // 판의 생김새: 모서리, 판에 그린 것(바늘땀·꺾쇠), 칠판 바탕에 깐 그림, 판 사이 틈
+        shape: [Math.round(parseFloat(zs.borderTopLeftRadius) / board.clientWidth * 1000), zs.backgroundImage === 'none' ? '' : zs.backgroundImage.split('gradient').length - 1,
+          getComputedStyle(board, '::before').backgroundImage === 'none' || getComputedStyle(board, '::before').content === 'none' ? '' : 'backdrop',
+          Math.round(parseFloat(getComputedStyle(document.querySelector('.body')).columnGap) / board.clientWidth * 1000)].join('/'),
+        moves: document.getAnimations().length,
+      };
     });
-    const seen = new Set();
-    for (const [name, panel] of [['chalk', '#32413a'], ['night', '#2a3047'], ['walnut', '#382e26'], ['ink', '#2c2f31']]) {
-      await p.selectOption('#theme-pick', name);
-      const c = await lum(p);
-      seen.add(c.panel);
-      ok(await p.evaluate(() => document.documentElement.dataset.theme || 'chalk') === name && c.panel === panel, `${name}: picked`, JSON.stringify(c));
-      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03, `${name}: dark, text contrast high enough`, JSON.stringify(c));
-      ok(await p.evaluate(() => document.querySelectorAll('#deco svg').length) === 0, `${name}: no decoration`);
-      await fits(p, name);
+    // 머리줄에 그린 그림이 글자가 없는 가운데 빈 곳 안에 있는지
+    const art = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), end = head.querySelector('.head-end'), foot = document.querySelector('#deco-foot');
+      const seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const marks = [...document.querySelectorAll('#deco svg > *')], boxes = marks.map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+      const widget = document.querySelector('#widget').getBoundingClientRect(), body = document.querySelector('.body').getBoundingClientRect();
+      return {
+        svgs: document.querySelectorAll('#deco svg').length, marks: marks.length, stars: document.querySelectorAll('#deco svg > circle, #deco svg > path[fill^="var"]').length,
+        inside: boxes.every(r => r.left >= left - 1 && r.right <= right + 1 && r.bottom <= body.top + 1 && r.top >= widget.top - widget.height * .03),
+        room: (right - left) / document.querySelector('.board').clientWidth * 100, foot: !foot.hidden && foot.querySelectorAll('svg').length === 1,
+        deco: !!document.querySelector('#deco').getBoundingClientRect().width,
+      };
+    });
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630']];
+    for (const width of [1400, 760]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const shapes = new Set(), panels = new Set();
+      for (const [name, panel] of WANT) {
+        await p.selectOption('#theme-pick', name);
+        const c = await tone(p), a = await art(p);
+        shapes.add(c.shape); panels.add(c.panel);
+        ok(await p.evaluate(() => document.documentElement.dataset.theme || 'chalk') === name && c.panel === panel, `[${width}] ${name}: picked`, JSON.stringify(c));
+        ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
+          `[${width}] ${name}: dark, text contrast high enough on every panel`, JSON.stringify(c));
+        ok(c.off <= 3, `[${width}] ${name}: --panel matches the see-through panel over the board`, JSON.stringify(c));
+        ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
+        if (name === 'chalk' || name === 'jogakbo') ok(a.svgs === 0 && !a.foot, `[${width}] ${name}: no drawing in the header or the corner`, JSON.stringify(a));
+        if (name === 'jogakbo') ok(c.tones >= 6, `[${width}] jogakbo: the pieces are dyed differently`, JSON.stringify(c));
+        else ok(c.tones <= 2, `[${width}] ${name}: one panel tone (and the birthday panel)`, JSON.stringify(c));
+        if (name === 'night') ok(a.svgs === 1 && a.stars === 7 && a.inside && a.foot, `[${width}] night in December: Orion in the free gap of the header, the moon in the corner`, JSON.stringify(a));
+        if (name === 'grid') ok(a.room < 13 ? a.svgs <= 1 : a.svgs === 1 && a.marks === 2 && a.inside, `[${width}] grid: the paper plane flies in the free gap of the header`, JSON.stringify(a));
+        if (name === 'grid') ok(!a.foot, `[${width}] grid: nothing in the corner`);
+        await fits(p, `${name} break`);
+        if (width === 1400 && name !== 'chalk') await p.locator('.board').screenshot({ path: `${out}/w-theme-${name}.png` });
+        if (name === 'chalk') continue;
+        // 다른 화면에서도: 모의고사, 청소, 종례, 긴 자료, 큰 놀이 판
+        await st(p, 'mock');
+        let m = await tone(p), ma = await art(p);
+        ok(await vis(p, '#view-mock') && m.ink >= 7 && m.sub >= 4.5 && ma.inside, `[${width}] ${name} mock: readable, the drawing keeps clear of the header text`, JSON.stringify([m, ma]));
+        await fits(p, `${name} mock`);
+        await st(p, 'mock', false);
+        await sim(p, 'clean');
+        m = await tone(p); ma = await art(p);
+        ok(await vis(p, '#view-clean') && m.ink >= 7 && m.sub >= 4.5 && ma.inside && (name !== 'jogakbo' || m.tones >= 6), `[${width}] ${name} clean`, JSON.stringify([m, ma]));
+        await fits(p, `${name} clean`);
+        await sim(p, 'closing');
+        m = await tone(p); ma = await art(p);
+        ok(await vis(p, '#view-closing') && m.ink >= 7 && m.sub >= 4.5 && ma.inside, `[${width}] ${name} closing`, JSON.stringify([m, ma]));
+        await fits(p, `${name} closing`);
+        // 수업 중: 알림판과 함께 그림도 가려진다. 바탕은 남는다
+        await sim(p, 'class');
+        ma = await art(p);
+        ok(!(await vis(p, '#widget')) && !ma.deco && !ma.foot && await vis(p, '#btn-show'), `[${width}] ${name} class time: the drawings are hidden with the board`, JSON.stringify(ma));
+        await p.click('#btn-show');
+        ma = await art(p);
+        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (name !== 'night' || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
+        await sim(p, 'break');
+        await st(p, 'short'); await st(p, 'acall');
+        await fits(p, `${name} short day, all 방과후 off`);
+        await st(p, 'short', false); await st(p, 'acall', false);
+        await sec(p, 'play', true);
+        await p.click('#play-next'); await p.click('#play-size');
+        const big = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector('#play')); return { big: document.querySelector('#play').classList.contains('big'), alpha: (cs.backgroundColor.match(/[\d.]+/g) || []).length > 3 ? +cs.backgroundColor.match(/[\d.]+/g)[3] : 1 }; });
+        ok(big.big && big.alpha === 1, `[${width}] ${name}: the big play panel is not see-through`, JSON.stringify(big));
+        await fits(p, `${name} big play panel`);
+        await p.click('#play-size');
+        await sec(p, 'play', false);
+        await p.click('#btn-urgent');
+        const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
+        ok(await vis(p, '#banner') && over, `[${width}] ${name}: the urgent banner covers the top edge`);
+        await p.click('#btn-close');
+      }
+      ok(shapes.size === 4 && panels.size === 4, `[${width}] four base themes, each with its own panel shape`, JSON.stringify([...shapes]));
+      await p.selectOption('#theme-pick', 'chalk');
+      ok((await tone(p)).panel === '#32413a' && (await art(p)).svgs === 0, `[${width}] back to chalk: nothing left behind`);
+      ok(errs.length === 0, `[${width}] base themes: no page errors`, JSON.stringify(errs));
+      await p.close();
     }
-    ok(seen.size === 4, 'four different base themes');
-    ok(errs.length === 0, 'base themes: no page errors', JSON.stringify(errs));
-    await p.close();
+    // 밤하늘의 별자리는 계절마다 다르다: 겨울 오리온(7), 봄 북두칠성(7), 여름 백조(6), 가을 카시오페이아(5)
+    for (const [month, stars, lines] of [[0, 7, 7], [3, 7, 7], [6, 6, 5], [9, 5, 4], [11, 7, 7]]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2027, month, 15, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'night');
+      const a = await art(p), n = await p.evaluate(() => (document.querySelector('#deco svg > path[fill="none"]').getAttribute('d').match(/M/g) || []).length);
+      ok(a.stars === stars && n === lines && a.inside, `night in month ${month + 1}: ${stars} stars, ${lines} lines`, JSON.stringify([a, n]));
+      await p.close();
+    }
   }
 
   // 놀이 칸: 켠 반에만, 앨범 자리에. 넘기기, 크게·작게, 놀이 넷

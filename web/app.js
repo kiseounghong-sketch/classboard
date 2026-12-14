@@ -48,7 +48,8 @@ const ON_KEYS = [
 ];
 const OFF_BY_DEFAULT = new Set(["play"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
 // 칠판 테마는 칸 켜고 끄기(on)에 참·거짓으로 적는다: 지금 깔린 칠판 앱이 on 의 참·거짓을 그대로 화면에 넘겨주기 때문이다
-const THEME_KEYS = { night: "themeNight", walnut: "themeWalnut", ink: "themeInk" };
+// 저장하는 이름은 처음 만든 테마(호두, 먹) 때의 것 그대로 둔다: 보안 규칙을 다시 붙여 넣지 않아도 되게 하려는 것
+const THEME_KEYS = { night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk" };
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
