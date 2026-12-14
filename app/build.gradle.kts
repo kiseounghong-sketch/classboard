@@ -114,4 +114,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("webDump", (project.findProperty("webDump") ?: "").toString())
     // 게시되는 알림판 화면(바꾸기 전의 것): 칠판이 받아서 바꾼 결과가 앱에 넣은 것과 같은지 본다 (PageSyncTest)
     systemProperty("boardPageSrc", rootProject.file("board/board.html").absolutePath)
+    // 게시된 알림판 화면을 진짜로 받아 보는 시험은 달라고 할 때만 돈다: -PpageLive=1
+    systemProperty("pageLive", (project.findProperty("pageLive") ?: "").toString())
 }
