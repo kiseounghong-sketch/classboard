@@ -26,15 +26,15 @@
     --ink: #f2eee3; --sub: #b3beb5; --past: #7c8b83; --line: #47574f;
     --butter: #f2d88f; --on-butter: #2b2a1c; --pink: #f4a99e; --on-pink: #3b1d18;
     --sky: #a9d0e0; --mint: #a8d8b9; --lav: #c9bbe8; --rose: #5b464d; --red: #c2564a;
+    /* 판의 생김새: 판의 바탕(--zone), 판의 모서리(--r), 판 안의 칸(지금 교시 등)의 모서리(--r-s). 테마가 바꾼다 */
+    --zone: var(--panel); --r: 1.3cqw; --r-s: 1cqw;
   }
-
   /* 일반 테마와 시기별 테마는 표면색만 갈아 끼운다. 긴급과 지금 교시는 늘 다른 계열이다. */
   [data-theme]:not([data-theme="chalk"]) {
     --ink: #eae7de; --sub: #c5c8c4; --past: #b9bdba; --pink: #e5aaa5; --red: #773e40;
     --on-butter: #302d26; --on-pink: #352325; --sky: #b4cbd7; --mint: #b5cdbb;
     --lav: #cbbfd5; --rose: #48383e; --banner-ink: var(--ink); --close-ink: var(--ink);
   }
-  :root[data-theme="night"] { --page: #17202f; --bg: #202938; --panel: #303c4c; --panel-2: #374353; --line: #455161; --butter: #dacba4; }
   :root[data-theme="walnut"] { --page: #27201c; --bg: #302925; --panel: #413731; --panel-2: #483e38; --line: #564c46; --butter: #e3c99b; }
   :root[data-theme="ink"] { --page: #1e2022; --bg: #27292b; --panel: #36393b; --panel-2: #3d4042; --line: #4b4e50; --butter: #dbd2ad; }
   :root[data-theme="sprout"] { --page: #1d2720; --bg: #263029; --panel: #354239; --panel-2: #3c4940; --line: #4a574e; --butter: #d4d8a6; }
@@ -55,14 +55,13 @@
   }
   :root[data-theme="maple"] { --page: #2a221d; --bg: #332b26; --panel: #433831; --panel-2: #4a3f38; --line: #584d46; --butter: #e1c297; }
   :root[data-theme="csat"] { --page: #1b232f; --bg: #242c38; --panel: #333e4e; --panel-2: #3a4555; --line: #485363; --butter: #d8cfa9; }
-  :root[data-theme="snow"] { --page: #1c2630; --bg: #252f39; --panel: #34414b; --panel-2: #3b4852; --line: #495660; --butter: #dcd3b5; }
-  :root[data-theme="tree"] { --page: #1a2723; --bg: #23302c; --panel: #324139; --panel-2: #394840; --line: #47564e; --butter: #e1cfaa; }
+  :root[data-theme="winter"] { --page: #1c2630; --bg: #252f39; --panel: #34414b; --panel-2: #3b4852; --line: #495660; --butter: #dcd3b5; }
   :root[data-theme="dawn"] { --page: #1b2330; --bg: #242c39; --panel: #323e4d; --panel-2: #394554; --line: #475362; --butter: #e2c8a3; }
   :root[data-theme="bouquet"] { --page: #25212d; --bg: #2e2a36; --panel: #403a49; --panel-2: #474150; --line: #554f5e; --butter: #e0d1b0; }
   :root[data-theme="exam"] { --page: #1f2427; --bg: #282d30; --panel: #363c3f; --panel-2: #3d4346; --line: #4b5154; --butter: #d8d1b5; }
   :root[data-theme="festival"] { --page: #21242c; --bg: #2a2d35; --panel: #3a3e46; --panel-2: #41454d; --line: #4f535b; --butter: #e1cea4; }
 
-  :root[data-theme="sprout"], :root[data-theme="tree"] { --motif: var(--mint); }
+  :root[data-theme="sprout"] { --motif: var(--mint); }
   :root[data-theme="blossom"], :root[data-theme="thanks"], :root[data-theme="maple"] { --motif: var(--pink); }
   :root[data-theme="harvest"], :root[data-theme="dawn"] { --motif: var(--butter); }
   :root[data-theme="bouquet"] { --motif: var(--lav); }
@@ -75,6 +74,159 @@
   .board.has-dock .dokdo-print { width: 16.8cqw; height: 4.2cqw; bottom: .4cqw; }
   .theme-mark g { display: none; }
   .theme-mark .visible { display: inline; }
+  /* 테마가 바뀐 순간에만 가볍게 움직인다. 분 단위 다시 그리기는 효과를 다시 시작하지 않는다. */
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-mark .visible { animation: mark-arrive 1.6s ease-out; }
+    [data-theme="islets"] .dokdo-ripple { animation: ripple-arrive 3.2s ease-in-out; }
+  }
+  @keyframes mark-arrive {
+    from { opacity: .35; transform: translateY(.14cqw); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ripple-arrive {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(.22cqw); }
+  }
+  /* 테마: 빛깔 변수와 판의 생김새(위의 --zone, --r, --r-s)를 바꾼다. 칸의 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
+     크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland) */
+  /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
+     바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+
+  /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
+     --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
+  :root[data-theme="night"] {
+    --page: #0c0f1d; --bg: #141930; --panel: #222845; --panel-2: #333c66; --zone: rgba(45, 52, 86, .55);
+    --ink: #eeeff7; --sub: #b3b9d4; --past: #b4bdc2; --line: #3b4470;
+    --butter: #f0dc9c; --on-butter: #2a2613; --pink: #f0a8b2; --on-pink: #3a1a23;
+    --sky: #a9c9f1; --mint: #a6d9c8; --lav: #c9c0f3; --rose: #4c3a63; --red: #c0545c;
+    --r: 2cqw; --r-s: 1.4cqw;
+  }
+  :root[data-theme="night"] .board::before {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='%23e8ebff'%3E%3Ccircle cx='51' cy='28.4' r='.17' opacity='.56'/%3E%3Ccircle cx='46.9' cy='16' r='.18' opacity='.52'/%3E%3Ccircle cx='121.8' cy='41.7' r='.14' opacity='.64'/%3E%3Ccircle cx='1.6' cy='26.9' r='.15' opacity='.5'/%3E%3Ccircle cx='13' cy='59.6' r='.14' opacity='.62'/%3E%3Ccircle cx='123.7' cy='31.5' r='.15' opacity='.58'/%3E%3Ccircle cx='152.9' cy='69.6' r='.15' opacity='.47'/%3E%3Ccircle cx='17.4' cy='15.2' r='.11' opacity='.47'/%3E%3Ccircle cx='89.3' cy='45.4' r='.12' opacity='.55'/%3E%3Ccircle cx='22.1' cy='60.7' r='.12' opacity='.39'/%3E%3Ccircle cx='34.6' cy='41.3' r='.15' opacity='.4'/%3E%3Ccircle cx='135.6' cy='60.6' r='.15' opacity='.47'/%3E%3Ccircle cx='17.3' cy='87.7' r='.14' opacity='.51'/%3E%3Ccircle cx='39.7' cy='57.4' r='.12' opacity='.55'/%3E%3Ccircle cx='30.2' cy='22.5' r='.13' opacity='.67'/%3E%3Ccircle cx='144.1' cy='74.3' r='.2' opacity='.66'/%3E%3Ccircle cx='40.7' cy='25.3' r='.12' opacity='.59'/%3E%3Ccircle cx='117.6' cy='83.9' r='.11' opacity='.63'/%3E%3Ccircle cx='32.4' cy='84.6' r='.18' opacity='.35'/%3E%3Ccircle cx='67.7' cy='18.6' r='.17' opacity='.31'/%3E%3Ccircle cx='7.6' cy='85.6' r='.17' opacity='.66'/%3E%3Ccircle cx='95.1' cy='33.4' r='.11' opacity='.34'/%3E%3Ccircle cx='12.3' cy='28.3' r='.16' opacity='.51'/%3E%3Ccircle cx='145.5' cy='26.4' r='.11' opacity='.37'/%3E%3Ccircle cx='29.2' cy='39.3' r='.18' opacity='.7'/%3E%3Ccircle cx='155.4' cy='61.7' r='.15' opacity='.51'/%3E%3Ccircle cx='110' cy='56.1' r='.16' opacity='.31'/%3E%3Ccircle cx='4.8' cy='60.1' r='.17' opacity='.46'/%3E%3Ccircle cx='77.2' cy='67.5' r='.12' opacity='.51'/%3E%3Ccircle cx='51.6' cy='88.4' r='.19' opacity='.62'/%3E%3Ccircle cx='117.2' cy='65.4' r='.16' opacity='.5'/%3E%3Ccircle cx='157.5' cy='79.1' r='.13' opacity='.49'/%3E%3Ccircle cx='115.8' cy='40.8' r='.14' opacity='.56'/%3E%3Ccircle cx='98' cy='82.3' r='.15' opacity='.46'/%3E%3Ccircle cx='22.9' cy='49.2' r='.11' opacity='.38'/%3E%3Ccircle cx='132.9' cy='76.7' r='.11' opacity='.4'/%3E%3Ccircle cx='4.5' cy='21.1' r='.18' opacity='.32'/%3E%3Ccircle cx='131.8' cy='29' r='.15' opacity='.54'/%3E%3Ccircle cx='109' cy='26' r='.19' opacity='.47'/%3E%3Ccircle cx='76.1' cy='24.4' r='.16' opacity='.45'/%3E%3Ccircle cx='44.3' cy='37.5' r='.17' opacity='.52'/%3E%3Ccircle cx='63.3' cy='72.3' r='.17' opacity='.42'/%3E%3Ccircle cx='143.8' cy='17.3' r='.12' opacity='.32'/%3E%3Ccircle cx='147.9' cy='66.8' r='.18' opacity='.46'/%3E%3Ccircle cx='23.6' cy='22.1' r='.16' opacity='.48'/%3E%3Ccircle cx='150.5' cy='17.2' r='.11' opacity='.51'/%3E%3Ccircle cx='36.3' cy='51.6' r='.14' opacity='.57'/%3E%3Ccircle cx='72.5' cy='54.2' r='.26' opacity='.8'/%3E%3Ccircle cx='146.6' cy='46.8' r='.3' opacity='.78'/%3E%3Ccircle cx='100.4' cy='72.4' r='.25' opacity='.87'/%3E%3Ccircle cx='15.7' cy='73.7' r='.29' opacity='.79'/%3E%3Ccircle cx='155.7' cy='85.8' r='.26' opacity='.89'/%3E%3Ccircle cx='26.2' cy='11.7' r='.26' opacity='.76'/%3E%3Ccircle cx='31.4' cy='29.4' r='.25' opacity='.82'/%3E%3Ccircle cx='70.7' cy='76.2' r='.26' opacity='.74'/%3E%3Ccircle cx='133.4' cy='65.7' r='.3' opacity='.81'/%3E%3C/g%3E%3Cg fill='%23f3e6bd'%3E%3Ccircle cx='155.4' cy='41.5' r='.1' opacity='.69'/%3E%3Ccircle cx='19.8' cy='43.3' r='.13' opacity='.44'/%3E%3Ccircle cx='49.3' cy='79.5' r='.11' opacity='.59'/%3E%3Ccircle cx='59.9' cy='45.9' r='.15' opacity='.64'/%3E%3Ccircle cx='152.1' cy='48.2' r='.19' opacity='.39'/%3E%3Ccircle cx='91.7' cy='78.1' r='.18' opacity='.66'/%3E%3Ccircle cx='41.8' cy='74.7' r='.15' opacity='.57'/%3E%3Ccircle cx='111.6' cy='85.6' r='.18' opacity='.37'/%3E%3Ccircle cx='13.3' cy='53.1' r='.19' opacity='.55'/%3E%3Ccircle cx='93' cy='58' r='.14' opacity='.59'/%3E%3Ccircle cx='116.9' cy='55.8' r='.12' opacity='.68'/%3E%3Ccircle cx='111.1' cy='49.3' r='.13' opacity='.56'/%3E%3Ccircle cx='48.8' cy='63.4' r='.2' opacity='.31'/%3E%3Ccircle cx='143.7' cy='62' r='.17' opacity='.4'/%3E%3Ccircle cx='50' cy='72.2' r='.18' opacity='.33'/%3E%3Ccircle cx='16.3' cy='34.2' r='.29' opacity='.74'/%3E%3Ccircle cx='110.4' cy='13.8' r='.29' opacity='.84'/%3E%3Ccircle cx='84.5' cy='15.1' r='.25' opacity='.79'/%3E%3Ccircle cx='6.2' cy='46.7' r='.29' opacity='.74'/%3E%3Ccircle cx='73.3' cy='32.2' r='.31' opacity='.67'/%3E%3C/g%3E%3Cg fill='%23bccaff'%3E%3Ccircle cx='134.4' cy='40.6' r='.12' opacity='.64'/%3E%3Ccircle cx='151.9' cy='76.6' r='.15' opacity='.53'/%3E%3Ccircle cx='20' cy='29.7' r='.19' opacity='.41'/%3E%3Ccircle cx='126.6' cy='24.4' r='.19' opacity='.49'/%3E%3Ccircle cx='31.4' cy='67.6' r='.11' opacity='.61'/%3E%3Ccircle cx='38.9' cy='65.5' r='.11' opacity='.5'/%3E%3Ccircle cx='91.3' cy='20.8' r='.11' opacity='.32'/%3E%3Ccircle cx='58.4' cy='80' r='.15' opacity='.61'/%3E%3Ccircle cx='126' cy='81.9' r='.18' opacity='.4'/%3E%3Ccircle cx='56.7' cy='63.9' r='.17' opacity='.61'/%3E%3Ccircle cx='137.1' cy='55.2' r='.14' opacity='.66'/%3E%3Ccircle cx='99.6' cy='40.3' r='.17' opacity='.61'/%3E%3Ccircle cx='41.7' cy='11.4' r='.16' opacity='.58'/%3E%3Ccircle cx='99.7' cy='49' r='.16' opacity='.5'/%3E%3Ccircle cx='138.5' cy='13.7' r='.16' opacity='.7'/%3E%3Ccircle cx='72.9' cy='12.4' r='.12' opacity='.49'/%3E%3Ccircle cx='60.7' cy='54.9' r='.17' opacity='.32'/%3E%3Ccircle cx='114.8' cy='74.3' r='.19' opacity='.33'/%3E%3Ccircle cx='102.2' cy='66.5' r='.14' opacity='.49'/%3E%3Ccircle cx='85.8' cy='72.2' r='.12' opacity='.51'/%3E%3Ccircle cx='14.5' cy='44.9' r='.17' opacity='.49'/%3E%3Ccircle cx='128.5' cy='15.5' r='.18' opacity='.54'/%3E%3Ccircle cx='30.5' cy='50.4' r='.32' opacity='.83'/%3E%3Ccircle cx='104.2' cy='58.5' r='.31' opacity='.66'/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat,
+      linear-gradient(118deg, rgba(120, 132, 235, 0) 26%, rgba(120, 132, 235, .075) 43%, rgba(176, 142, 232, .06) 55%, rgba(176, 142, 232, 0) 72%);
+  }
+  :root[data-theme="night"] .zone { box-shadow: inset 0 0 0 .07cqw rgba(190, 202, 255, .11); }
+
+  /* 조각보: 천연 염색 빛깔(쪽·쑥·소목·치자·감물·자초·먹)의 천 조각을 이어 붙인 판. 조각마다 빛깔이 다르고 모서리가 반듯하다.
+     조각 사이는 좁은 솔기만 남기고(--gap), 가장자리를 따라 바늘땀을 놓는다(--st). 조각 빛깔은 모두 글자와 7:1 넘게 차이 난다 */
+  :root[data-theme="jogakbo"] {
+    --page: #151210; --bg: #1b1714; --panel: #35302c; --panel-2: #544a40;
+    --ink: #f3ecdf; --sub: #cabfae; --past: #b4bdc2; --line: rgba(243, 236, 223, .17);
+    --butter: #ecd08c; --on-butter: #2b2514; --pink: #f0ab99; --on-pink: #3a1c14;
+    --sky: #a9c8d6; --mint: #b5d1a5; --lav: #cebfde; --rose: #6b3c46; --red: #b9584a;
+    --r: .3cqw; --r-s: .25cqw; --st: rgba(243, 236, 223, .42);
+    --jjok: #2b3948; --ssuk: #333f32; --somok: #4a3339; --chija: #493e28; --gam: #49352a; --jacho: #3b3245; --meok: #35302c;
+  }
+  :root[data-theme="jogakbo"] .board { --gap: .35cqw; }
+  :root[data-theme="jogakbo"] .col-side.tight { gap: .35cqw; }
+  :root[data-theme="jogakbo"] .zone, :root[data-theme="jogakbo"] .play.big {
+    background-image: repeating-linear-gradient(90deg, var(--st) 0, var(--st) .55cqw, transparent .55cqw, transparent .95cqw), repeating-linear-gradient(90deg, var(--st) 0, var(--st) .55cqw, transparent .55cqw, transparent .95cqw), repeating-linear-gradient(0deg, var(--st) 0, var(--st) .55cqw, transparent .55cqw, transparent .95cqw), repeating-linear-gradient(0deg, var(--st) 0, var(--st) .55cqw, transparent .55cqw, transparent .95cqw);
+    background-size: calc(100% - .9cqw) max(1px, .09cqw), calc(100% - .9cqw) max(1px, .09cqw), max(1px, .09cqw) calc(100% - .9cqw), max(1px, .09cqw) calc(100% - .9cqw);
+    background-position: .45cqw .3cqw, .45cqw calc(100% - .3cqw), .3cqw .45cqw, calc(100% - .3cqw) .45cqw;
+    background-repeat: no-repeat;
+  }
+  :root[data-theme="jogakbo"] .zone { --zone: var(--meok); }
+  :root[data-theme="jogakbo"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: var(--jjok); }
+  :root[data-theme="jogakbo"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: var(--gam); }
+  :root[data-theme="jogakbo"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: var(--chija); }
+  :root[data-theme="jogakbo"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: var(--ssuk); }
+  :root[data-theme="jogakbo"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: var(--somok); }
+  :root[data-theme="jogakbo"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: var(--jacho); }
+  /* 지금 교시는 치자 빛 조각 하나를 덧댄 것처럼: 안쪽에 바늘땀 */
+  :root[data-theme="jogakbo"] :is(.tt, .mock-list) .now { outline: max(1px, .09cqw) dashed rgba(43, 37, 20, .5); outline-offset: -.34cqw; }
+  :root[data-theme="jogakbo"] .dock { border-radius: .7cqw; }
+
+  /* 모눈종이: 모눈 바탕 위에 테두리와 모서리 꺾쇠(--tick)만 있는 판. 칠판 위쪽 끝에는 눈금자(1·5·10 눈금)를 긋고,
+     머리줄의 빈 곳에는 종이비행기를 그린다(아래 plane). 모눈 한 칸은 칠판 너비의 2.5% 라서 눈금자의 5·10 눈금과 맞는다 */
+  :root[data-theme="grid"] {
+    --page: #0e1217; --bg: #171d25; --panel: #1e2630; --panel-2: #2e3947; --zone: rgba(150, 185, 220, .055);
+    --ink: #e9eef2; --sub: #a8b5c1; --past: #b4bdc2; --line: #3a4756;
+    --butter: #ecd98a; --on-butter: #29260f; --pink: #f0a7a5; --on-pink: #3a1b1b;
+    --sky: #9fc9eb; --mint: #a3d7c1; --lav: #c3bdec; --rose: #4b3a4d; --red: #bf5557;
+    --r: .35cqw; --r-s: .3cqw; --tick: rgba(176, 204, 232, .7); --rule: rgba(150, 185, 220, .09);
+  }
+  :root[data-theme="grid"] .board::before {
+    background:
+      linear-gradient(90deg, var(--tick) max(1px, .08cqw), transparent 0) 0 0 / 10cqw 1.1cqw repeat-x,
+      linear-gradient(90deg, var(--tick) max(1px, .07cqw), transparent 0) 0 0 / 5cqw .8cqw repeat-x,
+      linear-gradient(90deg, var(--tick) max(1px, .06cqw), transparent 0) 0 0 / 1cqw .45cqw repeat-x,
+      linear-gradient(var(--rule) max(1px, .06cqw), transparent 0) 0 0 / 2.5cqw 2.5cqw,
+      linear-gradient(90deg, var(--rule) max(1px, .06cqw), transparent 0) 0 0 / 2.5cqw 2.5cqw;
+  }
+  :root[data-theme="grid"] .zone, :root[data-theme="grid"] .play.big {
+    box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(160, 190, 220, .22);
+    background-image: linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick));
+    background-size: 1.1cqw max(2px, .15cqw), max(2px, .15cqw) 1.1cqw, 1.1cqw max(2px, .15cqw), max(2px, .15cqw) 1.1cqw, 1.1cqw max(2px, .15cqw), max(2px, .15cqw) 1.1cqw, 1.1cqw max(2px, .15cqw), max(2px, .15cqw) 1.1cqw;
+    background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+    background-repeat: no-repeat;
+  }
+  :root[data-theme="grid"] .dock { border-radius: .7cqw; box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(160, 190, 220, .22); }
+
+  /* 눈 오는 날: 실제로 눈이 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 눈구름 낀 겨울 하늘 빛 바탕에 성에 낀 유리 같은 판을 놓고,
+     판 위쪽에는 눈이 소복이 얹힌다. 아래에는 눈 쌓인 언덕과 눈사람(아래 SNOWMAN). 눈이 그친 뒤에도 두 시간은 이 테마로 둔다 */
+  :root[data-theme="snow"] {
+    --page: #10141a; --bg: #1e2732; --panel: #2e3947; --panel-2: #435062; --zone: rgba(57, 69, 85, .6);
+    --ink: #f2f5f8; --sub: #b5c0cc; --past: #b4bdc2; --line: #43505f;
+    --butter: #f3d993; --on-butter: #2b2613; --pink: #f3a9a7; --on-pink: #3b1b1d;
+    --sky: #a9cde6; --mint: #a9d6c4; --lav: #cdc0ea; --rose: #54415c; --red: #bd5560;
+    --r: 1.5cqw; --r-s: 1.1cqw;
+  }
+  :root[data-theme="snow"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 8' preserveAspectRatio='none'%3E%3Cg fill='%23fff'%3E%3Cpath fill-opacity='.08' d='M0 8V4.5C22 1.5 44 1.2 70 3.4C96 5.6 126 5.2 160 2.2V8Z'/%3E%3Cpath fill-opacity='.09' d='M0 8V6.4C30 4.6 60 5.6 92 6.2C120 6.7 142 5.2 160 4.6V8Z'/%3E%3C/g%3E%3C/svg%3E") bottom center / 100% 3.6cqw no-repeat,
+      linear-gradient(180deg, rgba(226, 220, 240, 0) 50%, rgba(226, 220, 240, .06) 100%);
+  }
+  :root[data-theme="snow"] .zone:not(.tally-cell), :root[data-theme="snow"] .play.big {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 8' preserveAspectRatio='none'%3E%3Cpath fill='%23eef1f6' fill-opacity='.9' d='M0 0H90V4.4C85 6.6 80 6.9 75 5.3C70 3.7 66 3.5 61 5.6C56 7.7 50 7.5 45 5.5C40 3.7 36 3.9 31 5.9C25 8 19 7.1 14 5.1C9 3.3 4.5 3 0 4.4Z'/%3E%3C/svg%3E");
+    background-size: 9cqw .72cqw; background-position: top left; background-repeat: repeat-x;
+  }
+
+  /* 눈송이: 눈이 내리는 동안에만 만든다(아래 renderSnow). 판 뒤에서 천천히 떨어지며, 머리줄을 지나는 동안에는 흐리다.
+     transform 과 opacity 만 움직여서 화면을 다시 그리지 않는다. 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
+  .snowfall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .snowfall i {
+    position: absolute; top: -1.5cqw; left: calc(var(--x) * 1%); width: calc(var(--d) * 1cqw); height: calc(var(--d) * 1cqw); border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 246, 250, .95) 0, rgba(244, 246, 250, .55) 45%, rgba(244, 246, 250, 0) 72%);
+    will-change: transform, opacity;
+    animation: snow-a calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite;
+  }
+  .snowfall i:nth-child(3n + 1) { animation-name: snow-b; }
+  .snowfall i:nth-child(3n + 2) { animation-name: snow-c; }
+  @keyframes snow-a {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    35% { transform: translate3d(1.3cqw, calc(var(--fall) * .35), 0); }
+    70% { transform: translate3d(-.4cqw, calc(var(--fall) * .7), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(.7cqw, var(--fall), 0); opacity: 0; }
+  }
+  @keyframes snow-b {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    30% { transform: translate3d(-1.1cqw, calc(var(--fall) * .3), 0); }
+    60% { transform: translate3d(.3cqw, calc(var(--fall) * .6), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(-1.4cqw, var(--fall), 0); opacity: 0; }
+  }
+  @keyframes snow-c {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    14% { opacity: var(--o); }
+    45% { transform: translate3d(.9cqw, calc(var(--fall) * .45), 0); }
+    80% { transform: translate3d(1.9cqw, calc(var(--fall) * .8), 0); }
+    94% { opacity: var(--o); }
+    100% { transform: translate3d(1.2cqw, var(--fall), 0); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .snowfall i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); }
+  }
+
+  :root[data-theme="xmas"] {
+    --page: #11161e; --bg: #1a222f; --panel: #24342f; --panel-2: #34483f;
+    --ink: #f1efe7; --sub: #b4c1bc; --past: #b4bdc2; --line: #3d5048;
+    --butter: #f1d48c; --on-butter: #2b2716; --pink: #f2a69c; --on-pink: #3a1b19;
+    --sky: #a9cfe0; --mint: #a6d4b1; --lav: #cdbfe6; --rose: #5a3b43; --red: #b84f56;
+  }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -88,6 +240,7 @@
   .controls-title { color: var(--sub); min-width: 6.5rem; }
   .controls label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; cursor: pointer; }
   .controls input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--butter); }
+  .controls select { font: inherit; min-height: 2.25rem; padding: 0 .8rem; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 10px; }
   .controls button { font: inherit; min-height: 2.25rem; padding: 0 1.1rem; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 99px; cursor: pointer; }
   .controls :focus-visible { outline: 3px solid var(--butter); outline-offset: 3px; }
   .notes { margin: 1rem 0 0; padding-left: 1.2rem; max-width: 46rem; color: var(--sub); font-size: .9rem; }
@@ -139,13 +292,20 @@
   }
   .widget :where(p, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; } /* :where 로 두어 판의 안쪽 여백을 덮어쓰지 않게 한다 */
   .view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
-  .zone { background: var(--panel); border-radius: 1.3cqw; padding: 1cqw 1.4cqw; min-width: 0; min-height: 0; }
+  .zone { background: var(--zone); border-radius: var(--r); padding: 1cqw 1.4cqw; min-width: 0; min-height: 0; }
   /* 판 제목은 색분필로 쓴 작은 글자. 색은 구역마다 --c 로 정한다 */
   .zone-title { font-size: var(--s); font-weight: bold; margin: 0 0 .5cqw; white-space: nowrap; color: var(--c, var(--sub)); }
   .zone-notice, .closing-main { --c: var(--pink); }
   #ac-box, #letter-box, #closing-tt-box { --c: var(--sky); }
   #bday-box, #perf-box, .mock { --c: var(--butter); }
   #meal-box { --c: var(--mint); }
+
+  /* 테마 장식: 알림판 맨 위에 얹는 그림 한 겹(칠판 너비 전체). 자리를 차지하지 않고 눌리지도 않는다 */
+  .deco { position: absolute; left: -1.6cqw; right: -1.6cqw; top: -1.2cqw; pointer-events: none; }
+  .deco svg { display: block; width: 100%; height: auto; overflow: visible; }
+  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무, 밤하늘: 초승달, 눈 오는 날: 눈사람). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
+  .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; pointer-events: none; }
+  .deco-foot svg { display: block; width: 100%; height: auto; }
 
   /* 머리줄: 판 없이 바탕 위에 놓는다 */
   .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; }
@@ -165,7 +325,7 @@
   .tt-box.next { --c: var(--butter); } /* 마지막 교시가 끝나면 다음 등교일 시간표 */
   .tt { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* 한 칸: 가운데 맞춤으로 "5교시 바뀜" / 과목 / (평소와 시각이 다른 날에만) 시작 시각 */
-  .tt li { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: .1cqw .5cqw; border: .28cqw solid transparent; border-radius: 1cqw; line-height: 1.15; }
+  .tt li { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: .1cqw .5cqw; border: .28cqw solid transparent; border-radius: var(--r-s); line-height: 1.15; }
   .tt .no { display: block; font-size: var(--s); color: var(--sub); white-space: nowrap; }
   .tt .chg { color: var(--sky); }
   .tt .sub { display: block; word-break: keep-all; overflow-wrap: anywhere; }
@@ -197,6 +357,67 @@
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
   .col-side.narrow > .side-row { grid-template-columns: auto minmax(0, 1fr); } /* 세로 사진 옆의 좁은 칸: 제목 칸을 글자 너비만큼만 */
+  /* 놀이 칸: 앨범 자리(오른쪽 위 판)에 얹는다. 머리에 이름과 넘기기, 아래에 놀이 하나. 사진이 있으면 사진이 첫 장이다.
+     "크게"를 누르면 공지와 오른쪽 칸을 덮는 큰 판이 된다(.big). 입력 페이지에서 켠 반에만 보인다 */
+  .cols { position: relative; }
+  .play { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4cqw; padding: .6cqw 1cqw .8cqw; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .play.big { z-index: 2; background: var(--panel); border-radius: var(--r); padding: 1cqw 1.6cqw 1.4cqw; gap: .8cqw; }
+  .play-head { flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; }
+  .play-head .zone-title { margin: 0; --c: var(--lav); }
+  .play.big .play-head .zone-title { font-size: var(--m); }
+  .play-nav { margin-left: auto; display: flex; align-items: center; gap: .3cqw; }
+  .play-nav button { width: 2.4cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 99cqw; background: none; color: var(--sub); font-size: var(--m); line-height: 1; }
+  .play-nav button:active { background: var(--panel-2); }
+  .play-dots { display: flex; gap: .45cqw; }
+  .play-dots i { width: .6cqw; height: .6cqw; border-radius: 50%; background: var(--line); }
+  .play-dots i.on { background: var(--ink); }
+  .play-body { flex: 1 1 0; min-height: 0; position: relative; }
+  .play-page { position: absolute; inset: 0; display: flex; gap: 1cqw; align-items: stretch; }
+  .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: .5cqw; }
+  .play-side .small-btn { padding: .3cqw 1cqw; }
+  .play-side .small-btn:disabled { opacity: .45; }
+  .play-stage { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  /* 크게 했을 때는 누르는 것도 함께 키운다 */
+  .play.big .small-btn { font-size: var(--m); padding: .6cqw 1.8cqw; }
+  .play.big .play-nav button { width: 3.6cqw; height: 3.2cqw; font-size: var(--l); }
+  .play.big .play-dots { gap: .7cqw; }
+  .play.big .play-dots i { width: .9cqw; height: .9cqw; }
+  .play.big .play-side { gap: 1cqw; min-width: 11cqw; }
+  .play.big .play-colors { gap: .8cqw; }
+  .play.big .play-colors button { width: 3.4cqw; height: 3.4cqw; }
+  .play.big .pick-range { font-size: var(--m); gap: .8cqw; }
+  .play.big .pick-range button { width: 3.2cqw; height: 3.2cqw; }
+  /* 낙서장: 가로 3 세로 1 의 칸. 칸 크기에 대한 비율로 저장하므로 작게·크게를 오가도 같은 그림이다 */
+  #draw { display: block; background: var(--bg); border-radius: .8cqw; touch-action: none; cursor: crosshair; }
+  .play-colors { display: grid; grid-template-columns: repeat(2, auto); gap: .4cqw; justify-content: center; }
+  .play-colors button { width: 1.9cqw; height: 1.9cqw; padding: 0; border-radius: 50%; border: .28cqw solid transparent; background-clip: padding-box; }
+  .play-colors button[aria-pressed="true"] { border-color: var(--ink); }
+  /* 뽑기 */
+  .pick-num { font-size: 6cqw; font-weight: bold; line-height: 1; color: var(--butter); }
+  .pick-stage { flex-direction: column; gap: .3cqw; text-align: center; }
+  .pick-list { font-size: var(--s); color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick-range { display: flex; align-items: center; justify-content: center; gap: .4cqw; font-size: var(--s); color: var(--sub); white-space: nowrap; }
+  .pick-range button { width: 2.2cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--ink); line-height: 1; }
+  .pick-range b { min-width: 2.2cqw; text-align: center; color: var(--ink); }
+  .play.big .pick-num { font-size: 16cqw; }
+  .play.big .pick-list { font-size: var(--m); white-space: normal; }
+  /* 오늘의 질문: 둘 중 하나를 누르면 그 수가 올라간다 */
+  .ask-stage { flex-direction: column; gap: .6cqw; }
+  .ask-q { font-weight: bold; text-align: center; }
+  .ask-row { align-self: stretch; display: flex; gap: .8cqw; }
+  .ask-row button { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: .8cqw; padding: .7cqw 1cqw; border: 0; border-radius: 1cqw; background: var(--panel-2); color: var(--ink); }
+  .ask-row button:active { background: var(--line); }
+  .ask-row b { color: var(--butter); }
+  .ask-bar { align-self: stretch; display: flex; height: .5cqw; border-radius: 99cqw; overflow: hidden; background: var(--line); }
+  .ask-bar i { background: var(--sky); }
+  .ask-bar i + i { background: var(--pink); }
+  .play.big .ask-q { font-size: var(--l); }
+  .play.big .ask-row button { padding: 3cqw 1cqw; font-size: var(--l); flex-direction: column; align-items: center; }
+  .play.big .ask-bar { height: 1cqw; }
+  /* 오목: 열세 줄 판. 작은 판은 보기만 하고, 누르면 커진다 */
+  #omok { display: block; touch-action: none; }
+  .omok-turn { font-size: var(--s); text-align: center; white-space: nowrap; }
+  .play.big .omok-turn { font-size: var(--m); }
   /* 급식: 가운데 정렬. 제목 양옆에 가는 분필 줄을 긋고, 중식·석식은 알약 모양 이름표 아래에 메뉴를 쓴다 */
   .meal { display: flex; flex-direction: column; text-align: center; }
   .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: 1.71cqw; line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
@@ -268,7 +489,7 @@
   .mock-what { font-size: var(--xxl); font-weight: bold; letter-spacing: -.01em; line-height: 1.2; margin-top: 2.4cqw; text-wrap: balance; }
   .mock-what .label { font-size: var(--m); font-weight: normal; color: var(--sub); letter-spacing: 0; }
   .mock-when { font-size: var(--l); margin-top: .5cqw; font-variant-numeric: tabular-nums; }
-  .mock-list li { display: grid; grid-template-columns: 7cqw minmax(0, 1fr) auto; align-items: baseline; padding: .4cqw 1cqw; margin: 0 -1.28cqw; border: .28cqw solid transparent; border-radius: 1cqw; font-size: var(--l); letter-spacing: -.01em; }
+  .mock-list li { display: grid; grid-template-columns: 7cqw minmax(0, 1fr) auto; align-items: baseline; padding: .4cqw 1cqw; margin: 0 -1.28cqw; border: .28cqw solid transparent; border-radius: var(--r-s); font-size: var(--l); letter-spacing: -.01em; }
   .mock-list .now { background: var(--butter); border-color: var(--butter); }
   .mock-list .no { font-size: var(--s); color: var(--sub); letter-spacing: 0; }
   .mock-list .t { font-size: var(--m); color: var(--sub); letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -362,7 +583,41 @@
   <label><input type="checkbox" data-state="nophoto"> 사진 없음</label>
   <label><input type="checkbox" data-state="tallphoto"> 세로 사진</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
+  <label><input type="checkbox" data-state="snowing"> 눈 오는 중</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
+</div>
+<div class="controls" role="group" aria-label="테마 바꿔 보기">
+  <span class="controls-title">테마</span>
+  <label>
+    <select id="theme-pick" aria-label="테마">
+      <option value="">자동 (오늘 날짜대로)</option>
+      <option value="chalk">칠판</option>
+      <option value="night">밤하늘</option>
+      <option value="jogakbo">조각보</option>
+      <option value="grid">모눈종이</option>
+      <option value="walnut">호두</option>
+      <option value="ink">먹</option>
+      <option value="sprout">새 학기</option>
+      <option value="blossom">벚꽃</option>
+      <option value="thanks">감사</option>
+      <option value="memory">호국보훈</option>
+      <option value="rain">비</option>
+      <option value="summer">여름</option>
+      <option value="liberty">광복</option>
+      <option value="harvest">한가위</option>
+      <option value="hangul">한글날</option>
+      <option value="islets">독도</option>
+      <option value="maple">단풍</option>
+      <option value="csat">수능 응원</option>
+      <option value="winter">겨울 눈</option>
+      <option value="snow">눈 오는 날 (날씨)</option>
+      <option value="xmas">크리스마스</option>
+      <option value="dawn">새해</option>
+      <option value="bouquet">졸업</option>
+      <option value="exam">시험</option>
+      <option value="festival">축제</option>
+    </select>
+  </label>
 </div>
 <div class="controls" role="group" aria-label="칸 켜고 끄기">
   <span class="controls-title">칸 켜고 끄기</span>
@@ -378,78 +633,52 @@
   <label><input type="checkbox" data-sec="clean" checked> 청소 구역</label>
   <label><input type="checkbox" data-sec="closing" checked> 종례 화면</label>
   <label><input type="checkbox" data-sec="photo" checked> 액자 사진</label>
+  <label><input type="checkbox" data-sec="play"> 놀이 칸</label>
 </div>
 
-<div class="controls">
-  <label><span class="controls-title">테마</span>
-    <select id="theme-picker">
-      <option value="auto">자동(오늘 날짜대로)</option>
-      <option value="chalk">칠판</option>
-      <option value="night">밤하늘</option>
-      <option value="walnut">호두</option>
-      <option value="ink">먹</option>
-      <option value="sprout">새 학기</option>
-      <option value="blossom">벚꽃</option>
-      <option value="thanks">감사</option>
-      <option value="memory">호국보훈</option>
-      <option value="rain">비</option>
-      <option value="summer">여름</option>
-      <option value="liberty">광복</option>
-      <option value="harvest">한가위</option>
-      <option value="hangul">한글날</option>
-      <option value="islets">독도</option>
-      <option value="maple">단풍</option>
-      <option value="csat">수능 응원</option>
-      <option value="snow">눈</option>
-      <option value="tree">크리스마스</option>
-      <option value="dawn">새해</option>
-      <option value="bouquet">졸업</option>
-      <option value="exam">시험</option>
-      <option value="festival">축제</option>
-    </select>
-  </label>
-</div>
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
-    <svg class="theme-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-      <g id="mark-night"><path d="M43 8A23 23 0 1 0 55 42A24 24 0 0 1 43 8Z"/></g>
-      <g id="mark-walnut"><path d="M30 9Q18 6 13 20Q3 33 16 47Q21 55 32 56Q51 53 54 36Q58 22 44 15Q40 8 30 9ZM32 12Q25 23 32 31T31 53M19 22Q13 31 21 37M43 21Q49 29 42 38"/></g>
-      <g id="mark-ink"><path d="M8 39Q24 23 53 20M11 44Q28 29 48 26M17 46Q28 37 41 33"/></g>
-      <g id="mark-csat"><path d="M34 9Q36 27 52 31Q36 35 33 52Q30 36 14 32Q30 28 34 9Z"/></g>
-      <g id="mark-sprout"><path d="M32 53Q34 29 19 19M32 37Q12 37 9 15Q31 15 32 37ZM33 31Q34 12 55 9Q52 28 33 31Z"/></g>
-      <g id="mark-blossom"><path d="M15 50Q10 31 27 16L31 20L34 11Q54 19 41 36Q32 48 15 50ZM17 47Q29 34 35 24"/></g>
-      <g id="mark-thanks"><path d="M32 56L35 32M32 49Q21 48 19 40Q28 39 32 49ZM34 34Q17 32 12 16L19 18L21 12L27 16L31 10L36 14L42 9L44 15L52 13Q52 31 34 34ZM21 21L31 30L41 19"/></g>
-      <g id="mark-memory"><path d="M32 24C13 3 8 25 23 32C0 39 18 55 29 40C31 64 51 53 41 37C63 44 62 23 44 25C53 6 32 4 32 24ZM32 34L43 20"/></g>
-      <g id="mark-rain"><path d="M16 16L8 34M32 10L16 47M43 19L30 49M56 15L47 36"/></g>
-      <g id="mark-summer"><path d="M4 28Q15 16 28 27T57 27M4 40Q15 28 28 39T57 39"/></g>
-      <g id="mark-liberty"><path d="M54 32A22 22 0 1 1 10 32A22 22 0 1 1 54 32ZM10 32C12 17 31 17 32 32S52 47 54 32"/></g>
-      <g id="mark-harvest"><path d="M51 29A19 19 0 1 1 13 29A19 19 0 1 1 51 29ZM5 54Q23 47 37 51T60 50"/></g>
-      <g id="mark-hangul"><path d="M9 18H28V37M40 13V43M40 27H54M14 45V53H34"/></g>
-      <g id="mark-maple"><path d="M30 55L32 40L13 43L15 36L6 27L17 29L16 20L26 27L25 13L31 16L35 5L39 20L45 16L42 29L54 23L52 32L60 30L48 41L35 43"/></g>
-      <g id="mark-snow"><path transform="rotate(0 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(60 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(120 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(180 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(240 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(300 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/></g>
-      <g id="mark-tree"><path d="M32 6L19 24H25L13 37H21L8 49H56L43 37H51L39 24H45ZM32 49V58"/></g>
-      <g id="mark-dawn"><path d="M8 41H56M18 39A14 14 0 0 1 46 39M32 11V17M12 19L18 24M51 19L46 24M15 47H48M23 53H40"/></g>
-      <g id="mark-bouquet"><path d="M20 28L31 52L46 25M31 52L31 21M13 20Q7 9 16 13Q22 3 24 15Q37 14 25 25Q18 32 13 20ZM36 19Q30 8 41 12Q51 5 50 16Q59 20 46 25Q39 28 36 19ZM26 45L37 42"/></g>
-      <g id="mark-festival"><path d="M9 18L18 14L21 22L12 26ZM36 12L43 18L37 23ZM45 37L52 30L56 35L50 42ZM18 42Q20 31 27 37T35 33"/></g>
-    </svg>
-    <svg class="dokdo-print" viewBox="0 0 240 60" aria-hidden="true" focusable="false">
-      <!-- 남쪽 바다에서 본 두 섬. 서도의 높은 능선과 동도의 등대 사이로 물길을 남긴다. -->
-      <path fill="var(--basalt)" d="M12 44l8-3 5-6 9-2 5-8 7-3 8-13 5-3 4 6 6 2 4 8 5 1 7 10 7 2 4 5 9 4z
-        M120 44l9-4 7-8 8-2 6-5 9-1 7-5 11 1 8-3 5 3 8 1 4 7 8 2 4 7 9 4 5 3z"/>
-      <path fill="var(--cliff-face)" d="M26 39l10-6 5-8 6-2 9-13-7 17-5 2-6 7z
-        M59 9l3 6-1 7-5 9 2-10-3 2z M68 18l4 5 2 9-5-5z M81 33l8 3 5 5-9-2z
-        M132 39l6-6 8-2 6-5 8-1-10 6-9 3z M168 21l10 1 7-3-2 3-17 4z
-        M190 23l7 2 4 7-7-4z" opacity=".76"/>
-      <path fill="var(--sea-foam)" d="M173 19l.8-7h3.3l.8 7z M173 11h5v1.6h-5z M174 8.5h3v2h-3z"/>
-      <path fill="var(--butter)" d="M173 8.5l2.5-2 2.5 2z"/>
-      <path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6z M106 44l4-5 3 1 4 4z M225 44l3-4 4 4z"/>
-      <path fill="none" stroke="var(--sea-foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65"
-        d="M3 46q14-1.7 30 0t29 0 M71 45.8l18-.5m10 .7h16 M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>
-      <path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round"
-        d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11 M38 54h13m111 .5h14"/>
-    </svg>
+    <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
+    <div id="season-art" aria-hidden="true">
+      <svg class="theme-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <g id="mark-walnut"><path d="M30 9Q18 6 13 20Q3 33 16 47Q21 55 32 56Q51 53 54 36Q58 22 44 15Q40 8 30 9ZM32 12Q25 23 32 31T31 53M19 22Q13 31 21 37M43 21Q49 29 42 38"/></g>
+        <g id="mark-ink"><path d="M8 39Q24 23 53 20M11 44Q28 29 48 26M17 46Q28 37 41 33"/></g>
+        <g id="mark-csat"><path d="M34 9Q36 27 52 31Q36 35 33 52Q30 36 14 32Q30 28 34 9Z"/></g>
+        <g id="mark-sprout"><path d="M32 53Q34 29 19 19M32 37Q12 37 9 15Q31 15 32 37ZM33 31Q34 12 55 9Q52 28 33 31Z"/></g>
+        <g id="mark-blossom"><path d="M15 50Q10 31 27 16L31 20L34 11Q54 19 41 36Q32 48 15 50ZM17 47Q29 34 35 24"/></g>
+        <g id="mark-thanks"><path d="M32 56L35 32M32 49Q21 48 19 40Q28 39 32 49ZM34 34Q17 32 12 16L19 18L21 12L27 16L31 10L36 14L42 9L44 15L52 13Q52 31 34 34ZM21 21L31 30L41 19"/></g>
+        <g id="mark-memory"><path d="M32 24C13 3 8 25 23 32C0 39 18 55 29 40C31 64 51 53 41 37C63 44 62 23 44 25C53 6 32 4 32 24ZM32 34L43 20"/></g>
+        <g id="mark-rain"><path d="M16 16L8 34M32 10L16 47M43 19L30 49M56 15L47 36"/></g>
+        <g id="mark-summer"><path d="M4 28Q15 16 28 27T57 27M4 40Q15 28 28 39T57 39"/></g>
+        <g id="mark-liberty"><path d="M54 32A22 22 0 1 1 10 32A22 22 0 1 1 54 32ZM10 32C12 17 31 17 32 32S52 47 54 32"/></g>
+        <g id="mark-harvest"><path d="M51 29A19 19 0 1 1 13 29A19 19 0 1 1 51 29ZM5 54Q23 47 37 51T60 50"/></g>
+        <g id="mark-hangul"><path d="M9 18H28V37M40 13V43M40 27H54M14 45V53H34"/></g>
+        <g id="mark-maple"><path d="M30 55L32 40L13 43L15 36L6 27L17 29L16 20L26 27L25 13L31 16L35 5L39 20L45 16L42 29L54 23L52 32L60 30L48 41L35 43"/></g>
+        <g id="mark-winter"><path transform="rotate(0 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(60 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(120 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(180 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(240 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(300 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/></g>
+        <g id="mark-dawn"><path d="M8 41H56M18 39A14 14 0 0 1 46 39M32 11V17M12 19L18 24M51 19L46 24M15 47H48M23 53H40"/></g>
+        <g id="mark-bouquet"><path d="M20 28L31 52L46 25M31 52L31 21M13 20Q7 9 16 13Q22 3 24 15Q37 14 25 25Q18 32 13 20ZM36 19Q30 8 41 12Q51 5 50 16Q59 20 46 25Q39 28 36 19ZM26 45L37 42"/></g>
+        <g id="mark-festival"><path d="M9 18L18 14L21 22L12 26ZM36 12L43 18L37 23ZM45 37L52 30L56 35L50 42ZM18 42Q20 31 27 37T35 33"/></g>
+      </svg>
+      <svg class="dokdo-print" viewBox="0 0 240 60" aria-hidden="true" focusable="false">
+        <!-- 남쪽 바다에서 본 두 섬. 서도의 높은 능선과 동도의 등대 사이로 물길을 남긴다. -->
+        <path fill="var(--basalt)" d="M12 44l8-3 5-6 9-2 5-8 7-3 8-13 5-3 4 6 6 2 4 8 5 1 7 10 7 2 4 5 9 4z
+          M120 44l9-4 7-8 8-2 6-5 9-1 7-5 11 1 8-3 5 3 8 1 4 7 8 2 4 7 9 4 5 3z"/>
+        <path fill="var(--cliff-face)" d="M26 39l10-6 5-8 6-2 9-13-7 17-5 2-6 7z
+          M59 9l3 6-1 7-5 9 2-10-3 2z M68 18l4 5 2 9-5-5z M81 33l8 3 5 5-9-2z
+          M132 39l6-6 8-2 6-5 8-1-10 6-9 3z M168 21l10 1 7-3-2 3-17 4z
+          M190 23l7 2 4 7-7-4z" opacity=".76"/>
+        <path fill="var(--sea-foam)" d="M173 19l.8-7h3.3l.8 7z M173 11h5v1.6h-5z M174 8.5h3v2h-3z"/>
+        <path fill="var(--butter)" d="M173 8.5l2.5-2 2.5 2z"/>
+        <path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6z M106 44l4-5 3 1 4 4z M225 44l3-4 4 4z"/>
+        <path class="dokdo-ripple" fill="none" stroke="var(--sea-foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65"
+          d="M3 46q14-1.7 30 0t29 0 M71 45.8l18-.5m10 .7h16 M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>
+        <path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round"
+          d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11 M38 54h13m111 .5h14"/>
+      </svg>
+    </div>
     <div class="widget" id="widget">
-      <div class="head">
+      <div class="deco" id="deco" aria-hidden="true"></div>
+      <div class="head" id="head">
         <span class="time" id="time"></span>
         <span class="date" id="date"></span>
         <b id="day-tag" hidden></b>
@@ -477,6 +706,52 @@
           <div class="col-side" id="col-side">
             <section class="zone zone-album" id="album" aria-label="앨범" hidden>
               <figure class="frame" id="frame" hidden><img id="photo" alt="앨범 사진"></figure>
+              <div class="play" id="play" hidden>
+                <div class="play-head" id="play-head">
+                  <h2 class="zone-title" id="play-title"></h2>
+                  <span class="play-nav">
+                    <button type="button" id="play-prev" aria-label="앞의 놀이">‹</button>
+                    <span class="play-dots" id="play-dots" aria-hidden="true"></span>
+                    <button type="button" id="play-next" aria-label="다음 놀이">›</button>
+                  </span>
+                  <button type="button" class="small-btn" id="play-size">크게</button>
+                </div>
+                <div class="play-body" id="play-body">
+                  <div class="play-page" data-page="draw" hidden>
+                    <div class="play-stage"><canvas id="draw" aria-label="낙서장"></canvas></div>
+                    <div class="play-side">
+                      <div class="play-colors" id="draw-colors" role="group" aria-label="분필 빛깔"></div>
+                      <button type="button" class="small-btn" id="draw-clear">지우기</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="pick" hidden>
+                    <div class="play-stage pick-stage">
+                      <p class="pick-num" id="pick-num" aria-live="polite"></p>
+                      <p class="pick-list" id="pick-list"></p>
+                    </div>
+                    <div class="play-side">
+                      <div class="pick-range"><button type="button" id="pick-less" aria-label="한 명 줄이기">−</button><span>1 ~ <b id="pick-n"></b>번</span><button type="button" id="pick-more" aria-label="한 명 늘리기">+</button></div>
+                      <button type="button" class="small-btn" id="pick-go">뽑기</button>
+                      <button type="button" class="small-btn" id="pick-reset">처음부터</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="ask" hidden>
+                    <div class="play-stage ask-stage">
+                      <p class="ask-q" id="ask-q"></p>
+                      <div class="ask-row"><button type="button" id="ask-a"><span></span><b></b></button><button type="button" id="ask-b"><span></span><b></b></button></div>
+                      <div class="ask-bar" id="ask-bar" aria-hidden="true"><i></i><i></i></div>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="omok" hidden>
+                    <div class="play-stage" id="omok-stage"><svg id="omok" role="img" aria-label="오목판"></svg></div>
+                    <div class="play-side">
+                      <p class="omok-turn" id="omok-turn" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="omok-undo">무르기</button>
+                      <button type="button" class="small-btn" id="omok-reset">다시</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </section>
             <section class="zone side-row" id="ac-box">
               <h2 class="zone-title">방과후 휴강</h2>
@@ -598,6 +873,7 @@
       <button class="banner-close" id="btn-close">닫기</button>
     </div>
 
+    <div class="deco-foot" id="deco-foot" aria-hidden="true" hidden></div>
     <div class="foot">
       <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
@@ -615,6 +891,10 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
+  <li>위쪽 "놀이 칸"을 켜면 앨범 자리에 놀이 칸이 놓입니다. ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
+  <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -647,6 +927,9 @@
     });
   }
   const SIMS = ["real", "break", "class", "clean", "closing", "after"];
+  // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마와 날씨 테마는 그때만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
+  const BASES = ["chalk", "night", "jogakbo", "grid", "walnut", "ink"];
+  const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const APP = !!window.ClassBoard;
   const DAY = 86400000;
   const HIDE_AFTER = 5; // 수업 시작 몇 분 뒤부터 가릴지
@@ -688,10 +971,10 @@
     normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
     short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
   };
-  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
+  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false }; // 놀이 칸만 켜야 보인다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -760,7 +1043,9 @@
         ["칠판·창틀", "15~17번"], ["분리수거", "18~20번"], ["과학실", "21~24번"],
       ],
       // 머리줄 D-day: 나이스 학사일정의 가장 가까운 시험·방학과 입력 페이지에서 넣은 일정 (두 개까지)
-      events: [{ name: "기말고사", date: school(4) }, { name: "겨울방학", date: at(20) }],
+      events: [{ name: "기말고사", date: school(9) }, { name: "겨울방학", date: at(20) }],
+      // 날씨(앱이 받아 넘긴다): 눈이 오면 눈 오는 날 테마가 켜진다
+      weather: state.snowing ? { kind: "snow", now: true, at: clock().getTime() } : null,
       on,
     };
   }
@@ -772,15 +1057,8 @@
     const schedules = Object.assign({}, SCHEDULES, d.schedules || {});
     let day = d.day === "short" || d.day === "mock" ? d.day : "normal";
     if (day === "mock" && !(schedules.mock && list(schedules.mock.items).length)) day = "normal";
-    const theme = d.theme || {};
-    const validTheme = (theme.base === undefined || ["chalk", "night", "walnut", "ink"].includes(theme.base))
-      && (theme.auto === undefined || typeof theme.auto === "boolean");
     const meals = d.meals || {};
     return {
-      theme: {
-        base: (validTheme && theme.base) || "chalk",
-        auto: !validTheme || theme.auto !== false,
-      },
       className: d.className || "",
       status: d.status || "",
       day, schedules,
@@ -799,7 +1077,23 @@
       photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
         .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
       on: Object.assign({}, ALL_ON, d.on || {}),
+      // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
+      theme: themeOf(d),
+      // 날씨: { kind: "snow" 눈 | "rain" 비, now: 지금 내리는지(거짓이면 조금 전에 그침), at: 앱이 받은 시각(ms) }. 앱 3.0 부터 준다
+      weather: d.weather && typeof d.weather === "object" && WEATHERS.includes(d.weather.kind) && isFinite(+d.weather.at)
+        ? { kind: d.weather.kind, now: d.weather.now !== false, at: +d.weather.at } : null,
     };
+  }
+  // 반에서 고른 테마. 입력 페이지는 칸 켜고 끄기(on)에 참·거짓으로 적는다(themeNight·themeWalnut·themeInk 가운데 참인 것, themeAuto 가 거짓이면 시기별 테마를 끈다):
+  // 지금 깔린 앱이 on 의 참·거짓은 그대로 넘겨주기 때문이다. 앱이 theme: { base, auto } 를 주면 그것을 먼저 따른다.
+  // 저장하는 이름은 처음 만든 테마(호두, 먹)의 것 그대로다: themeWalnut 이 조각보, themeInk 가 모눈종이다 (보안 규칙을 다시 고치지 않으려는 것)
+  function themeOf(d) {
+    const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
+    const base = t ? t.base : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
+    if (t && ((t.base !== undefined && !BASES.includes(t.base)) || (t.auto !== undefined && typeof t.auto !== "boolean"))) {
+      return { base: "chalk", auto: true };
+    }
+    return { base: BASES.includes(base) ? base : "chalk", auto: t ? t.auto !== false : on.themeAuto !== false };
   }
   let data;
   function load() {
@@ -809,7 +1103,7 @@
       if (!raw) { if (!data) data = normalize({}); return; } // 읽지 못하면 마지막 자료를 그대로 둔다
       clockOffset = +raw.clockOffset || 0;
       loadApps(String(raw.appsKey || "")); // 고른 앱이 바뀌었을 때만 아이콘을 다시 받는다
-      if (raw.demo) raw = Object.assign(sampleData(), { on: ALL_ON, status: raw.status, theme: raw.theme });
+      if (raw.demo) raw = Object.assign(sampleData(), { on: ALL_ON, status: raw.status, theme: themeOf(raw), weather: raw.weather });
     } else {
       raw = sampleData();
     }
@@ -841,54 +1135,6 @@
     return t;
   };
   const nowMin = () => { const t = nowDate(); return t.getHours() * 60 + t.getMinutes(); };
-
-  // 추석은 한국 음력 8월 15일. 수능은 시행 연도로 적고 날짜를 추정하지 않는다.
-  const harvestDates = { 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12", 2031: "10-01" };
-  const csatDates = { 2027: "11-18" };
-  function season(t) {
-    const mmdd = (t.getMonth() + 1) * 100 + t.getDate();
-    const between = (a, b) => a <= mmdd && mmdd <= b;
-    const ordinal = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
-    const todayDay = ordinal(t);
-    const near = (date, last = 0) => {
-      const days = ordinal(date) - todayDay;
-      return days >= last && days <= 7;
-    };
-    const event = (pattern, last = 0) => data.events.some(e => pattern.test(e.name) && near(e.date, last));
-    const annual = dates => {
-      const year = t.getFullYear();
-      return dates[year] && near(toDate(year + "-" + dates[year]));
-    };
-    if (data.events.some(e => /고사|시험/.test(e.name) && !/모의/.test(e.name) && near(e.date, 1))) return "exam";
-    if (between(809, 815)) return "liberty";
-    if (between(1019, 1025)) return "islets";
-    if (between(1003, 1009)) return "hangul";
-    if (between(601, 606)) return "memory";
-    if (between(508, 515)) return "thanks";
-    if (event(/축제|체육대회/)) return "festival";
-    if (event(/졸업/)) return "bouquet";
-    if (annual(csatDates)) return "csat";
-    if (event(/여름방학/) || (between(715, 721) && !data.events.some(e => /여름방학/.test(e.name) && e.date.getFullYear() === t.getFullYear()))) return "summer";
-    if (annual(harvestDates)) return "harvest";
-    if (between(302, 308)) return "sprout";
-    if (between(401, 410)) return "blossom";
-    if (between(624, 707)) return "rain";
-    if (between(1101, 1110)) return "maple";
-    if (between(1201, 1217) || between(104, 131)) return "snow";
-    if (between(1218, 1225)) return "tree";
-    if (mmdd >= 1226 || mmdd <= 103) return "dawn";
-    return null;
-  }
-  function applyTheme(t) {
-    const choice = APP ? "auto" : $("theme-picker").value;
-    const key = choice === "auto" ? (data.theme.auto && season(t)) || data.theme.base : choice;
-    const root = document.documentElement;
-    if (root.dataset.theme === key) return;
-    const old = $("mark-" + root.dataset.theme), mark = $("mark-" + key);
-    if (old) old.removeAttribute("class");
-    if (mark) mark.setAttribute("class", "visible");
-    root.dataset.theme = key;
-  }
 
   // ---- 공지: 평소 화면과 종례 화면에 같은 목록 ----
   function renderNotices() {
@@ -926,10 +1172,12 @@
   // 세로 사진은 오른쪽 위 판에 넣으면 작아지므로, 공지와 오른쪽 칸 사이에 줄 높이만큼 세워서 따로 둔다 (방과후 휴강·생일은 오른쪽 그대로)
   const TALL = 1.1; // 높이가 너비의 이 배를 넘으면 세로 사진
   function arrange() {
-    const f = $("frame"), album = !!f.dataset.on && !f.dataset.bad && !f.dataset.small;
-    const tall = album && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
+    const f = $("frame"), games = data.on.play === true; // 놀이 칸은 앨범 자리를 함께 쓴다 (사진이 없어도 그 자리에 선다)
+    const album = ((!!f.dataset.on && !f.dataset.bad) || games) && !f.dataset.small;
+    const tall = album && !games && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
     const side = $("col-side"), meal = $("meal-box"), box = $("album");
     box.hidden = !album;
+    if (!play.big) $("play").hidden = !(album && games); // 자리를 잴 수 있게 먼저 보이게 해 둔다
     box.classList.toggle("tall", tall);
     side.classList.toggle("narrow", tall);
     if (tall) side.before(box); else { side.prepend(box); box.style.width = ""; }
@@ -1296,6 +1544,7 @@
     if (i < 0) shownFor = -1;
     const hide = i >= 0 && shownFor !== i;
     widget.hidden = hide;
+    $("season-art").hidden = hide;
     btnShow.hidden = !hide;
     btnHide.hidden = !(i >= 0 && shownFor === i);
   }
@@ -1322,7 +1571,7 @@
     }
     if (box.hidden || !box.classList.contains("tall")) fitBoxes();
     // 앨범 판이 너무 작거나(급식 메뉴가 길고 아래 판도 긴 날), 방과후·생일이 내려와 공지가 다 들어가지 않으면 앨범을 접고 원래 배치로
-    if (!box.hidden && !box.classList.contains("tall") && (cut() || !placePhoto())) {
+    if (!box.hidden && !box.classList.contains("tall") && (cut() || !(data.on.play === true ? placePlay() : placePhoto()))) {
       $("frame").dataset.small = "1";
       arrange();
       fitBoxes();
@@ -1352,16 +1601,16 @@
   }
 
   // 앨범 판 안에 사진 비율 그대로 액자를 놓는다. 액자가 너무 작아지면 놓지 않고 false
-  function placePhoto() {
+  function placePhoto(top = 0, least = 9) { // top: 판 위쪽에서 비워 둘 높이(놀이 칸의 머리), least: 액자의 가장 작은 크기
     const frame = $("frame"), box = $("album");
     if (!box.getClientRects().length) return true; // 평소 화면이 아닐 때는 놓을 필요가 없다
     const u = document.querySelector(".board").clientWidth / 100, pad = .7 * u, room = .4 * u; // 액자 둘레, 그림자 자리
     const cs = getComputedStyle(box), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
-    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room;
+    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room - top;
     const w = +frame.dataset.w, h = +frame.dataset.h, k = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
     const fw = w * k + 2 * pad, fh = h * k + 2 * pad;
-    if (!(k > 0) || fh < 9 * u || fw < 9 * u) return false;
-    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + (H - fh) / 2}px` });
+    if (!(k > 0) || fh < least * u || fw < least * u) return false;
+    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + top + (H - fh) / 2}px` });
     frame.hidden = false;
     return true;
   }
@@ -1369,9 +1618,9 @@
   // ---- 전부 다시 그리기: 자료나 조작이 바뀔 때와 분이 바뀌는 순간마다 ----
   function render() {
     const t = nowDate(), now = t.getHours() * 60 + t.getMinutes();
-    applyTheme(t);
     $("time").textContent = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
     $("date").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 ${days[t.getDay()]}요일`;
+    pickTheme(); // 테마는 판의 틈과 모서리도 바꾸므로 자리를 재기 전에 먼저 정한다
     renderNotices();
     renderMeals(now);
     renderRest();
@@ -1380,6 +1629,7 @@
     renderAfterschool();
     renderPhoto();
     renderBirthdays();
+    if (play.big && Date.now() - play.touched > PLAY_IDLE) playSize(false); // 큰 놀이 판은 3분 동안 건드리지 않으면 접는다
     arrange();
     const perfCount = renderStrip("perf", data.perfs, data.on.perf);
     $("btn-add-empty").hidden = !data.on.perf || perfCount > 0; // 줄이 사라져도 등록할 길은 남긴다
@@ -1387,13 +1637,481 @@
     applyView(now);
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
+    syncPlay();
+    renderDeco();
+    renderSnow();
   }
+  // ---- 놀이 칸: 낙서장, 뽑기, 오늘의 질문, 오목. 앨범 자리에 놓이고 그 안에서 옆으로 넘겨 바꾼다 ----
+  // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
+  // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
+  const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
+  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"]];
+  const CHALKS = ["--ink", "--butter", "--pink", "--sky"];
+  // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
+  const ASKS = [
+    ["여름과 겨울 중에 더 좋은 계절은?", "여름", "겨울"], ["아침형과 저녁형 중에 나는?", "아침형", "저녁형"], ["탕수육은 어떻게 먹나요?", "부어 먹기", "찍어 먹기"],
+    ["산과 바다 중에 가고 싶은 곳은?", "산", "바다"], ["짜장면과 짬뽕 중에 고른다면?", "짜장면", "짬뽕"], ["붕어빵 속은 무엇이 좋나요?", "팥", "슈크림"],
+    ["강아지와 고양이 중에 더 끌리는 쪽은?", "강아지", "고양이"], ["치킨은 어느 쪽인가요?", "후라이드", "양념"], ["복숭아는 어느 쪽인가요?", "말랑한 것", "딱딱한 것"],
+    ["쉬는 날에는 어떻게 보내나요?", "집에서 쉬기", "밖에 나가기"], ["떡볶이는 어느 쪽인가요?", "밀떡", "쌀떡"], ["민트초코는 어떤가요?", "좋아요", "글쎄요"],
+    ["공부할 때 음악은?", "틀어 놓기", "조용하게"], ["여행은 어떻게 가나요?", "계획 세워서", "발길 닿는 대로"], ["라면에 넣는다면?", "달걀", "치즈"],
+    ["수학여행 버스 자리는?", "창가", "통로"], ["문자와 전화 중에 편한 쪽은?", "문자", "전화"], ["영화는 어디에서 보나요?", "영화관", "집"],
+    ["비 오는 날은 어떤가요?", "좋아요", "별로예요"], ["아이스크림은 어느 쪽인가요?", "콘", "컵"], ["시험 공부는 언제 하나요?", "미리미리", "벼락치기"],
+    ["김밥에서 하나만 뺀다면?", "오이", "당근"], ["체육 시간에 하고 싶은 것은?", "공놀이", "걷기"], ["자리 바꾸기는 어떻게?", "뽑기로", "자유롭게"],
+    ["겨울 간식은 무엇인가요?", "호빵", "군고구마"], ["하루가 더 생긴다면?", "푹 자기", "놀러 가기"], ["노래방에서 나는?", "먼저 부르기", "듣는 쪽"],
+    ["급식에 한 번 더 나왔으면 하는 것은?", "돈가스", "떡볶이"], ["책은 어떻게 읽나요?", "종이책", "전자책"], ["눈이 오면 하고 싶은 것은?", "눈싸움", "눈사람"],
+  ];
+  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, rolling: 0, shown: null, stones: [], won: null };
+  let playSaved = { date: "", n: 30, ink: [], picked: [], votes: [0, 0] };
+  function playSave() { try { if (tallyStore) tallyStore.setItem(PLAY_KEY, JSON.stringify(playSaved)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
+  function playLoad() {
+    const date = dayKey(at(0));
+    if (playSaved.date === date) return;
+    let s = null;
+    try { s = JSON.parse(tallyStore && tallyStore.getItem(PLAY_KEY)); } catch (e) { s = null; }
+    const ok = s && typeof s === "object", same = ok && s.date === date;
+    const n = ok && s.n >= 2 && s.n <= 60 ? Math.round(s.n) : playSaved.n; // 반 인원은 날이 바뀌어도 남긴다
+    playSaved = { date, n,
+      ink: same && Array.isArray(s.ink) ? s.ink.filter(k => k && Array.isArray(k.p)).slice(-INK_MAX) : [],
+      picked: same && Array.isArray(s.picked) ? s.picked.filter(v => v >= 1 && v <= n) : [],
+      votes: same && Array.isArray(s.votes) ? [Math.max(0, +s.votes[0] || 0), Math.max(0, +s.votes[1] || 0)] : [0, 0] };
+    play.shown = null;
+    if (ok && !same) playSave(); // 지난날 것은 지운다
+  }
+  // 작게(앨범 자리) ↔ 크게(공지와 오른쪽 칸을 덮는다)
+  function playSize(big) {
+    play.big = big;
+    $("play").classList.toggle("big", big);
+    (big ? document.querySelector("#view-normal .cols") : $("album")).append($("play"));
+  }
+  function playGo(step) {
+    const i = play.pages.indexOf(play.page);
+    play.page = play.pages[(i + step + play.pages.length) % play.pages.length];
+    play.touched = Date.now();
+    syncPlay();
+  }
+  // 놀이 칸을 지금 상태대로 그린다. 다시 그릴 때마다(분마다, 자료가 바뀔 때, 넘길 때) 부른다
+  function syncPlay() {
+    const node = $("play"), box = $("album");
+    const shown = data.on.play === true && !box.hidden && box.getClientRects().length > 0;
+    if (!shown) {
+      if (play.big) playSize(false);
+      node.hidden = true;
+      return;
+    }
+    node.hidden = false;
+    playLoad();
+    const idle = Date.now() - play.touched > PLAY_IDLE;
+    if (idle && play.big) playSize(false);
+    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]));
+    if (!play.pages.includes(play.page) || (idle && play.photo)) play.page = play.pages[0];
+    $("frame").hidden = play.page !== "photo";
+    $("play-title").textContent = play.page === "photo" ? "앨범" : GAMES.find(g => g[0] === play.page)[1];
+    $("play-dots").replaceChildren(...play.pages.map(p => el("i", p === play.page ? "on" : null)));
+    $("play-size").textContent = play.big ? "작게" : "크게";
+    $("play-size").hidden = play.page === "photo";
+    $("play-body").hidden = play.page === "photo";
+    for (const page of document.querySelectorAll(".play-page")) page.hidden = page.dataset.page !== play.page;
+    if (play.page === "draw") drawInk();
+    if (play.page === "pick") pickShow();
+    if (play.page === "ask") askShow();
+    if (play.page === "omok") omokShow();
+  }
+  // 앨범 판에 놀이 칸이 들어갈 만한지. 들어가면 사진 장을 머리 아래에 놓아 보고(작으면 사진 장은 뺀다) true
+  function placePlay() {
+    const box = $("album"), f = $("frame");
+    if (!box.getClientRects().length) return true;
+    const u = document.querySelector(".board").clientWidth / 100;
+    if (box.clientHeight < 10.5 * u || box.clientWidth < 26 * u) return false;
+    const head = $("play-head").getBoundingClientRect().bottom - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+    play.photo = !play.big && !!f.dataset.on && !f.dataset.bad && placePhoto(Math.max(0, head), 5.5);
+    return true;
+  }
+
+  // 낙서장
+  function drawInk() {
+    const c = $("draw"), stage = c.parentElement, W = stage.clientWidth, H = stage.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!W || !H) return;
+    const cw = Math.floor(Math.min(W, H * 3)), ch = Math.floor(cw / 3);
+    c.style.width = `${cw}px`; c.style.height = `${ch}px`;
+    const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d"), cs = getComputedStyle(c);
+    g.clearRect(0, 0, w, h);
+    g.lineCap = g.lineJoin = "round";
+    g.lineWidth = Math.max(2, cw * .008) * dpr;
+    for (const k of playSaved.ink) {
+      const s = k.p;
+      if (s.length < 2) continue;
+      g.strokeStyle = cs.getPropertyValue(CHALKS[k.c] || CHALKS[0]).trim() || "#f2eee3";
+      g.beginPath();
+      g.moveTo(s[0] * w, s[1] * h);
+      if (s.length === 2) g.lineTo(s[0] * w + .1, s[1] * h);
+      for (let i = 2; i < s.length; i += 2) g.lineTo(s[i] * w, s[i + 1] * h);
+      g.stroke();
+    }
+    $("draw-clear").disabled = !playSaved.ink.length;
+    for (const b of $("draw-colors").children) b.setAttribute("aria-pressed", String(+b.dataset.c === play.color));
+  }
+  $("draw-colors").replaceChildren(...CHALKS.map((v, i) => {
+    const b = el("button");
+    b.type = "button"; b.dataset.c = i; b.style.backgroundColor = `var(${v})`;
+    b.setAttribute("aria-label", ["흰 분필", "노란 분필", "분홍 분필", "하늘색 분필"][i]);
+    b.addEventListener("click", () => { play.color = i; play.touched = Date.now(); drawInk(); });
+    return b;
+  }));
+  {
+    const c = $("draw"), live = new Map();
+    const point = (s, e) => {
+      const r = c.getBoundingClientRect(), round = v => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+      const x = round((e.clientX - r.left) / r.width), y = round((e.clientY - r.top) / r.height), n = s.length;
+      if (n >= 2 && s[n - 2] === x && s[n - 1] === y) return;
+      s.push(x, y);
+    };
+    c.addEventListener("pointerdown", e => {
+      if (e.button > 0 || (e.pointerType === "touch" && (e.width > 60 || e.height > 60))) return; // 손바닥은 글씨로 치지 않는다
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 칸 안에서는 쓸 수 있다 */ }
+      playLoad();
+      if (playSaved.ink.length >= INK_MAX) playSaved.ink.shift();
+      const k = { c: play.color, p: [] };
+      playSaved.ink.push(k);
+      live.set(e.pointerId, k.p);
+      point(k.p, e);
+      drawInk();
+    });
+    c.addEventListener("pointermove", e => {
+      const s = live.get(e.pointerId);
+      if (!s) return;
+      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of all.length ? all : [e]) point(s, ev);
+      drawInk();
+    });
+    const end = e => { if (live.delete(e.pointerId)) playSave(); };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+    $("draw-clear").addEventListener("click", () => { playLoad(); playSaved.ink = []; playSave(); drawInk(); });
+  }
+
+  // 뽑기: 1번부터 반 인원까지에서 하나씩. 뽑은 번호는 다시 나오지 않는다
+  function pickShow() {
+    const done = playSaved.picked, last = done[done.length - 1];
+    $("pick-num").textContent = play.shown != null ? play.shown : last != null ? last : "?";
+    $("pick-n").textContent = playSaved.n;
+    $("pick-list").textContent = !done.length ? "" : done.length >= playSaved.n ? "모두 뽑았습니다" : `뽑은 번호 ${done.join(", ")}`;
+    $("pick-go").disabled = !!play.rolling || done.length >= playSaved.n;
+    $("pick-reset").disabled = !!play.rolling || !done.length;
+    $("pick-less").disabled = playSaved.n <= 2; $("pick-more").disabled = playSaved.n >= 60;
+  }
+  $("pick-go").addEventListener("click", () => {
+    playLoad();
+    const left = [];
+    for (let v = 1; v <= playSaved.n; v++) if (!playSaved.picked.includes(v)) left.push(v);
+    if (play.rolling || !left.length) return;
+    const any = () => left[Math.floor(Math.random() * left.length)], final = any();
+    let k = 0;
+    const step = () => { // 숫자가 몇 번 바뀌다가 멈춘다
+      if (++k < 8 && left.length > 1) { play.shown = any(); play.rolling = setTimeout(step, 70); }
+      else { play.rolling = 0; play.shown = null; playSaved.picked.push(final); playSave(); }
+      pickShow();
+    };
+    step();
+  });
+  $("pick-reset").addEventListener("click", () => { playLoad(); playSaved.picked = []; playSave(); pickShow(); });
+  for (const [id, d] of [["pick-less", -1], ["pick-more", 1]]) $(id).addEventListener("click", () => {
+    playLoad();
+    playSaved.n = Math.min(60, Math.max(2, playSaved.n + d));
+    playSaved.picked = playSaved.picked.filter(v => v <= playSaved.n);
+    playSave(); pickShow();
+  });
+
+  // 오늘의 질문
+  function askShow() {
+    const t = at(0), q = ASKS[Math.floor((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400000)) % ASKS.length], v = playSaved.votes;
+    $("ask-q").textContent = q[0];
+    for (const [id, k] of [["ask-a", 0], ["ask-b", 1]]) { $(id).firstChild.textContent = q[k + 1]; $(id).lastChild.textContent = v[k]; }
+    const bar = $("ask-bar").children, sum = v[0] + v[1];
+    bar[0].style.flex = `${sum ? v[0] : 1} 1 0`; bar[1].style.flex = `${sum ? v[1] : 1} 1 0`;
+    $("ask-bar").style.visibility = sum ? "" : "hidden";
+  }
+  for (const [id, k] of [["ask-a", 0], ["ask-b", 1]]) $(id).addEventListener("click", () => { playLoad(); playSaved.votes[k]++; playSave(); askShow(); });
+
+  // 오목: 흑부터 번갈아 둔다. 다섯이 이어지면 이긴다
+  function omokWin(x, y, who) {
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      const line = [[x, y]];
+      for (const dir of [1, -1]) for (let i = 1; i < 5; i++) {
+        const a = x + dx * i * dir, b = y + dy * i * dir;
+        if (!play.stones.some(s => s[0] === a && s[1] === b && s[2] === who)) break;
+        line.push([a, b]);
+      }
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+  function omokShow() {
+    const svg = $("omok"), stage = $("omok-stage"), side = Math.floor(Math.min(stage.clientWidth, stage.clientHeight)), N = OMOK;
+    if (!side) return;
+    svg.style.width = svg.style.height = `${side}px`;
+    svg.setAttribute("viewBox", `0 0 ${N + 1} ${N + 1}`);
+    let g = `<rect width="${N + 1}" height="${N + 1}" rx=".5" fill="var(--panel-2)"/><path d="`;
+    for (let i = 1; i <= N; i++) g += `M1 ${i}H${N}M${i} 1V${N}`;
+    g += `" stroke="var(--past)" stroke-width=".05" fill="none"/>`;
+    for (const [x, y] of [[4, 4], [10, 4], [7, 7], [4, 10], [10, 10]]) g += `<circle cx="${x}" cy="${y}" r=".13" fill="var(--past)"/>`;
+    play.stones.forEach(([x, y, who], i) => {
+      const hit = play.won && play.won.some(p => p[0] === x && p[1] === y);
+      g += `<circle cx="${x}" cy="${y}" r=".43" fill="${who ? "var(--ink)" : "var(--page)"}" stroke="${hit ? "var(--butter)" : "var(--past)"}" stroke-width="${hit ? .13 : .05}"/>`;
+      if (i === play.stones.length - 1 && !play.won) g += `<circle cx="${x}" cy="${y}" r=".12" fill="${who ? "var(--page)" : "var(--ink)"}"/>`;
+    });
+    svg.innerHTML = g;
+    const n = play.stones.length, who = n % 2;
+    $("omok-turn").textContent = play.won ? `${play.stones[n - 1][2] ? "백" : "흑"} 승` : n >= N * N ? "비김" : `${who ? "백" : "흑"} 차례`;
+    $("omok-undo").disabled = !n; $("omok-reset").disabled = !n;
+  }
+  function omokTap(e) {
+    if (!play.big) { playSize(true); syncPlay(); return; } // 작은 판은 누르면 커진다
+    const r = $("omok").getBoundingClientRect(), N = OMOK;
+    const x = Math.round((e.clientX - r.left) / r.width * (N + 1)), y = Math.round((e.clientY - r.top) / r.height * (N + 1));
+    if (play.won || x < 1 || y < 1 || x > N || y > N || play.stones.some(s => s[0] === x && s[1] === y)) return;
+    const who = play.stones.length % 2;
+    play.stones.push([x, y, who]);
+    play.won = omokWin(x, y, who);
+    omokShow();
+  }
+  $("omok-undo").addEventListener("click", () => { play.stones.pop(); play.won = null; omokShow(); });
+  $("omok-reset").addEventListener("click", () => { play.stones = []; play.won = null; omokShow(); });
+
+  // 넘기기: 머리의 ‹ › 를 누르거나 칸 안에서 옆으로 민다(낙서장의 그림 칸에서는 미는 것이 그리기다)
+  $("play-prev").addEventListener("click", () => playGo(-1));
+  $("play-next").addEventListener("click", () => playGo(1));
+  $("play-size").addEventListener("click", () => { play.touched = Date.now(); playSize(!play.big); render(); });
+  {
+    const node = $("play");
+    let from = null, swiped = false;
+    // 밀어서 넘긴 손가락이 버튼 위에서 떨어져도 그 버튼이 눌린 것으로 치지 않는다 (그 한 번의 손짓에서 나온 누름만 버린다)
+    node.addEventListener("click", e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    node.addEventListener("pointerdown", e => {
+      swiped = false;
+      play.touched = Date.now();
+      from = e.button > 0 || e.target.closest("#draw") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: !!e.target.closest("#omok") };
+    });
+    node.addEventListener("pointerup", e => {
+      if (!from || from.id !== e.pointerId) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y, far = document.querySelector(".board").clientWidth * .04, f = from;
+      from = null;
+      if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
+      else if (f.board && Math.hypot(dx, dy) < far / 2) omokTap(e);
+    });
+    node.addEventListener("pointercancel", () => { from = null; });
+  }
+
+  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 눈이 오면 눈 오는 날을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
+  // 날씨는 "저절로 바꾸기"를 켠 반에서만 쓰고, 받은 지 오래된 것은 쓰지 않는다
+  function weatherNow() {
+    const w = data.weather;
+    return w && data.theme.auto && Math.abs(clock().getTime() - w.at) <= WEATHER_FRESH ? w : null;
+  }
+  // 추석은 한국 음력 8월 15일. 수능은 시행 연도로 적고 날짜를 추정하지 않는다.
+  const harvestDates = { 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12", 2031: "10-01" };
+  const csatDates = { 2027: "11-18" };
+  function calendarTheme(t) {
+    const mmdd = (t.getMonth() + 1) * 100 + t.getDate();
+    const between = (a, b) => a <= mmdd && mmdd <= b;
+    const ordinal = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+    const todayDay = ordinal(t);
+    const near = (date, last = 0) => {
+      const days = ordinal(date) - todayDay;
+      return days >= last && days <= 7;
+    };
+    const event = (pattern, last = 0) => data.events.some(e => pattern.test(e.name) && near(e.date, last));
+    const annual = dates => {
+      const year = t.getFullYear();
+      return dates[year] && near(toDate(year + "-" + dates[year]));
+    };
+    if (data.events.some(e => /고사|시험/.test(e.name) && !/모의/.test(e.name) && near(e.date, 1))) return "exam";
+    if (between(809, 815)) return "liberty";
+    if (between(1019, 1025)) return "islets";
+    if (between(1003, 1009)) return "hangul";
+    if (between(601, 606)) return "memory";
+    if (between(508, 515)) return "thanks";
+    if (event(/축제|체육대회/)) return "festival";
+    if (event(/졸업/)) return "bouquet";
+    if (annual(csatDates)) return "csat";
+    if (event(/여름방학/) || (between(715, 721) && !data.events.some(e => /여름방학/.test(e.name) && e.date.getFullYear() === t.getFullYear()))) return "summer";
+    if (annual(harvestDates)) return "harvest";
+    if (between(302, 308)) return "sprout";
+    if (between(401, 410)) return "blossom";
+    if (between(624, 707)) return "rain";
+    if (between(1101, 1110)) return "maple";
+    if (between(1201, 1217) || between(104, 131)) return "winter";
+    if (between(1218, 1225)) return "xmas";
+    if (mmdd >= 1226 || mmdd <= 103) return "dawn";
+    return null;
+  }
+  function themeNow() {
+    if (state.theme) return state.theme; // 예시 화면에서 고른 것
+    if (!data.theme.auto) return data.theme.base;
+    const season = calendarTheme(nowDate());
+    if (season && season !== "winter") return season;
+    const w = weatherNow();
+    return w && w.kind === "snow" ? "snow" : season || data.theme.base;
+  }
+  function pickTheme() {
+    const root = document.documentElement, name = themeNow();
+    if ((root.dataset.theme || "chalk") === name) return;
+    const old = $("mark-" + root.dataset.theme), mark = $("mark-" + name);
+    if (old) old.removeAttribute("class");
+    if (mark) mark.setAttribute("class", "visible");
+    if (name === "chalk") delete root.dataset.theme; else root.dataset.theme = name;
+  }
+  // 테마의 그림(머리줄, 아래 구석)은 글자 자리를 재서 그리므로 다 그린 뒤에 놓는다
+  let decoKey = "";
+  function renderDeco() {
+    const name = document.documentElement.dataset.theme || "chalk", deco = $("deco"), foot = $("deco-foot"), art = DECO[name];
+    if (foot.dataset.art !== (art && art.foot ? name : "")) { foot.innerHTML = art && art.foot || ""; foot.dataset.art = art && art.foot ? name : ""; }
+    if (!art) {
+      if (decoKey) { deco.replaceChildren(); decoKey = ""; }
+      foot.hidden = true;
+      return;
+    }
+    // 아래 구석 그림(전나무, 초승달): 알림판이 보이고, 즐겨찾는 앱 줄이 있어 아래가 비었고, 그 줄과 닿지 않을 때만
+    foot.hidden = !art.foot || $("widget").hidden || $("dock").hidden;
+    if (!foot.hidden) foot.hidden = $("dock").getBoundingClientRect().right > foot.getBoundingClientRect().left - foot.offsetWidth * .4;
+    // 머리줄 그림은 글자를 피해 그린다. 글자가 없는 가운데 빈 곳을 재서 넘긴다 (길이의 단위는 칠판 너비의 1%)
+    const box = deco.getBoundingClientRect();
+    if (!box.width) return; // 알림판을 가려 둔 동안에는 그대로 둔다
+    const unit = x => (x - box.left) / box.width * 100;
+    const shown = [...$("head").children].filter(e => !e.hidden && e.id !== "deco" && e.getBoundingClientRect().width > 0);
+    const end = $("head").querySelector(".head-end");
+    const left = Math.max(0, ...shown.filter(e => e !== end).map(e => unit(e.getBoundingClientRect().right)));
+    const right = [...end.children].filter(e => !e.hidden && e.getBoundingClientRect().width > 0)
+      .reduce((m, e) => Math.min(m, unit(e.getBoundingClientRect().left)), 100);
+    const key = `${name}|${left.toFixed(1)}|${right.toFixed(1)}|${art.key ? art.key() : ""}`;
+    if (key === decoKey) return;
+    decoKey = key;
+    deco.innerHTML = art.head ? art.head(left + 1.5, right - 1.5) : "";
+  }
+  // ---- 눈송이: 지금 눈이 내리는 동안에만 만든다(크리스마스 같은 시기별 테마 위에도 내린다). 수업 중 가려 둔 동안에는 없다 ----
+  // 자리와 빠르기는 늘 같은 순서로 정해서(난수 씨앗 고정) 다시 그려도 그대로다
+  const FLAKES = 26;
+  function renderSnow() {
+    const sky = $("snowfall"), w = weatherNow();
+    // 예시에서 테마를 골라 볼 때: "눈 오는 날"은 늘 내리고, 시기별 테마는 "눈 오는 중"을 켰을 때만 내린다(바탕 테마는 눈이 오면 "눈 오는 날"이 되므로 내리지 않는다)
+    const picked = state.theme === "snow" || (state.snowing && !BASES.includes(state.theme) && state.theme !== "exam");
+    const fall = (state.theme ? picked : !!(w && w.kind === "snow" && w.now && document.documentElement.dataset.theme !== "exam")) && !$("widget").hidden;
+    if (!fall) {
+      if (sky.firstChild) sky.replaceChildren();
+      sky.hidden = true;
+      return;
+    }
+    sky.hidden = false;
+    sky.style.setProperty("--fall", `${Math.round(sky.clientHeight * 1.06)}px`);
+    if (sky.firstChild) return;
+    let seed = 20261214;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < FLAKES; i++) {
+      const f = document.createElement("i"), t = 24 + rnd() * 16, big = i % 9 === 4;
+      f.style.setProperty("--x", ((i + .15 + rnd() * .7) * 100 / FLAKES).toFixed(1));
+      f.style.setProperty("--y", (rnd() * 96).toFixed(1));
+      f.style.setProperty("--d", (big ? .62 + rnd() * .2 : .26 + rnd() * .26).toFixed(2));
+      f.style.setProperty("--o", (big ? .5 + rnd() * .15 : .4 + rnd() * .4).toFixed(2));
+      f.style.setProperty("--t", t.toFixed(1));
+      f.style.setProperty("--at", (-rnd() * t).toFixed(1));
+      sky.append(f);
+    }
+  }
+  // 눈사람: 양동이 모자, 목도리, 나뭇가지 팔
+  const SNOWMAN = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<g stroke="var(--past)" stroke-width="1.1" stroke-linecap="round"><path d="M9 25L3.4 19.6M5.6 21.7L3.2 22.6"/><path d="M27 25L32.6 19.6M30.4 21.7L32.8 22.6"/></g>` +
+    `<circle cx="18" cy="29" r="10.4" fill="var(--ink)"/><circle cx="18" cy="14.2" r="7" fill="var(--ink)"/>` +
+    `<path d="M13.4 4.6h9.2v4.2h-9.2z" fill="var(--panel-2)"/><rect x="11.4" y="7.9" width="13.2" height="1.7" rx=".85" fill="var(--panel-2)"/>` +
+    `<circle cx="15.6" cy="13.2" r=".95" fill="var(--bg)"/><circle cx="20.4" cy="13.2" r=".95" fill="var(--bg)"/><path d="M18 14.9L22.6 16L18 16.9Z" fill="var(--butter)"/>` +
+    `<rect x="10.8" y="19.2" width="14.4" height="3.4" rx="1.7" fill="var(--pink)"/><rect x="20.6" y="20.4" width="3.3" height="7" rx="1.4" fill="var(--pink)"/>` +
+    `<circle cx="16.2" cy="27.6" r=".9" fill="var(--past)"/><circle cx="16.2" cy="32" r=".9" fill="var(--past)"/></svg>`;
+  // 전나무: 세 겹의 가지, 꼭대기의 별, 방울 몇 개
+  const FIR = `<svg viewBox="0 0 36 43" xmlns="http://www.w3.org/2000/svg">` +
+    `<rect x="15.6" y="36" width="4.8" height="6" rx="1.2" fill="var(--past)"/>` +
+    `<g fill="var(--panel-2)" stroke="var(--panel-2)" stroke-width="2.4" stroke-linejoin="round"><path d="M18 9L25.5 19.5H10.5Z"/><path d="M18 15L28.5 28H7.5Z"/><path d="M18 22L31.5 36.5H4.5Z"/></g>` +
+    `<path d="M18.00 1.50L19.00 4.02L21.71 4.19L19.62 5.93L20.29 8.56L18.00 7.10L15.71 8.56L16.38 5.93L14.29 4.19L17.00 4.02Z" fill="var(--butter)"/>` +
+    `<circle cx="15" cy="17" r="1.35" fill="var(--sky)"/><circle cx="21.5" cy="24" r="1.35" fill="var(--pink)"/><circle cx="13" cy="26.5" r="1.35" fill="var(--butter)"/>` +
+    `<circle cx="10.5" cy="33.5" r="1.35" fill="var(--pink)"/><circle cx="18.5" cy="32" r="1.35" fill="var(--sky)"/><circle cx="26" cy="33.5" r="1.35" fill="var(--butter)"/></svg>`;
+  // 전구 줄 그림. 길이의 단위는 칠판 너비의 1% 다. from~to 는 머리줄에서 글자가 없는 가운데 빈 곳
+  function garland(from, to) {
+    const TOP = .3, SHALLOW = .34, STEP = 2.6, BULBS = ["--butter", "--pink", "--mint", "--sky"];
+    const swags = []; // [시작 x, 끝 x, 늘어지는 깊이]
+    const shallow = (a, b) => { const n = Math.max(1, Math.round((b - a) / 9)); for (let i = 0; i < n; i++) swags.push([a + (b - a) * i / n, a + (b - a) * (i + 1) / n, SHALLOW]); };
+    if (to - from >= 9) { shallow(-1, from); swags.push([from, to, Math.min(3.3, .6 + (to - from) * .13)]); shallow(to, 101); }
+    else shallow(-1, 101);
+    const n2 = v => +v.toFixed(2);
+    let wire = `M${n2(swags[0][0])} ${TOP}`, bulbs = "", k = 0;
+    for (const [a, b, dip] of swags) {
+      wire += `Q${n2((a + b) / 2)} ${n2(TOP + 2 * dip)} ${n2(b)} ${TOP}`;
+      const count = Math.max(1, Math.round((b - a) / STEP));
+      for (let i = 0; i < count; i++, k++) {
+        const t = (i + .5) / count, x = a + (b - a) * t, y = TOP + dip * 4 * t * (1 - t), tilt = (k * 37 % 5 - 2) * 3.5, c = `var(${BULBS[k % BULBS.length]})`;
+        bulbs += `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${tilt})">` +
+          `<circle cy=".6" r="1" fill="${c}" opacity=".08"/><circle cy=".6" r=".62" fill="${c}" opacity=".12"/>` +
+          `<rect x="-.11" y=".02" width=".22" height=".17" rx=".04" fill="var(--past)"/>` +
+          `<path d="M0 .17C.31 .32 .28 .88 0 .92C-.28 .88 -.31 .32 0 .17Z" fill="${c}"/></g>`;
+      }
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><path d="${wire}" fill="none" stroke="var(--sub)" stroke-opacity=".55" stroke-width=".08" stroke-linecap="round"/>${bulbs}</svg>`;
+  }
+  // ---- 밤하늘 테마: 머리줄의 빈 곳에 그 계절의 별자리 하나. 별 [x, y, 밝기(2 = 가장 밝은 별)], 잇는 선 [별 번호 둘] ----
+  const SKY = [
+    { w: 3.6, h: 4, s: [[.5, .3, 2], [2.9, .6, 1], [1.25, 1.95, 1], [1.75, 2.1, 1], [2.25, 2.25, 1], [.75, 3.75, 1], [3.1, 3.6, 2]], l: [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]] }, // 겨울: 오리온
+    { w: 9.6, h: 3.2, s: [[.2, .5, 1], [2.3, .15, 1], [4.1, .7, 1], [5.7, 1.3, 1], [6.2, 2.9, 1], [8.9, 3.05, 1], [9.4, 1.2, 2]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] }, // 봄: 북두칠성
+    { w: 6.4, h: 3.8, s: [[.3, .4, 2], [2.5, 1.6, 1], [4.3, 2.6, 0], [6.1, 3.6, 1], [3.9, .2, 1], [1.3, 3.4, 1]], l: [[0, 1], [1, 2], [2, 3], [4, 1], [1, 5]] }, // 여름: 백조
+    { w: 8, h: 3, s: [[.2, .4, 1], [2.1, 2.7, 2], [4, 1.3, 1], [6, 2.8, 1], [7.8, .3, 1]], l: [[0, 1], [1, 2], [2, 3], [3, 4]] }, // 가을: 카시오페이아
+  ];
+  const skyOf = month => month === 11 || month < 2 ? 0 : month < 5 ? 1 : month < 8 ? 2 : 3;
+  // 네 갈래로 반짝이는 별
+  const sparkle = (x, y, r) => { const n = v => +v.toFixed(2); return `M${n(x)} ${n(y - r)}Q${n(x)} ${n(y)} ${n(x + r)} ${n(y)}Q${n(x)} ${n(y)} ${n(x)} ${n(y + r)}Q${n(x)} ${n(y)} ${n(x - r)} ${n(y)}Q${n(x)} ${n(y)} ${n(x)} ${n(y - r)}Z`; };
+  function constellation(from, to, month) {
+    const c = SKY[skyOf(month)], TOP = .65, ROOM = 4, k = Math.min(1.12, ROOM / c.h, (to - from - 2) / c.w);
+    if (k < .7) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const x0 = (from + to - c.w * k) / 2, y0 = TOP + (ROOM - c.h * k) / 2, n2 = v => +v.toFixed(2);
+    const at = i => [x0 + c.s[i][0] * k, y0 + c.s[i][1] * k];
+    let lines = "", stars = "";
+    for (const [a, b] of c.l) { // 선은 별에 닿기 전에 끊는다
+      const [x1, y1] = at(a), [x2, y2] = at(b), d = Math.hypot(x2 - x1, y2 - y1), cut = .3 / d;
+      lines += `M${n2(x1 + (x2 - x1) * cut)} ${n2(y1 + (y2 - y1) * cut)}L${n2(x2 - (x2 - x1) * cut)} ${n2(y2 - (y2 - y1) * cut)}`;
+    }
+    c.s.forEach(([, , bright], i) => {
+      const [x, y] = at(i);
+      stars += bright === 2 ? `<path d="${sparkle(x, y, .36)}" fill="var(--butter)"/>` : `<circle cx="${n2(x)}" cy="${n2(y)}" r="${bright ? .15 : .11}" fill="var(--ink)"/>`;
+    });
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><path d="${lines}" fill="none" stroke="var(--sub)" stroke-opacity=".55" stroke-width=".06" stroke-linecap="round"/>${stars}</svg>`;
+  }
+  // 초승달: 아래 오른쪽 구석에
+  const MOON = `<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><defs><mask id="moon-cut"><rect width="36" height="36" fill="#fff"/><circle cx="23.5" cy="14" r="11.6"/></mask></defs>` +
+    `<circle cx="17" cy="19.5" r="12.5" fill="var(--butter)" mask="url(#moon-cut)"/>` +
+    `<path d="${sparkle(27.5, 9.5, 3.4)}" fill="var(--ink)" opacity=".85"/><circle cx="31.5" cy="20" r=".9" fill="var(--ink)" opacity=".6"/></svg>`;
+  // ---- 모눈종이 테마: 머리줄의 빈 곳에 종이비행기. 한 바퀴 돌아 날아온 자취를 점선으로 ----
+  function plane(from, to) {
+    const L = to - from - 4, a = from + 1.5, n2 = v => +v.toFixed(2);
+    if (L < 9) return "";
+    const X = t => n2(a + L * t), px = a + L, py = 1.55;
+    // 빈 곳이 넉넉하면 한 바퀴 도는 자취(올라가 왼쪽으로 넘어온 뒤 제 자취를 가로질러 나간다), 좁으면 짧은 자취
+    const m = a + L * .45, end = `${n2(px - 1.6)} ${py + .5}`;
+    const trail = L >= 20
+      ? `M${X(0)} 4.4C${n2(m - 2)} 4.6 ${n2(m + 2.6)} 4.4 ${n2(m + 2.2)} 2.7C${n2(m + 1.9)} 1.2 ${n2(m - .9)} .9 ${n2(m - 1)} 2.5C${n2(m - 1.1)} 4.1 ${n2(m + 3)} 4.3 ${n2(px - 7)} 3.5Q${n2(px - 3.6)} 3 ${end}`
+      : `M${X(0)} 4.2C${X(.35)} 4.5 ${X(.7)} 3.2 ${end}`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+      `<path d="${trail}" stroke="var(--sub)" stroke-opacity=".6" stroke-width=".07" stroke-dasharray=".32 .3"/>` +
+      `<g transform="translate(${n2(px)} ${py}) rotate(-17)" stroke="var(--ink)" stroke-opacity=".85" stroke-width=".08"><path d="M1.35 0L-1.2 -.85L-.55 0L-1.2 .85Z" fill="var(--bg)"/><path d="M1.35 0L-.55 0L-.75 .75"/></g></svg>`;
+  }
+  // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
+  const DECO = {
+    xmas: { head: garland, foot: FIR },
+    snow: { foot: SNOWMAN },
+    night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
+    grid: { head: plane },
+  };
   const update = () => { load(); render(); };
   // 글꼴이 다 실리면 글자 폭이 달라지므로 자리 맞춤을 한 번 더 한다
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (data) render(); });
 
   // ---- 예시 화면의 위쪽 조작: 시각, 상황, 칸 켜고 끄기 ----
-  $("theme-picker").addEventListener("change", () => applyTheme(nowDate()));
   for (const r of document.querySelectorAll("input[name=sim]")) {
     r.addEventListener("change", () => { state.sim = r.value; shownFor = -1; normalFor = null; update(); });
   }
@@ -1404,6 +2122,7 @@
       update();
     });
   }
+  $("theme-pick").addEventListener("change", e => { state.theme = e.target.value; update(); });
   for (const c of document.querySelectorAll("input[data-sec]")) {
     c.addEventListener("change", () => { on[c.dataset.sec] = c.checked; update(); });
   }

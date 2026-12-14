@@ -100,6 +100,8 @@ object BoardData {
             o.put("zones", JSONArray().apply { for ((zone, who) in list) put(JSONArray().put(zone).put(who)) })
         }
         Cloud.on(prefs)?.let { o.put("on", it) }
+        // 날씨: 눈이나 비가 오면(또는 조금 전에 그쳤으면) { kind, now, at }. 화면이 이것으로 눈 오는 날 테마를 켠다
+        Weather.forBoard(prefs, now)?.let { o.put("weather", it) }
         // 액자 사진: 화면은 https://classboard.local/photo/<이름> 으로 읽는다 (BoardActivity 가 파일을 돌려준다)
         PhotoStore.list(prefs).takeIf { it.isNotEmpty() }?.let { list ->
             o.put("photos", JSONArray().apply {

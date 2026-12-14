@@ -17,6 +17,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import app.classboard.comcigan.SchoolZone
+import java.time.Instant
 import java.time.LocalDate
 
 /** 설정 화면: 시간표·급식 연결, 공지 받을 반, 긴급 띠. 알림판 화면(BoardActivity)의 "설정"에서 연다. */
@@ -195,6 +196,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 "${school.name}(${school.region})의 급식과 학사일정을 나이스에서 받아 옵니다.",
                 mealState(),
                 scheduleState(),
+                weatherState(),
             ).joinToString("\n")
         }
 
@@ -266,6 +268,26 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
 
+    /** 날씨(눈 오는 날 테마)를 어디 기준으로, 언제, 무엇으로 받았는지. */
+    private fun weatherState(): String {
+        if (!Weather.wanted(prefs)) return "날씨: 이 반은 테마를 저절로 바꾸지 않게 해 두어서 받지 않습니다."
+        val place = Weather.place(prefs)
+        val why = prefs.weatherError.takeIf { it.isNotBlank() }
+        val got = Weather.stored(prefs)
+        if (place == null) return "날씨: " + (why ?: "학교가 있는 지역을 찾는 중입니다.")
+        if (got == null) return "날씨(${place.name} 기준): " + (why?.let { "받지 못했습니다($it). 10분 뒤에 다시 받아 봅니다." } ?: "받는 중입니다.")
+        val at = Instant.ofEpochMilli(got.at).atZone(SchoolZone)
+        val what = when {
+            got.kind == Weather.SNOW && got.falling -> "지금 눈이 옵니다"
+            got.kind == Weather.SNOW -> "눈이 그쳤습니다(두 시간 동안 눈 쌓인 화면)"
+            got.kind == Weather.RAIN && got.falling -> "지금 비가 옵니다"
+            got.kind == Weather.RAIN -> "비가 그쳤습니다"
+            else -> "눈·비 없음"
+        }
+        return "날씨(${place.name} 기준): $what. ${at.hour}시 ${at.minute}분에 받았습니다(Open-Meteo)." +
+            (why?.let { " 그 뒤로는 받지 못했습니다($it)." } ?: "")
+    }
+
     /** 앱에 담아 둔 자료를 받은 날: "12월 14일". */
     private fun seedMade(): String = runCatching { LocalDate.parse(Seed.get(this)?.madeAt.orEmpty()) }.getOrNull()
         ?.let { "${it.monthValue}월 ${it.dayOfMonth}일" } ?: "미리"
@@ -286,7 +308,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 button.isEnabled = true
                 button.text = "지금 다시 받기"
                 showState()
-                val failed = prefs.mealsError.isNotBlank() || prefs.scheduleError.isNotBlank() || prefs.mealSchoolError.isNotBlank()
+                val failed = prefs.mealsError.isNotBlank() || prefs.scheduleError.isNotBlank() || prefs.mealSchoolError.isNotBlank() ||
+                    prefs.weatherError.isNotBlank()
                 toast(
                     when {
                         !ran -> "이미 받는 중입니다. 잠시 뒤 위의 글을 확인해 주세요."

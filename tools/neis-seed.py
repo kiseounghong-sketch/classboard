@@ -57,7 +57,9 @@ def school_info(office, code):
     if not rows:
         raise SystemExit("그 코드의 학교를 찾지 못했습니다.")
     r = rows[0]
-    return {"office": office, "code": code, "name": r.get("SCHUL_NM", ""), "region": r.get("LCTN_SC_NM", ""), "kind": r.get("SCHUL_KND_SC_NM", "")}
+    # address(도로명주소)는 앱이 날씨를 받을 시·군을 알아내는 데만 쓴다
+    return {"office": office, "code": code, "name": r.get("SCHUL_NM", ""), "region": r.get("LCTN_SC_NM", ""), "kind": r.get("SCHUL_KND_SC_NM", ""),
+            "address": r.get("ORG_RDNMA", "")}
 
 
 def meals(office, code, start, end):

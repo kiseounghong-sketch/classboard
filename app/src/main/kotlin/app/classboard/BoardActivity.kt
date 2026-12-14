@@ -285,7 +285,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         private val WATCHED = setOf(
             "notices", "connected", "className", "classCode", "timetable", "timetableNext", "comci",
             "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset", "apps",
-            "photos", "photosLocal",
+            "photos", "photosLocal", "weather",
         )
     }
 }

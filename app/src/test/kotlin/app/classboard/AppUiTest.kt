@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.9 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 3.1 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -105,7 +105,7 @@ class AppUiTest {
         prefs.pageError = "ReferenceError: x is not defined"
         idle()
         assertEquals(
-            "테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다.\n오늘 급식: 받는 중입니다.\n학사일정: 받는 중입니다.",
+            "테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다.\n오늘 급식: 받는 중입니다.\n학사일정: 받는 중입니다.\n날씨: 학교가 있는 지역을 찾는 중입니다.",
             text(R.id.meal_setting),
         )
         assertTrue(text(R.id.perf_setting).contains("수행평가가 1개 있습니다"))
@@ -225,7 +225,7 @@ class AppUiTest {
             val saved = Meals.school(prefs)!!
             assertEquals(listOf("M10", "8000001", Meals.MANUAL), listOf(saved.office, saved.code, saved.fromComci))
             assertTrue(act.findViewById<TextView>(R.id.meal_setting).text.startsWith("테스트고등학교(충청북도)의 급식과 학사일정을 나이스에서 받아 옵니다."))
-            assertEquals(1, asked.count { "schoolInfo" in it })
+            assertEquals("학교 찾기는 한 번", 1, asked.count { "schoolInfo" in it && "SCHUL_NM=" in it })
 
             // 학교를 고르면 기다리지 않고 바로 급식과 학사일정을 받는다
             waitFor("고르자마자 받아 옴") { Meals.live(prefs) != null && Schedule.live(prefs) != null && !NeisSync.busy }
@@ -479,10 +479,10 @@ class AppUiTest {
         val small = (time.text as android.text.Spanned).let { t -> t.getSpans(0, t.length, android.text.style.RelativeSizeSpan::class.java).single().let { t.subSequence(t.getSpanStart(it), t.getSpanEnd(it)).toString() } }
         assertTrue("작게 쓰는 부분: '$small'", small == "오전 " || small == "오후 ")
 
-        // 위젯 크기를 모를 때: 시각은 공지 한 줄의 세 배
+        // 위젯 크기를 모를 때: 시각은 공지 한 줄의 두 배 남짓
         val sd = ctx.resources.displayMetrics.scaledDensity
-        assertEquals(Prefs.ROW_SP[1] * 3f, time.textSize / sd, 0.5f)
-        assertEquals(Prefs.ROW_SP[1] * 3f * NoticeWidget.DATE_RATIO, date.textSize / sd, 0.5f)
+        assertEquals(Prefs.ROW_SP[1] * NoticeWidget.TIME_SCALE, time.textSize / sd, 0.5f)
+        assertEquals(Prefs.ROW_SP[1] * NoticeWidget.TIME_SCALE * NoticeWidget.DATE_RATIO, date.textSize / sd, 0.5f)
 
         // 아무것도 연결하지 않았을 때만 목록 자리에 안내 글이 있다. "새 알림이 없습니다"도 띄우지 않는다
         assertTrue(v.findViewById<TextView>(R.id.widget_empty).text.contains("아직 연결한 것이 없습니다"))
@@ -506,7 +506,7 @@ class AppUiTest {
 
     @Test @Config(sdk = [34], qualifiers = "ko-rKR")
     fun widgetHeader_growsWithTheWidget() {
-        // 위젯이 클수록 시각도 크다. 한 줄에 들어가는 너비와 높이의 4분의 1쯤 가운데 작은 쪽
+        // 위젯이 클수록 시각도 크다. 한 줄에 들어가는 너비와 높이의 6분의 1쯤 가운데 작은 쪽
         assertEquals(NoticeWidget.HEADER_HEIGHT * 300f, NoticeWidget.headerDp(960f, 300f), 0.01f)
         assertEquals((500f - 28f) / 7.6f, NoticeWidget.headerDp(500f, 600f), 0.01f)
         assertTrue(NoticeWidget.headerDp(1900f, 1000f) > 3 * NoticeWidget.headerDp(600f, 320f))
@@ -514,14 +514,20 @@ class AppUiTest {
 
         val density = ctx.resources.displayMetrics.density
         val v = widgetView(NoticeWidget.headerDp(960f, 600f))
-        assertEquals((960f - 28f) / 7.6f, v.findViewById<TextView>(R.id.widget_time).textSize / density, 0.5f)
-        assertEquals((960f - 28f) / 7.6f * NoticeWidget.DATE_RATIO, v.findViewById<TextView>(R.id.widget_date).textSize / density, 0.5f)
+        assertEquals(NoticeWidget.HEADER_HEIGHT * 600f, v.findViewById<TextView>(R.id.widget_time).textSize / density, 0.5f)
+        assertEquals(NoticeWidget.HEADER_HEIGHT * 600f * NoticeWidget.DATE_RATIO, v.findViewById<TextView>(R.id.widget_date).textSize / density, 0.5f)
 
         // 홈 화면에 주는 크기별 묶음: 16벌을 넘지 않고(안드로이드의 한도), 가로가 커질수록 머리줄도 커진다
         assertTrue(NoticeWidget.SIZES.size in 8..16)
         val sizes = NoticeWidget.SIZES.map { NoticeWidget.headerDp(it.width, it.height) }
         assertEquals(sizes.sorted(), sizes)
-        assertTrue("칠판만 한 위젯까지 마련한다", NoticeWidget.SIZES.last().width >= 1800f && sizes.last() > 200f)
+        assertTrue("칠판만 한 위젯까지 마련한다", NoticeWidget.SIZES.last().width >= 1800f && sizes.last() > 140f)
+        // 시각은 가장 큰 글자이되 지나치게 크지 않다: 공지 글자의 두 배에서 두 배 반 사이, 날짜와 D-day 는 그 옆에 두 줄로 들어간다
+        for (s in NoticeWidget.SIZES.filter { it.width >= 600f }) {
+            val ratio = NoticeWidget.headerDp(s.width, s.height) / (WidgetRows.bodyDp(s.width, 1) * WidgetRows.BIG)
+            assertTrue("너비 ${s.width}: 시각이 공지 글자의 ${ratio}배", ratio in 2.0f..2.6f)
+        }
+        assertTrue(NoticeWidget.DATE_RATIO + NoticeWidget.DDAY_RATIO <= 0.7f)
         // 묶음째로 만들어도 그려진다 (크기를 모르는 곳에서는 가장 작은 벌이 쓰인다)
         val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
         val built = NoticeWidget.build(ctx, 7).apply(act, FrameLayout(act))
