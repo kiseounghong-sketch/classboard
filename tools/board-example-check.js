@@ -4,7 +4,7 @@ const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
 // 예시 화면(board/board.html)을 브라우저 엔진으로 띄워 화면마다 동작과 글자 넘침을 확인한다.
 //   node tools/board-example-check.js [그림을 저장할 폴더]
-const FILE = 'file://' + path.join(ROOT, 'board/board.html');
+const FILE = process.env.BOARD_EXAMPLE_URL || 'file://' + path.join(ROOT, 'board/board.html');
 const out = process.argv[2] || path.join(ROOT, 'build/board-check');
 fs.mkdirSync(out, { recursive: true });
 let fails = 0;
@@ -75,6 +75,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const p = await b.newPage({ viewport: { width, height: 1000 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await p.selectOption('#theme-picker', 'chalk');
     console.log(`[width ${width}]`);
     const shot = n => width === 1400 ? p.locator('.board').screenshot({ path: `${out}/w-${n}.png` }) : null;
     const body = async () => p.locator('.board').innerText();
@@ -488,7 +489,8 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.clock.runFor((4 * 60 + 6) * 60000);
     {
       const q = await b.newPage({ viewport: { width: 1400, height: 1000 } });
-      await q.clock.install({ time: new Date(2026, 11, 10, 10, 58, 47) });
+      await q.clock.install({ time: new Date(2026, 11, 10, 10, 58, 46) });
+      await q.clock.pauseAt(new Date(2026, 11, 10, 10, 58, 47));
       await q.goto(FILE); await q.evaluate(() => document.fonts.ready);
       await st(q, 'mock');
       const a = await txt(q, '#mock-clock');
@@ -525,6 +527,100 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(errs.length === 0 && bad.length === 0, `${name}: opens and fits`, JSON.stringify([errs, bad]));
     await p.close();
   }
+  // 같은 예시 자료와 배치에서 팔레트만 바꿔 실제 화면의 겹침과 명도 대비를 본다.
+  const demo = await b.newPage({ viewport: { width: 1600, height: 900 } });
+  await demo.goto(FILE);
+  await demo.evaluate(() => document.fonts.ready);
+  await sim(demo, 'break');
+  const choices = await demo.locator('#theme-picker option').evaluateAll(opts => opts.map(o => o.value).filter(k => k !== 'auto'));
+  ok(choices.length === 22, '기본 4개와 시기별 18개');
+  for (const key of choices) {
+    await demo.selectOption('#theme-picker', key);
+    await fits(demo, key);
+    const contrast = await demo.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const luminance = name => {
+        const hex = css.getPropertyValue(name).trim().slice(1);
+        const [r, g, b] = hex.match(/../g).map(s => parseInt(s, 16) / 255)
+          .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        return .2126 * r + .7152 * g + .0722 * b;
+      };
+      const ratio = (fg, bg) => (luminance(fg) + .05) / (luminance(bg) + .05);
+      return { body: ratio('--ink', '--panel'), sub: ratio('--sub', '--panel'), past: ratio('--past', '--panel') };
+    });
+    ok(contrast.body >= 7 && contrast.sub >= 4.5 && (key === 'chalk' || contrast.past >= 4.5),
+      key + ' 글자 대비', JSON.stringify(contrast));
+    ok(await demo.locator('html').getAttribute('data-theme') === key, key + ' 즉시 선택');
+  }
+  // 입력 페이지의 미리보기와 같은 부모 창에서 테마 자료를 보낸다.
+  await demo.evaluate(url => {
+    const frame = document.createElement('iframe');
+    frame.id = 'theme-preview';
+    frame.src = url + '#embed';
+    document.body.appendChild(frame);
+  }, FILE);
+  const preview = demo.frameLocator('#theme-preview');
+  await preview.locator('html.app[data-theme]').waitFor({ state: 'attached' });
+  await demo.evaluate(() => {
+    document.querySelector('#theme-preview').contentWindow.postMessage({
+      type: 'classboard-preview', board: { theme: { base: 'walnut', auto: false } },
+    }, self.origin === 'null' ? '*' : self.origin);
+  });
+  await preview.locator('html[data-theme=walnut]').waitFor({ state: 'attached' });
+  ok(!(await preview.locator('#theme-picker').isVisible()), '미리보기에서 받은 테마 적용, 조작부 숨김');
+  await demo.close();
+
+  // 앱과 같은 진입점으로 자료를 교체한다. 실제 시각은 고정하고 칠판이 주는 보정값으로 날짜를 옮긴다.
+  const app = await b.newPage();
+  await app.clock.install({ time: new Date(2027, 0, 1) });
+  await app.addInitScript(() => {
+    window.fixture = {};
+    window.ClassBoard = { data: () => JSON.stringify(window.fixture), apps: () => '[]' };
+  });
+  await app.goto(FILE);
+  const checkTheme = async (date, expected, events = [], theme) => {
+    const actual = await app.evaluate(({ date, events, theme }) => {
+      window.fixture = { clockOffset: Date.parse(date + 'T12:00:00') - Date.now(), events, theme };
+      window.boardUpdate();
+      return document.documentElement.dataset.theme;
+    }, { date, events, theme });
+    ok(actual === expected, date + ' → ' + expected, actual);
+  };
+  ok(!(await vis(app, '#theme-picker')), '앱에서 테마 조작 숨김');
+  await checkTheme('2027-02-01', 'chalk');
+  await checkTheme('2027-12-07', 'night', [], { base: 'night', auto: false });
+  await checkTheme('2027-12-07', 'snow', [], { base: 'other', auto: 'false' });
+  for (const [date, key] of [
+    ['01-03','dawn'], ['01-04','snow'], ['01-31','snow'], ['03-02','sprout'], ['03-08','sprout'],
+    ['04-01','blossom'], ['04-10','blossom'], ['05-15','thanks'], ['06-01','memory'], ['06-24','rain'],
+    ['07-07','rain'], ['07-15','summer'], ['08-15','liberty'], ['09-08','harvest'], ['10-03','hangul'],
+    ['10-25','islets'], ['11-01','maple'], ['11-11','csat'], ['11-18','csat'], ['12-01','snow'],
+    ['12-17','snow'], ['12-18','tree'], ['12-25','tree'], ['12-26','dawn'],
+  ]) await checkTheme('2027-' + date, key);
+  await checkTheme('2027-12-07', 'snow', [], { base: 'other', auto: false });
+  await checkTheme('2028-09-26', 'harvest');
+  await checkTheme('2028-10-03', 'hangul');
+  await checkTheme('2029-09-22', 'harvest');
+  await checkTheme('2030-09-12', 'harvest');
+  await checkTheme('2031-11-20', 'chalk');
+  await checkTheme('2031-09-24', 'harvest');
+  await checkTheme('2032-09-15', 'chalk');
+  const event = (name, date) => ({ name, date });
+  await checkTheme('2027-08-09', 'exam', [event('고사','2027-08-16'), event('축제','2027-08-10')]);
+  await checkTheme('2027-08-09', 'liberty', [event('축제','2027-08-10'), event('모의고사','2027-08-11')]);
+  await checkTheme('2027-12-20', 'festival', [event('체육대회','2027-12-20'), event('졸업식','2027-12-21')]);
+  await checkTheme('2027-12-20', 'bouquet', [event('졸업식','2027-12-27')]);
+  await checkTheme('2027-07-16', 'chalk', [event('여름방학식','2027-07-30')]);
+  await checkTheme('2027-07-23', 'summer', [event('여름방학식','2027-07-30')]);
+  await checkTheme('2027-02-01', 'chalk', [event('시험','2027-02-01')]);
+  await app.evaluate(() => {
+    window.fixture = { clockOffset: Date.parse('2027-12-17T23:59:00') - Date.now() };
+    window.boardUpdate();
+  });
+  await app.clock.runFor(61000);
+  ok(await app.locator('html').getAttribute('data-theme') === 'tree', '자정을 지나면 열린 칠판에서 테마 교체');
+  await app.close();
+
   await b.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 })();
