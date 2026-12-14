@@ -115,6 +115,28 @@ const addPerf = async (p, subj, text, inDays) => {
     });
     ok(ttGeo.right < 2 && ttGeo.top < 2 && ttGeo.bottom < 2 && ttGeo.side > 0 && ttGeo.stacked && ttGeo.sameX && ttGeo.title === '오늘 시간표' && ttGeo.narrow < .12 && ttGeo.centred, 'timetable is a full-height column at the far right', JSON.stringify(ttGeo));
     ok(/, /.test(await txt(p, '#lunch')) && /, /.test(await txt(p, '#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await txt(p, '#meal-box'));
+    // 급식 판: 가운데 정렬한 제목 "오늘의 급식메뉴", 중식·석식 이름표 아래에 메뉴
+    const mealGeo = await p.evaluate(() => {
+      const box = document.querySelector('#meal-box').getBoundingClientRect(), mid = (box.left + box.right) / 2;
+      const centre = e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - mid); };
+      const shown = [...document.querySelectorAll('#meal-box .meal-item')].filter(i => !i.hidden);
+      return { title: document.querySelector('#meal-title').textContent, titleOff: centre(document.querySelector('#meal-title')),
+        tags: shown.map(i => i.querySelector('.meal-tag').textContent).join(), off: Math.max(...shown.flatMap(i => [centre(i.querySelector('.meal-tag')), centre(i.querySelector('p'))])),
+        titleFirst: document.querySelector('#meal-title').getBoundingClientRect().bottom <= shown[0].getBoundingClientRect().top + 1,
+        inside: shown.every(i => { const r = i.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }) };
+    });
+    ok(mealGeo.title === '오늘의 급식메뉴' && mealGeo.titleOff < 2 && mealGeo.off < 2 && mealGeo.tags === '중식,석식' && mealGeo.titleFirst && mealGeo.inside, 'meal panel: centred title and menus', JSON.stringify(mealGeo));
+    {
+      const was = await p.locator('input[name=sim]:checked').getAttribute('value');
+      const tags = () => p.evaluate(() => [...document.querySelectorAll('#meal-box .meal-item')].filter(i => !i.hidden).map(i => i.querySelector('.meal-tag').textContent).join());
+      await sim(p, 'break'); await sec(p, 'mealboth', false);
+      ok(await tags() === '중식' && await p.locator('#meal-box.one').count() === 1, 'one at a time: lunch before the lunch break ends', await tags());
+      await sim(p, 'after');
+      ok(await tags() === '석식', 'one at a time: dinner afterwards', await tags());
+      await sec(p, 'mealboth', true);
+      ok(await tags() === '중식,석식' && await p.locator('#meal-box.one').count() === 0, 'both again');
+      await sim(p, was);
+    }
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
     const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
     ok(order.join() === 'album,meal-box' && mainOrder.join() === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());

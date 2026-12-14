@@ -110,6 +110,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await txt(p, '#rows') === '긴급김철수 교무실로 체육복 챙겨 오기 반티 사이즈 조사D-3', 'notices', await txt(p, '#rows'));
     ok(await txt(p, '#lunch') === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'lunch', await txt(p, '#lunch'));
     ok(await txt(p, '#dinner') === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner');
+    ok(await txt(p, '#meal-title') === '오늘의 급식메뉴' && await txt(p, '#meal-box .meal-list') === '중식 혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스 석식 흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'meal panel title and both meals', await txt(p, '#meal-box'));
     ok(!(await vis(p, '#ac-box')) && !(await vis(p, '#bday-box')) && !(await vis(p, '#letter-box')), 'panels without data are gone');
     // 학사일정(나이스)은 칸 없이, 가장 가까운 시험과 방학만 머리줄에
     ok(await p.locator('#sched-box, #sched').count() === 0, 'no school schedule panel');

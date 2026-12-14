@@ -138,10 +138,13 @@ object WidgetRows {
         // 급식
         if (shown("meal")) {
             val meals = d.optJSONObject("meals")
-            for ((label, key) in listOf("중식" to "lunch", "석식" to "dinner")) {
+            val rows = listOf("중식" to "lunch", "석식" to "dinner").mapNotNull { (label, key) ->
                 val dishes = Cloud.strings(meals?.optJSONArray(key)).filter { it.isNotBlank() }
-                if (dishes.isNotEmpty()) side += WidgetRow(label, dishes.joinToString(", "), tint = R.color.chalk_mint)
+                if (dishes.isEmpty()) null else Triple(label, key, dishes.joinToString(", "))
             }
+            // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지 중식만, 그 뒤에는 석식만 (한쪽만 있는 날에는 있는 쪽)
+            val only = if (rows.size == 2) Cloud.mealNow(prefs, now) else null
+            for ((label, key, text) in rows) if (only == null || only == key) side += WidgetRow(label, text, tint = R.color.chalk_mint)
         }
 
         // 수행평가, 가정통신문: 맨 아래에 같은 꼴로

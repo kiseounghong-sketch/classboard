@@ -96,6 +96,36 @@ class CloudTest {
         assertTrue(Cloud.isOn(prefs, "sched"))
     }
 
+    @Test fun mealsOneAtATime_followTheLunchBreak() {
+        fun at(h: Int, m: Int) = LocalDateTime.of(2026, 12, 10, h, m).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+        assertNull("함께 보이는 반에서는 고르지 않는다", Cloud.mealNow(prefs, at(9, 0)))
+        prefs.classJson = o().put("name", "1학년 3반").put("on", o().put("mealboth", false)).toString()
+        assertEquals("평소 일과: 5교시가 시작할 때", 13 * 60 + 20, Cloud.lunchEnd(prefs, today))
+        assertEquals("lunch", Cloud.mealNow(prefs, at(8, 0)))
+        assertEquals("lunch", Cloud.mealNow(prefs, at(13, 19)))
+        assertEquals("dinner", Cloud.mealNow(prefs, at(13, 20)))
+        assertEquals("dinner", Cloud.mealNow(prefs, at(19, 0)))
+
+        // 단축수업 날 (일과표를 고치지 않았을 때)
+        prefs.schoolJson = o().put("day", o().put("date", today.toString()).put("mode", "short")).toString()
+        assertEquals(12 * 60 + 50, Cloud.lunchEnd(prefs, today))
+        assertEquals("다음 날에는 평소로", 13 * 60 + 20, Cloud.lunchEnd(prefs, today.plusDays(1)))
+
+        // 입력 페이지에서 고친 일과표: 가장 긴 쉬는 시간 다음 교시
+        val bells = o()
+            .put("normal", o().put("starts", org.json.JSONArray(listOf("09:00", "10:00", "11:00", "12:00", "13:40", "14:40"))).put("classMin", 45))
+            .put("mock", o().put("items", org.json.JSONArray()
+                .put(o().put("no", "1교시").put("sub", "국어").put("start", "08:40").put("end", "10:00"))
+                .put(o().put("no", "2교시").put("sub", "수학").put("start", "10:30").put("end", "12:10"))
+                .put(o().put("no", "").put("sub", "점심").put("start", "12:10").put("end", "13:00").put("rest", true))
+                .put(o().put("no", "3교시").put("sub", "영어").put("start", "13:10").put("end", "14:20"))))
+        prefs.schoolJson = o().put("bells", bells).toString()
+        assertEquals(13 * 60 + 40, Cloud.lunchEnd(prefs, today))
+        prefs.schoolJson = o().put("bells", bells).put("day", o().put("date", today.toString()).put("mode", "mock")).toString()
+        assertEquals("모의고사 날: 점심 뒤 교시가 시작할 때", 13 * 60 + 10, Cloud.lunchEnd(prefs, today))
+        assertEquals("dinner", Cloud.mealNow(prefs, at(13, 10)))
+    }
+
     @Test fun afterAll_overridesSingleCancellations() {
         prefs.schoolJson = o()
             .put("afterOff", o().put("a1", o().put("date", "2026-12-10").put("name", "영어 회화")))

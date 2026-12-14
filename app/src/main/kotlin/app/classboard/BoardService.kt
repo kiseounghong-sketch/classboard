@@ -228,7 +228,7 @@ class BoardService : Service() {
         val sig = Notices.signature(active, now) + "#" + prefs.connected + "#" + prefs.configured +
             "#" + Timetable.signature(prefs, now) + "#" + (now + 9 * 3_600_000L) / 86_400_000L +
             "#" + prefs.mealsJson.hashCode() + "#" + prefs.scheduleJson.hashCode() + "#" + Cloud.signature(prefs) +
-            "#" + prefs.perfsJson.hashCode() + "#" + prefs.textScale
+            "#" + prefs.perfsJson.hashCode() + "#" + prefs.textScale + "#" + Cloud.mealNow(prefs, now)
         if (sig != lastSignature) {
             lastSignature = sig
             NoticeWidget.refreshAll(this)
@@ -370,5 +370,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "2.6"
+    const val VERSION = "2.7"
 }

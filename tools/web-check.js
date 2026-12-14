@@ -272,7 +272,12 @@ const overflow = (page) => page.evaluate(() => {
     "로그인하지 않은 칠판은 사진을 넣지 못한다");
   await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
 
-  ok((await A.locator("#on-list input").count()) === 11 && (await A.locator("#on-list input:checked").count()) === 11, "칸 11개가 모두 켜져 있다");
+  ok((await A.locator("#on-list input").count()) === 12 && (await A.locator("#on-list input:checked").count()) === 12, "칸 12개가 모두 켜져 있다");
+  await A.uncheck('input[data-on="mealboth"]');
+  ok(await until(async () => ((await cls()).on || {}).mealboth === false), "중식·석식 함께 보기 끄기: mealboth 를 false 로 적는다");
+  await until(async () => (await A.locator('input[data-on="mealboth"]').count()) === 1 && !(await A.isChecked('input[data-on="mealboth"]')));
+  await A.check('input[data-on="mealboth"]');
+  await until(async () => (await cls()).on === undefined);
   ok(!(await A.locator('#on-list input[data-on="sched"]').count()) && (await A.locator('#on-list input[data-on="photo"]').count()) === 1, "학사일정 칸은 없고 앨범 사진 칸이 있다");
   await A.uncheck('input[data-on="meal"]');
   ok(await until(async () => ((await cls()).on || {}).meal === false), "칸 끄기: false 로 적는다");

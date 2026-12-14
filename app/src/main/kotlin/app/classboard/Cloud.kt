@@ -2,6 +2,7 @@ package app.classboard
 
 import org.json.JSONArray
 import org.json.JSONObject
+import app.classboard.comcigan.SchoolZone
 import java.time.LocalDate
 
 /**
@@ -108,6 +109,47 @@ object Cloud {
 
     /** 입력 페이지에서 고친 일과표. 화면의 schedules 와 같은 모양이라 그대로 넘긴다. 없으면 null(화면의 기본값). */
     fun bells(prefs: Prefs): JSONObject? = school(prefs).optJSONObject("bells")?.takeIf { it.length() > 0 }
+
+    private fun minute(s: String): Int? = Regex("""^(\d{1,2}):(\d{2})$""").find(s.trim())?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+
+    /**
+     * 점심시간이 끝나는 때(자정부터 몇 분): 그날 일과표에서 가장 긴 쉬는 시간(30분 이상) 다음 교시가 시작하는 시각.
+     * 알림판 화면(board.html 의 lunchEnd)과 같은 셈이다. 일과표를 고치지 않았으면 기본 일과(평소 13:20, 단축수업 12:50).
+     */
+    fun lunchEnd(prefs: Prefs, today: LocalDate): Int {
+        val mode = day(prefs, today)
+        val fallback = if (mode == "short") 12 * 60 + 50 else 13 * 60 + 20
+        val s = bells(prefs)?.optJSONObject(mode) ?: return fallback
+        val periods = ArrayList<Pair<Int, Int>>()
+        if (mode == "mock") {
+            val items = s.optJSONArray("items") ?: return fallback
+            for (i in 0 until items.length()) {
+                val it = items.optJSONObject(i) ?: continue
+                if (it.optBoolean("rest")) continue
+                periods += (minute(it.optString("start")) ?: continue) to (minute(it.optString("end")) ?: continue)
+            }
+        } else {
+            val len = s.optInt("classMin", Timetable.CLASS_MIN)
+            for (t in strings(s.optJSONArray("starts"))) minute(t)?.let { periods += it to it + len }
+        }
+        var gap = 29
+        var at = fallback
+        for (k in 1 until periods.size) {
+            val g = periods[k].first - periods[k - 1].second
+            if (g > gap) { gap = g; at = periods[k].first }
+        }
+        return at
+    }
+
+    /**
+     * 급식을 하나씩 보일 때 지금 보일 쪽: "lunch" 또는 "dinner". 함께 보이는 반이면 null.
+     * 입력 페이지에서 "중식·석식 함께 보기"를 끈 반만 해당한다.
+     */
+    fun mealNow(prefs: Prefs, now: Long): String? {
+        if (isOn(prefs, "mealboth")) return null
+        val t = java.time.Instant.ofEpochMilli(now).atZone(SchoolZone)
+        return if (t.hour * 60 + t.minute < lunchEnd(prefs, t.toLocalDate())) "lunch" else "dinner"
+    }
 
     /** 받아 둔 자료가 바뀌었는지 알아보는 값. */
     fun signature(prefs: Prefs): String = "${prefs.classJson.hashCode()}:${prefs.schoolJson.hashCode()}"

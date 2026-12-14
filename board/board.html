@@ -136,13 +136,24 @@
   /* 오른쪽 판들은 제목을 왼쪽에, 내용을 오른쪽에 둔다 (맨 아래 판과 같은 방식). 세로 자리를 아끼려는 것 */
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
-  .side-meal { display: flex; flex-direction: column; gap: .6cqw; }
-  .side-meal p { text-wrap: balance; } /* 마지막 줄에 반찬 하나만 남지 않게 줄 길이를 고르게 나눈다 */
+  /* 급식: 가운데 정렬. 제목 양옆에 가는 분필 줄을 긋고, 중식·석식은 알약 모양 이름표 아래에 메뉴를 쓴다 */
+  .meal { display: flex; flex-direction: column; text-align: center; }
+  .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: var(--m); line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
+  .meal-title::before, .meal-title::after { content: ""; flex: 1; height: .14cqw; border-radius: 1cqw; background: var(--mint); opacity: .35; }
+  .meal-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: .7cqw; }
+  .meal-tag { display: inline-block; padding: .1em .9em .05em; border-radius: 99cqw; background: var(--mint); color: var(--bg); font-size: var(--s); font-weight: bold; line-height: 1.5; }
+  .meal.one .meal-item p { font-size: 2.2cqw; margin-top: .5cqw; } /* 하나만 보일 때는 메뉴를 조금 크게 */
+  .meal-item p { margin-top: .3cqw; text-wrap: balance; } /* 마지막 줄에 반찬 하나만 남지 않게 줄 길이를 고르게 나눈다 */
   /* 아래 판이 길어지거나 급식 메뉴가 길어 자리가 모자라면 오른쪽 판들의 여백을 줄이고, 그래도 모자라면 글자를 한 단계 줄인다 */
   .col-side.tight { gap: .5cqw; }
   .col-side.tight > .zone { padding: .45cqw 1.4cqw; }
-  .col-side.small .side-meal, .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
-  .col-side.small .side-meal { gap: .3cqw; }
+  .col-side.tight .meal-title { margin-bottom: .2cqw; }
+  .col-side.tight .meal-list { gap: .35cqw; }
+  .col-side.tight .meal-item p { margin-top: .1cqw; }
+  .col-side.tight .meal.one .meal-item p { font-size: inherit; }
+  .col-side.small .meal-item p, .col-side.small .meal.one .meal-item p, .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
+  .col-side.small .meal-title { font-size: var(--s); }
+  .col-side.small .meal-tag { font-size: 1.25cqw; }
 
   /* 공지: 이 화면에서 가장 큰 글자. 공지가 많아 판에 다 들어가지 않으면 글자를 한 단계 줄인다 */
   .zone-notice, .closing-main { overflow: hidden; }
@@ -292,6 +303,7 @@
   <label><input type="checkbox" data-sec="tt" checked> 시간표</label>
   <label><input type="checkbox" data-sec="dday" checked> 시험·방학 D-day</label>
   <label><input type="checkbox" data-sec="meal" checked> 급식</label>
+  <label><input type="checkbox" data-sec="mealboth" checked> 중식·석식 함께</label>
   <label><input type="checkbox" data-sec="ac" checked> 방과후</label>
   <label><input type="checkbox" data-sec="bday" checked> 생일</label>
   <label><input type="checkbox" data-sec="perf" checked> 수행평가</label>
@@ -348,14 +360,11 @@
                 <ul class="bday-soon" id="bday-soon"></ul>
               </div>
             </section>
-            <section class="zone side-meal" id="meal-box">
-              <div class="side-row">
-                <h2 class="zone-title">중식</h2>
-                <p id="lunch"></p>
-              </div>
-              <div class="side-row">
-                <h2 class="zone-title">석식</h2>
-                <p id="dinner"></p>
+            <section class="zone meal" id="meal-box" aria-labelledby="meal-title">
+              <h2 class="meal-title" id="meal-title">오늘의 급식메뉴</h2>
+              <div class="meal-list">
+                <div class="meal-item"><span class="meal-tag">중식</span><p id="lunch"></p></div>
+                <div class="meal-item"><span class="meal-tag">석식</span><p id="dinner"></p></div>
               </div>
             </section>
           </div>
@@ -478,6 +487,7 @@
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
   <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나오고, 그날도 하는 강좌가 있으면 그 아래에 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
+  <li>위쪽 "중식·석식 함께"를 끄면 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 보입니다. 입력 페이지에서 반마다 정합니다.</li>
   <li>급식은 나이스에서 저절로 받아 옵니다. 나이스 학사일정에서는 가장 가까운 시험과 방학을 골라, 입력 페이지에서 넣은 일정과 함께 위쪽 D-day로 두 개까지 보여 줍니다.</li>
   <li>공지, 시간표, 급식, D-day, 방과후, 청소 구역, 학생 이름은 모두 예시입니다.</li>
 </ul>
@@ -529,7 +539,7 @@
     normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
     short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
   };
-  const ALL_ON = { tt: true, dday: true, meal: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
+  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
   const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false };
@@ -715,11 +725,22 @@
   }
 
   // ---- 급식(한 줄로 이어 쓴다), 청소 구역, D-day, 내일 시간표 ----
-  function renderMeals() {
+  // 점심시간이 끝나는 때: 일과표에서 가장 긴 쉬는 시간(30분 이상) 다음 교시가 시작하는 시각. 못 찾으면 13:20
+  function lunchEnd() {
+    const s = sched();
+    const ps = data.day === "mock" ? s.items.filter(i => !i.rest).map(i => [mins(i.start), mins(i.end)]) : s.starts.map(t => [mins(t), mins(t) + s.classMin]);
+    let gap = 29, at = mins("13:20");
+    for (let k = 1; k < ps.length; k++) if (ps[k][0] - ps[k - 1][1] > gap) { gap = ps[k][0] - ps[k - 1][1]; at = ps[k][0]; }
+    return at;
+  }
+  function renderMeals(now) {
+    // "중식·석식 함께"를 끄면 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 보인다 (한쪽만 있는 날에는 있는 쪽)
+    const one = !data.on.mealboth && data.lunch.length && data.dinner.length ? (now < lunchEnd() ? "lunch" : "dinner") : null;
     for (const [id, dishes] of [["lunch", data.lunch], ["dinner", data.dinner]]) {
       $(id).textContent = dishes.join(", ");
-      $(id).parentNode.hidden = !dishes.length;
+      $(id).parentNode.hidden = !dishes.length || (one && one !== id);
     }
+    $("meal-box").classList.toggle("one", !!one || !(data.lunch.length && data.dinner.length));
     $("meal-box").hidden = !data.on.meal || !(data.lunch.length || data.dinner.length);
   }
   function renderRest() {
@@ -1058,7 +1079,7 @@
     $("time").textContent = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
     $("date").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 ${days[t.getDay()]}요일`;
     renderNotices();
-    renderMeals();
+    renderMeals(now);
     renderRest();
     renderTimetable(now);
     renderMock(now);

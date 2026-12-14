@@ -41,7 +41,7 @@ const DEFAULT_MOCK = {
   clean: "16:40", closingEnd: "17:00",
 };
 const ON_KEYS = [
-  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"],
+  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
 ];
@@ -332,7 +332,7 @@ function demoData() {
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
     photos: { "abcd-efgh": { "-D00p": { data: samplePhoto(0) }, "-D00q": { data: samplePhoto(1) } } },
-    presence: { "abcd-efgh": { seen: now, ver: "2.6" } },
+    presence: { "abcd-efgh": { seen: now, ver: "2.7" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
   };

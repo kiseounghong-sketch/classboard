@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.6 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.7 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -513,6 +513,16 @@ class AppUiTest {
         assertTrue(WidgetRows.bodyDp(1000f, 3) > WidgetRows.bodyDp(1000f, 1))
         assertEquals(20f, widgetRows(NoticeWidget.PART_SIDE, 20f)[2].second.textSize / density, 0.5f)
         assertEquals(20f, widgetView(100f, 20f).findViewById<TextView>(R.id.widget_perf_text).textSize / density, 0.5f)
+
+        // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만
+        val before = prefs.classJson
+        prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("mealboth", false)).toString()
+        fun mealsAt(h: Int, m: Int) = WidgetRows.build(ctx, prefs, today.atTime(h, m).atZone(SchoolZone).toInstant().toEpochMilli())
+            .side.map { it.label }.filter { it == "중식" || it == "석식" }
+        assertEquals(listOf("중식"), mealsAt(13, 19))
+        assertEquals(listOf("석식"), mealsAt(13, 20))
+        prefs.classJson = before
+        assertEquals(listOf("중식", "석식"), mealsAt(13, 20))
 
         // 입력 페이지에서 끈 칸은 위젯에서도 빠진다
         prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("meal", false).put("bday", false).put("dday", false).put("letter", false)).toString()

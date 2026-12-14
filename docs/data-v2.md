@@ -36,8 +36,9 @@
   birthdays/{id}: { name, md }                       name 20자, md 는 "MM-DD"
   zones: "교실 쓸기: 1~5번\n복도: 6~10번"            청소 구역. 한 줄에 "구역: 맡은 사람". 600자까지
   photoList/{id}: { w, h, at }                      앨범 사진 목록 (크기와 올린 때). 사진 자체는 /v2/photos 에 같은 {id}로
-  on: { tt, dday, meal, ac, bday, perf, letter, hide, clean, closing, photo }
+  on: { tt, dday, meal, mealboth, ac, bday, perf, letter, hide, clean, closing, photo }
       칸 켜고 끄기. 끈 것만 false 로 적는다 (없으면 켜진 것)
+      mealboth(2.7): 중식·석식 함께 보기. false 면 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 보인다
       sched(학사일정 판)는 2.6에서 판을 없애 쓰지 않는다. 규칙은 예전 자료를 위해 그대로 받아 준다
 
 /v2/photos/{code}/{id}: { data: "data:image/jpeg;base64,..." }
@@ -67,7 +68,7 @@
 ## 칠판이 쓰는 것 (로그인 없이)
 
 ```
-/v2/presence/{code}: { seen: <서버 시각>, ver: "2.6" }    1분마다. 들어온 선생님만 읽는다
+/v2/presence/{code}: { seen: <서버 시각>, ver: "2.7" }    1분마다. 들어온 선생님만 읽는다
 /v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
 ```
 

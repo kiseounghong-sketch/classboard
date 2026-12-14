@@ -156,7 +156,7 @@
           },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|sched|ac|bday|perf|letter|hide|clean|closing|photo)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo)$/)"
             }
           },
           "$other": {

@@ -99,6 +99,7 @@ check "칸 끄기"                                          200 PUT "v2/classes/
 check "없는 칸 이름은 거부"                              401 PUT "v2/classes/$C/on/weather.json?$NS&auth=$T1" 'false'
 check "칸 값이 참·거짓이 아니면 거부"                    401 PUT "v2/classes/$C/on/meal.json?$NS&auth=$T1" '"off"'
 check "반에 정해지지 않은 항목은 거부"                   401 PUT "v2/classes/$C/memo.json?$NS&auth=$T1" '"x"'
+check "급식 하나씩 보기(중식·석식 함께 끄기)"            200 PUT "v2/classes/$C/on/mealboth.json?$NS&auth=$T1" 'false'
 check "앨범 사진 칸 끄기"                                200 PUT "v2/classes/$C/on/photo.json?$NS&auth=$T1" 'false'
 
 echo "앨범 사진"
