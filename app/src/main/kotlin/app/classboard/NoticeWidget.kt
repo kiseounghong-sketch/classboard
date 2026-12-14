@@ -220,19 +220,19 @@ class NoticeWidget : AppWidgetProvider() {
         /** 시간표 한 줄의 글자는 줄글의 몇 배인지. */
         const val TT_SCALE = 1.15f
         /** 머리줄 D-day 글자는 시각 글자의 몇 배인지. */
-        const val DDAY_RATIO = 0.2f
+        const val DDAY_RATIO = 0.26f
         /** 글자 밑선 아래 여백이 글자 크기의 몇 배쯤인지 (머리줄에서 크기가 다른 글자의 밑선을 맞추는 데 쓴다). */
         private const val DESCENT = 0.2f
 
         /**
          * 위젯 크기(dp)에 맞춘 머리줄 시각의 글자 크기(dp).
-         * "오후 12:45"와 날짜가 한 줄에 다 들어가는 크기와, 위젯 높이의 5분의 1 남짓 가운데 작은 쪽.
-         * (그 아래로 시간표, 공지, 급식, 학사일정까지 한 화면에 들어가야 해서 높이의 5분의 1쯤으로 잡는다.)
+         * "오후 12:45"와 날짜가 한 줄에 다 들어가는 크기와, 위젯 높이의 6분의 1쯤 가운데 작은 쪽.
+         * (가장 큰 글자이되 공지 글자의 두 배 반을 넘지 않게. 처음에는 높이의 5분의 1 남짓이었는데 칠판에서 보니 지나치게 컸다.)
          */
         internal fun headerDp(w: Float, h: Float): Float = minOf((w - 28f) / HEADER_EMS, h * HEADER_HEIGHT).coerceIn(22f, 320f)
 
         /** 머리줄 시각의 글자 크기가 위젯 높이의 몇 배까지인지. */
-        const val HEADER_HEIGHT = 0.22f
+        const val HEADER_HEIGHT = 0.155f
 
         /** 홈 화면에 미리 만들어 주는 크기들 (가로를 15%씩 키운 16벌, 세로는 가로의 절반). 홈 화면은 이 가운데 위젯 안에 들어가는 가장 큰 것을 쓴다. */
         internal val SIZES: List<SizeF> = generateSequence(220f) { it * 1.155f }.take(16).map { SizeF(it, it / 2f) }.toList()
@@ -241,10 +241,10 @@ class NoticeWidget : AppWidgetProvider() {
         /** 머리줄 한 줄(시각 + 날짜)의 너비가 시각 글자 크기의 몇 배쯤인지. */
         private const val HEADER_EMS = 7.6f
         /** 날짜 글자는 시각 글자의 몇 배인지. */
-        const val DATE_RATIO = 0.42f
+        const val DATE_RATIO = 0.4f
 
         /** 위젯 크기를 알 수 없는 옛 기기에서: 머리줄 시각이 공지 한 줄 크기의 몇 배인지. */
-        const val TIME_SCALE = 3f
+        const val TIME_SCALE = 2.3f
     }
 }
 
