@@ -53,6 +53,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             isChecked = prefs.demo
             setOnCheckedChangeListener { _, on -> prefs.demo = on }
         }
+        findViewById<CheckBox>(R.id.in_screen_auto).apply {
+            visibility = if (PageSync.url(this@MainActivity).isEmpty()) View.GONE else View.VISIBLE
+            isChecked = prefs.screenAuto
+            setOnCheckedChangeListener { _, on ->
+                prefs.screenAuto = on
+                showState()
+                if (on) PageSync.start(this@MainActivity, prefs, "classboard-page-now") // 켜면 기다리지 않고 바로 확인한다
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -72,6 +81,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onResume()
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         showState()
+        // 설정을 열면 새 알림판 화면이 올라왔는지 바로 본다 (방금 확인했으면 건너뛴다). 결과는 화면 아래쪽 글에 나온다
+        if (prefs.screenAuto && PageSync.url(this).isNotEmpty() && System.currentTimeMillis() - prefs.screenTriedAt !in 0 until PAGE_RECHECK_MS) {
+            PageSync.start(this, prefs, "classboard-page-now")
+        }
     }
 
     override fun onPause() {
@@ -218,6 +231,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         } catch (_: Throwable) {
             null
         }
+        findViewById<TextView>(R.id.screen_state).text = PageSync.state(this, prefs)
         findViewById<TextView>(R.id.about).text = listOfNotNull(
             "교실 알림판 ${BuildConfigCompat.VERSION} · 안드로이드 ${Build.VERSION.RELEASE} · 화면 엔진 ${engine ?: "알 수 없음"}",
             prefs.pageError.takeIf { it.isNotBlank() }?.let { "알림판 화면 오류: $it" },
@@ -409,5 +423,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private companion object {
         const val REQ_PHOTOS = 7
+        /** 설정 화면을 열 때, 새 알림판 화면을 이 시간 안에 이미 확인했으면 다시 확인하지 않는다. */
+        const val PAGE_RECHECK_MS = 5 * 60_000L
     }
 }

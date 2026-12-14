@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>교실 알림판 화면 예시</title>
 <meta name="claude:search" content="교실 전자칠판 홈 화면을 채우는 알림판의 예시 화면입니다. 시계와 날짜, 오늘 시간표와 지금 교시, 오늘 바뀐 수업, 시험과 방학 D-day, 공지 목록, 중식과 석식 급식, 휴강인 방과후 강좌, 일주일 안에 생일인 학생, 다가오는 수행평가 일정, 제출할 가정통신문이 칠판 같은 어두운 풀빛 바탕에 둥근 흰 글씨와 색분필 빛깔로 보입니다. 수업 시작 5분 뒤부터 수업이 끝날 때까지는 알림판이 저절로 가려지고, 청소 시간 3분 동안은 청소 구역, 그 뒤에는 종례 화면으로 저절로 바뀝니다. 모의고사 날에는 교시별 시각과 남은 시간을 보여 주는 전용 화면이 나오고, 단축수업 날에는 시각이 함께 당겨집니다. 반마다 필요한 칸만 켜고 끌 수 있습니다. 버튼을 누르면 빨간 긴급 공지 띠가 뜨고 알림음이 한 번 울린 뒤 10초 후 사라집니다. 학급 알림판, 디지털 게시판 시연 화면.">
+<!-- 칠판 앱이 이 파일을 인터넷에서 새로 받아 쓸 때 보는 표시: 이 화면이 앱에 바라는 연결(window.ClassBoard) 단계. 앱(PageSync.BRIDGE)이 이보다 낮으면 받지 않는다 -->
+<meta name="classboard:needs" content="1">
 <style>
   /* 방침: 교실 칠판. 눈부시지 않게 어두운 풀빛 바탕에 분필 흰색 글자를 쓰고, 색은 색분필 몇 가지만 쓴다.
      노랑 = 지금 교시와 D-day, 분홍 = 긴급, 하늘 = 바뀐 수업. 판 제목은 작은 색분필 글자로 구역마다 색을 달리한다.
@@ -64,7 +66,9 @@
     display: flex; align-items: center; gap: .7cqw; max-width: 15cqw; padding: .25cqw 1.3cqw .25cqw .25cqw;
     background: none; color: var(--ink); border: 0; border-radius: 99cqw; font-size: var(--s); line-height: 1.2;
   }
+  .dock button { touch-action: none; -webkit-user-select: none; user-select: none; }
   .dock button:active { background: var(--panel-2); }
+  .dock button.drag { position: relative; z-index: 1; background: var(--panel-2); opacity: .9; }
   .dock img { width: 3cqw; height: 3cqw; flex: none; border-radius: .8cqw; }
   .dock .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .board.has-dock .widget { bottom: 5.4cqw; }
@@ -490,7 +494,7 @@
   <li>칸 켜고 끄기는 실제로는 입력 페이지에서 반마다 정합니다. 끈 칸의 자리는 남은 칸이 채웁니다.</li>
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
-  <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
+  <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -956,8 +960,10 @@
     { label: "문서", icon: sampleIcon("#a8d8b9", '<path d="M15 9h13l7 7v23H15z"/><path d="M20 22h10M20 28h10M20 34h6"/>') },
   ];
   let appsKey = null; // 칠판 앱에서 고른 앱 목록. 바뀌었을 때만 아이콘을 다시 받는다
+  let dockApps = [];  // 지금 놓인 앱 (놓인 순서대로)
   function renderDock(apps) {
     const dock = $("dock");
+    dockApps = apps;
     dock.replaceChildren(...apps.map(a => {
       const b = el("button");
       b.type = "button";
@@ -965,13 +971,66 @@
       const img = el("img");
       img.src = a.icon;
       img.alt = "";
+      img.draggable = false;
       b.append(img, el("span", "name", a.label));
-      b.addEventListener("click", () => { if (APP && a.pkg) ClassBoard.launch(a.pkg); });
+      b.app = a;
+      b.addEventListener("click", () => { if (Date.now() >= dockQuiet && APP && a.pkg) ClassBoard.launch(a.pkg); });
+      b.addEventListener("pointerdown", e => dragStart(e, b));
       return b;
     }));
     dock.hidden = !apps.length;
     document.querySelector(".board").classList.toggle("has-dock", apps.length > 0);
   }
+
+  // 즐겨찾는 앱은 옆으로 끌어서 자리를 바꾼다. 조금만 움직였으면 그냥 누른 것이다.
+  // 끄는 동안에는 끌리는 단추가 아니라 옆 단추를 옮겨 넣는다 (끌리는 단추를 옮겨 넣으면 손가락을 놓친다).
+  let dockDrag = null, dockQuiet = 0;
+  function dragStart(e, b) {
+    if (dockDrag || (e.pointerType === "mouse" && e.button !== 0)) return;
+    dockDrag = { b, id: e.pointerId, x: e.clientX, on: false, slop: Math.max(8, b.offsetHeight * .3), from: [...$("dock").children] };
+  }
+  function dragMove(e) {
+    const d = dockDrag;
+    if (!d || e.pointerId !== d.id) return;
+    let dx = e.clientX - d.x;
+    if (!d.on) {
+      if (Math.abs(dx) < d.slop) return;
+      d.on = true;
+      d.b.classList.add("drag");
+    }
+    const dock = $("dock"), b = d.b;
+    for (;;) { // 옆 앱의 가운데를 넘어가면 그 앱과 자리를 바꾼다
+      const mid = b.offsetLeft + b.offsetWidth / 2 + dx, was = b.offsetLeft;
+      const prev = b.previousElementSibling, next = b.nextElementSibling;
+      if (prev && mid < prev.offsetLeft + prev.offsetWidth / 2) dock.insertBefore(prev, next);
+      else if (next && mid > next.offsetLeft + next.offsetWidth / 2) dock.insertBefore(next, b);
+      else break;
+      d.x += b.offsetLeft - was; // 단추의 제자리가 옮겨진 만큼 맞춰, 손가락 밑에 그대로 있게 한다
+      dx = e.clientX - d.x;
+    }
+    b.style.transform = `translateX(${dx}px)`;
+  }
+  function dragEnd(e, cancelled) {
+    const d = dockDrag;
+    if (!d || e.pointerId !== d.id) return;
+    dockDrag = null;
+    d.b.style.transform = "";
+    d.b.classList.remove("drag");
+    if (!d.on) return;
+    dockQuiet = Date.now() + 400; // 끌다가 손을 뗀 것은 누른 것이 아니다
+    const dock = $("dock");
+    if (cancelled) { dock.replaceChildren(...d.from); return; }
+    const apps = [...dock.children].map(b => b.app);
+    if (apps.every((a, i) => a === dockApps[i])) return;
+    dockApps = apps;
+    if (!APP) { SAMPLE_APPS.splice(0, SAMPLE_APPS.length, ...apps); return; }
+    // 칠판 앱에 새 순서를 알린다 (위젯도 같은 순서가 된다). 알릴 수 없는 옛 앱에서는 화면을 다시 열 때까지만 남는다
+    const order = apps.map(a => a.pkg);
+    if (ClassBoard.reorder) { appsKey = order.join(","); try { ClassBoard.reorder(JSON.stringify(order)); } catch (err) {} }
+  }
+  document.addEventListener("pointermove", dragMove);
+  document.addEventListener("pointerup", e => dragEnd(e, false));
+  document.addEventListener("pointercancel", e => dragEnd(e, true));
   function loadApps(key) {
     if (key === appsKey) return;
     appsKey = key;

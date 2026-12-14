@@ -336,7 +336,7 @@ function demoData() {
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
     photos: { "abcd-efgh": { "-D00p": { data: samplePhoto(0) }, "-D00q": { data: samplePhoto(1) } } },
-    presence: { "abcd-efgh": { seen: now, ver: "2.8" } },
+    presence: { "abcd-efgh": { seen: now, ver: "2.9" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
   };

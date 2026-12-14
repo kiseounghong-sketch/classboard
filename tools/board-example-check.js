@@ -97,6 +97,42 @@ const addPerf = async (p, subj, text, inDays) => {
       return { n: d.querySelectorAll('button').length, names: [...d.querySelectorAll('.name')].map(e => e.textContent), center: Math.abs((r.left + r.right) / 2 - (B.left + B.right) / 2), inside: r.left >= B.left - 1 && r.right <= B.right + 1 && r.bottom <= B.bottom + 1, below: r.top >= w.bottom - 1, lowHalf: r.top > B.top + B.height * .8, imgs: [...d.querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0) };
     });
     ok(dock.n === 4 && dock.names.join() === '인터넷,발표 자료,동영상,문서' && dock.center < 2 && dock.inside && dock.below && dock.lowHalf && dock.imgs, 'favourite apps sit at the bottom centre, below the board', JSON.stringify(dock));
+
+    // 즐겨찾는 앱은 옆으로 끌어 자리를 바꾼다. 끌다가 놓은 것은 누른 것이 아니다
+    const dockNames = () => p.evaluate(() => [...document.querySelectorAll('#dock .name')].map(e => e.textContent).join());
+    const dockBox = async name => (await p.locator(`#dock button:has-text("${name}")`).boundingBox());
+    const dragApp = async (name, toName, side) => {
+      await p.evaluate(() => document.querySelector('#dock').scrollIntoView({ block: 'center', inline: 'center' }));
+      const a = await dockBox(name), t = await dockBox(toName);
+      await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await p.mouse.down();
+      const x = side === 'after' ? t.x + t.width * .85 : t.x + t.width * .15;
+      await p.mouse.move((a.x + a.width / 2 + x) / 2, a.y + a.height / 2, { steps: 6 });
+      await p.mouse.move(x, a.y + a.height / 2, { steps: 6 });
+      const mid = await p.evaluate(n => { const b = [...document.querySelectorAll('#dock button')].find(x => x.textContent.includes(n)); const r = b.getBoundingClientRect(); return { drag: b.classList.contains('drag'), cx: r.left + r.width / 2 }; }, name);
+      await p.mouse.up();
+      return { mid, x };
+    };
+    {
+      const g = await dragApp('인터넷', '동영상', 'after');
+      ok(g.mid.drag && Math.abs(g.mid.cx - g.x) < 3, 'dragged app follows the pointer', JSON.stringify(g));
+      ok(await dockNames() === '발표 자료,동영상,인터넷,문서', 'dragging an app past two others moves it there', await dockNames());
+      ok(await p.evaluate(() => [...document.querySelectorAll('#dock button')].every(b => !b.style.transform && !b.classList.contains('drag'))), 'nothing left shifted after the drop');
+      await dragApp('문서', '발표 자료', 'before');
+      ok(await dockNames() === '문서,발표 자료,동영상,인터넷', 'dragging to the front', await dockNames());
+      // 조금만 움직인 것은 끈 것이 아니다
+      await p.evaluate(() => document.querySelector('#dock').scrollIntoView({ block: 'center', inline: 'center' }));
+      const b = await dockBox('문서');
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2 + 3, b.y + b.height / 2); await p.mouse.up();
+      ok(await dockNames() === '문서,발표 자료,동영상,인터넷', 'a small wobble does not reorder');
+      // 다시 그려도 바꾼 순서가 남는다
+      await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+      ok(await dockNames() === '문서,발표 자료,동영상,인터넷', 'order kept');
+      const dk2 = await p.evaluate(() => { const d = document.querySelector('#dock').getBoundingClientRect(), B = document.querySelector('.board').getBoundingClientRect(); return Math.abs((d.left + d.right) / 2 - (B.left + B.right) / 2); });
+      ok(dk2 < 2, 'dock still centred after reordering', String(dk2));
+      await dragApp('문서', '인터넷', 'after'); await dragApp('발표 자료', '문서', 'after'); await dragApp('발표 자료', '동영상', 'before'); await dragApp('인터넷', '발표 자료', 'before');
+      ok(await dockNames() === '인터넷,발표 자료,동영상,문서', 'back to the first order', await dockNames());
+    }
     ok(await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2, 'all perf and letters shown');
     const bord = await p.evaluate(() => [...document.querySelectorAll('#tt li')].map(li => { const c = getComputedStyle(li); return [li.classList.contains('now'), c.borderTopColor, parseFloat(c.borderTopWidth), c.backgroundColor]; }));
     ok(bord.filter(b => b[0]).length === 1 && bord.filter(b => b[0]).every(b => b[3] !== 'rgba(0, 0, 0, 0)' && b[1] === b[3] && b[2] >= 2) && bord.filter(b => !b[0]).every(b => b[1] === 'rgba(0, 0, 0, 0)' && b[3] === 'rgba(0, 0, 0, 0)' && b[2] >= 2), 'current period is a filled cell, others keep a transparent border', JSON.stringify(bord));

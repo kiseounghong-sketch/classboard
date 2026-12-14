@@ -328,6 +328,22 @@
                 android:textColor="@color/ink_soft"
                 android:textSize="18sp" />
 
+            <CheckBox
+                android:id="@+id/in_screen_auto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:minHeight="56dp"
+                android:text="알림판 화면을 인터넷에서 자동으로 새로 받기"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/screen_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
             <TextView
                 android:id="@+id/about"
                 android:layout_width="match_parent"

@@ -76,6 +76,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       window.ClassBoard = {
         apps: () => { window.__appsAsked++; return JSON.stringify(window.__apps); },
         launch: pkg => { window.__calls.push('launch:' + pkg); },
+        reorder: json => { window.__calls.push('reorder:' + json); window.__apps = JSON.parse(json).map(k => window.__apps.find(a => a.pkg === k)); window.__data.appsKey = JSON.parse(json).join(','); },
         data: () => typeof window.__data === 'string' ? window.__data : JSON.stringify(window.__data),
         addPerf: () => { window.__calls.push('addPerf'); },
         openSettings: () => { window.__calls.push('openSettings'); },
@@ -159,6 +160,42 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await p.evaluate(() => window.__appsAsked) === asked + 1, 'boardApps() (back from settings) fetches them again');
     await fits(p, 'with favourite apps');
     await shot(p, 'dock');
+
+    // 즐겨찾는 앱은 옆으로 끌어 자리를 바꾼다. 끌다가 놓은 것은 누른 것이 아니다
+    const dockNames = () => p.evaluate(() => [...document.querySelectorAll('#dock .name')].map(e => e.textContent).join());
+    const dockBox = async name => (await p.locator(`#dock button:has-text("${name}")`).boundingBox());
+    const dragApp = async (name, toName, side) => {
+      await p.evaluate(() => document.querySelector('#dock').scrollIntoView({ block: 'center', inline: 'center' }));
+      const a = await dockBox(name), t = await dockBox(toName);
+      await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await p.mouse.down();
+      const x = side === 'after' ? t.x + t.width * .85 : t.x + t.width * .15;
+      await p.mouse.move((a.x + a.width / 2 + x) / 2, a.y + a.height / 2, { steps: 6 });
+      await p.mouse.move(x, a.y + a.height / 2, { steps: 6 });
+      const mid = await p.evaluate(n => { const b = [...document.querySelectorAll('#dock button')].find(x => x.textContent.includes(n)); const r = b.getBoundingClientRect(); return { drag: b.classList.contains('drag'), cx: r.left + r.width / 2 }; }, name);
+      await p.mouse.up();
+      return { mid, x };
+    };
+    {
+      const before = (await calls(p)).length, askedBefore = await p.evaluate(() => window.__appsAsked);
+      const g = await dragApp('인터넷', '발표 자료', 'after');
+      const after = (await calls(p)).slice(before);
+      ok(g.mid.drag && await dockNames() === '발표 자료,인터넷', 'dragging swaps the two apps', await dockNames());
+      ok(after.join('|') === 'reorder:["com.example.slides","com.example.web"]', 'the new order is sent to the app, and the drop does not open the app', JSON.stringify(after));
+      await p.evaluate(() => window.boardUpdate());
+      ok(await dockNames() === '발표 자료,인터넷' && await p.evaluate(() => window.__appsAsked) === askedBefore, 'after the app stores the order nothing is fetched again');
+      await p.waitForTimeout(450);
+      await p.click('#dock button:has-text("인터넷")');
+      ok((await calls(p)).slice(-1)[0] === 'launch:com.example.web', 'a tap still opens the app after a drag');
+      // 칠판은 손가락으로 끈다
+      const cdp = await p.context().newCDPSession(p);
+      const a = await dockBox('인터넷'), t = await dockBox('발표 자료'), y = a.y + a.height / 2, x0 = a.x + a.width / 2, x1 = t.x + t.width * .15;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y: y + (i % 2) }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      ok(await dockNames() === '인터넷,발표 자료' && (await calls(p)).slice(-1)[0] === 'reorder:["com.example.web","com.example.slides"]', 'dragging with a finger works too', await dockNames() + ' ' + (await calls(p)).slice(-1)[0]);
+      await cdp.detach();
+    }
     // 방과후: 강좌 하나 휴강 / 모두 휴강 + 하는 강좌
     await p.evaluate(() => { window.__data.after = { all: false, off: ['영어 회화', '코딩 기초'], keep: [] }; window.boardUpdate(); });
     ok(await txt(p, '#ac-text') === '영어 회화, 코딩 기초' && !(await vis(p, '#ac-keep')), 'afterschool: cancelled courses', await txt(p, '#ac-box'));

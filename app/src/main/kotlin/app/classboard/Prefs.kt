@@ -176,6 +176,40 @@ class Prefs(ctx: Context) {
         get() = sp.getString("pageError", "") ?: ""
         set(v) = sp.edit().putString("pageError", v).apply()
 
+    // ---- 알림판 화면을 인터넷에서 새로 받기 (PageSync)
+    private fun text(key: String) = sp.getString(key, "") ?: ""
+    private fun put(key: String, v: String) { if (v != text(key)) sp.edit().putString(key, v).apply() }
+
+    /** 새 화면을 자동으로 받을지. 끄면 앱에 든 화면만 쓴다. */
+    var screenAuto: Boolean
+        get() = sp.getBoolean("screenAuto", true)
+        set(v) = sp.edit().putBoolean("screenAuto", v).apply()
+    /** 마지막으로 확인해 본 때(기기 시계)와, 서버에서 답을 받은 때. */
+    var screenTriedAt: Long
+        get() = sp.getLong("screenTriedAt", 0L)
+        set(v) = sp.edit().putLong("screenTriedAt", v).apply()
+    var screenCheckedAt: Long
+        get() = sp.getLong("screenCheckedAt", 0L)
+        set(v) = sp.edit().putLong("screenCheckedAt", v).apply()
+    /** 마지막으로 본 화면 파일의 ETag (같으면 다시 받지 않는다). */
+    var screenEtag: String get() = text("screenEtag"); set(v) = put("screenEtag", v)
+    /** 받아 둔 화면이 게시된 때(서버 시계, 밀리초)와 내용의 지문. */
+    var screenModified: Long
+        get() = sp.getLong("screenModified", 0L)
+        set(v) = sp.edit().putLong("screenModified", v).apply()
+    var screenHash: String get() = text("screenHash"); set(v) = put("screenHash", v)
+    /** 받아 둔 화면이 앱에 든 화면과 내용이 같은지. */
+    var screenSame: Boolean
+        get() = sp.getBoolean("screenSame", false)
+        set(v) = sp.edit().putBoolean("screenSame", v).apply()
+    /** 띄워 보니 문제가 있던 화면의 지문과 그 까닭. */
+    var screenBad: String get() = text("screenBad"); set(v) = put("screenBad", v)
+    var screenBadWhy: String get() = text("screenBadWhy"); set(v) = put("screenBadWhy", v)
+    /** 마지막으로 올라온 화면을 쓰지 않는 까닭(화면 파일이 아니거나, 새 앱이 있어야 하는 화면). */
+    var screenProblem: String get() = text("screenProblem"); set(v) = put("screenProblem", v)
+    /** 확인하지 못한 까닭(인터넷 문제). */
+    var screenError: String get() = text("screenError"); set(v) = put("screenError", v)
+
     /** 알림판 화면을 다시 그리라는 신호. 값이 바뀌면 열려 있는 화면이 자료를 다시 읽는다. */
     fun bumpRevision() = sp.edit().putInt("rev", sp.getInt("rev", 0) + 1).apply()
 

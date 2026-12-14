@@ -54,6 +54,19 @@ object FavApps {
         prefs.apps = order.distinct().take(MAX).joinToString(",")
     }
 
+    /**
+     * 알림판에서 끌어 바꾼 순서대로 다시 적는다. 고르지 않은 앱은 무시하고, 목록에 빠진 앱(지워져서 보이지 않던 앱)은 뒤에 그대로 둔다.
+     * 순서가 바뀌었으면 true.
+     */
+    fun reorder(prefs: Prefs, order: List<String>): Boolean {
+        val before = chosen(prefs)
+        val moved = order.filter { it in before }.distinct()
+        val after = moved + before.filter { it !in moved }
+        if (after == before) return false
+        prefs.apps = after.joinToString(",")
+        return true
+    }
+
     /** 고른 앱 가운데 지금 열 수 있는 것. 지워진 앱은 건너뛴다. */
     fun shown(ctx: Context, prefs: Prefs): List<Shown> {
         val pm = ctx.packageManager

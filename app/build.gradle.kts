@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 깃허브에서 자동으로 만들 때마다 번호가 올라가서, 칠판에 덮어 설치(업데이트)할 수 있다.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(12) ?: 12
-        versionName = "2.8"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(13) ?: 13
+        versionName = "2.9"
     }
 
     signingConfigs {
@@ -69,6 +69,17 @@ val boardPage by tasks.registering(Copy::class) {
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/boardPage"))
 tasks.named("preBuild") { dependsOn(boardPage) }
 
+// 이 앱을 만든 때를 적어 둔다(assets/page-built.txt, 밀리초). 칠판이 인터넷에서 받은 알림판 화면이
+// 앱에 든 화면보다 새것인지를 이 값으로 가린다(PageSync): 이 뒤에 게시된 화면만 받아 쓴다.
+val pageStamp by tasks.registering {
+    val out = layout.buildDirectory.dir("generated/pageStamp")
+    outputs.dir(out)
+    outputs.upToDateWhen { false }
+    doLast { out.get().asFile.apply { mkdirs() }.resolve("page-built.txt").writeText(System.currentTimeMillis().toString()) }
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/pageStamp"))
+tasks.named("preBuild") { dependsOn(pageStamp) }
+
 // 급식·학사일정을 앱에 담아 두기(선택): -PseedFile=파일 을 주면 그 파일을 assets/seed.json 으로 넣는다.
 // 칠판이 나이스에 접속하지 못할 때 대신 보여 줄 자료다(tools/neis-seed.py 로 만든다). 주지 않으면 넣지 않는다.
 // 학교 하나의 자료라서 저장소에는 두지 않는다.
@@ -101,4 +112,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("neisLive", (project.findProperty("neisLive") ?: "").toString())
     // 입력 페이지가 실제로 넣은 자료를 앱이 읽는지 보는 시험: -PwebDump=파일 (tools/web-check.js 를 DUMP=파일 로 돌려 만든다)
     systemProperty("webDump", (project.findProperty("webDump") ?: "").toString())
+    // 게시되는 알림판 화면(바꾸기 전의 것): 칠판이 받아서 바꾼 결과가 앱에 넣은 것과 같은지 본다 (PageSyncTest)
+    systemProperty("boardPageSrc", rootProject.file("board/board.html").absolutePath)
 }

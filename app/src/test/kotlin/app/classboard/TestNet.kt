@@ -8,8 +8,9 @@ object TestNet {
 
     fun block() {
         Meals.http = offline
+        PageSync.http = { _, _ -> throw IOException("시험에서는 알림판 화면을 받으러 가지 않는다") }
         // 앞선 시험에서 시작한 받기가 끝날 때까지 잠깐 기다린다 (막아 두었으니 곧 끝난다)
         val end = System.currentTimeMillis() + 5_000
-        while (NeisSync.busy && System.currentTimeMillis() < end) Thread.sleep(20)
+        while ((NeisSync.busy || PageSync.busy) && System.currentTimeMillis() < end) Thread.sleep(20)
     }
 }

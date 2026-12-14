@@ -4,4 +4,8 @@
          예: https://my-project-default-rtdb.asia-southeast1.firebasedatabase.app
          비워 두면 칠판 앱의 설정 화면에서 직접 입력합니다. -->
     <string name="default_db_url" translatable="false">https://classboard-82f65-default-rtdb.asia-southeast1.firebasedatabase.app</string>
+
+    <!-- 알림판 화면(board.html)을 새로 받아 올 주소: 입력 페이지와 같은 곳에 게시된 board.html (https 만).
+         화면 배치나 글자 크기를 고쳐 게시하면 칠판이 앱을 다시 설치하지 않고 받아 쓴다. 비워 두면 앱에 든 화면만 쓴다. -->
+    <string name="page_url" translatable="false">https://kiseounghong-sketch.github.io/classboard/board.html</string>
 </resources>

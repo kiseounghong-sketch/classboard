@@ -33,6 +33,9 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
     private lateinit var prefs: Prefs
     private var web: WebView? = null
     private var loaded = false
+    /** 지금 띄운 화면이 인터넷에서 받은 것이면 그 지문, 앱에 든 화면이면 빈 글. */
+    internal var shownHash = ""
+    private var shownAt = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +63,12 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         view.overScrollMode = View.OVER_SCROLL_NEVER
         view.setOnLongClickListener { true } // 길게 눌러 글자를 고르는 메뉴가 뜨지 않게
         view.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(v: WebView, url: String) { loaded = true }
+            override fun onPageFinished(v: WebView, url: String) {
+                loaded = true
+                // 받은 화면은 제대로 떴는지 물어본다. 아니면 앱에 든 화면으로 돌아간다
+                val hash = shownHash
+                if (hash.isNotEmpty()) v.evaluateJavascript(HEALTH) { checkHealth(hash, it) }
+            }
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) = true // 다른 주소로는 가지 않는다
             // 액자 사진: https://classboard.local/photo/<이름> 을 앱 저장소의 사진 파일로 돌려준다 (PhotoStore)
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -71,9 +79,8 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         }
         view.addJavascriptInterface(Bridge(), "ClassBoard")
         setContentView(view)
-        prefs.pageError = ""
-        view.loadUrl(PAGE)
         web = view
+        loadPage()
 
         // 처음 설치해서 아직 아무것도 연결하지 않았으면 설정부터 연다
         if (savedInstanceState == null && !prefs.configured && Timetable.selection(prefs) == null && !prefs.demo) {
@@ -87,6 +94,9 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         web?.onResume()
         // 다른 앱을 열었다가 돌아오면 즐겨찾는 앱을 다시 읽는다 (그사이 지워졌거나 아이콘이 바뀐 앱)
         if (loaded) web?.evaluateJavascript("window.boardApps&&boardApps()", null) else update()
+        // 화면을 떠나 있는 동안 새 화면을 받았으면 바꿔 띄우고, 확인할 때가 됐으면 새 화면이 올라왔는지 본다
+        if (web != null && PageSync.usableHash(this, prefs) != shownHash) loadPage()
+        if (PageSync.due(this, prefs)) PageSync.start(this, prefs, "classboard-page-open")
         // 칠판이 서비스를 꺼 두었더라도 화면을 열 때마다 급식과 학사일정을 받을 때가 됐는지 본다
         if (NeisSync.due(prefs) && !NeisSync.busy) Thread({ runCatching { NeisSync.sync(prefs) } }, "classboard-neis-open").start()
     }
@@ -105,6 +115,33 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
         if (key in WATCHED) runOnUiThread { update() }
+        // 새 화면을 받았거나, 받은 화면을 못 쓰게 됐으면 바꿔 띄운다
+        if (key in PAGE_KEYS) runOnUiThread { if (web != null && PageSync.usableHash(this, prefs) != shownHash) loadPage() }
+    }
+
+    /** 알림판 화면을 띄운다: 인터넷에서 받은 새 화면이 있으면 그것을, 없으면 앱에 든 화면을. */
+    private fun loadPage() {
+        val view = web ?: return
+        val page = PageSync.load(this, prefs)
+        loaded = false
+        shownHash = page?.hash.orEmpty()
+        shownAt = android.os.SystemClock.elapsedRealtime()
+        prefs.pageError = ""
+        // 받은 화면도 앱에 든 화면의 주소를 바탕으로 띄운다: 글꼴은 앱에 든 것을 쓰고, 칠판에 남긴 글씨(모의고사 날)도 그대로 이어진다
+        if (page == null) view.loadUrl(PAGE) else view.loadDataWithBaseURL(PAGE, page.html, "text/html", "UTF-8", null)
+    }
+
+    /** 받은 화면이 제대로 떴는지에 대한 답("true"가 아니면 뜨지 않은 것). 다른 화면으로 바뀐 뒤에 온 답은 버린다. */
+    internal fun checkHealth(hash: String, answer: String?) {
+        if (hash == shownHash && answer != "true") dropRemote("화면이 뜨지 않았습니다")
+    }
+
+    /** 지금 띄운 받은 화면을 버리고 앱에 든 화면으로 돌아간다. 같은 화면은 다시 받아 쓰지 않는다. */
+    private fun dropRemote(why: String) {
+        val hash = shownHash
+        if (hash.isEmpty()) return
+        PageSync.reject(prefs, hash, why)
+        runOnUiThread { if (shownHash == hash) loadPage() }
     }
 
     /** 화면에 자료를 다시 읽어 그리라고 알린다. */
@@ -122,10 +159,24 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
             startActivity(Intent(this@BoardActivity, MainActivity::class.java))
         }
 
-        @JavascriptInterface fun pageError(message: String) { prefs.pageError = message.take(300) }
+        @JavascriptInterface fun pageError(message: String) {
+            prefs.pageError = message.take(300)
+            // 받은 화면이 뜨자마자 오류를 내면 화면이 깨졌을 수 있다: 앱에 든 화면으로 돌아간다
+            if (shownHash.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - shownAt < SETTLE_MS) dropRemote(message)
+        }
 
         /** 즐겨찾는 앱: [{pkg, label, icon}] (FavApps.json). */
         @JavascriptInterface fun apps(): String = try { FavApps.json(this@BoardActivity, prefs) } catch (_: Exception) { "[]" }
+
+        /** 알림판에서 즐겨찾는 앱을 끌어 자리를 바꿨다: ["패키지", ...] 새 순서. 위젯도 같은 순서가 된다. */
+        @JavascriptInterface fun reorder(json: String) {
+            val order = try {
+                org.json.JSONArray(json).let { a -> List(minOf(a.length(), FavApps.MAX * 2)) { a.optString(it) } }
+            } catch (_: Exception) {
+                return
+            }
+            if (FavApps.reorder(prefs, order)) runOnUiThread { NoticeWidget.updateAll(this@BoardActivity) }
+        }
 
         /** 즐겨찾는 앱을 연다. 고른 앱만 열 수 있다. */
         @JavascriptInterface fun launch(pkg: String) = runOnUiThread {
@@ -220,6 +271,15 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
 
     companion object {
         const val PAGE = "file:///android_asset/board.html"
+
+        /** 받은 화면을 띄운 뒤 이 시간 안에 오류가 나면 그 화면을 버린다. */
+        const val SETTLE_MS = 20_000L
+
+        /** 화면이 제대로 떴는지: 앱이 부를 것(boardUpdate)이 있고, 공지 칸이 있고, 앱 안이라는 것을 알아챘는지. */
+        const val HEALTH = "(function(){try{return typeof window.boardUpdate==='function'&&!!document.getElementById('rows')" +
+            "&&document.documentElement.classList.contains('app')}catch(e){return false}})()"
+
+        private val PAGE_KEYS = setOf("screenHash", "screenBad", "screenAuto")
 
         /** 이 값들이 바뀌면 화면을 다시 그린다. */
         private val WATCHED = setOf(

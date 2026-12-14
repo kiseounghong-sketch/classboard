@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.8 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.9 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -284,6 +284,105 @@ class AppUiTest {
         val again = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
         assertNull(shadowOf(again).nextStartedActivity)
         assertTrue(JSONObject(bridge(again).data()).getBoolean("demo"))
+    }
+
+    /** 앱에 든 것과 조금 다른 새 화면이 게시된 것처럼 받아 둔다. 받은 화면의 지문을 돌려준다. */
+    private fun publish(mark: String): String {
+        val text = java.io.File(System.getProperty("boardPageSrc")!!).readText(Charsets.UTF_8).replace("</html>", "<!-- $mark -->\n</html>")
+        PageSync.sync(ctx, prefs, "https://example.test/board.html") { _, _ ->
+            PageSync.Fetched(200, text.toByteArray(Charsets.UTF_8), "\"$mark\"", System.currentTimeMillis() + 60_000)
+        }
+        return PageSync.usableHash(ctx, prefs)
+    }
+
+    @Test fun board_showsTheDownloadedPage_andFallsBackWhenItIsBroken() {
+        prefs.demo = true
+        val first = publish("새 화면 1")
+        assertEquals(64, first.length)
+        val act = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
+        idle()
+        val web = act.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView
+        // 받은 화면을 앱에 든 화면의 주소를 바탕으로 띄운다 (글꼴과 칠판에 남긴 글씨가 그대로 이어진다)
+        val shown = shadowOf(web).lastLoadDataWithBaseURL
+        assertEquals(BoardActivity.PAGE, shown.baseUrl)
+        assertEquals("text/html", shown.mimeType)
+        assertTrue(shown.data.contains("<!-- 새 화면 1 -->"))
+        assertFalse(Regex("""\dcqw""").containsMatchIn(shown.data))
+        assertNull("앱에 든 화면은 띄우지 않았다", shadowOf(web).lastLoadedUrl)
+        assertEquals(first, act.shownHash)
+
+        // 열어 둔 사이에 더 새 화면이 올라오면 바꿔 띄운다
+        val second = publish("새 화면 2")
+        idle()
+        assertTrue(second != first)
+        assertEquals(second, act.shownHash)
+        assertTrue(shadowOf(web).lastLoadDataWithBaseURL.data.contains("<!-- 새 화면 2 -->"))
+
+        // 띄워 보니 뜨지 않는 화면: 앱에 든 화면으로 돌아가고, 그 화면은 다시 쓰지 않는다
+        act.checkHealth(first, "false") // 이미 바뀐 화면에 대한 늦은 답은 버린다
+        idle()
+        assertEquals(second, act.shownHash)
+        act.checkHealth(second, "true")
+        idle()
+        assertEquals(second, act.shownHash)
+        act.checkHealth(second, "false")
+        idle()
+        assertEquals("", act.shownHash)
+        assertEquals(BoardActivity.PAGE, shadowOf(web).lastLoadedUrl)
+        assertEquals(second, prefs.screenBad)
+        assertEquals("", PageSync.usableHash(ctx, prefs))
+        val again = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
+        assertEquals("다시 열어도 앱에 든 화면", "", again.shownHash)
+
+        // 고친 화면이 올라오면 다시 받아 쓰고, 뜨자마자 오류를 내면 또 버린다
+        val third = publish("새 화면 3")
+        idle()
+        assertEquals(third, act.shownHash)
+        bridge(act).pageError("TypeError: x is not a function (1)")
+        idle()
+        assertEquals("", act.shownHash)
+        assertEquals(third, prefs.screenBad)
+        assertTrue(prefs.screenBadWhy.startsWith("TypeError"))
+
+        // 앱에 든 화면이 내는 오류는 설정 화면에 적어 둘 뿐이다
+        bridge(act).pageError("ReferenceError: y")
+        idle()
+        assertEquals("ReferenceError: y", prefs.pageError)
+        assertEquals(third, prefs.screenBad)
+
+        // 받기를 끄면 앱에 든 화면만 쓴다
+        val fourth = publish("새 화면 4")
+        idle()
+        assertEquals(fourth, act.shownHash)
+        prefs.screenAuto = false
+        idle()
+        assertEquals("", act.shownHash)
+    }
+
+    @Test fun settings_showWhichPageIsUsed_andCanTurnDownloadsOff() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        waitFor("설정을 열면 새 화면이 있는지 확인한다") { idle(); prefs.screenError.isNotEmpty() }
+        val box = act.findViewById<android.widget.CheckBox>(R.id.in_screen_auto)
+        val state = act.findViewById<TextView>(R.id.screen_state)
+        assertEquals(View.VISIBLE, box.visibility)
+        assertTrue(box.isChecked)
+        assertTrue(state.text.toString(), state.text.contains("새 화면이 있는지 확인하지 못했습니다"))
+
+        val hash = publish("새 화면")
+        idle()
+        assertTrue(hash.isNotEmpty())
+        assertTrue(state.text.toString(), state.text.startsWith("알림판 화면: 인터넷에서 받은 새 화면을 씁니다("))
+
+        box.performClick()
+        idle()
+        assertFalse(prefs.screenAuto)
+        assertEquals("알림판 화면: 앱에 든 화면을 씁니다(새 화면 받기를 꺼 두었습니다).", state.text.toString())
+        assertEquals("", PageSync.usableHash(ctx, prefs))
+        box.performClick()
+        idle()
+        assertTrue(prefs.screenAuto)
+        assertEquals(hash, PageSync.usableHash(ctx, prefs))
     }
 
     @Test fun board_redrawsWhenStoredDataChanges() {
@@ -657,9 +756,24 @@ class AppUiTest {
         assertNull(shadowOf(board).nextStartedActivity)
         assertEquals("이 앱을 열 수 없습니다", ShadowToast.getTextOfLatestToast())
 
-        // 고른 뒤에 지워진 앱은 건너뛴다
+        // 알림판에서 끌어서 자리를 바꾸면 그 순서로 적는다. 고르지 않은 앱이나 엉뚱한 값은 무시한다
+        bridge(board).reorder("""["com.example.app6","com.example.app0","${chosen[0]}","${chosen[2]}","com.example.app6"]""")
+        idle()
+        assertEquals(listOf("com.example.app6", chosen[0], chosen[2]), FavApps.chosen(prefs))
+        assertEquals(prefs.apps, JSONObject(bridge(board).data()).getString("appsKey"))
+        assertEquals(listOf("사과 타이머", "가나 브라우저", "라온 발표"), org.json.JSONArray(bridge(board).apps()).let { a -> List(a.length()) { a.getJSONObject(it).getString("label") } })
+        bridge(board).reorder("끌다 만 것")
+        bridge(board).reorder("""["${chosen[2]}"]""") // 일부만 오면 그것을 앞으로, 나머지는 그대로 뒤에
+        idle()
+        assertEquals(listOf(chosen[2], "com.example.app6", chosen[0]), FavApps.chosen(prefs))
+        assertFalse("같은 순서면 바꾸지 않는다", FavApps.reorder(prefs, FavApps.chosen(prefs)))
+
+        // 고른 뒤에 지워진 앱은 건너뛴다. 순서를 바꿔도 목록에서 사라지지 않는다
         prefs.apps = "com.example.gone,${chosen[0]},${chosen[2]}"
         assertEquals(listOf("가나 브라우저", "라온 발표"), FavApps.shown(ctx, prefs).map { it.label })
+        assertTrue(FavApps.reorder(prefs, listOf(chosen[2], chosen[0])))
+        assertEquals("${chosen[2]},${chosen[0]},com.example.gone", prefs.apps)
+        prefs.apps = "com.example.gone,${chosen[0]},${chosen[2]}"
 
         // 위젯: 맨 아래에 아이콘과 이름. 고른 것이 없으면 줄째로 없다
         var v = widgetView(headerDp = 60f, bodyDp = 20f)

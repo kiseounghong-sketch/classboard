@@ -46,6 +46,7 @@ class BoardService : Service() {
             if (System.currentTimeMillis() - lastHeartbeat >= HEARTBEAT_MS) heartbeat()
             refreshTimetableIfDue()
             refreshNeisIfDue()
+            refreshPageIfDue()
             main.postDelayed(this, TICK_MS)
         }
     }
@@ -312,6 +313,13 @@ class BoardService : Service() {
         }, "classboard-neis").start()
     }
 
+    // ---------------------------------------------------------------- 알림판 화면
+
+    /** 새 알림판 화면이 올라왔는지 때맞춰 확인한다 (PageSync). 받으면 열려 있는 알림판 화면이 바꿔 띄운다. */
+    private fun refreshPageIfDue() {
+        if (PageSync.due(this, prefs)) PageSync.start(this, prefs, "classboard-page")
+    }
+
     // ---------------------------------------------------------------- 기타
 
     private fun submit(block: () -> Unit) {
@@ -370,5 +378,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "2.8"
+    const val VERSION = "2.9"
 }
