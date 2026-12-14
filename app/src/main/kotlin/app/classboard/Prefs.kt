@@ -161,6 +161,16 @@ class Prefs(ctx: Context) {
         get() = sp.getString("apps", "") ?: ""
         set(v) = sp.edit().putString("apps", v).apply()
 
+    /** 액자 사진: 입력 페이지에서 올려 받아 둔 사진 목록 (JSON, PhotoStore). */
+    var photosCloud: String
+        get() = sp.getString("photos", "[]") ?: "[]"
+        set(v) = sp.edit().putString("photos", v).apply()
+
+    /** 액자 사진: 칠판에서 고른 사진 목록 (JSON, PhotoStore). */
+    var photosLocal: String
+        get() = sp.getString("photosLocal", "[]") ?: "[]"
+        set(v) = sp.edit().putString("photosLocal", v).apply()
+
     /** 알림판 화면(웹 화면)에서 마지막으로 난 오류. 설정 화면 아래에 보여 준다. */
     var pageError: String
         get() = sp.getString("pageError", "") ?: ""
@@ -173,6 +183,7 @@ class Prefs(ctx: Context) {
     fun clearClassData() {
         sp.edit().remove("notices").remove("classData").remove("schoolData").remove("bannered").remove("acked").remove("className")
             .putBoolean("connected", false).apply()
+        PhotoStore.clearCloud(this)
     }
 
     companion object {

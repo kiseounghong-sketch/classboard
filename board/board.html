@@ -88,7 +88,6 @@
   #ac-box, #letter-box, #closing-tt-box { --c: var(--sky); }
   #bday-box, #perf-box, .mock { --c: var(--butter); }
   #meal-box { --c: var(--mint); }
-  #sched-box { --c: var(--lav); }
 
   /* 머리줄: 판 없이 바탕 위에 놓는다 */
   .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; }
@@ -100,21 +99,37 @@
 
   /* 시간표: 지난 교시는 흐리게, 지금 교시는 노란 칸에 굵은 글자로. 바뀐 수업은 교시 옆에 하늘색 "바뀜"을 붙인다.
      테두리 자리는 모든 칸에 투명하게 잡아 두어 지금 교시가 바뀌어도 글자가 움직이지 않는다 */
-  .tt { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: .55cqw .6cqw; }
-  .tt li { padding: .3cqw .55cqw .25cqw; border: .28cqw solid transparent; border-radius: 1cqw; white-space: nowrap; }
-  .tt .no { display: block; min-height: 1.3em; font-size: var(--s); color: var(--sub); }
-  .tt.timed .no { letter-spacing: -.03em; } /* 시작 시각까지 붙는 날에는 "5교시 바뀜 12:50"이 칸을 넘지 않게 조금 좁힌다 */
+  /* 몸통: 왼쪽에 평소·모의고사·청소·종례 화면과 맨 아래 판, 오른쪽 끝에 시간표를 세로로 (평소 화면에서만) */
+  .body { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
+  .main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
+  .tt-box { flex: 0 0 11cqw; display: flex; flex-direction: column; padding: .85cqw .5cqw .5cqw; --c: var(--sub); text-align: center; }
+  .tt-box > .zone-title { white-space: nowrap; }
+  .tt-box.next { --c: var(--butter); } /* 마지막 교시가 끝나면 다음 등교일 시간표 */
+  .tt { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* 한 칸: 가운데 맞춤으로 "5교시 바뀜" / 과목 / (평소와 시각이 다른 날에만) 시작 시각 */
+  .tt li { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: .1cqw .5cqw; border: .28cqw solid transparent; border-radius: 1cqw; line-height: 1.15; }
+  .tt .no { display: block; font-size: var(--s); color: var(--sub); white-space: nowrap; }
   .tt .chg { color: var(--sky); }
-  .tt .sub { display: block; overflow: hidden; text-overflow: ellipsis; }
-  .tt .past .no, .tt .past .sub, .tt .past .chg { color: var(--past); }
+  .tt .sub { display: block; word-break: keep-all; overflow-wrap: anywhere; }
+  .tt .at { display: block; font-size: var(--s); color: var(--sub); }
+  .tt.dense .sub { font-size: var(--s); }
+  .tt.dense li { line-height: 1.05; }
+  .tt .past .no, .tt .past .sub, .tt .past .chg, .tt .past .at { color: var(--past); }
   .tt .now { background: var(--butter); border-color: var(--butter); }
   .tt .now .sub { font-weight: bold; }
-  .tt .now .no, .tt .now .sub, .tt .now .chg { color: var(--on-butter); }
+  .tt .now .no, .tt .now .sub, .tt .now .chg, .tt .now .at { color: var(--on-butter); }
 
-  /* 가운데 줄: 왼쪽에 공지를 넓게, 오른쪽에 방과후 휴강 · 생일 · 급식 · 학사일정을 위에서 아래로 */
+  /* 가운데 줄: 왼쪽에 공지를 넓게, 오른쪽에 방과후 휴강 · 생일 · 급식을 위에서 아래로.
+     앨범 사진이 있는 날에는 방과후 휴강과 생일이 공지 아래로 내려가고, 그 자리(오른쪽 위)에 앨범이 들어간다 */
   .cols { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
   .cols > * { min-width: 0; }
-  .zone-notice { flex: 1.35 1 0; }
+  .col-main { flex: 1.35 1 0; display: flex; flex-direction: column; gap: var(--gap); }
+  .col-main > .zone-notice { flex: 1 1 0; min-height: 0; }
+  .col-main > .side-row { flex: 0 0 auto; padding: .85cqw 1.4cqw; }
+  /* 앨범: 오른쪽 위 판 안에 사진 비율 그대로 액자처럼(fit). 판이 너무 작아지면 앨범을 접고 원래 배치로 돌아간다 */
+  .zone-album { position: relative; min-height: 0; }
+  .frame { position: absolute; margin: 0; box-sizing: border-box; padding: .7cqw; background: var(--ink); border-radius: .6cqw; box-shadow: 0 .25cqw .9cqw rgba(0, 0, 0, .3); }
+  .frame img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: .25cqw; }
   .col-side { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--gap); }
   .col-side > .zone { padding: .85cqw 1.4cqw; overflow: hidden; }
   .col-side .fill { flex: 1; }
@@ -152,15 +167,6 @@
   .bday-soon li { display: flex; align-items: baseline; gap: .8cqw; }
   .bday-soon .d { font-weight: bold; color: var(--butter); }
   .bday-soon .date, .bday-soon .more { font-size: var(--s); color: var(--sub); }
-
-  /* 학사일정: 오른쪽 맨 아래 판. 달력처럼 날짜를 왼쪽에, 이름을 오른쪽에 맞춰 놓는다. 가까운 순으로 자리에 들어가는 만큼만 보인다 */
-  .sched { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: .35cqw 1.1cqw; }
-  .sched li { display: contents; }
-  .sched .date { font-size: var(--s); color: var(--sub); white-space: nowrap; }
-  .sched .today { color: var(--butter); font-weight: bold; }
-  .sched .what { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-  .col-side.small .sched .what { font-size: var(--s); }
-  .col-side.small .sched { row-gap: .2cqw; }
 
   /* 맨 아래 판: 수행평가 줄과 가정통신문 줄. 가까운 순으로 전부 보이고, 한 줄에 두 개씩 놓는다. 일정이 없는 줄은 숨긴다.
      평소 화면과 종례 화면에 똑같이 보인다 */
@@ -267,6 +273,7 @@
   <label><input type="radio" name="sim" value="class"> 수업 중</label>
   <label><input type="radio" name="sim" value="clean"> 청소 시간</label>
   <label><input type="radio" name="sim" value="closing"> 종례</label>
+  <label><input type="radio" name="sim" value="after"> 방과 후</label>
 </div>
 <div class="controls" role="group" aria-label="상황 바꿔 보기">
   <span class="controls-title">상황</span>
@@ -276,6 +283,7 @@
   <label><input type="checkbox" data-state="noac"> 방과후 휴강 없음</label>
   <label><input type="checkbox" data-state="noperf" id="chk-noperf"> 수행평가 없음</label>
   <label><input type="checkbox" data-state="noletter"> 가정통신문 없음</label>
+  <label><input type="checkbox" data-state="nophoto"> 사진 없음</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
@@ -284,7 +292,6 @@
   <label><input type="checkbox" data-sec="tt" checked> 시간표</label>
   <label><input type="checkbox" data-sec="dday" checked> 시험·방학 D-day</label>
   <label><input type="checkbox" data-sec="meal" checked> 급식</label>
-  <label><input type="checkbox" data-sec="sched" checked> 학사일정</label>
   <label><input type="checkbox" data-sec="ac" checked> 방과후</label>
   <label><input type="checkbox" data-sec="bday" checked> 생일</label>
   <label><input type="checkbox" data-sec="perf" checked> 수행평가</label>
@@ -292,6 +299,7 @@
   <label><input type="checkbox" data-sec="hide" checked> 수업 중 가림</label>
   <label><input type="checkbox" data-sec="clean" checked> 청소 구역</label>
   <label><input type="checkbox" data-sec="closing" checked> 종례 화면</label>
+  <label><input type="checkbox" data-sec="photo" checked> 액자 사진</label>
 </div>
 
 <div class="wrap">
@@ -311,15 +319,21 @@
         </span>
       </div>
 
+      <div class="body">
+      <div class="main">
       <!-- 평소 화면 -->
       <div class="view" id="view-normal">
-        <ol class="zone tt" id="tt" aria-label="오늘 시간표"></ol>
         <div class="cols">
-          <section class="zone zone-notice">
-            <h2 class="zone-title">공지</h2>
-            <ul class="rows" id="rows"></ul>
-          </section>
+          <div class="col-main" id="col-main">
+            <section class="zone zone-notice">
+              <h2 class="zone-title">공지</h2>
+              <ul class="rows" id="rows"></ul>
+            </section>
+          </div>
           <div class="col-side" id="col-side">
+            <section class="zone zone-album" id="album" aria-label="앨범" hidden>
+              <figure class="frame" id="frame" hidden><img id="photo" alt="앨범 사진"></figure>
+            </section>
             <section class="zone side-row" id="ac-box">
               <h2 class="zone-title">방과후 휴강</h2>
               <div>
@@ -343,10 +357,6 @@
                 <h2 class="zone-title">석식</h2>
                 <p id="dinner"></p>
               </div>
-            </section>
-            <section class="zone side-row" id="sched-box">
-              <h2 class="zone-title">학사일정</h2>
-              <ol class="sched" id="sched"></ol>
             </section>
           </div>
         </div>
@@ -415,6 +425,13 @@
         </div>
         <button class="small-btn add-empty" id="btn-add-empty" hidden>수행평가 등록</button>
       </div>
+      </div>
+      <!-- 시간표: 오른쪽 끝에 세로로. 평소 화면에서만 -->
+      <section class="zone tt-box" id="tt-box" aria-labelledby="tt-title">
+        <h2 class="zone-title" id="tt-title">오늘 시간표</h2>
+        <ol class="tt" id="tt"></ol>
+      </section>
+      </div>
     </div>
 
     <button class="small-btn show-btn" id="btn-show" hidden>알림판 보기</button>
@@ -455,13 +472,14 @@
   <li>시간표에서 지금 교시(쉬는 시간에는 다음 교시)는 노란 칸으로 표시하고, 오늘 바뀐 수업에는 교시 옆에 "바뀜"이 붙습니다.</li>
   <li>칸 켜고 끄기는 실제로는 입력 페이지에서 반마다 정합니다. 끈 칸의 자리는 남은 칸이 채웁니다.</li>
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
+  <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
   <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나오고, 그날도 하는 강좌가 있으면 그 아래에 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
-  <li>급식과 학사일정은 나이스에서 저절로 받아 옵니다. 학사일정은 가까운 순으로 자리에 들어가는 만큼 보이고, 가장 가까운 시험과 방학은 위쪽 D-day로도 나옵니다.</li>
-  <li>공지, 시간표, 급식, 학사일정, 방과후, 청소 구역, 학생 이름은 모두 예시입니다.</li>
+  <li>급식은 나이스에서 저절로 받아 옵니다. 나이스 학사일정에서는 가장 가까운 시험과 방학을 골라, 입력 페이지에서 넣은 일정과 함께 위쪽 D-day로 두 개까지 보여 줍니다.</li>
+  <li>공지, 시간표, 급식, D-day, 방과후, 청소 구역, 학생 이름은 모두 예시입니다.</li>
 </ul>
 
 <script>
@@ -511,11 +529,18 @@
     normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
     short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
   };
-  const ALL_ON = { tt: true, dday: true, meal: true, sched: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true };
+  const ALL_ON = { tt: true, dday: true, meal: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false };
+  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
+  // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
+  const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx) => ({ w: 320, h: 240, src: "data:image/svg+xml;base64," + btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="320" height="240" fill="url(#s)"/><circle cx="${sx}" cy="80" r="30" fill="${sun}"/><path d="M0 170 Q80 120 170 165 T320 150 V240 H0Z" fill="${hill1}"/><path d="M0 205 Q110 165 220 200 T320 195 V240 H0Z" fill="${hill2}"/></svg>`) });
+  const SAMPLE_PHOTOS = [
+    samplePhoto("#9cc8de", "#e8dcc0", "#f6d38a", "#6f9a74", "#4f7a5a", 230),
+    samplePhoto("#f2b8a2", "#f7e2c4", "#fff1c9", "#8a9f78", "#5f7b5c", 90),
+  ];
   const samplePerfs = () => [
     { subject: "국어", text: "독서 보고서 제출", date: school(1) },
     { subject: "영어", text: "말하기 평가", date: school(6) },
@@ -559,6 +584,7 @@
       // 방과후: 휴강인 강좌. 전체 휴강인 날에는 all 이 참이고 keep 에 그래도 하는 강좌가 든다
       after: state.noac ? null : state.acall ? { all: true, keep: ["수학 심화"] } : { off: ["영어 회화"] },
       birthdays: state.nobday ? [] : [{ name: "김민지", date: at(0) }, { name: "이서준", date: at(3) }],
+      photos: state.nophoto ? [] : SAMPLE_PHOTOS,
       perfs,
       letters: state.noletter ? [] : [
         { text: "수학여행 참가 동의서", date: school(1) },
@@ -569,13 +595,7 @@
         ["교실 쓸기", "1~5번"], ["교실 닦기", "6~10번"], ["복도", "11~14번"],
         ["칠판·창틀", "15~17번"], ["분리수거", "18~20번"], ["과학실", "21~24번"],
       ],
-      // 학사일정은 나이스에서 받는다. 가장 가까운 시험과 방학은 머리줄의 D-day 로도 보인다
-      schedule: [
-        { name: "기말고사", from: school(4), to: school(6) },
-        { name: "동아리 발표회", from: school(11) },
-        { name: "겨울방학식", from: at(20) },
-        { name: "겨울방학", from: at(21), to: at(40), open: true },
-      ],
+      // 머리줄 D-day: 나이스 학사일정의 가장 가까운 시험·방학과 입력 페이지에서 넣은 일정 (두 개까지)
       events: [{ name: "기말고사", date: school(4) }, { name: "겨울방학", date: at(20) }],
       on,
     };
@@ -603,10 +623,10 @@
         ? { all: !!d.after.all, off: list(d.after.off).map(String).filter(Boolean), keep: list(d.after.keep).map(String).filter(Boolean) }
         : null,
       birthdays: dated(d.birthdays), perfs: dated(d.perfs), letters: dated(d.letters), events: dated(d.events),
-      // 학사일정: 하루짜리는 to 가 없다. open 은 끝나는 날을 아직 모른다는 뜻
-      schedule: list(d.schedule).map(e => ({ name: e.name || "", from: toDate(e.from), to: toDate(e.to) || toDate(e.from), open: !!e.open }))
-        .filter(e => e.name && e.from),
       zones: list(d.zones),
+      // 액자 사진: 앱은 기기에 저장해 둔 사진을 https://classboard.local/photo/... 로 준다
+      photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
+        .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
       on: Object.assign({}, ALL_ON, d.on || {}),
     };
   }
@@ -641,7 +661,7 @@
   function simMinutes() {
     if (state.sim === "real") return null;
     const clean = mins(sched().clean), ref = periods()[data.day === "mock" ? 1 : 2].start;
-    return { break: ref - 5, class: ref + 10, clean: clean + 1, closing: clean + CLEAN_MIN + 7 }[state.sim];
+    return { break: ref - 5, class: ref + 10, clean: clean + 1, closing: clean + CLEAN_MIN + 7, after: mins(sched().closingEnd) + 10 }[state.sim];
   }
   const nowDate = () => {
     const t = clock(), m = simMinutes();
@@ -664,6 +684,36 @@
     }
   }
 
+  // ---- 액자 사진: 여러 장이면 3분마다 다음 사진. 시계로 고르므로 화면을 다시 그려도 그대로다 ----
+  const DDAYS = 2; // 머리줄 D-day 는 가까운 것 두 개까지
+  const PHOTO_MIN = 3;
+  function renderPhoto() {
+    const ps = data.on.photo ? data.photos : [], frame = $("frame"), img = $("photo");
+    frame.dataset.on = ps.length ? "1" : "";
+    frame.dataset.small = "";
+    if (!ps.length) return;
+    const p = ps[Math.floor(nowDate().getTime() / (PHOTO_MIN * 60000)) % ps.length];
+    if (img.getAttribute("src") !== p.src) {
+      frame.dataset.bad = "";
+      img.onerror = () => { frame.dataset.bad = "1"; render(); }; // 읽지 못한 사진은 빼고 원래 배치로
+      img.src = p.src;
+    }
+    frame.dataset.w = p.w; frame.dataset.h = p.h;
+  }
+
+  // 앨범이 있으면 방과후 휴강·생일을 공지 아래로 내리고 오른쪽 위에 앨범을, 없으면 원래대로 오른쪽에 둔다
+  function arrange() {
+    const f = $("frame"), album = !!f.dataset.on && !f.dataset.bad && !f.dataset.small;
+    const side = $("col-side"), meal = $("meal-box");
+    $("album").hidden = !album;
+    if (album) $("col-main").append($("ac-box"), $("bday-box"));
+    else { side.insertBefore($("ac-box"), meal); side.insertBefore($("bday-box"), meal); }
+    const zones = [...side.children], shown = zones.filter(z => !z.hidden);
+    side.hidden = !shown.length;
+    const filler = album ? $("album") : shown[shown.length - 1]; // 앨범이, 없으면 마지막 판이 남는 높이를 채운다
+    for (const z of zones) z.classList.toggle("fill", z === filler);
+  }
+
   // ---- 급식(한 줄로 이어 쓴다), 청소 구역, D-day, 내일 시간표 ----
   function renderMeals() {
     for (const [id, dishes] of [["lunch", data.lunch], ["dinner", data.dinner]]) {
@@ -678,7 +728,7 @@
       div.append(el("dt", null, zone), el("dd", null, who));
       return div;
     }));
-    const ahead = data.events.filter(e => daysTo(e.date) >= 0);
+    const ahead = data.events.filter(e => daysTo(e.date) >= 0).sort((a, b) => a.date - b.date).slice(0, DDAYS);
     $("ddays").hidden = !data.on.dday || !ahead.length;
     $("ddays").replaceChildren(...ahead.map(e => {
       const s = el("span", null, `${e.name} `);
@@ -702,16 +752,29 @@
   // ---- 시간표: 수업 중에는 지금 교시, 쉬는 시간에는 다음 교시에 테두리를 두른다 ----
   function renderTimetable(now) {
     const ps = periods(), timed = data.day !== "normal"; // 평소와 시각이 다른 날에는 시작 시각을 붙인다
+    // 마지막 교시가 끝나면(수업이 없는 날에는 처음부터) 다음 등교일 시간표를 보인다
+    const next = data.next && (!ps.length || now >= ps[ps.length - 1].end) ? data.next : null;
+    const box = $("tt-box"), tt = $("tt");
+    box.hidden = !data.on.tt || !(ps.length || next);
+    box.classList.toggle("next", !!next);
+    $("tt-title").textContent = next ? `${next.label} 시간표` : "오늘 시간표";
+    tt.classList.toggle("timed", timed && !next);
+    if (next) {
+      tt.replaceChildren(...next.lessons.map((sub, k) => {
+        const li = el("li");
+        li.append(el("span", "no", `${k + 1}교시`), el("span", "sub", sub || "–"));
+        return li;
+      }));
+      return;
+    }
     const cur = ps.findIndex(p => now >= p.start - 10 && now < p.end);
-    $("tt").hidden = !data.on.tt || !ps.length;
-    $("tt").classList.toggle("timed", timed);
-    $("tt").style.gridTemplateColumns = ps.length > 7 ? `repeat(${ps.length}, minmax(0, 1fr))` : "";
-    $("tt").replaceChildren(...ps.map((p, k) => {
+    tt.replaceChildren(...ps.map((p, k) => {
       const li = el("li", k === cur ? "now" : now >= p.end ? "past" : null);
       const no = el("span", "no", p.no);
       if (p.changed) no.append(" ", el("b", "chg", "바뀜"));
-      if (timed) no.append(p.no ? " " : "", hm(p.start));
-      li.append(no, el("span", "sub", p.sub));
+      if (p.no) li.append(no);
+      li.append(el("span", "sub", p.sub));
+      if (timed) li.append(el("span", "at", hm(p.start)));
       return li;
     }));
   }
@@ -859,27 +922,6 @@
   }
 
 
-  // ---- 학사일정: 오늘 이후(오늘 포함) 일정을 가까운 순으로. 자리가 모자라면 fit() 이 뒤에서부터 덜어 낸다. 없으면 칸째 숨긴다 ----
-  const SCHED_ROWS = 6;
-  // 하루짜리는 요일까지 "12/25(금)". 여러 날은 짧게 "12/14~16", 달이 넘어가면 "12/31~2/1", 끝나는 날을 모르면 "12/31부터".
-  // 이미 시작한 일정은 "12/16까지"
-  function schedWhen(e) {
-    const day = d => `${d.getMonth() + 1}/${d.getDate()}`;
-    if (e.to <= e.from) return daysTo(e.from) === 0 ? "오늘" : md(e.from);
-    if (daysTo(e.from) <= 0) return e.open ? "오늘" : `${day(e.to)}까지`;
-    if (e.open) return `${day(e.from)}부터`;
-    return `${day(e.from)}~${e.to.getMonth() === e.from.getMonth() ? e.to.getDate() : day(e.to)}`;
-  }
-  function renderSchedule() {
-    const list = data.on.sched ? data.schedule.filter(e => e.to >= at(0)).sort((a, b) => a.from - b.from).slice(0, SCHED_ROWS) : [];
-    $("sched-box").hidden = !list.length;
-    $("sched").replaceChildren(...list.map(e => {
-      const li = el("li"), when = schedWhen(e);
-      li.append(el("span", when === "오늘" ? "date today" : "date", when), el("span", "what", e.name));
-      return li;
-    }));
-  }
-
   // ---- 방과후: 휴강인 강좌만. 휴강이 없으면 칸째 숨긴다. 전체 휴강인 날은 한 줄로 알리고, 그래도 하는 강좌를 그 아래에 ----
   function renderAfterschool() {
     const a = data.after, all = !!(a && a.all);
@@ -946,6 +988,7 @@
     if (normalFor !== win) normalFor = null;
     const view = win && normalFor !== win ? win : "normal";
     for (const v of ["normal", "mock", "clean", "closing"]) $(`view-${v}`).hidden = v !== view;
+    if (view !== "normal") $("tt-box").hidden = true; // 시간표 칸은 평소 화면에서만
     $("time").hidden = view === "mock"; // 모의고사 화면에는 큰 시계가 있어서 머리줄의 작은 시계를 뺀다
     $("bottom").hidden = view === "mock" || view === "clean"
       || ($("perf-box").hidden && $("letter-box").hidden && $("btn-add-empty").hidden);
@@ -973,26 +1016,40 @@
 
   // ---- 자리가 모자랄 때만 줄인다: 오른쪽 판들은 여백 → 글자 순으로, 공지는 글자를 한 단계씩 ----
   function fit() {
+    fitBoxes();
+    // 앨범 판이 너무 작거나(급식 메뉴가 길고 아래 판도 긴 날), 방과후·생일이 내려와 공지가 다 들어가지 않으면 앨범을 접고 원래 배치로
+    const notice = document.querySelector(".zone-notice");
+    if (!$("album").hidden && (notice.scrollHeight > notice.clientHeight + 1 || !placePhoto())) {
+      $("frame").dataset.small = "1";
+      arrange();
+      fitBoxes();
+    }
+  }
+  function fitBoxes() {
     const side = $("col-side"), zones = [...side.children].filter(z => !z.hidden);
     const over = z => z.scrollHeight > z.clientHeight + 1;
-    const sched = $("sched");
-    // 학사일정은 먼 일정부터 덜어 낸다: 먼저 두 줄까지, 그래도 모자라면 여백과 글자를 줄인 뒤 한 줄까지
-    const trim = min => { while (zones.some(over) && sched.children.length > min) sched.lastChild.remove(); };
     side.classList.remove("tight", "small");
-    trim(2);
     for (const c of ["tight", "small"]) if (zones.some(over)) side.classList.add(c);
-    trim(1);
-    // 그래도 한 줄이 안 들어가면(수행평가가 아주 많은 날) 학사일정 칸을 접고, 바로 위 판이 남는 높이를 채운다
-    if (zones.some(over) && !$("sched-box").hidden) {
-      $("sched-box").hidden = true;
-      const rest = zones.filter(z => !z.hidden);
-      for (const z of zones) z.classList.toggle("fill", z === rest[rest.length - 1]);
-      side.hidden = !rest.length;
-    }
-    for (const box of document.querySelectorAll(".zone-notice, .closing-main, #mock-tt")) {
+    $("frame").hidden = true; // 글자 크기를 먼저 정하고, 남는 자리에 사진을 맞춘다
+    for (const box of document.querySelectorAll(".zone-notice, .closing-main, #mock-tt, #tt")) {
       box.classList.remove("dense", "denser");
       for (const c of ["dense", "denser"]) if (over(box)) box.classList.add(c);
     }
+  }
+
+  // 앨범 판 안에 사진 비율 그대로 액자를 놓는다. 액자가 너무 작아지면 놓지 않고 false
+  function placePhoto() {
+    const frame = $("frame"), box = $("album");
+    if (!box.getClientRects().length) return true; // 평소 화면이 아닐 때는 놓을 필요가 없다
+    const u = document.querySelector(".board").clientWidth / 100, pad = .7 * u, room = .4 * u; // 액자 둘레, 그림자 자리
+    const cs = getComputedStyle(box), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
+    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room;
+    const w = +frame.dataset.w, h = +frame.dataset.h, k = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
+    const fw = w * k + 2 * pad, fh = h * k + 2 * pad;
+    if (!(k > 0) || fh < 9 * u || fw < 9 * u) return false;
+    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + (H - fh) / 2}px` });
+    frame.hidden = false;
+    return true;
   }
 
   // ---- 전부 다시 그리기: 자료나 조작이 바뀔 때와 분이 바뀌는 순간마다 ----
@@ -1006,11 +1063,9 @@
     renderTimetable(now);
     renderMock(now);
     renderAfterschool();
+    renderPhoto();
     renderBirthdays();
-    renderSchedule();
-    const side = $("col-side"), sideZones = [...side.children], shown = sideZones.filter(z => !z.hidden);
-    side.hidden = !shown.length;
-    for (const z of sideZones) z.classList.toggle("fill", z === shown[shown.length - 1]); // 마지막 판이 남는 높이를 채운다
+    arrange();
     const perfCount = renderStrip("perf", data.perfs, data.on.perf);
     $("btn-add-empty").hidden = !data.on.perf || perfCount > 0; // 줄이 사라져도 등록할 길은 남긴다
     renderStrip("letter", data.letters, data.on.letter);

@@ -44,6 +44,22 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (n = 0) => { const d = new Date(Date.now() + n * 86_400_000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const endOfDay = (n = 0) => { const d = new Date(Date.now() + n * 86_400_000); d.setHours(23, 59, 30, 0); return d.getTime(); };
 const values = (o) => Object.values(o || {});
+/** 시험용 PNG (한 가지 색) */
+function png(w, h, rgb = [90, 140, 200]) {
+  const zlib = require("zlib");
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => rgb).flat())]);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
 const find = (o, pred) => Object.entries(o || {}).find(([, v]) => pred(v));
 
 const problems = [];
@@ -226,7 +242,38 @@ const overflow = (page) => page.evaluate(() => {
 
   await A.fill("#zones", "교실 쓸기: 1~5번\n\n  복도: 6~10번  \n"); await A.click("#btn-zones");
   ok(await until(async () => (await cls()).zones === "교실 쓸기: 1~5번\n복도: 6~10번"), "청소 구역: 빈 줄을 빼고 저장한다", (await cls()).zones);
+  // 앨범 사진
+  const photos = async () => ({ list: (await cls()).photoList || {}, data: (await db("GET", `v2/photos/${code}`)) || {} });
+  await A.setInputFiles("#photo-file", [
+    { name: "가로.png", mimeType: "image/png", buffer: png(1600, 1200) },
+    { name: "세로.png", mimeType: "image/png", buffer: png(300, 500, [220, 180, 90]) },
+    { name: "깨진.png", mimeType: "image/png", buffer: Buffer.from("사진이 아님") },
+    { name: "메모.txt", mimeType: "text/plain", buffer: Buffer.from("글") },
+  ]);
+  ok(await until(async () => (await text(A, "#photo-msg")).includes("2장 올렸습니다"), 15000) && (await text(A, "#photo-msg")).includes("1장은 사진으로 읽지 못했습니다"),
+    "사진 올리기: 사진만 올리고, 읽지 못한 것은 알려 준다", await text(A, "#photo-msg"));
+  let ph = await photos();
+  const sizes = values(ph.list).map((p) => `${p.w}x${p.h}`).sort();
+  ok(JSON.stringify(sizes) === JSON.stringify(["1280x960", "300x500"]), "큰 사진은 긴 변 1280으로 줄이고, 작은 사진은 그대로 둔다", sizes);
+  ok(Object.keys(ph.list).sort().join() === Object.keys(ph.data).sort().join() && values(ph.data).every((p) => /^data:image\/jpeg;base64,\/9j\//.test(p.data) && p.data.length <= 360000),
+    "사진은 목록과 같은 이름으로 JPEG 로 저장된다", Object.keys(ph.data));
+  ok(values(ph.list).every((p) => typeof p.at === "number" && Math.abs(p.at - Date.now()) < 120000), "올린 때를 서버 시각으로 적는다");
+  ok(await until(async () => (await A.locator("#photo-list figure img[src^='data:image/jpeg']").count()) === 2) && (await text(A, "#n-photo")) === "(2/6장)", "올린 사진이 목록에 보인다");
+  await A.setInputFiles("#photo-file", Array.from({ length: 5 }, (_, i) => ({ name: `더${i}.png`, mimeType: "image/png", buffer: png(400, 300, [40 * i, 100, 100]) })));
+  ok(await until(async () => (await text(A, "#photo-msg")).includes("4장 올렸습니다"), 15000) && (await text(A, "#photo-msg")).includes("1장은 6장이 넘어"),
+    "6장까지만 올리고 넘친 것은 알려 준다", await text(A, "#photo-msg"));
+  ok(Object.keys((await photos()).list).length === 6 && (await A.isDisabled("#btn-photo")), "6장이면 올리기 버튼이 잠긴다");
+  const firstId = Object.entries((await photos()).list).sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0]))[0][0];
+  await A.click('#photo-list figure:first-child button');
+  ph = await until(async () => { const x = await photos(); return Object.keys(x.list).length === 5 ? x : null; });
+  ok(ph && !ph.list[firstId] && !ph.data[firstId] && Object.keys(ph.data).length === 5, "사진 지우기: 목록과 사진이 함께 지워진다");
+  ok(await until(async () => !(await A.isDisabled("#btn-photo"))), "지우면 다시 올릴 수 있다");
+  ok(await board(`v2/photos/${code}/zzzz-test`, { data: "data:image/jpeg;base64,/9j/" }) !== 200 && await board(`v2/classes/${code}/photoList/zzzz-test`, { w: 1, h: 1, at: 1 }) !== 200,
+    "로그인하지 않은 칠판은 사진을 넣지 못한다");
+  await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
+
   ok((await A.locator("#on-list input").count()) === 11 && (await A.locator("#on-list input:checked").count()) === 11, "칸 11개가 모두 켜져 있다");
+  ok(!(await A.locator('#on-list input[data-on="sched"]').count()) && (await A.locator('#on-list input[data-on="photo"]').count()) === 1, "학사일정 칸은 없고 앨범 사진 칸이 있다");
   await A.uncheck('input[data-on="meal"]');
   ok(await until(async () => ((await cls()).on || {}).meal === false), "칸 끄기: false 로 적는다");
   await until(async () => (await A.locator('input[data-on="meal"]').count()) === 1 && !(await A.isChecked('input[data-on="meal"]')));
@@ -371,8 +418,9 @@ const overflow = (page) => page.evaluate(() => {
   ok((await text(A, `tr[data-code="${code2}"]`)).includes("정말 지우기") && Object.keys(await db("GET", "v2/index")).length === 2, "반 지우기는 한 번 더 묻는다");
   await A.click(`tr[data-code="${code2}"] button:has-text("취소")`);
   ok(!(await text(A, `tr[data-code="${code2}"]`)).includes("정말 지우기"), "취소하면 그대로 둔다");
+  await db("PATCH", "v2", { [`photos/${code2}/gone-photo`]: { data: "data:image/jpeg;base64,/9j/" }, [`classes/${code2}/photoList/gone-photo`]: { w: 1, h: 1, at: 1 } });
   await A.click(`tr[data-code="${code2}"] button`); await A.click(`tr[data-code="${code2}"] button:has-text("정말 지우기")`);
-  ok(await until(async () => { const x = await db("GET", "v2"); return !x.index[code2] && !x.classes[code2] && !(x.presence || {})[code2] && !(x.acks || {})[code2] && x.classes[code]; }), "반 지우기: 반 자료, 반 목록, 칠판 신호, 전달 확인이 모두 지워진다");
+  ok(await until(async () => { const x = await db("GET", "v2"); return !x.index[code2] && !x.classes[code2] && !(x.presence || {})[code2] && !(x.acks || {})[code2] && !(x.photos || {})[code2] && x.classes[code]; }), "반 지우기: 반 자료, 반 목록, 칠판 신호, 전달 확인, 사진이 모두 지워진다");
 
   await A.fill("#newpw1", PW2); await A.fill("#newpw2", "다르게넣음12345"); await submit(A, "#form-newpw");
   ok((await text(A, "#newpw-msg")).includes("서로 다릅니다") && (await db("GET", "v2/auth/pw")) === hash(PW1), "새 비밀번호 두 번이 다르면 바꾸지 않는다");

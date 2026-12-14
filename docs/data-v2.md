@@ -35,8 +35,15 @@
   letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
   birthdays/{id}: { name, md }                       name 20자, md 는 "MM-DD"
   zones: "교실 쓸기: 1~5번\n복도: 6~10번"            청소 구역. 한 줄에 "구역: 맡은 사람". 600자까지
-  on: { tt, dday, meal, sched, ac, bday, perf, letter, hide, clean, closing }
+  photoList/{id}: { w, h, at }                      앨범 사진 목록 (크기와 올린 때). 사진 자체는 /v2/photos 에 같은 {id}로
+  on: { tt, dday, meal, ac, bday, perf, letter, hide, clean, closing, photo }
       칸 켜고 끄기. 끈 것만 false 로 적는다 (없으면 켜진 것)
+      sched(학사일정 판)는 2.6에서 판을 없애 쓰지 않는다. 규칙은 예전 자료를 위해 그대로 받아 준다
+
+/v2/photos/{code}/{id}: { data: "data:image/jpeg;base64,..." }
+      앨범 사진. 긴 변 1280 이하로 줄인 JPEG, 360000자까지. 반 자료와 따로 두어 칠판이 공지를 받을 때마다 사진까지 받지 않게 한다.
+      칠판은 photoList 에 새로 생긴 것만 한 번 받아 기기에 저장해 둔다. photoList 와 함께 쓰고 함께 지운다(넣을 때 규칙이 짝과 반 이름을 확인한다).
+      입력 페이지는 반마다 6장까지만 올린다
 
 /v2/index/{code}: "1학년 3반"        반 목록. 들어온 선생님만 읽고 쓴다
 ```
@@ -60,7 +67,7 @@
 ## 칠판이 쓰는 것 (로그인 없이)
 
 ```
-/v2/presence/{code}: { seen: <서버 시각>, ver: "2.5" }    1분마다. 들어온 선생님만 읽는다
+/v2/presence/{code}: { seen: <서버 시각>, ver: "2.6" }    1분마다. 들어온 선생님만 읽는다
 /v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
 ```
 

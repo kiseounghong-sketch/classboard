@@ -43,6 +43,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<Button>(R.id.btn_neis).setOnClickListener { fetchNeisNow() }
         findViewById<Button>(R.id.btn_perfs).setOnClickListener { choosePerfsToRemove() }
         findViewById<Button>(R.id.btn_apps).setOnClickListener { chooseApps() }
+        findViewById<Button>(R.id.btn_photos).setOnClickListener { pickPhotos() }
+        findViewById<Button>(R.id.btn_photos_clear).setOnClickListener {
+            PhotoStore.clearLocal(prefs)
+            Toast.makeText(this, "칠판에서 고른 사진을 지웠습니다", Toast.LENGTH_SHORT).show()
+        }
         findViewById<CheckBox>(R.id.in_demo).apply {
             isChecked = prefs.demo
             setOnCheckedChangeListener { _, on -> prefs.demo = on }
@@ -81,6 +86,44 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private fun openBoard() {
         startActivity(Intent(this, BoardActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
+    }
+
+    // ---------------------------------------------------------------- 액자 사진
+
+    /** 칠판에 저장된 사진이나 USB 의 사진을 고른다. 고른 사진은 앱 안에 줄여 담아 두고, 인터넷에는 올리지 않는다. */
+    internal fun pickPhotos() {
+        val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        val get = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        for (i in listOf(open, get)) {
+            try { startActivityForResult(i, REQ_PHOTOS); return } catch (_: android.content.ActivityNotFoundException) {}
+        }
+        Toast.makeText(this, "이 칠판에는 사진을 고를 수 있는 앱이 없습니다", Toast.LENGTH_LONG).show()
+    }
+
+    @Deprecated("Activity 결과는 이 화면 하나뿐이라 그대로 쓴다")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PHOTOS || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { uris.add(it) } }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        if (uris.isEmpty()) return
+        Toast.makeText(this, "사진을 담는 중입니다", Toast.LENGTH_SHORT).show()
+        Thread({
+            val n = PhotoStore.setLocal(prefs, uris)
+            runOnUiThread {
+                val msg = when {
+                    n == 0 -> "사진을 읽지 못했습니다. 다른 사진으로 해 주세요"
+                    uris.size > PhotoStore.LOCAL_MAX -> "앞의 ${PhotoStore.LOCAL_MAX}장만 담았습니다"
+                    n < uris.size -> "${uris.size}장 가운데 ${n}장을 담았습니다"
+                    else -> "사진 ${n}장을 담았습니다"
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }, "classboard-photos").start()
     }
 
     // ---------------------------------------------------------------- 즐겨찾는 앱
@@ -151,6 +194,16 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<TextView>(R.id.apps_setting).text =
             if (apps.isEmpty()) "즐겨찾는 앱을 고르면 알림판과 위젯 아래쪽에 아이콘이 놓여, 누르면 바로 열립니다 (${FavApps.MAX}개까지)."
             else "즐겨찾는 앱: ${apps.joinToString(", ")}"
+
+        val cloud = PhotoStore.cloudCount(prefs)
+        val local = PhotoStore.localCount(prefs)
+        findViewById<TextView>(R.id.photo_setting).text = listOf(
+            "사진이 있으면 알림판 오른쪽 위에 앨범으로 보이고, 여러 장이면 3분마다 바뀝니다.",
+            if (cloud > 0) "입력 페이지에서 올린 사진 ${cloud}장" else "입력 페이지에서 올린 사진 없음",
+            if (local > 0) "칠판에서 고른 사진 ${local}장 (${PhotoStore.LOCAL_MAX}장까지, 인터넷에 올라가지 않습니다)"
+            else "칠판에서 고른 사진 없음 (${PhotoStore.LOCAL_MAX}장까지, 인터넷에 올라가지 않습니다)",
+        ).joinToString("\n")
+        findViewById<View>(R.id.btn_photos_clear).visibility = if (local == 0) View.GONE else View.VISIBLE
 
         findViewById<TextView>(R.id.status).text = when {
             !prefs.configured -> "아직 반이 연결되지 않았습니다. 입력 페이지를 만든 뒤 아래에 반 코드를 입력해 주세요. 반을 연결하지 않아도 시간표와 급식, 학사일정은 나옵니다."
@@ -352,4 +405,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        const val REQ_PHOTOS = 7
+    }
 }

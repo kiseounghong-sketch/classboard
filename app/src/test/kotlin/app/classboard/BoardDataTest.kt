@@ -120,14 +120,8 @@ class BoardDataTest {
         assertEquals(listOf("혼합잡곡밥", "유부된장국", "돈육보쌈", "배추김치", "쥬스"), d.getJSONObject("meals").strings("lunch"))
         assertEquals(4, d.getJSONObject("meals").getJSONArray("dinner").length())
 
-        // 학사일정: 토요휴업일은 빠지고, 이어지는 날은 하나로. 가장 가까운 시험과 방학은 D-day 로도 넘긴다
-        val schedule = d.getJSONArray("schedule").let { a -> List(a.length()) { a.getJSONObject(it) } }
-        assertEquals(
-            listOf("2학기 2차 지필평가", "성탄절", "겨울방학식", "겨울방학", "신정", "개학식", "학년말 방학식"),
-            schedule.map { it.getString("name") },
-        )
-        assertEquals(listOf("2026-12-14", "2026-12-16", false), schedule[0].let { listOf(it.getString("from"), it.getString("to"), it.getBoolean("open")) })
-        assertEquals(listOf("2026-12-31", "2027-02-01"), schedule[3].let { listOf(it.getString("from"), it.getString("to")) })
+        // 학사일정은 칸으로 넘기지 않고, 가장 가까운 시험과 방학만 머리줄 D-day 로 (두 개까지)
+        assertFalse(d.has("schedule"))
         val events = d.getJSONArray("events").let { a -> List(a.length()) { a.getJSONObject(it) } }
         assertEquals(listOf("2학기 2차 지필평가 2026-12-14", "겨울방학 2026-12-30"), events.map { "${it.getString("name")} ${it.getString("date")}" })
 

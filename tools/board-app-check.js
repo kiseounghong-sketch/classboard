@@ -111,11 +111,11 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await txt(p, '#lunch') === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'lunch', await txt(p, '#lunch'));
     ok(await txt(p, '#dinner') === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner');
     ok(!(await vis(p, '#ac-box')) && !(await vis(p, '#bday-box')) && !(await vis(p, '#letter-box')), 'panels without data are gone');
-    // 학사일정(나이스): 달력처럼 날짜와 이름. 자리에 들어가는 만큼 가까운 순으로, 가장 가까운 시험과 방학은 머리줄에도
-    const sched = await p.locator('#sched li').evaluateAll(ls => ls.map(l => l.textContent));
-    ok(sched.length >= 5 && sched.join('|').startsWith('12/14~162학기 2차 지필평가|12/25(금)성탄절|12/30(수)겨울방학식|12/31~2/1겨울방학|1/1(금)신정'), 'school schedule from NEIS', JSON.stringify(sched));
+    // 학사일정(나이스)은 칸 없이, 가장 가까운 시험과 방학만 머리줄에
+    ok(await p.locator('#sched-box, #sched').count() === 0, 'no school schedule panel');
     ok(await txt(p, '#ddays') === '2학기 2차 지필평가 D-4 겨울방학 D-20', 'next exam and vacation count down in the header', await txt(p, '#ddays'));
-    ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#sched .what')]; return r.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getClientRects().length === 1); }), 'schedule names are whole and on one line each');
+    ok(await txt(p, '#tt-title') === '오늘 시간표' && await vis(p, '#tt-box'), 'timetable column on the right');
+    ok(!(await vis(p, '#album')) && await p.locator('#col-side #ac-box').count() === 1, 'no photos → no album, original layout');
     const perf = await txt(p, '#perf');
     ok(perf.includes('D-1') && perf.includes('수학') && perf.includes('D-4') && perf.includes('국어 독서 보고서 제출'), 'perfs registered on the board', perf);
     ok(!(await vis(p, '#home-label')) || (await txt(p, '#home-label')) === '', 'no status text when all is well');
@@ -169,6 +169,31 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.evaluate(() => { delete window.__data.after; window.boardUpdate(); });
     ok(!(await vis(p, '#ac-box')), 'afterschool: nothing cancelled → panel gone');
 
+    // 앨범: 앱이 주는 사진 주소(https://classboard.local/photo/...)를 읽으면 오른쪽 위에, 방과후·생일은 공지 아래로
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAFElEQVR4nGP4z8DAwMDAxMDAwMAACQsBAqXHZ+IAAAAASUVORK5CYII=', 'base64');
+    await p.route('https://classboard.local/photo/**', r => r.request().url().includes('missing') ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'image/png', body: png }));
+    await p.evaluate(() => {
+      window.__data.after = { all: false, off: ['영어 회화'], keep: [] };
+      window.__data.birthdays = [{ name: '김민지', date: '2026-12-10' }];
+      window.__data.photos = [{ src: 'https://classboard.local/photo/cloud-abcd.jpg', w: 4, h: 3 }];
+      window.boardUpdate();
+    });
+    await p.waitForFunction(() => !document.querySelector('#frame').hidden, null, { timeout: 5000 }).catch(() => {});
+    const al = await p.evaluate(() => {
+      const f = document.querySelector('#frame').getBoundingClientRect(), A = document.querySelector('#album').getBoundingClientRect();
+      return { album: !document.querySelector('#album').hidden, frame: !document.querySelector('#frame').hidden, inside: f.left >= A.left && f.right <= A.right && f.top >= A.top && f.bottom <= A.bottom,
+        main: [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || 'notice').join(), side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join() };
+    });
+    ok(al.album && al.frame && al.inside && al.main === 'notice,ac-box,bday-box' && al.side === 'album,meal-box', 'album top right, afterschool and birthday under the notices', JSON.stringify(al));
+    await fits(p, 'with album');
+    await shot(p, 'album');
+    // 읽지 못하는 사진이면 앨범 없이 원래대로
+    await p.evaluate(() => { window.__data.photos = [{ src: 'https://classboard.local/photo/cloud-missing.jpg', w: 4, h: 3 }]; window.boardUpdate(); });
+    await p.waitForFunction(() => document.querySelector('#album').hidden, null, { timeout: 5000 }).catch(() => {});
+    ok(!(await vis(p, '#album')) && await p.locator('#col-side #bday-box').count() === 1, 'a photo that does not load → original layout');
+    p.errs = p.errs.filter(e => !/status of 404/.test(e)); // 일부러 없는 사진을 읽게 한 것
+    await p.evaluate(() => { delete window.__data.photos; delete window.__data.after; delete window.__data.birthdays; window.boardUpdate(); });
+
     // 자료를 읽지 못하면 마지막 화면을 그대로 둔다
     await p.evaluate(() => { window.__data = '{broken'; window.boardUpdate(); });
     ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'keeps the last data when the app answers nonsense');
@@ -209,6 +234,8 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await shot(q, 'closing');
     await q.clock.runFor(17 * 60000); // 16:30
     ok(await vis(q, '#view-normal') && !(await vis(q, '#view-closing')), '16:30 back to normal');
+    ok(await txt(q, '#tt-title') === '내일 시간표' && await txt(q, '#tt') === '1교시 수학 2교시 국어 3교시 통합과학 4교시 영어 5교시 체육 6교시 한국사'
+      && await q.locator('#tt li.past, #tt li.now').count() === 0, 'after the last period the timetable column shows tomorrow', await txt(q, '#tt-box'));
     ok(q.errs.length === 0, 'no page errors', JSON.stringify(q.errs));
     await q.context().close();
   }
@@ -280,6 +307,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const p = await open(sat, '2026-12-12T16:15:00+09:00');
     console.log('[saturday / wrong clock / demo]');
     ok(await vis(p, '#view-normal') && await vis(p, '#widget'), 'saturday: no closing, no hiding');
+    ok(await txt(p, '#tt-title') === '월요일 시간표' && await txt(p, '#tt') === '1교시 영어 2교시 수학', 'saturday: the timetable column shows Monday', await txt(p, '#tt-box'));
     await p.context().close();
 
     const off = Object.assign({}, real, { clockOffset: 3600000 });
@@ -340,10 +368,6 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         const good = box.width === w && box.height === h && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight);
         const bad = await fit(p);
         ok(good && bad.length === 0 && p.errs.length === 0, `${w}x${h}@${dpr} ${name}`, JSON.stringify({ box, bad, errs: p.errs }));
-        if (name === 'many') {
-          const rows = await p.locator('#sched li').evaluateAll(ls => ls.map(l => l.textContent));
-          ok(rows.length >= 1 && rows[0] === '오늘전국연합학력평가(1, 2학년)', `${w}x${h}@${dpr} many: today's event stays when the panel is crowded`, JSON.stringify(rows));
-        }
         if (name === 'many' && (w === 1920 || w === 1280) && dpr === 1) await shot(p, `many-${w}x${h}`);
         if (name === 'many closing' && w === 1920 && h === 1080 && dpr === 1) await shot(p, 'many-closing');
         await p.context().close();
@@ -371,7 +395,8 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       const font = path.join(path.dirname(FILE.replace('file://', '')), `fonts/NanumSquareRound${w}.woff2`);
       ok(fs.existsSync(font) && fs.readFileSync(font).subarray(0, 4).toString() === 'wOF2', `the packaged page has its font (${w}), copied without being altered`);
     }
-    ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org\/[^"']*/g, '')), 'the packaged file loads nothing from the network');
+    // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다)
+    ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '')), 'the packaged file loads nothing from the network');
   }
 
   await b.close();

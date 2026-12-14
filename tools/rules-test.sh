@@ -99,6 +99,28 @@ check "칸 끄기"                                          200 PUT "v2/classes/
 check "없는 칸 이름은 거부"                              401 PUT "v2/classes/$C/on/weather.json?$NS&auth=$T1" 'false'
 check "칸 값이 참·거짓이 아니면 거부"                    401 PUT "v2/classes/$C/on/meal.json?$NS&auth=$T1" '"off"'
 check "반에 정해지지 않은 항목은 거부"                   401 PUT "v2/classes/$C/memo.json?$NS&auth=$T1" '"x"'
+check "앨범 사진 칸 끄기"                                200 PUT "v2/classes/$C/on/photo.json?$NS&auth=$T1" 'false'
+
+echo "앨범 사진"
+J='data:image/jpeg;base64,/9j/4AAQ'
+check "사진과 목록을 한 번에 넣음"                       200 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p001\":{\"data\":\"$J\"},\"classes/$C/photoList/p001\":{\"w\":1280,\"h\":960,\"at\":{\".sv\":\"timestamp\"}}}"
+check "목록 없이 사진만 넣기는 거부"                     401 PUT "v2/photos/$C/p002.json?$NS&auth=$T1" "{\"data\":\"$J\"}"
+check "사진 없이 목록만 넣기는 거부"                     401 PUT "v2/classes/$C/photoList/p002.json?$NS&auth=$T1" '{"w":10,"h":10,"at":1}'
+check "JPEG 가 아닌 사진은 거부"                         401 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p002\":{\"data\":\"data:image/png;base64,iVBO\"},\"classes/$C/photoList/p002\":{\"w\":10,\"h\":10,\"at\":1}}"
+BIG=$(mktemp); printf '{"photos/%s/p002":{"data":"%s%s"},"classes/%s/photoList/p002":{"w":10,"h":10,"at":1}}' "$C" "$J" "$(head -c 360000 /dev/zero | tr '\0' 'A')" "$C" > "$BIG"
+check "360000자가 넘는 사진은 거부"                      401 PATCH "v2.json?$NS&auth=$T1" "@$BIG"
+rm -f "$BIG"
+check "크기가 4000을 넘는 목록은 거부"                   401 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p002\":{\"data\":\"$J\"},\"classes/$C/photoList/p002\":{\"w\":5000,\"h\":10,\"at\":1}}"
+check "너무 짧은 사진 이름은 거부"                       401 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/abc\":{\"data\":\"$J\"},\"classes/$C/photoList/abc\":{\"w\":10,\"h\":10,\"at\":1}}"
+check "사진에 다른 항목은 거부"                          401 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p002\":{\"data\":\"$J\",\"memo\":\"x\"},\"classes/$C/photoList/p002\":{\"w\":10,\"h\":10,\"at\":1}}"
+check "없는 반에는 사진을 못 넣음"                       401 PATCH "v2.json?$NS&auth=$T1" "{\"photos/nope-1234/p001\":{\"data\":\"$J\"},\"classes/nope-1234/photoList/p001\":{\"w\":10,\"h\":10,\"at\":1}}"
+check "못 들어온 사람은 사진을 못 넣음"                  401 PATCH "v2.json?$NS&auth=$T3" "{\"photos/$C/p002\":{\"data\":\"$J\"},\"classes/$C/photoList/p002\":{\"w\":10,\"h\":10,\"at\":1}}"
+check "칠판은 로그인 없이 사진을 읽음"                   200 GET "v2/photos/$C/p001.json?$NS"
+check "사진 전체 목록(모든 반)은 못 읽음"                401 GET "v2/photos.json?$NS"
+check "로그인 없이 사진 넣기는 막힘"                     401 PUT "v2/photos/$C/p001/data.json?$NS" "\"$J\""
+check "로그인 없이 사진 지우기는 막힘"                   401 DELETE "v2/photos/$C/p001.json?$NS"
+check "사진과 목록을 한 번에 넣어 둠(반 지우기 시험용)"  200 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p003\":{\"data\":\"$J\"},\"classes/$C/photoList/p003\":{\"w\":10,\"h\":10,\"at\":1}}"
+check "사진과 목록을 한 번에 지움"                       200 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p001\":null,\"classes/$C/photoList/p001\":null}"
 
 echo "학교 공통"
 BELL='{"starts":["08:40","09:40"],"classMin":50,"clean":"16:10","closingEnd":"16:30"}'
@@ -174,7 +196,7 @@ check "칠판은 비밀번호가 바뀌어도 계속 읽음"             200 GET
 
 echo "반 지우기"
 check "못 들어온 사람은 반을 못 지움"                    401 PATCH "v2.json?$NS&auth=$T3" "{\"classes/$C\":null,\"index/$C\":null,\"presence/$C\":null,\"acks/$C\":null}"
-check "들어온 선생님이 반을 통째로 지움"                 200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C\":null,\"index/$C\":null,\"presence/$C\":null,\"acks/$C\":null}"
+check "들어온 선생님이 반을 통째로 지움(사진도 함께)"    200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C\":null,\"index/$C\":null,\"presence/$C\":null,\"acks/$C\":null,\"photos/$C\":null}"
 check "지운 반에는 켜짐 신호를 못 씀"                    401 PUT "v2/presence/$C.json?$NS" '{"seen":{".sv":"timestamp"},"ver":"2.2"}'
 
 owner DELETE "v2.json"

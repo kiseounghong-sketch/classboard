@@ -29,6 +29,7 @@ class BoardService : Service() {
     private lateinit var banner: BannerOverlay
     private val main = Handler(Looper.getMainLooper())
     private val writer = Executors.newSingleThreadExecutor()
+    private val photos = Executors.newSingleThreadExecutor()
 
     @Volatile private var running = false
     @Volatile private var client: RtdbClient? = null
@@ -95,6 +96,7 @@ class BoardService : Service() {
         client?.cancelStream()
         streamThread?.interrupt()
         writer.shutdownNow()
+        photos.shutdownNow()
         banner.clear()
         prefs.connected = false
         super.onDestroy()
@@ -153,6 +155,8 @@ class BoardService : Service() {
         prefs.className = node.optString("name")
         ackNew(c, code)
         main.post { refresh() }
+        // 액자 사진은 따로 받는다 (공지보다 크고, 한 번 받으면 그만이다)
+        try { photos.execute { PhotoStore.syncCloud(prefs, c, code, node) } } catch (_: Exception) {}
     }
 
     /** 새로 받은 공지마다 "칠판에 전달됨" 표시를 남긴다. */
@@ -366,5 +370,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "2.5"
+    const val VERSION = "2.6"
 }

@@ -120,6 +120,26 @@ class TimetableTest {
         assertEquals("", Timetable.signature(prefs, at("2026-11-21T10:00:00")))
     }
 
+    @Test fun todayLine_turnsToTheNextSchoolDayAfterTheLastPeriod() {
+        Timetable.save(prefs, snapshot)
+        // 월요일 마지막 수업(4교시 11:40~12:30)이 끝나기 전에는 오늘 것
+        assertEquals("1 국어 바뀜    2 수학    3 –    4 영어", Timetable.todayLine(ctx, prefs, at("2026-11-16T12:29:00")).toString())
+        val before = Timetable.signature(prefs, at("2026-11-16T12:29:00"))
+        // 끝나면 다음 수업일 것으로
+        val line = Timetable.todayLine(ctx, prefs, at("2026-11-16T12:30:00")) as Spanned
+        assertEquals("내일    1 국어    2 체육", line.toString())
+        assertEquals(listOf(ctx.getColor(R.color.chalk_butter)), line.getSpans(0, 1, ForegroundColorSpan::class.java).map { it.foregroundColor })
+        assertTrue(line.getSpans(0, 1, StyleSpan::class.java).any { it.style == Typeface.BOLD })
+        assertTrue("위젯을 다시 그린다", before != Timetable.signature(prefs, at("2026-11-16T12:30:00")))
+        assertEquals("내일", Timetable.upcoming(prefs, at("2026-11-16T20:00:00"))?.first)
+        // 다음 수업일을 모르면 오늘 것을 그대로 (지난 교시라 흐리게)
+        assertNull(Timetable.upcoming(prefs, at("2026-11-17T10:30:00")))
+        assertEquals("1 국어    2 체육", Timetable.todayLine(ctx, prefs, at("2026-11-17T10:30:00")).toString())
+        // 수업이 없는 날이라도 다음 수업일을 알면 그것을 보인다: 주말 사이에 받아 둔 다음 주 시간표
+        assertEquals("월요일", Timetable.dayLabel(java.time.LocalDate.parse("2026-11-20"), java.time.LocalDate.parse("2026-11-23")))
+        assertEquals("내일", Timetable.dayLabel(java.time.LocalDate.parse("2026-11-22"), java.time.LocalDate.parse("2026-11-23")))
+    }
+
     @Test fun signatureChangesWhenAPeriodStartsOrEnds() {
         Timetable.save(prefs, snapshot)
         val a = Timetable.signature(prefs, at("2026-11-16T09:20:00"))

@@ -161,9 +161,8 @@ class NoticeWidget : AppWidgetProvider() {
             rv.setViewVisibility(R.id.widget_side, side)
             rv.setViewVisibility(R.id.widget_side_line, side)
 
-            // 맨 아래: 학사일정, 수행평가, 가정통신문. 없으면 줄째로 없다
+            // 맨 아래: 수행평가, 가정통신문. 없으면 줄째로 없다
             val bottom = listOf(
-                Bottom(R.id.widget_sched, R.id.widget_sched_label, R.id.widget_sched_text, c.sched),
                 Bottom(R.id.widget_perf, R.id.widget_perf_label, R.id.widget_perf_text, c.perf),
                 Bottom(R.id.widget_letter, R.id.widget_letter_label, R.id.widget_letter_text, c.letter),
             )

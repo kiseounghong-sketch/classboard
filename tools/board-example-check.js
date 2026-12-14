@@ -101,17 +101,33 @@ const addPerf = async (p, subj, text, inDays) => {
     const bord = await p.evaluate(() => [...document.querySelectorAll('#tt li')].map(li => { const c = getComputedStyle(li); return [li.classList.contains('now'), c.borderTopColor, parseFloat(c.borderTopWidth), c.backgroundColor]; }));
     ok(bord.filter(b => b[0]).length === 1 && bord.filter(b => b[0]).every(b => b[3] !== 'rgba(0, 0, 0, 0)' && b[1] === b[3] && b[2] >= 2) && bord.filter(b => !b[0]).every(b => b[1] === 'rgba(0, 0, 0, 0)' && b[3] === 'rgba(0, 0, 0, 0)' && b[2] >= 2), 'current period is a filled cell, others keep a transparent border', JSON.stringify(bord));
     ok((await p.evaluate(() => [...document.fonts].map(f => f.status))).join() === 'loaded,loaded', 'both weights of the bundled font are loaded');
-    const tops = await p.evaluate(() => [...document.querySelectorAll('#tt .sub')].map(e => Math.round(e.getBoundingClientRect().top)));
-    ok(new Set(tops).size === 1, 'border does not shift the subject line', JSON.stringify(tops));
+    const lefts = await p.evaluate(() => [...document.querySelectorAll('#tt .sub')].map(e => Math.round(e.getBoundingClientRect().left)));
+    ok(new Set(lefts).size === 1, 'border does not shift the subject line', JSON.stringify(lefts));
+    // 시간표: 오른쪽 끝에 세로로, 공지 판 위끝부터 맨 아래 판 아래끝까지
+    const ttGeo = await p.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const box = r('#tt-box'), w = document.querySelector('#widget'), W = w.getBoundingClientRect(), pad = parseFloat(getComputedStyle(w).paddingRight);
+      const lis = [...document.querySelectorAll('#tt li')].map(li => li.getBoundingClientRect());
+      return { right: Math.abs(W.right - pad - box.right), top: Math.abs(box.top - r('.zone-notice').top), bottom: Math.abs(box.bottom - r('#bottom').bottom),
+        side: box.left - r('#col-side').right, stacked: lis.every((b, i) => i === 0 || b.top >= lis[i - 1].bottom - 1), sameX: new Set(lis.map(b => Math.round(b.left))).size === 1,
+        title: document.querySelector('#tt-title').textContent, narrow: box.width / document.querySelector('.board').clientWidth,
+        centred: [...document.querySelectorAll('#tt .sub')].every(e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), c = e.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (c.left + c.right) / 2) < 1.5; }) };
+    });
+    ok(ttGeo.right < 2 && ttGeo.top < 2 && ttGeo.bottom < 2 && ttGeo.side > 0 && ttGeo.stacked && ttGeo.sameX && ttGeo.title === '오늘 시간표' && ttGeo.narrow < .12 && ttGeo.centred, 'timetable is a full-height column at the far right', JSON.stringify(ttGeo));
     ok(/, /.test(await txt(p, '#lunch')) && /, /.test(await txt(p, '#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await txt(p, '#meal-box'));
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
-    ok(order.join() === 'ac-box,bday-box,meal-box,sched-box', 'right column: afterschool, birthday, meals, school schedule', order.join());
-    // 학사일정: 날짜는 왼쪽, 이름은 오른쪽. 자리가 모자라면 먼 일정부터 빠지지만 가장 가까운 것은 남고, 이름은 잘리지 않는다
-    const sched = await p.evaluate(() => [...document.querySelectorAll('#sched li')].map(li => [...li.children].map(c => c.textContent)));
-    ok(sched.length >= 1 && sched.length <= 4 && sched[0][1] === '기말고사' && /^\d+\/\d+~\d+(\/\d+)?$/.test(sched[0][0]), 'school schedule lists the nearest events first', JSON.stringify(sched));
-    ok(await p.evaluate(() => [...document.querySelectorAll('#sched .what')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getClientRects().length === 1)), 'schedule names are whole');
-    ok(await p.evaluate(() => { const z = document.querySelector('#sched-box'); return z.scrollHeight <= z.clientHeight + 1; }), 'schedule panel does not overflow');
-    const geo = await p.evaluate(() => { const n = document.querySelector('.zone-notice').getBoundingClientRect(), s = document.querySelector('#col-side').getBoundingClientRect(), b = document.querySelector('#bday-box').getBoundingClientRect(), m = document.querySelector('#meal-box').getBoundingClientRect(), bd = document.querySelector('.board').clientWidth; return { ratio: n.width / s.width, side: s.width / bd, bdayH: b.height / bd * 100, mealH: m.height / bd * 100, sameBottom: Math.abs(n.bottom - s.bottom) }; });
+    const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
+    ok(order.join() === 'album,meal-box' && mainOrder.join() === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
+    ok(await p.locator('#sched-box, #sched').count() === 0 && !/학사일정/.test(await p.locator('#widget').innerText()), 'no school schedule panel (only the header D-days)');
+    // 앨범: 오른쪽 위 판을 채우고, 그 안 가운데에 사진 비율 그대로 액자
+    const fr = await p.evaluate(() => {
+      const f = document.querySelector('#frame'), A = document.querySelector('#album').getBoundingClientRect(), r = f.getBoundingClientRect();
+      const img = document.querySelector('#photo').getBoundingClientRect(), N = document.querySelector('.zone-notice').getBoundingClientRect();
+      return { shown: !f.hidden, fill: document.querySelector('#album').classList.contains('fill'), inside: r.left >= A.left && r.right <= A.right + .5 && r.top >= A.top && r.bottom <= A.bottom + .5,
+        centred: Math.abs((r.left + r.right) / 2 - (A.left + A.right) / 2) < 2, top: Math.abs(A.top - N.top), ratio: img.width / img.height, big: r.width / document.querySelector('.board').clientWidth };
+    });
+    ok(fr.shown && fr.fill && fr.inside && fr.centred && fr.top < 2 && Math.abs(fr.ratio - 4 / 3) < .03 && fr.big > .12, 'album: framed photo top right', JSON.stringify(fr));
+    const geo = await p.evaluate(() => { const n = document.querySelector('#col-main').getBoundingClientRect(), s = document.querySelector('#col-side').getBoundingClientRect(), b = document.querySelector('#bday-box').getBoundingClientRect(), m = document.querySelector('#meal-box').getBoundingClientRect(), bd = document.querySelector('.board').clientWidth; return { ratio: n.width / s.width, side: s.width / bd, bdayH: b.height / bd * 100, mealH: m.height / bd * 100, sameBottom: Math.abs(n.bottom - s.bottom) }; });
     ok(geo.ratio > 1.2 && geo.ratio < 1.5 && geo.sameBottom < 2, 'notices wider than the right column', JSON.stringify(geo));
     ok(geo.bdayH < 9, 'birthday panel is compact', JSON.stringify(geo));
     const todayLine = await p.evaluate(() => { const e = document.querySelector('#bday-today'); return e.hidden ? null : e.getClientRects().length && Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); });
@@ -178,7 +194,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#btn-swap');
     await sim(p, 'break');
     ok(await txt(p, '#time') === '10:15', 'short: break 10:15', await txt(p, '#time'));
-    ok(await txt(p, '#tt li:nth-child(5)') === '5교시 바뀜 12:50 음악', 'short: start times', await txt(p, '#tt li:nth-child(5)'));
+    ok(await txt(p, '#tt li:nth-child(5)') === '5교시 바뀜 음악 12:50', 'short: start times', await txt(p, '#tt li:nth-child(5)'));
     await fits(p, 'short normal');
     await shot('short');
     await sim(p, 'class');
@@ -234,7 +250,7 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await vis(p, '#dock'), 'mock: favourite apps still at the bottom');
     await p.click('#btn-swap');
     ok(await vis(p, '#view-normal') && await txt(p, '#btn-swap') === '모의고사 화면 보기' && await txt(p, '#time') === '10:40', 'mock → normal (header clock back)');
-    ok(await p.locator('#tt li').count() === 5 && await txt(p, '#tt li:nth-child(1)') === '1교시 08:40 국어' && await txt(p, '#tt li:nth-child(5)') === '15:35 탐구', 'mock timetable row', await txt(p, '#tt'));
+    ok(await p.locator('#tt li').count() === 5 && await txt(p, '#tt li:nth-child(1)') === '1교시 국어 08:40' && await txt(p, '#tt li:nth-child(5)') === '탐구 15:35', 'mock timetable row', await txt(p, '#tt'));
     await fits(p, 'mock, normal view');
     await shot('mock-normal');
     await p.click('#btn-swap');
@@ -248,7 +264,17 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'break');
     ok(await vis(p, '#view-normal') && !(await vis(p, '#day-tag')) && await p.locator('#tt li').count() === 7, 'mock off');
 
-    // 칸 켜고 끄기
+    // 앨범 칸을 끄면 원래 배치로: 방과후 휴강·생일이 오른쪽 위로 돌아간다
+    await sec(p, 'photo', false);
+    ok(!(await vis(p, '#album')) && (await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join())) === 'ac-box,bday-box,meal-box'
+      && await p.locator('#col-main > .zone').count() === 1 && await p.locator('#meal-box.fill').count() === 1, 'photo off → original layout');
+    await fits(p, 'no photo');
+    await sec(p, 'photo', true);
+    ok(await vis(p, '#album') && await p.locator('#col-main #bday-box').count() === 1, 'photo on → album again');
+
+    // 칸 켜고 끄기 (사진 없는 배치에서)
+    await st(p, 'nophoto');
+    ok(!(await vis(p, '#album')) && await p.locator('#col-side #ac-box').count() === 1, 'no photos → original layout');
     const rowsW = () => p.locator('#rows').evaluate(e => e.getBoundingClientRect().width);
     const w0 = await rowsW();
     await sec(p, 'tt', false);
@@ -257,9 +283,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await sec(p, 'tt', true);
     await sec(p, 'meal', false);
     ok(!(await vis(p, '#meal-box')) && Math.abs(await rowsW() - w0) < 2, 'meal off → right column stays');
-    ok(await p.locator('#sched-box.fill').count() === 1 && await p.locator('#sched li').count() >= 3, 'last visible side panel fills the height, and the schedule uses the room', String(await p.locator('#sched li').count()));
-    await sec(p, 'sched', false);
-    ok(!(await vis(p, '#sched-box')) && await p.locator('#bday-box.fill').count() === 1, 'schedule off → the panel above fills the height');
+    ok(await p.locator('#bday-box.fill').count() === 1, 'meal off → the panel above fills the height');
     await fits(p, 'no meal');
     await sec(p, 'ac', false);
     ok(!(await vis(p, '#ac-box')) && await vis(p, '#bday-box'), 'ac off, birthday stays');
@@ -274,7 +298,8 @@ const addPerf = async (p, subj, text, inDays) => {
     await sec(p, 'letter', false);
     ok(!(await vis(p, '#letter-box')) && !(await vis(p, '#bottom')), 'letter off, bottom zone gone');
     await fits(p, 'only notices + timetable');
-    for (const k of ['meal', 'sched', 'ac', 'bday', 'dday', 'perf', 'letter']) await sec(p, k, true);
+    for (const k of ['meal', 'ac', 'bday', 'dday', 'perf', 'letter']) await sec(p, k, true);
+    await st(p, 'nophoto', false);
     ok(await vis(p, '#meal-box') && await vis(p, '#col-side') && await vis(p, '#perf-box'), 'all back on');
 
     // 상황 체크 상자
@@ -315,6 +340,7 @@ const addPerf = async (p, subj, text, inDays) => {
     for (let k = 0; k < more.length; k++) await addPerf(p, more[k][0], more[k][1], 3 + k);
     ok(await p.locator('#perf li').count() === 8, '8 perfs all shown');
     await fits(p, 'normal, 8 perfs');
+    ok(!(await vis(p, '#album')) && await p.locator('#col-side #bday-box').count() === 1, 'too little room for notices → album folds, original layout');
     await shot('many');
     await sim(p, 'closing');
     await fits(p, 'closing, 8 perfs');
@@ -352,7 +378,8 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await vis(p, '#view-closing') && await txt(p, '#time') === '16:29', '16:29 closing');
     await p.clock.runFor(60000);
     ok(await vis(p, '#view-normal') && !(await vis(p, '#btn-swap')) && await txt(p, '#time') === '16:30', '16:30 normal');
-    ok(await p.locator('#tt li.past').count() === 7, 'all periods past');
+    ok(await txt(p, '#tt-title') === '내일 시간표' && await p.locator('#tt-box.next').count() === 1 && await p.locator('#tt li').count() === 7
+      && await p.locator('#tt li.past, #tt li.now').count() === 0 && await txt(p, '#tt li:nth-child(1)') === '1교시 수학', 'after the last period: tomorrow timetable', await txt(p, '#tt-box'));
     await p.click('#btn-urgent');
     ok(await vis(p, '#banner'), 'banner shown');
     await p.clock.runFor(10000);

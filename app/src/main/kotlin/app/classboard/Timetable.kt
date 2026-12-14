@@ -204,8 +204,28 @@ object Timetable {
         return now - tried >= 3 * 3_600_000L || tried - now > 3_600_000L
     }
 
-    /** "1 국어   2 수학 …" 한 줄. 끝난 교시는 흐리게, 지금 교시는 굵게. 오늘 수업이 없으면 null. */
+    private val DAY_NAMES = arrayOf("월", "화", "수", "목", "금", "토", "일")
+
+    /** 다음 수업일을 부르는 말: 바로 다음 날이면 "내일", 아니면 "월요일"처럼. */
+    fun dayLabel(today: LocalDate, date: LocalDate): String =
+        if (java.time.temporal.ChronoUnit.DAYS.between(today, date) == 1L) "내일" else "${DAY_NAMES[date.dayOfWeek.value - 1]}요일"
+
+    /** 오늘 수업이 다 끝났거나 오늘 수업이 없으면, 다음 수업일을 부르는 말과 그날 수업. 아니면 null. */
+    fun upcoming(prefs: Prefs, now: Long = prefs.now()): Pair<String, List<LessonSlot>>? {
+        val slots = today(prefs, now)
+        val t = seoul(now)
+        val minute = t.hour * 60 + t.minute
+        if (slots.any { state(it, minute) != State.PAST }) return null
+        val (date, next) = nextSchoolDay(prefs, now) ?: return null
+        return dayLabel(t.toLocalDate(), date) to next
+    }
+
+    /**
+     * "1 국어   2 수학 …" 한 줄. 끝난 교시는 흐리게, 지금 교시는 굵게.
+     * 오늘 수업이 다 끝나면 "내일  1 수학   2 영어 …"처럼 다음 수업일 것으로 바뀐다. 보일 수업이 없으면 null.
+     */
     fun todayLine(ctx: Context, prefs: Prefs, now: Long = prefs.now()): CharSequence? {
+        upcoming(prefs, now)?.let { (label, next) -> return nextLine(ctx, label, next) }
         val slots = today(prefs, now)
         if (slots.isEmpty()) return null
         val t = seoul(now)
@@ -242,8 +262,25 @@ object Timetable {
         return out
     }
 
+    /** "내일  1 수학   2 영어 …": 머리의 "내일"은 노랗게, 교시 번호는 흐리게. */
+    private fun nextLine(ctx: Context, label: String, slots: List<LessonSlot>): CharSequence {
+        val out = SpannableStringBuilder(label)
+        out.setSpan(StyleSpan(Typeface.BOLD), 0, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(ForegroundColorSpan(ctx.getColor(R.color.chalk_butter)), 0, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val soft = ctx.getColor(R.color.chalk_soft)
+        for (slot in slots) {
+            out.append("    ")
+            val from = out.length
+            out.append("${slot.period} ")
+            out.setSpan(ForegroundColorSpan(soft), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.append(slot.current?.subject?.ifBlank { "–" } ?: "–")
+        }
+        return out
+    }
+
     /** 오늘 시간표 한 줄의 모양이 바뀌었는지 알아보는 값 (바뀌면 위젯을 다시 그린다). */
     fun signature(prefs: Prefs, now: Long = prefs.now()): String {
+        upcoming(prefs, now)?.let { (label, next) -> return label + ":" + next.joinToString(",") { "${it.period}${it.current?.subject.orEmpty()}" } }
         val slots = today(prefs, now)
         if (slots.isEmpty()) return ""
         val t = seoul(now)

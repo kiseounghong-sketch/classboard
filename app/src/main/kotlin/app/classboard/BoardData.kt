@@ -5,18 +5,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZonedDateTime
-import java.time.temporal.ChronoUnit
 
 /**
  * 알림판 화면(assets/board.html)에 넘겨줄 자료를 기기에 저장된 것에서 모아 JSON 으로 만든다.
  * 화면은 여기에 없는 항목의 칸을 저절로 숨긴다. 항목의 모양은 board/board.html 의 normalize() 와 맞춘다.
  */
 object BoardData {
-    private val DAYS = arrayOf("월", "화", "수", "목", "금", "토", "일")
-    /** 화면에 넘기는 학사일정의 수 (화면은 자리에 맞춰 이 가운데 앞의 몇 개만 보인다). */
-    private const val SCHEDULE_ROWS = 8
     /** 머리줄에 보일 D-day 의 수. */
-    private const val DDAYS = 3
+    private const val DDAYS = 2
 
     fun json(prefs: Prefs, now: Long = prefs.now()): String {
         if (prefs.demo) {
@@ -51,7 +47,7 @@ object BoardData {
 
         // 다음 수업일의 시간표 (종례 화면)
         Timetable.nextSchoolDay(prefs, now)?.let { (date, slots) ->
-            val label = if (ChronoUnit.DAYS.between(today, date) == 1L) "내일" else "${DAYS[date.dayOfWeek.value - 1]}요일"
+            val label = Timetable.dayLabel(today, date)
             o.put("next", JSONObject().put("label", label).put("lessons", JSONArray().apply {
                 for (period in 1..slots.maxOf { it.period }) {
                     put(slots.firstOrNull { it.period == period }?.current?.subject.orEmpty())
@@ -69,15 +65,8 @@ object BoardData {
             o.put("meals", JSONObject().put("lunch", JSONArray(it.lunch)).put("dinner", JSONArray(it.dinner)))
         }
 
-        // 학사일정(나이스): 우리 학년 것만
+        // 학사일정(나이스, 우리 학년 것만)은 칸으로 보이지 않고, 가장 가까운 시험과 방학만 머리줄 D-day 로 쓴다
         val spans = Schedule.upcoming(prefs, today, selection?.grade)
-        if (spans.isNotEmpty()) {
-            o.put("schedule", JSONArray().apply {
-                for (s in spans.take(SCHEDULE_ROWS)) {
-                    put(JSONObject().put("name", s.name).put("from", s.from.toString()).put("to", s.to.toString()).put("open", s.open).put("off", s.off))
-                }
-            })
-        }
 
         // 머리줄의 D-day: 입력 페이지에서 넣은 시험·방학이 먼저고, 나이스 학사일정의 가장 가까운 시험과 방학을 보탠다(같은 이름은 한 번만)
         val ddays = (Cloud.events(prefs, today) + Schedule.ddays(spans, today)).distinctBy { it.first }.sortedBy { it.second }.take(DDAYS)
@@ -111,6 +100,12 @@ object BoardData {
             o.put("zones", JSONArray().apply { for ((zone, who) in list) put(JSONArray().put(zone).put(who)) })
         }
         Cloud.on(prefs)?.let { o.put("on", it) }
+        // 액자 사진: 화면은 https://classboard.local/photo/<이름> 으로 읽는다 (BoardActivity 가 파일을 돌려준다)
+        PhotoStore.list(prefs).takeIf { it.isNotEmpty() }?.let { list ->
+            o.put("photos", JSONArray().apply {
+                for (p in list) put(JSONObject().put("src", PhotoStore.URL_PREFIX + p.name).put("w", p.w).put("h", p.h))
+            })
+        }
         return o
     }
 

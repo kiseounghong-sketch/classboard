@@ -162,6 +162,36 @@
                 android:textSize="22sp" />
 
             <TextView
+                android:id="@+id/photo_setting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="12dp"
+                android:textColor="@color/ink_soft"
+                android:textSize="18sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_photos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:text="칠판 사진 고르기"
+                    android:textSize="22sp" />
+
+                <Button
+                    android:id="@+id/btn_photos_clear"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:text="칠판 사진 지우기"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:paddingTop="28dp"

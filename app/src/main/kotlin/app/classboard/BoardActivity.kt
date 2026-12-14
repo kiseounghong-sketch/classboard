@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -60,6 +61,12 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(v: WebView, url: String) { loaded = true }
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) = true // 다른 주소로는 가지 않는다
+            // 액자 사진: https://classboard.local/photo/<이름> 을 앱 저장소의 사진 파일로 돌려준다 (PhotoStore)
+            override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url.toString()
+                if (!url.startsWith(PhotoStore.URL_PREFIX)) return null
+                return photoResponse(url.removePrefix(PhotoStore.URL_PREFIX).substringBefore('?'))
+            }
         }
         view.addJavascriptInterface(Bridge(), "ClassBoard")
         setContentView(view)
@@ -204,6 +211,12 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         })
     }
 
+    internal fun photoResponse(name: String): WebResourceResponse {
+        val f = PhotoStore.file(this, name)
+            ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        return WebResourceResponse("image/jpeg", null, f.inputStream())
+    }
+
     companion object {
         const val PAGE = "file:///android_asset/board.html"
 
@@ -211,6 +224,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         private val WATCHED = setOf(
             "notices", "connected", "className", "classCode", "timetable", "timetableNext", "comci",
             "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset", "apps",
+            "photos", "photosLocal",
         )
     }
 }

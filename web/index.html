@@ -223,6 +223,16 @@
       <textarea id="zones" rows="6" maxlength="600" placeholder="한 줄에 하나씩, ‘구역: 맡은 사람’으로 적습니다.&#10;교실 쓸기: 1~5번&#10;복도: 6~10번" aria-labelledby="h-zones"></textarea>
       <p class="send"><button type="button" id="btn-zones">청소 구역 저장</button> <span id="zones-msg" role="status"></span></p>
 
+      <h2>앨범 사진 <span id="n-photo"></span></h2>
+      <p class="send">
+        <input type="file" id="photo-file" accept="image/*" multiple class="sr" tabindex="-1" aria-hidden="true">
+        <button type="button" id="btn-photo">사진 올리기</button>
+        <span id="photo-msg" role="status"></span>
+      </p>
+      <div id="photo-list" class="photos"></div>
+      <p class="note">칠판 오른쪽 위에 앨범으로 보이고, 여러 장이면 3분마다 바뀝니다. 그동안 방과후 휴강과 생일은 공지 아래로 내려갑니다. 반마다 6장까지 올립니다. 칠판 앱 설정에서 고른 사진도 함께 돌아가며 나옵니다.</p>
+      <p class="note">사진은 반 코드를 아는 사람이면 볼 수 있습니다. 학생 얼굴이 나온 사진은 조심해 주세요.</p>
+
       <h2>칠판에 보일 칸</h2>
       <div id="on-list" class="checks"></div>
       <p id="on-msg" role="status"></p>

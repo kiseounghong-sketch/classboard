@@ -41,10 +41,13 @@ const DEFAULT_MOCK = {
   clean: "16:40", closingEnd: "17:00",
 };
 const ON_KEYS = [
-  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["sched", "학사일정"],
+  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
-  ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"],
+  ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
 ];
+const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
+const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
+const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
 const TABS = ["notice", "plan", "class", "school", "admin"];
 
 function el(tag, props = {}, ...children) {
@@ -290,6 +293,12 @@ const demoApi = (() => {
     async del(path) { init(); write(path, null); return null; },
   };
 })();
+/** 예시 화면의 사진 대신 쓰는 그림 (하늘, 해, 언덕) */
+function samplePhoto(i) {
+  const [sky1, sky2, sun, hill1, hill2] = [["#9cc8de", "#e8dcc0", "#f6d38a", "#6f9a74", "#4f7a5a"], ["#f2b8a2", "#f7e2c4", "#fff1c9", "#8a9f78", "#5f7b5c"]][i % 2];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="320" height="240" fill="url(#s)"/><circle cx="${i % 2 ? 90 : 230}" cy="80" r="30" fill="${sun}"/><path d="M0 170 Q80 120 170 165 T320 150 V240 H0Z" fill="${hill1}"/><path d="M0 205 Q110 165 220 200 T320 195 V240 H0Z" fill="${hill2}"/></svg>`;
+  return "data:image/svg+xml;base64," + btoa(svg);
+}
 function demoData() {
   const now = Date.now(), d = (n) => msToYmd(now + n * DAY);
   const md = (n) => d(n).slice(5);
@@ -298,6 +307,7 @@ function demoData() {
     classes: {
       "abcd-efgh": {
         name: "1학년 3반",
+        photoList: { "-D00p": { w: 1280, h: 960, at: now - 2 * DAY }, "-D00q": { w: 1280, h: 960, at: now - DAY } },
         notices: {
           "-D00a": { text: "김철수 교무실로 와 주세요", urgent: true, bannerSec: 180, showAt: now - 5 * 60_000, expireAt: endOfDay(now), createdAt: now - 5 * 60_000 },
           "-D00b": { text: "체육복 챙겨 오기", showAt: now - 3_600_000, expireAt: endOfDay(now), createdAt: now - 3_600_000 },
@@ -321,7 +331,8 @@ function demoData() {
       afterAll: { "-D00n": { date: d(4), keep: "코딩 기초" } },
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
-    presence: { "abcd-efgh": { seen: now, ver: "2.5" } },
+    photos: { "abcd-efgh": { "-D00p": { data: samplePhoto(0) }, "-D00q": { data: samplePhoto(1) } } },
+    presence: { "abcd-efgh": { seen: now, ver: "2.6" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
   };
@@ -407,6 +418,14 @@ async function loadClass() {
   state.presence = presence || null;
   state.acks = acks || {};
   cleanClass(code);
+}
+/** 사진은 반 자료와 따로 둔다(칠판이 공지를 받을 때마다 사진까지 받지 않도록). 우리 반 탭을 열 때만 읽는다 */
+async function loadPhotos() {
+  const code = state.code;
+  if (!code) return;
+  const v = (await api.get(`v2/photos/${code}`)) || {};
+  if (code !== state.code) return;
+  state.photos = { code, map: Object.fromEntries(Object.entries(v).map(([id, p]) => [id, p && p.data])) };
 }
 async function loadSchool() {
   state.school = (await api.get("v2/school")) || {};
@@ -594,6 +613,7 @@ function selectTab(tab) {
     $(`tabbtn-${t}`).setAttribute("aria-selected", String(t === tab));
   }
   if (tab === "admin" && entered) loadAllPresence().then(renderAdmin).catch(() => {});
+  if (tab === "class" && entered) renderPhotos(); // 사진은 이 탭을 처음 열 때 읽는다
 }
 
 const isOn = (p) => Boolean(p && p.seen) && serverNow() - p.seen < BOARD_ON_MS;
@@ -719,6 +739,7 @@ function renderClass() {
   $("n-bday").textContent = bdays.length ? `(${bdays.length}명)` : "";
 
   if (!state.zonesDirty && document.activeElement !== $("zones")) $("zones").value = state.cls.zones || "";
+  renderPhotos();
 
   const on = state.cls.on || {};
   $("on-list").replaceChildren(...ON_KEYS.map(([key, label]) => el("label", {},
@@ -727,6 +748,79 @@ function renderClass() {
   if (document.activeElement !== $("rename-input")) $("rename-input").value = state.classes[state.code] || "";
   $("show-code").textContent = state.code || "";
   $("show-db").textContent = DEMO ? "(예시 화면에는 없습니다)" : EMU ? "(에뮬레이터)" : DB_URL;
+}
+
+function photoEntries() {
+  return Object.entries(state.cls.photoList || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.at || 0) - (b.at || 0) || a.id.localeCompare(b.id));
+}
+function renderPhotos() {
+  const list = photoEntries();
+  const have = state.photos && state.photos.code === state.code ? state.photos.map : null;
+  if (!have && state.tab === "class" && !state.photosLoading) { // 처음 열 때 한 번 읽는다
+    state.photosLoading = true;
+    loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPhotos(); });
+  }
+  $("n-photo").textContent = list.length ? `(${list.length}/${PHOTO_MAX}장)` : "";
+  $("btn-photo").disabled = list.length >= PHOTO_MAX || state.photoBusy;
+  $("photo-list").replaceChildren(...list.map((p, i) => el("figure", {},
+    el("img", { src: (have && have[p.id]) || "", alt: `앨범 사진 ${i + 1}` }),
+    el("figcaption", {}, el("span", { text: p.at ? fmtYmd(msToYmd(p.at)) : "" }),
+      removeButton(`앨범 사진 ${i + 1}`, () => removePhoto(p.id))))));
+}
+const removePhoto = (id) => saveThen("photo-msg", () => api.patch("v2", { [`photos/${state.code}/${id}`]: null, [`classes/${state.code}/photoList/${id}`]: null }),
+  async () => { await loadClass(); if (state.photos) delete state.photos.map[id]; }, "지웠습니다.");
+
+/** 사진을 긴 변 1280 이하의 JPEG 로 줄인다. 글자 수가 넘치면 화질과 크기를 조금씩 낮춘다 */
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error("not an image")); i.src = url; });
+    let side = PHOTO_SIDE;
+    for (;;) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      for (const q of [0.82, 0.72, 0.62]) {
+        const data = c.toDataURL("image/jpeg", q);
+        if (data.length <= PHOTO_CHARS) return { data, w, h };
+      }
+      side = Math.round(side * 0.8);
+      if (side < 320) throw new Error("too big");
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function uploadPhotos(files) {
+  const room = PHOTO_MAX - photoEntries().length;
+  const picked = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(f.name));
+  if (!picked.length) { say("photo-msg", "사진 파일을 골라 주세요.", true); return; }
+  if (room <= 0) { say("photo-msg", `${PHOTO_MAX}장까지 올릴 수 있습니다. 먼저 지우고 올려 주세요.`, true); return; }
+  const todo = picked.slice(0, room), code = state.code;
+  state.photoBusy = true; renderPhotos();
+  let done = 0, bad = 0;
+  try {
+    for (const f of todo) {
+      say("photo-msg", `올리는 중… (${done + bad + 1}/${todo.length})`);
+      let p;
+      try { p = await shrinkPhoto(f); } catch (e) { bad++; continue; }
+      const id = pushId();
+      const ok = await run("photo-msg", () => api.patch("v2", {
+        [`photos/${code}/${id}`]: { data: p.data },
+        [`classes/${code}/photoList/${id}`]: { w: p.w, h: p.h, at: { ".sv": "timestamp" } },
+      }));
+      if (!ok) { state.photoBusy = false; renderPhotos(); return; }
+      if (state.photos && state.photos.code === code) state.photos.map[id] = p.data;
+      done++;
+    }
+    await loadClass().catch(() => {});
+  } finally {
+    state.photoBusy = false;
+  }
+  renderAll();
+  const skipped = picked.length - todo.length;
+  say("photo-msg", [done ? `${done}장 올렸습니다.` : "", bad ? `${bad}장은 사진으로 읽지 못했습니다.` : "", skipped ? `${skipped}장은 ${PHOTO_MAX}장이 넘어 올리지 않았습니다.` : ""].filter(Boolean).join(" "), !done);
 }
 
 // ---- 학교 공통
@@ -1078,7 +1172,7 @@ async function deleteClass(code) {
   const name = state.classes[code] || "";
   state.confirmDelete = null;
   const ok = await run("classes-msg", async () => {
-    await api.patch("v2", { [`classes/${code}`]: null, [`index/${code}`]: null, [`presence/${code}`]: null, [`acks/${code}`]: null });
+    await api.patch("v2", { [`classes/${code}`]: null, [`index/${code}`]: null, [`presence/${code}`]: null, [`acks/${code}`]: null, [`photos/${code}`]: null });
     if (state.code === code) { state.code = null; state.cls = {}; state.acks = {}; state.presence = null; }
     await loadIndex();
     if (state.code) await loadClass();
@@ -1125,6 +1219,8 @@ function bindUi() {
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-photo").addEventListener("click", () => $("photo-file").click());
+  $("photo-file").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await uploadPhotos(files); });
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
   $("preset-pick").addEventListener("change", (e) => { if (e.target.value) usePreset(e.target.value); e.target.value = ""; });
   $("btn-preset-edit").addEventListener("click", () => { state.editingPresets = !state.editingPresets; renderPresets(); });

@@ -137,9 +137,26 @@
           "zones": {
             ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 600"
           },
+          "photoList": {
+            "$id": {
+              ".validate": "newData.hasChildren(['w', 'h']) && $id.matches(/^[A-Za-z0-9_-]{4,40}$/) && newData.parent().parent().child('name').exists() && newData.parent().parent().parent().parent().child('photos').child($code).child($id).exists()",
+              "w": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000"
+              },
+              "h": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|sched|ac|bday|perf|letter|hide|clean|closing)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|sched|ac|bday|perf|letter|hide|clean|closing|photo)$/)"
             }
           },
           "$other": {
@@ -286,6 +303,21 @@
         },
         "$other": {
           ".validate": false
+        }
+      },
+      "photos": {
+        "$code": {
+          ".read": true,
+          ".write": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+          "$id": {
+            ".validate": "newData.hasChildren(['data']) && $id.matches(/^[A-Za-z0-9_-]{4,40}$/) && newData.parent().parent().parent().child('classes').child($code).child('photoList').child($id).exists()",
+            "data": {
+              ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 360000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       },
       "presence": {

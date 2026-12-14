@@ -93,7 +93,10 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.5 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.6 · 안드로이드 "))
+        assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
+        assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
+        assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
 
         // 열어 둔 채로 바뀌어도 따라 바뀐다
         Meals.saveSchool(prefs, Meals.School("M10", "8000001", "테스트고등학교", "충청북도", "고등학교"))
@@ -492,11 +495,10 @@ class AppUiTest {
             right.map { it.first to it.second.text.toString() },
         )
 
-        // 머리줄 날짜 아래에 D-day, 맨 아래에 학사일정·수행평가(칠판에서 등록한 것과 입력 페이지에서 넣은 것)·가정통신문
+        // 머리줄 날짜 아래에 D-day, 맨 아래에 수행평가(칠판에서 등록한 것과 입력 페이지에서 넣은 것)·가정통신문. 학사일정 줄은 없다
         v = widgetView()
         assertTrue(v.shown(R.id.widget_side) && v.shown(R.id.widget_side_line) && v.shown(R.id.widget_bottom))
         assertEquals("겨울방학 D-20", v.text(R.id.widget_dday))
-        assertEquals("오늘 학급 자치회       ${Schedule.md(today.plusDays(5))} 동아리 발표회       ${Schedule.md(today.plusDays(20))} 겨울방학식", v.text(R.id.widget_sched_text))
         assertEquals("D-2 국어 독서 보고서 ${Schedule.md(today.plusDays(2))}       D-4 수학 단원 평가 ${Schedule.md(today.plusDays(4))}", v.text(R.id.widget_perf_text))
         assertEquals("D-1 체험학습 동의서 ${Schedule.md(today.plusDays(1))}", v.text(R.id.widget_letter_text))
         assertFalse(v.shown(R.id.widget_status))
@@ -516,7 +518,7 @@ class AppUiTest {
         prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("meal", false).put("bday", false).put("dday", false).put("letter", false)).toString()
         assertEquals(listOf("방과후"), side().map { it.first })
         v = widgetView()
-        assertTrue(v.shown(R.id.widget_perf) && v.shown(R.id.widget_sched))
+        assertTrue(v.shown(R.id.widget_perf))
         assertFalse(v.shown(R.id.widget_letter) || v.shown(R.id.widget_dday))
 
         // 석식이 없는 날에는 그 줄만 빠진다. 아래에 둘 것이 없으면 아래 칸도 없다

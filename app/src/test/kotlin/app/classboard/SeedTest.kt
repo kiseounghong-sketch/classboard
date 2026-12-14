@@ -97,7 +97,7 @@ class SeedTest {
         // 알림판 화면과 위젯에 넘기는 자료에도 들어간다
         val data = BoardData.build(prefs, prefs.now())
         assertEquals("보리밥", data.getJSONObject("meals").getJSONArray("lunch").getString(0))
-        assertEquals("동아리 발표회", data.getJSONArray("schedule").getJSONObject(0).getString("name"))
+        assertFalse("학사일정은 칸으로 넘기지 않는다 (머리줄 D-day 만)", data.has("schedule"))
     }
 
     @Test fun liveNeisData_winsOverTheBundle() {

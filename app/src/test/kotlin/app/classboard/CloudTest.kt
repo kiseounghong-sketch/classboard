@@ -161,6 +161,6 @@ class CloudTest {
             .put("e1", o().put("name", "2학기 기말고사").put("date", today.plusDays(4).toString()))
             .put("e2", o().put("name", "수능").put("date", today.plusDays(2).toString()))).toString()
         val events = BoardData.build(prefs, now).getJSONArray("events")
-        assertEquals(listOf("수능", "2학기 기말고사", "겨울방학"), List(events.length()) { events.getJSONObject(it).getString("name") })
+        assertEquals("가까운 두 개만 (겨울방학은 빠짐)", listOf("수능", "2학기 기말고사"), List(events.length()) { events.getJSONObject(it).getString("name") })
     }
 }

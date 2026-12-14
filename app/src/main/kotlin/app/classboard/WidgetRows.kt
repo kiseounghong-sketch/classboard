@@ -25,16 +25,14 @@ class WidgetRow(val label: String, val body: CharSequence, val big: Boolean = fa
  * (오늘 시간표는 머리줄 아래에 따로 한 줄로 둔다. 청소 구역과 종례 화면처럼 정해진 때에만 뜨는 화면은 위젯에 없다.)
  */
 object WidgetRows {
-    /** dday: 머리줄 날짜 아래, notices: 왼쪽 목록, side: 오른쪽 목록, sched·perf·letter: 맨 아래 세 줄. 없는 것은 null 이나 빈 목록. */
+    /** dday: 머리줄 날짜 아래, notices: 왼쪽 목록, side: 오른쪽 목록, perf·letter: 맨 아래 두 줄. 없는 것은 null 이나 빈 목록. */
     class Content(
         val dday: CharSequence?, val notices: List<WidgetRow>, val side: List<WidgetRow>,
-        val sched: CharSequence?, val perf: CharSequence?, val letter: CharSequence?,
+        val perf: CharSequence?, val letter: CharSequence?,
     ) {
-        companion object { val EMPTY = Content(null, emptyList(), emptyList(), null, null, null) }
+        companion object { val EMPTY = Content(null, emptyList(), emptyList(), null, null) }
     }
 
-    /** 학사일정을 몇 개까지 보일지 (알림판과 같다). */
-    private const val SCHEDULE_ROWS = 6
     /** 생일을 며칠 전부터 보일지 (알림판과 같다). */
     private const val BIRTHDAY_DAYS = 7L
     /** 아래 줄에서 일정과 일정 사이의 틈. 한 일정 안에서는 줄이 바뀌지 않게 붙는 빈칸을 쓴다. */
@@ -146,24 +144,7 @@ object WidgetRows {
             }
         }
 
-        // 학사일정: 날짜는 흐리게. 맨 아래에 옆으로 이어 쓴다
-        var sched: CharSequence? = null
-        if (shown("sched")) {
-            val spans = list(d.optJSONArray("schedule")).mapNotNull { e ->
-                val from = date(e.optString("from")) ?: return@mapNotNull null
-                Schedule.Span(from, date(e.optString("to")) ?: from, e.optString("name"), e.optBoolean("off"), e.optBoolean("open"))
-            }.take(SCHEDULE_ROWS)
-            if (spans.isNotEmpty()) {
-                sched = SpannableStringBuilder().apply {
-                    for (sp in spans) {
-                        if (isNotEmpty()) append(GAP)
-                        soft(if (sp.from == today && sp.to == today) "오늘" else Schedule.whenText(sp)).append(NBSP).append(sp.name.replace(' ', NBSP))
-                    }
-                }
-            }
-        }
-
-        // 수행평가, 가정통신문: 학사일정 아래에 같은 꼴로
+        // 수행평가, 가정통신문: 맨 아래에 같은 꼴로
         var perf: CharSequence? = null
         var letter: CharSequence? = null
         if (shown("perf")) {
@@ -176,7 +157,7 @@ object WidgetRows {
             val letters = list(d.optJSONArray("letters")).mapNotNull { l -> date(l.optString("date"))?.takeIf { it >= today }?.let { l.optString("text") to it } }
             if (letters.isNotEmpty()) letter = dated(letters)
         }
-        return Content(ddayLine, notices, side, sched, perf, letter)
+        return Content(ddayLine, notices, side, perf, letter)
     }
 
     /** 위젯 크기를 알 때: 위젯 너비(dp)와 설정의 글자 크기에 맞춘 줄글 크기(dp). 두 칸으로 나눠 쓰므로 너비의 2%쯤. */
