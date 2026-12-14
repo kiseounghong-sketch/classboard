@@ -23,6 +23,25 @@
   }
   /* 테마: 빛깔 변수만 바꾼다. 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
      크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland) */
+  /* 늘 고를 수 있는 바탕 테마 셋: 밤하늘(남빛), 호두(나무 빛), 먹(잿빛). 모두 어둡고 채도가 낮다 */
+  :root[data-theme="night"] {
+    --page: #141826; --bg: #1d2233; --panel: #2a3047; --panel-2: #3a4160;
+    --ink: #eeeef4; --sub: #b6bace; --past: #8086a2; --line: #414869;
+    --butter: #efd694; --on-butter: #2a2718; --pink: #f0a6a6; --on-pink: #3a1c1e;
+    --sky: #a8c8ea; --mint: #a5d6c0; --lav: #c8bdf0; --rose: #57415c; --red: #c0545c;
+  }
+  :root[data-theme="walnut"] {
+    --page: #1f1915; --bg: #2a221c; --panel: #382e26; --panel-2: #4a3d33;
+    --ink: #f3ece0; --sub: #c4b8a8; --past: #8f8374; --line: #524539;
+    --butter: #efd08a; --on-butter: #2c2616; --pink: #f2a892; --on-pink: #3b1d14;
+    --sky: #a9cbd6; --mint: #b3d3a6; --lav: #cfbfe0; --rose: #5e4140; --red: #c05a48;
+  }
+  :root[data-theme="ink"] {
+    --page: #161718; --bg: #1f2123; --panel: #2c2f31; --panel-2: #3d4144;
+    --ink: #ededea; --sub: #b7baba; --past: #838788; --line: #474c4f;
+    --butter: #ecd28f; --on-butter: #2a2718; --pink: #efa59c; --on-pink: #3a1c18;
+    --sky: #a7cbdb; --mint: #a9d3b6; --lav: #c7bce4; --rose: #57454b; --red: #bd5650;
+  }
   :root[data-theme="xmas"] {
     --page: #11161e; --bg: #1a222f; --panel: #24342f; --panel-2: #34483f;
     --ink: #f1efe7; --sub: #b4c1bc; --past: #7b8b86; --line: #3d5048;
@@ -159,6 +178,67 @@
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
   .col-side.narrow > .side-row { grid-template-columns: auto minmax(0, 1fr); } /* 세로 사진 옆의 좁은 칸: 제목 칸을 글자 너비만큼만 */
+  /* 놀이 칸: 앨범 자리(오른쪽 위 판)에 얹는다. 머리에 이름과 넘기기, 아래에 놀이 하나. 사진이 있으면 사진이 첫 장이다.
+     "크게"를 누르면 공지와 오른쪽 칸을 덮는 큰 판이 된다(.big). 입력 페이지에서 켠 반에만 보인다 */
+  .cols { position: relative; }
+  .play { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4cqw; padding: .6cqw 1cqw .8cqw; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .play.big { z-index: 2; background: var(--panel); border-radius: 1.3cqw; padding: 1cqw 1.6cqw 1.4cqw; gap: .8cqw; }
+  .play-head { flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; }
+  .play-head .zone-title { margin: 0; --c: var(--lav); }
+  .play.big .play-head .zone-title { font-size: var(--m); }
+  .play-nav { margin-left: auto; display: flex; align-items: center; gap: .3cqw; }
+  .play-nav button { width: 2.4cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 99cqw; background: none; color: var(--sub); font-size: var(--m); line-height: 1; }
+  .play-nav button:active { background: var(--panel-2); }
+  .play-dots { display: flex; gap: .45cqw; }
+  .play-dots i { width: .6cqw; height: .6cqw; border-radius: 50%; background: var(--line); }
+  .play-dots i.on { background: var(--ink); }
+  .play-body { flex: 1 1 0; min-height: 0; position: relative; }
+  .play-page { position: absolute; inset: 0; display: flex; gap: 1cqw; align-items: stretch; }
+  .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: .5cqw; }
+  .play-side .small-btn { padding: .3cqw 1cqw; }
+  .play-side .small-btn:disabled { opacity: .45; }
+  .play-stage { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  /* 크게 했을 때는 누르는 것도 함께 키운다 */
+  .play.big .small-btn { font-size: var(--m); padding: .6cqw 1.8cqw; }
+  .play.big .play-nav button { width: 3.6cqw; height: 3.2cqw; font-size: var(--l); }
+  .play.big .play-dots { gap: .7cqw; }
+  .play.big .play-dots i { width: .9cqw; height: .9cqw; }
+  .play.big .play-side { gap: 1cqw; min-width: 11cqw; }
+  .play.big .play-colors { gap: .8cqw; }
+  .play.big .play-colors button { width: 3.4cqw; height: 3.4cqw; }
+  .play.big .pick-range { font-size: var(--m); gap: .8cqw; }
+  .play.big .pick-range button { width: 3.2cqw; height: 3.2cqw; }
+  /* 낙서장: 가로 3 세로 1 의 칸. 칸 크기에 대한 비율로 저장하므로 작게·크게를 오가도 같은 그림이다 */
+  #draw { display: block; background: var(--bg); border-radius: .8cqw; touch-action: none; cursor: crosshair; }
+  .play-colors { display: grid; grid-template-columns: repeat(2, auto); gap: .4cqw; justify-content: center; }
+  .play-colors button { width: 1.9cqw; height: 1.9cqw; padding: 0; border-radius: 50%; border: .28cqw solid transparent; background-clip: padding-box; }
+  .play-colors button[aria-pressed="true"] { border-color: var(--ink); }
+  /* 뽑기 */
+  .pick-num { font-size: 6cqw; font-weight: bold; line-height: 1; color: var(--butter); }
+  .pick-stage { flex-direction: column; gap: .3cqw; text-align: center; }
+  .pick-list { font-size: var(--s); color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick-range { display: flex; align-items: center; justify-content: center; gap: .4cqw; font-size: var(--s); color: var(--sub); white-space: nowrap; }
+  .pick-range button { width: 2.2cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 50%; background: var(--panel-2); color: var(--ink); line-height: 1; }
+  .pick-range b { min-width: 2.2cqw; text-align: center; color: var(--ink); }
+  .play.big .pick-num { font-size: 16cqw; }
+  .play.big .pick-list { font-size: var(--m); white-space: normal; }
+  /* 오늘의 질문: 둘 중 하나를 누르면 그 수가 올라간다 */
+  .ask-stage { flex-direction: column; gap: .6cqw; }
+  .ask-q { font-weight: bold; text-align: center; }
+  .ask-row { align-self: stretch; display: flex; gap: .8cqw; }
+  .ask-row button { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: .8cqw; padding: .7cqw 1cqw; border: 0; border-radius: 1cqw; background: var(--panel-2); color: var(--ink); }
+  .ask-row button:active { background: var(--line); }
+  .ask-row b { color: var(--butter); }
+  .ask-bar { align-self: stretch; display: flex; height: .5cqw; border-radius: 99cqw; overflow: hidden; background: var(--line); }
+  .ask-bar i { background: var(--sky); }
+  .ask-bar i + i { background: var(--pink); }
+  .play.big .ask-q { font-size: var(--l); }
+  .play.big .ask-row button { padding: 3cqw 1cqw; font-size: var(--l); flex-direction: column; align-items: center; }
+  .play.big .ask-bar { height: 1cqw; }
+  /* 오목: 열세 줄 판. 작은 판은 보기만 하고, 누르면 커진다 */
+  #omok { display: block; touch-action: none; }
+  .omok-turn { font-size: var(--s); text-align: center; white-space: nowrap; }
+  .play.big .omok-turn { font-size: var(--m); }
   /* 급식: 가운데 정렬. 제목 양옆에 가는 분필 줄을 긋고, 중식·석식은 알약 모양 이름표 아래에 메뉴를 쓴다 */
   .meal { display: flex; flex-direction: column; text-align: center; }
   .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: 1.71cqw; line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
@@ -332,6 +412,9 @@
     <select id="theme-pick" aria-label="테마">
       <option value="">자동 (오늘 날짜대로)</option>
       <option value="chalk">칠판</option>
+      <option value="night">밤하늘</option>
+      <option value="walnut">호두</option>
+      <option value="ink">먹</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
     </select>
   </label>
@@ -350,6 +433,7 @@
   <label><input type="checkbox" data-sec="clean" checked> 청소 구역</label>
   <label><input type="checkbox" data-sec="closing" checked> 종례 화면</label>
   <label><input type="checkbox" data-sec="photo" checked> 액자 사진</label>
+  <label><input type="checkbox" data-sec="play"> 놀이 칸</label>
 </div>
 
 <div class="wrap">
@@ -384,6 +468,52 @@
           <div class="col-side" id="col-side">
             <section class="zone zone-album" id="album" aria-label="앨범" hidden>
               <figure class="frame" id="frame" hidden><img id="photo" alt="앨범 사진"></figure>
+              <div class="play" id="play" hidden>
+                <div class="play-head" id="play-head">
+                  <h2 class="zone-title" id="play-title"></h2>
+                  <span class="play-nav">
+                    <button type="button" id="play-prev" aria-label="앞의 놀이">‹</button>
+                    <span class="play-dots" id="play-dots" aria-hidden="true"></span>
+                    <button type="button" id="play-next" aria-label="다음 놀이">›</button>
+                  </span>
+                  <button type="button" class="small-btn" id="play-size">크게</button>
+                </div>
+                <div class="play-body" id="play-body">
+                  <div class="play-page" data-page="draw" hidden>
+                    <div class="play-stage"><canvas id="draw" aria-label="낙서장"></canvas></div>
+                    <div class="play-side">
+                      <div class="play-colors" id="draw-colors" role="group" aria-label="분필 빛깔"></div>
+                      <button type="button" class="small-btn" id="draw-clear">지우기</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="pick" hidden>
+                    <div class="play-stage pick-stage">
+                      <p class="pick-num" id="pick-num" aria-live="polite"></p>
+                      <p class="pick-list" id="pick-list"></p>
+                    </div>
+                    <div class="play-side">
+                      <div class="pick-range"><button type="button" id="pick-less" aria-label="한 명 줄이기">−</button><span>1 ~ <b id="pick-n"></b>번</span><button type="button" id="pick-more" aria-label="한 명 늘리기">+</button></div>
+                      <button type="button" class="small-btn" id="pick-go">뽑기</button>
+                      <button type="button" class="small-btn" id="pick-reset">처음부터</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="ask" hidden>
+                    <div class="play-stage ask-stage">
+                      <p class="ask-q" id="ask-q"></p>
+                      <div class="ask-row"><button type="button" id="ask-a"><span></span><b></b></button><button type="button" id="ask-b"><span></span><b></b></button></div>
+                      <div class="ask-bar" id="ask-bar" aria-hidden="true"><i></i><i></i></div>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="omok" hidden>
+                    <div class="play-stage" id="omok-stage"><svg id="omok" role="img" aria-label="오목판"></svg></div>
+                    <div class="play-side">
+                      <p class="omok-turn" id="omok-turn" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="omok-undo">무르기</button>
+                      <button type="button" class="small-btn" id="omok-reset">다시</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </section>
             <section class="zone side-row" id="ac-box">
               <h2 class="zone-title">방과후 휴강</h2>
@@ -523,6 +653,8 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
+  <li>위쪽 "놀이 칸"을 켜면 앨범 자리에 놀이 칸이 놓입니다. ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
+  <li>바탕 테마는 칠판, 밤하늘, 호두, 먹 가운데 입력 페이지에서 반마다 고릅니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
@@ -557,7 +689,7 @@
   }
   const SIMS = ["real", "break", "class", "clean", "closing", "after"];
   // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마는 그 기간에만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
-  const BASES = ["chalk"];
+  const BASES = ["chalk", "night", "walnut", "ink"];
   const SEASONS = [
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
   ];
@@ -602,7 +734,7 @@
     normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
     short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
   };
-  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
+  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false }; // 놀이 칸만 켜야 보인다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
   const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
@@ -707,8 +839,15 @@
         .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
       on: Object.assign({}, ALL_ON, d.on || {}),
       // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
-      theme: { base: BASES.includes(d.theme && d.theme.base) ? d.theme.base : "chalk", auto: !(d.theme && d.theme.auto === false) },
+      theme: themeOf(d),
     };
+  }
+  // 반에서 고른 테마. 입력 페이지는 칸 켜고 끄기(on)에 참·거짓으로 적는다(themeNight·themeWalnut·themeInk 가운데 참인 것, themeAuto 가 거짓이면 시기별 테마를 끈다):
+  // 지금 깔린 앱이 on 의 참·거짓은 그대로 넘겨주기 때문이다. 앱이 theme: { base, auto } 를 주면 그것을 먼저 따른다
+  function themeOf(d) {
+    const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
+    const base = t ? t.base : on.themeNight === true ? "night" : on.themeWalnut === true ? "walnut" : on.themeInk === true ? "ink" : "chalk";
+    return { base: BASES.includes(base) ? base : "chalk", auto: !((t && t.auto === false) || on.themeAuto === false) };
   }
   let data;
   function load() {
@@ -787,10 +926,12 @@
   // 세로 사진은 오른쪽 위 판에 넣으면 작아지므로, 공지와 오른쪽 칸 사이에 줄 높이만큼 세워서 따로 둔다 (방과후 휴강·생일은 오른쪽 그대로)
   const TALL = 1.1; // 높이가 너비의 이 배를 넘으면 세로 사진
   function arrange() {
-    const f = $("frame"), album = !!f.dataset.on && !f.dataset.bad && !f.dataset.small;
-    const tall = album && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
+    const f = $("frame"), games = data.on.play === true; // 놀이 칸은 앨범 자리를 함께 쓴다 (사진이 없어도 그 자리에 선다)
+    const album = ((!!f.dataset.on && !f.dataset.bad) || games) && !f.dataset.small;
+    const tall = album && !games && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
     const side = $("col-side"), meal = $("meal-box"), box = $("album");
     box.hidden = !album;
+    if (!play.big) $("play").hidden = !(album && games); // 자리를 잴 수 있게 먼저 보이게 해 둔다
     box.classList.toggle("tall", tall);
     side.classList.toggle("narrow", tall);
     if (tall) side.before(box); else { side.prepend(box); box.style.width = ""; }
@@ -1183,7 +1324,7 @@
     }
     if (box.hidden || !box.classList.contains("tall")) fitBoxes();
     // 앨범 판이 너무 작거나(급식 메뉴가 길고 아래 판도 긴 날), 방과후·생일이 내려와 공지가 다 들어가지 않으면 앨범을 접고 원래 배치로
-    if (!box.hidden && !box.classList.contains("tall") && (cut() || !placePhoto())) {
+    if (!box.hidden && !box.classList.contains("tall") && (cut() || !(data.on.play === true ? placePlay() : placePhoto()))) {
       $("frame").dataset.small = "1";
       arrange();
       fitBoxes();
@@ -1213,16 +1354,16 @@
   }
 
   // 앨범 판 안에 사진 비율 그대로 액자를 놓는다. 액자가 너무 작아지면 놓지 않고 false
-  function placePhoto() {
+  function placePhoto(top = 0, least = 9) { // top: 판 위쪽에서 비워 둘 높이(놀이 칸의 머리), least: 액자의 가장 작은 크기
     const frame = $("frame"), box = $("album");
     if (!box.getClientRects().length) return true; // 평소 화면이 아닐 때는 놓을 필요가 없다
     const u = document.querySelector(".board").clientWidth / 100, pad = .7 * u, room = .4 * u; // 액자 둘레, 그림자 자리
     const cs = getComputedStyle(box), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
-    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room;
+    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room - top;
     const w = +frame.dataset.w, h = +frame.dataset.h, k = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
     const fw = w * k + 2 * pad, fh = h * k + 2 * pad;
-    if (!(k > 0) || fh < 9 * u || fw < 9 * u) return false;
-    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + (H - fh) / 2}px` });
+    if (!(k > 0) || fh < least * u || fw < least * u) return false;
+    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + top + (H - fh) / 2}px` });
     frame.hidden = false;
     return true;
   }
@@ -1240,6 +1381,7 @@
     renderAfterschool();
     renderPhoto();
     renderBirthdays();
+    if (play.big && Date.now() - play.touched > PLAY_IDLE) playSize(false); // 큰 놀이 판은 3분 동안 건드리지 않으면 접는다
     arrange();
     const perfCount = renderStrip("perf", data.perfs, data.on.perf);
     $("btn-add-empty").hidden = !data.on.perf || perfCount > 0; // 줄이 사라져도 등록할 길은 남긴다
@@ -1247,8 +1389,272 @@
     applyView(now);
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
+    syncPlay();
     renderTheme();
   }
+  // ---- 놀이 칸: 낙서장, 뽑기, 오늘의 질문, 오목. 앨범 자리에 놓이고 그 안에서 옆으로 넘겨 바꾼다 ----
+  // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
+  // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
+  const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
+  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"]];
+  const CHALKS = ["--ink", "--butter", "--pink", "--sky"];
+  // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
+  const ASKS = [
+    ["여름과 겨울 중에 더 좋은 계절은?", "여름", "겨울"], ["아침형과 저녁형 중에 나는?", "아침형", "저녁형"], ["탕수육은 어떻게 먹나요?", "부어 먹기", "찍어 먹기"],
+    ["산과 바다 중에 가고 싶은 곳은?", "산", "바다"], ["짜장면과 짬뽕 중에 고른다면?", "짜장면", "짬뽕"], ["붕어빵 속은 무엇이 좋나요?", "팥", "슈크림"],
+    ["강아지와 고양이 중에 더 끌리는 쪽은?", "강아지", "고양이"], ["치킨은 어느 쪽인가요?", "후라이드", "양념"], ["복숭아는 어느 쪽인가요?", "말랑한 것", "딱딱한 것"],
+    ["쉬는 날에는 어떻게 보내나요?", "집에서 쉬기", "밖에 나가기"], ["떡볶이는 어느 쪽인가요?", "밀떡", "쌀떡"], ["민트초코는 어떤가요?", "좋아요", "글쎄요"],
+    ["공부할 때 음악은?", "틀어 놓기", "조용하게"], ["여행은 어떻게 가나요?", "계획 세워서", "발길 닿는 대로"], ["라면에 넣는다면?", "달걀", "치즈"],
+    ["수학여행 버스 자리는?", "창가", "통로"], ["문자와 전화 중에 편한 쪽은?", "문자", "전화"], ["영화는 어디에서 보나요?", "영화관", "집"],
+    ["비 오는 날은 어떤가요?", "좋아요", "별로예요"], ["아이스크림은 어느 쪽인가요?", "콘", "컵"], ["시험 공부는 언제 하나요?", "미리미리", "벼락치기"],
+    ["김밥에서 하나만 뺀다면?", "오이", "당근"], ["체육 시간에 하고 싶은 것은?", "공놀이", "걷기"], ["자리 바꾸기는 어떻게?", "뽑기로", "자유롭게"],
+    ["겨울 간식은 무엇인가요?", "호빵", "군고구마"], ["하루가 더 생긴다면?", "푹 자기", "놀러 가기"], ["노래방에서 나는?", "먼저 부르기", "듣는 쪽"],
+    ["급식에 한 번 더 나왔으면 하는 것은?", "돈가스", "떡볶이"], ["책은 어떻게 읽나요?", "종이책", "전자책"], ["눈이 오면 하고 싶은 것은?", "눈싸움", "눈사람"],
+  ];
+  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, rolling: 0, shown: null, stones: [], won: null };
+  let playSaved = { date: "", n: 30, ink: [], picked: [], votes: [0, 0] };
+  function playSave() { try { if (tallyStore) tallyStore.setItem(PLAY_KEY, JSON.stringify(playSaved)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
+  function playLoad() {
+    const date = dayKey(at(0));
+    if (playSaved.date === date) return;
+    let s = null;
+    try { s = JSON.parse(tallyStore && tallyStore.getItem(PLAY_KEY)); } catch (e) { s = null; }
+    const ok = s && typeof s === "object", same = ok && s.date === date;
+    const n = ok && s.n >= 2 && s.n <= 60 ? Math.round(s.n) : playSaved.n; // 반 인원은 날이 바뀌어도 남긴다
+    playSaved = { date, n,
+      ink: same && Array.isArray(s.ink) ? s.ink.filter(k => k && Array.isArray(k.p)).slice(-INK_MAX) : [],
+      picked: same && Array.isArray(s.picked) ? s.picked.filter(v => v >= 1 && v <= n) : [],
+      votes: same && Array.isArray(s.votes) ? [Math.max(0, +s.votes[0] || 0), Math.max(0, +s.votes[1] || 0)] : [0, 0] };
+    play.shown = null;
+    if (ok && !same) playSave(); // 지난날 것은 지운다
+  }
+  // 작게(앨범 자리) ↔ 크게(공지와 오른쪽 칸을 덮는다)
+  function playSize(big) {
+    play.big = big;
+    $("play").classList.toggle("big", big);
+    (big ? document.querySelector("#view-normal .cols") : $("album")).append($("play"));
+  }
+  function playGo(step) {
+    const i = play.pages.indexOf(play.page);
+    play.page = play.pages[(i + step + play.pages.length) % play.pages.length];
+    play.touched = Date.now();
+    syncPlay();
+  }
+  // 놀이 칸을 지금 상태대로 그린다. 다시 그릴 때마다(분마다, 자료가 바뀔 때, 넘길 때) 부른다
+  function syncPlay() {
+    const node = $("play"), box = $("album");
+    const shown = data.on.play === true && !box.hidden && box.getClientRects().length > 0;
+    if (!shown) {
+      if (play.big) playSize(false);
+      node.hidden = true;
+      return;
+    }
+    node.hidden = false;
+    playLoad();
+    const idle = Date.now() - play.touched > PLAY_IDLE;
+    if (idle && play.big) playSize(false);
+    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]));
+    if (!play.pages.includes(play.page) || (idle && play.photo)) play.page = play.pages[0];
+    $("frame").hidden = play.page !== "photo";
+    $("play-title").textContent = play.page === "photo" ? "앨범" : GAMES.find(g => g[0] === play.page)[1];
+    $("play-dots").replaceChildren(...play.pages.map(p => el("i", p === play.page ? "on" : null)));
+    $("play-size").textContent = play.big ? "작게" : "크게";
+    $("play-size").hidden = play.page === "photo";
+    $("play-body").hidden = play.page === "photo";
+    for (const page of document.querySelectorAll(".play-page")) page.hidden = page.dataset.page !== play.page;
+    if (play.page === "draw") drawInk();
+    if (play.page === "pick") pickShow();
+    if (play.page === "ask") askShow();
+    if (play.page === "omok") omokShow();
+  }
+  // 앨범 판에 놀이 칸이 들어갈 만한지. 들어가면 사진 장을 머리 아래에 놓아 보고(작으면 사진 장은 뺀다) true
+  function placePlay() {
+    const box = $("album"), f = $("frame");
+    if (!box.getClientRects().length) return true;
+    const u = document.querySelector(".board").clientWidth / 100;
+    if (box.clientHeight < 10.5 * u || box.clientWidth < 26 * u) return false;
+    const head = $("play-head").getBoundingClientRect().bottom - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
+    play.photo = !play.big && !!f.dataset.on && !f.dataset.bad && placePhoto(Math.max(0, head), 5.5);
+    return true;
+  }
+
+  // 낙서장
+  function drawInk() {
+    const c = $("draw"), stage = c.parentElement, W = stage.clientWidth, H = stage.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!W || !H) return;
+    const cw = Math.floor(Math.min(W, H * 3)), ch = Math.floor(cw / 3);
+    c.style.width = `${cw}px`; c.style.height = `${ch}px`;
+    const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d"), cs = getComputedStyle(c);
+    g.clearRect(0, 0, w, h);
+    g.lineCap = g.lineJoin = "round";
+    g.lineWidth = Math.max(2, cw * .008) * dpr;
+    for (const k of playSaved.ink) {
+      const s = k.p;
+      if (s.length < 2) continue;
+      g.strokeStyle = cs.getPropertyValue(CHALKS[k.c] || CHALKS[0]).trim() || "#f2eee3";
+      g.beginPath();
+      g.moveTo(s[0] * w, s[1] * h);
+      if (s.length === 2) g.lineTo(s[0] * w + .1, s[1] * h);
+      for (let i = 2; i < s.length; i += 2) g.lineTo(s[i] * w, s[i + 1] * h);
+      g.stroke();
+    }
+    $("draw-clear").disabled = !playSaved.ink.length;
+    for (const b of $("draw-colors").children) b.setAttribute("aria-pressed", String(+b.dataset.c === play.color));
+  }
+  $("draw-colors").replaceChildren(...CHALKS.map((v, i) => {
+    const b = el("button");
+    b.type = "button"; b.dataset.c = i; b.style.backgroundColor = `var(${v})`;
+    b.setAttribute("aria-label", ["흰 분필", "노란 분필", "분홍 분필", "하늘색 분필"][i]);
+    b.addEventListener("click", () => { play.color = i; play.touched = Date.now(); drawInk(); });
+    return b;
+  }));
+  {
+    const c = $("draw"), live = new Map();
+    const point = (s, e) => {
+      const r = c.getBoundingClientRect(), round = v => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+      const x = round((e.clientX - r.left) / r.width), y = round((e.clientY - r.top) / r.height), n = s.length;
+      if (n >= 2 && s[n - 2] === x && s[n - 1] === y) return;
+      s.push(x, y);
+    };
+    c.addEventListener("pointerdown", e => {
+      if (e.button > 0 || (e.pointerType === "touch" && (e.width > 60 || e.height > 60))) return; // 손바닥은 글씨로 치지 않는다
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 칸 안에서는 쓸 수 있다 */ }
+      playLoad();
+      if (playSaved.ink.length >= INK_MAX) playSaved.ink.shift();
+      const k = { c: play.color, p: [] };
+      playSaved.ink.push(k);
+      live.set(e.pointerId, k.p);
+      point(k.p, e);
+      drawInk();
+    });
+    c.addEventListener("pointermove", e => {
+      const s = live.get(e.pointerId);
+      if (!s) return;
+      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of all.length ? all : [e]) point(s, ev);
+      drawInk();
+    });
+    const end = e => { if (live.delete(e.pointerId)) playSave(); };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+    $("draw-clear").addEventListener("click", () => { playLoad(); playSaved.ink = []; playSave(); drawInk(); });
+  }
+
+  // 뽑기: 1번부터 반 인원까지에서 하나씩. 뽑은 번호는 다시 나오지 않는다
+  function pickShow() {
+    const done = playSaved.picked, last = done[done.length - 1];
+    $("pick-num").textContent = play.shown != null ? play.shown : last != null ? last : "?";
+    $("pick-n").textContent = playSaved.n;
+    $("pick-list").textContent = !done.length ? "" : done.length >= playSaved.n ? "모두 뽑았습니다" : `뽑은 번호 ${done.join(", ")}`;
+    $("pick-go").disabled = !!play.rolling || done.length >= playSaved.n;
+    $("pick-reset").disabled = !!play.rolling || !done.length;
+    $("pick-less").disabled = playSaved.n <= 2; $("pick-more").disabled = playSaved.n >= 60;
+  }
+  $("pick-go").addEventListener("click", () => {
+    playLoad();
+    const left = [];
+    for (let v = 1; v <= playSaved.n; v++) if (!playSaved.picked.includes(v)) left.push(v);
+    if (play.rolling || !left.length) return;
+    const any = () => left[Math.floor(Math.random() * left.length)], final = any();
+    let k = 0;
+    const step = () => { // 숫자가 몇 번 바뀌다가 멈춘다
+      if (++k < 8 && left.length > 1) { play.shown = any(); play.rolling = setTimeout(step, 70); }
+      else { play.rolling = 0; play.shown = null; playSaved.picked.push(final); playSave(); }
+      pickShow();
+    };
+    step();
+  });
+  $("pick-reset").addEventListener("click", () => { playLoad(); playSaved.picked = []; playSave(); pickShow(); });
+  for (const [id, d] of [["pick-less", -1], ["pick-more", 1]]) $(id).addEventListener("click", () => {
+    playLoad();
+    playSaved.n = Math.min(60, Math.max(2, playSaved.n + d));
+    playSaved.picked = playSaved.picked.filter(v => v <= playSaved.n);
+    playSave(); pickShow();
+  });
+
+  // 오늘의 질문
+  function askShow() {
+    const t = at(0), q = ASKS[Math.floor((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400000)) % ASKS.length], v = playSaved.votes;
+    $("ask-q").textContent = q[0];
+    for (const [id, k] of [["ask-a", 0], ["ask-b", 1]]) { $(id).firstChild.textContent = q[k + 1]; $(id).lastChild.textContent = v[k]; }
+    const bar = $("ask-bar").children, sum = v[0] + v[1];
+    bar[0].style.flex = `${sum ? v[0] : 1} 1 0`; bar[1].style.flex = `${sum ? v[1] : 1} 1 0`;
+    $("ask-bar").style.visibility = sum ? "" : "hidden";
+  }
+  for (const [id, k] of [["ask-a", 0], ["ask-b", 1]]) $(id).addEventListener("click", () => { playLoad(); playSaved.votes[k]++; playSave(); askShow(); });
+
+  // 오목: 흑부터 번갈아 둔다. 다섯이 이어지면 이긴다
+  function omokWin(x, y, who) {
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      const line = [[x, y]];
+      for (const dir of [1, -1]) for (let i = 1; i < 5; i++) {
+        const a = x + dx * i * dir, b = y + dy * i * dir;
+        if (!play.stones.some(s => s[0] === a && s[1] === b && s[2] === who)) break;
+        line.push([a, b]);
+      }
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+  function omokShow() {
+    const svg = $("omok"), stage = $("omok-stage"), side = Math.floor(Math.min(stage.clientWidth, stage.clientHeight)), N = OMOK;
+    if (!side) return;
+    svg.style.width = svg.style.height = `${side}px`;
+    svg.setAttribute("viewBox", `0 0 ${N + 1} ${N + 1}`);
+    let g = `<rect width="${N + 1}" height="${N + 1}" rx=".5" fill="var(--panel-2)"/><path d="`;
+    for (let i = 1; i <= N; i++) g += `M1 ${i}H${N}M${i} 1V${N}`;
+    g += `" stroke="var(--past)" stroke-width=".05" fill="none"/>`;
+    for (const [x, y] of [[4, 4], [10, 4], [7, 7], [4, 10], [10, 10]]) g += `<circle cx="${x}" cy="${y}" r=".13" fill="var(--past)"/>`;
+    play.stones.forEach(([x, y, who], i) => {
+      const hit = play.won && play.won.some(p => p[0] === x && p[1] === y);
+      g += `<circle cx="${x}" cy="${y}" r=".43" fill="${who ? "var(--ink)" : "var(--page)"}" stroke="${hit ? "var(--butter)" : "var(--past)"}" stroke-width="${hit ? .13 : .05}"/>`;
+      if (i === play.stones.length - 1 && !play.won) g += `<circle cx="${x}" cy="${y}" r=".12" fill="${who ? "var(--page)" : "var(--ink)"}"/>`;
+    });
+    svg.innerHTML = g;
+    const n = play.stones.length, who = n % 2;
+    $("omok-turn").textContent = play.won ? `${play.stones[n - 1][2] ? "백" : "흑"} 승` : n >= N * N ? "비김" : `${who ? "백" : "흑"} 차례`;
+    $("omok-undo").disabled = !n; $("omok-reset").disabled = !n;
+  }
+  function omokTap(e) {
+    if (!play.big) { playSize(true); syncPlay(); return; } // 작은 판은 누르면 커진다
+    const r = $("omok").getBoundingClientRect(), N = OMOK;
+    const x = Math.round((e.clientX - r.left) / r.width * (N + 1)), y = Math.round((e.clientY - r.top) / r.height * (N + 1));
+    if (play.won || x < 1 || y < 1 || x > N || y > N || play.stones.some(s => s[0] === x && s[1] === y)) return;
+    const who = play.stones.length % 2;
+    play.stones.push([x, y, who]);
+    play.won = omokWin(x, y, who);
+    omokShow();
+  }
+  $("omok-undo").addEventListener("click", () => { play.stones.pop(); play.won = null; omokShow(); });
+  $("omok-reset").addEventListener("click", () => { play.stones = []; play.won = null; omokShow(); });
+
+  // 넘기기: 머리의 ‹ › 를 누르거나 칸 안에서 옆으로 민다(낙서장의 그림 칸에서는 미는 것이 그리기다)
+  $("play-prev").addEventListener("click", () => playGo(-1));
+  $("play-next").addEventListener("click", () => playGo(1));
+  $("play-size").addEventListener("click", () => { play.touched = Date.now(); playSize(!play.big); render(); });
+  {
+    const node = $("play");
+    let from = null, swiped = false;
+    // 밀어서 넘긴 손가락이 버튼 위에서 떨어져도 그 버튼이 눌린 것으로 치지 않는다 (그 한 번의 손짓에서 나온 누름만 버린다)
+    node.addEventListener("click", e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    node.addEventListener("pointerdown", e => {
+      swiped = false;
+      play.touched = Date.now();
+      from = e.button > 0 || e.target.closest("#draw") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: !!e.target.closest("#omok") };
+    });
+    node.addEventListener("pointerup", e => {
+      if (!from || from.id !== e.pointerId) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y, far = document.querySelector(".board").clientWidth * .04, f = from;
+      from = null;
+      if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
+      else if (f.board && Math.hypot(dx, dy) < far / 2) omokTap(e);
+    });
+    node.addEventListener("pointercancel", () => { from = null; });
+  }
+
   // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
   function themeNow() {
     if (state.theme) return state.theme; // 예시 화면에서 고른 것

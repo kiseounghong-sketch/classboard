@@ -44,7 +44,11 @@ const ON_KEYS = [
   ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
+  ["play", "놀이 칸 (낙서장, 뽑기, 오늘의 질문, 오목)"],
 ];
+const OFF_BY_DEFAULT = new Set(["play"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
+// 칠판 테마는 칸 켜고 끄기(on)에 참·거짓으로 적는다: 지금 깔린 칠판 앱이 on 의 참·거짓을 그대로 화면에 넘겨주기 때문이다
+const THEME_KEYS = { night: "themeNight", walnut: "themeWalnut", ink: "themeInk" };
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
@@ -844,7 +848,9 @@ function renderClass() {
 
   const on = state.cls.on || {};
   $("on-list").replaceChildren(...ON_KEYS.map(([key, label]) => el("label", {},
-    el("input", { type: "checkbox", "data-on": key, checked: on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+    el("input", { type: "checkbox", "data-on": key, checked: OFF_BY_DEFAULT.has(key) ? on[key] === true : on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+  if (document.activeElement !== $("theme-base")) $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
+  $("theme-auto").checked = on.themeAuto !== false;
 
   if (document.activeElement !== $("rename-input")) $("rename-input").value = state.classes[state.code] || "";
   $("show-code").textContent = state.code || "";
@@ -1211,8 +1217,15 @@ async function addBirthdays() {
 }
 
 async function setOn(key, on) {
-  // 켠 것은 지우고, 끈 것만 false 로 적어 둔다
-  await saveThen("on-msg", () => (on ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, false)), loadClass, "저장했습니다.");
+  // 켠 것은 지우고, 끈 것만 false 로 적어 둔다. 기본이 꺼짐인 칸은 거꾸로 켠 것만 true 로 적는다
+  const off = OFF_BY_DEFAULT.has(key);
+  await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+}
+// 바탕 테마: 고른 것 하나만 true 로 적고 나머지는 지운다(칠판이면 모두 지운다). 시기별 테마는 끈 것만 false 로 적는다
+async function setTheme() {
+  const base = $("theme-base").value, patch = { themeAuto: $("theme-auto").checked ? null : false };
+  for (const [name, key] of Object.entries(THEME_KEYS)) patch[key] = name === base ? true : null;
+  await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
 }
 
 function checkBells(b, name) {
@@ -1376,6 +1389,8 @@ function bindUi() {
     const ok = await saveThen("zones-msg", () => (text ? api.put(path, text) : api.del(path)), async () => { state.zonesDirty = false; await loadClass(); });
     if (ok) say("zones-msg", text ? "저장했습니다." : "청소 구역을 비웠습니다.");
   });
+  $("theme-base").addEventListener("change", setTheme);
+  $("theme-auto").addEventListener("change", setTheme);
   on("form-rename", async () => {
     const name = $("rename-input").value.trim();
     if (!name || !state.code) return;

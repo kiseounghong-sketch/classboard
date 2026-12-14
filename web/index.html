@@ -237,6 +237,21 @@
       <div id="on-list" class="checks"></div>
       <p id="on-msg" role="status"></p>
 
+      <h2>칠판 테마</h2>
+      <div class="line narrow">
+        <select id="theme-base" aria-label="바탕 테마">
+          <option value="chalk">칠판 (풀빛)</option>
+          <option value="night">밤하늘 (남빛)</option>
+          <option value="walnut">호두 (나무 빛)</option>
+          <option value="ink">먹 (잿빛)</option>
+        </select>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="theme-auto"> 시기에 맞는 테마로 저절로 바꾸기</label>
+      </div>
+      <p class="note">시기별 테마는 그 기간에만 켜졌다가 고른 테마로 돌아옵니다. 지금은 크리스마스(12월 18일~25일)가 있습니다. 홈 화면 위젯의 빛깔은 바뀌지 않습니다.</p>
+      <p id="theme-msg" role="status"></p>
+
       <h2>반 이름</h2>
       <form id="form-rename" class="line narrow">
         <input id="rename-input" maxlength="40" aria-label="반 이름" required>
