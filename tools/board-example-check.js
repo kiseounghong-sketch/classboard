@@ -536,6 +536,14 @@ const addPerf = async (p, subj, text, inDays) => {
   ok(choices.length === 22, '기본 4개와 시기별 18개');
   for (const key of choices) {
     await demo.selectOption('#theme-picker', key);
+    const coast = demo.locator('.dokdo-print');
+    ok(await coast.isVisible() === (key === 'islets'), key + ' 독도 판화 표시 조건');
+    if (key === 'islets') {
+      const bounds = await coast.boundingBox();
+      const widget = await demo.locator('#widget').boundingBox();
+      const dock = await demo.locator('#dock').boundingBox();
+      ok(bounds.y >= widget.y + widget.height && bounds.x >= dock.x + dock.width, '독도 판화가 칸과 앱 줄 바깥에 놓임');
+    }
     await fits(demo, key);
     const contrast = await demo.evaluate(() => {
       const css = getComputedStyle(document.documentElement);

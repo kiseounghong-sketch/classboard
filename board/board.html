@@ -29,7 +29,7 @@
   }
 
   /* 일반 테마와 시기별 테마는 표면색만 갈아 끼운다. 긴급과 지금 교시는 늘 다른 계열이다. */
-  :root[data-theme]:not([data-theme="chalk"]) {
+  [data-theme]:not([data-theme="chalk"]) {
     --ink: #eae7de; --sub: #c5c8c4; --past: #b9bdba; --pink: #e5aaa5; --red: #773e40;
     --on-butter: #302d26; --on-pink: #352325; --sky: #b4cbd7; --mint: #b5cdbb;
     --lav: #cbbfd5; --rose: #48383e; --banner-ink: var(--ink); --close-ink: var(--ink);
@@ -46,7 +46,13 @@
   :root[data-theme="liberty"] { --page: #1e2024; --bg: #27292d; --panel: #383b42; --panel-2: #3f4249; --line: #4d5057; --butter: #dfcfa4; }
   :root[data-theme="harvest"] { --page: #1b2231; --bg: #242b3a; --panel: #343d50; --panel-2: #3b4457; --line: #495265; --butter: #e1cf9c; }
   :root[data-theme="hangul"] { --page: #202123; --bg: #292a2c; --panel: #393a3c; --panel-2: #404143; --line: #4e4f51; --butter: #dcd2af; }
-  :root[data-theme="islets"] { --page: #172630; --bg: #202f39; --panel: #2e404a; --panel-2: #354751; --line: #43555f; --butter: #d8d1ad; }
+  /* 독도: 먼바다와 해무의 청회색, 섬의 암벽에 비친 모래빛. */
+  :root[data-theme="islets"] {
+    --page: #14252c; --bg: #192e38; --panel: #283e47; --panel-2: #324b53; --line: #49636b;
+    --ink: #e7eae2; --sub: #c0cecc; --past: #a8bab9; --sky: #a9cdd0; --mint: #afd2bf;
+    --butter: #e5cd99; --pink: #e9aba1; --rose: #4c373e; --red: #743f42;
+    --basalt: #587378; --cliff-face: #90a59f; --sea-foam: #b6cfca;
+  }
   :root[data-theme="maple"] { --page: #2a221d; --bg: #332b26; --panel: #433831; --panel-2: #4a3f38; --line: #584d46; --butter: #e1c297; }
   :root[data-theme="csat"] { --page: #1b232f; --bg: #242c38; --panel: #333e4e; --panel-2: #3a4555; --line: #485363; --butter: #d8cfa9; }
   :root[data-theme="snow"] { --page: #1c2630; --bg: #252f39; --panel: #34414b; --panel-2: #3b4852; --line: #495660; --butter: #dcd3b5; }
@@ -62,6 +68,11 @@
   :root[data-theme="bouquet"] { --motif: var(--lav); }
   .theme-mark { position: absolute; right: 1.1cqw; bottom: .15cqw; width: 5.2cqw; height: 4.6cqw;
     color: var(--motif, var(--sky)); opacity: .32; pointer-events: none; }
+  /* 앱 줄 높이에 맞춰 같은 판화를 두 크기로 쓴다. 칸 아래의 빈 띠 안에만 그린다. */
+  .dokdo-print { display: none; position: absolute; right: 1.6cqw; bottom: .15cqw;
+    width: 9.2cqw; height: 2.3cqw; pointer-events: none; }
+  [data-theme="islets"] .dokdo-print { display: block; }
+  .board.has-dock .dokdo-print { width: 16.8cqw; height: 4.2cqw; bottom: .4cqw; }
   .theme-mark g { display: none; }
   .theme-mark .visible { display: inline; }
   body {
@@ -414,13 +425,28 @@
       <g id="mark-liberty"><path d="M54 32A22 22 0 1 1 10 32A22 22 0 1 1 54 32ZM10 32C12 17 31 17 32 32S52 47 54 32"/></g>
       <g id="mark-harvest"><path d="M51 29A19 19 0 1 1 13 29A19 19 0 1 1 51 29ZM5 54Q23 47 37 51T60 50"/></g>
       <g id="mark-hangul"><path d="M9 18H28V37M40 13V43M40 27H54M14 45V53H34"/></g>
-      <g id="mark-islets"><path d="M3 42L12 32L15 25L22 33L27 41M29 42L39 31L44 17L50 30L53 29L61 42M4 49Q19 46 33 49T60 49"/></g>
       <g id="mark-maple"><path d="M30 55L32 40L13 43L15 36L6 27L17 29L16 20L26 27L25 13L31 16L35 5L39 20L45 16L42 29L54 23L52 32L60 30L48 41L35 43"/></g>
       <g id="mark-snow"><path transform="rotate(0 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(60 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(120 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(180 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(240 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/><path transform="rotate(300 32 32)" d="M32 32V5M32 14L27 9M32 14L37 9M32 23L22 16M32 23L42 16"/></g>
       <g id="mark-tree"><path d="M32 6L19 24H25L13 37H21L8 49H56L43 37H51L39 24H45ZM32 49V58"/></g>
       <g id="mark-dawn"><path d="M8 41H56M18 39A14 14 0 0 1 46 39M32 11V17M12 19L18 24M51 19L46 24M15 47H48M23 53H40"/></g>
       <g id="mark-bouquet"><path d="M20 28L31 52L46 25M31 52L31 21M13 20Q7 9 16 13Q22 3 24 15Q37 14 25 25Q18 32 13 20ZM36 19Q30 8 41 12Q51 5 50 16Q59 20 46 25Q39 28 36 19ZM26 45L37 42"/></g>
       <g id="mark-festival"><path d="M9 18L18 14L21 22L12 26ZM36 12L43 18L37 23ZM45 37L52 30L56 35L50 42ZM18 42Q20 31 27 37T35 33"/></g>
+    </svg>
+    <svg class="dokdo-print" viewBox="0 0 240 60" aria-hidden="true" focusable="false">
+      <!-- 남쪽 바다에서 본 두 섬. 서도의 높은 능선과 동도의 등대 사이로 물길을 남긴다. -->
+      <path fill="var(--basalt)" d="M12 44l8-3 5-6 9-2 5-8 7-3 8-13 5-3 4 6 6 2 4 8 5 1 7 10 7 2 4 5 9 4z
+        M120 44l9-4 7-8 8-2 6-5 9-1 7-5 11 1 8-3 5 3 8 1 4 7 8 2 4 7 9 4 5 3z"/>
+      <path fill="var(--cliff-face)" d="M26 39l10-6 5-8 6-2 9-13-7 17-5 2-6 7z
+        M59 9l3 6-1 7-5 9 2-10-3 2z M68 18l4 5 2 9-5-5z M81 33l8 3 5 5-9-2z
+        M132 39l6-6 8-2 6-5 8-1-10 6-9 3z M168 21l10 1 7-3-2 3-17 4z
+        M190 23l7 2 4 7-7-4z" opacity=".76"/>
+      <path fill="var(--sea-foam)" d="M173 19l.8-7h3.3l.8 7z M173 11h5v1.6h-5z M174 8.5h3v2h-3z"/>
+      <path fill="var(--butter)" d="M173 8.5l2.5-2 2.5 2z"/>
+      <path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6z M106 44l4-5 3 1 4 4z M225 44l3-4 4 4z"/>
+      <path fill="none" stroke="var(--sea-foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65"
+        d="M3 46q14-1.7 30 0t29 0 M71 45.8l18-.5m10 .7h16 M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>
+      <path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round"
+        d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11 M38 54h13m111 .5h14"/>
     </svg>
     <div class="widget" id="widget">
       <div class="head">
