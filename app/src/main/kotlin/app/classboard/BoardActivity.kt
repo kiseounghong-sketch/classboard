@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import app.classboard.comcigan.SchoolZone
 import java.time.LocalDate
 
@@ -50,6 +51,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         view.settings.javaScriptEnabled = true
         view.settings.textZoom = 100 // 기기의 글자 크기 설정과 상관없이 화면 비율대로 그린다
         view.settings.allowContentAccess = false
+        view.settings.domStorageEnabled = true // 모의고사 날 재적·응시·결시 칸에 쓴 글씨를 그날 동안 남겨 둔다
         view.setBackgroundColor(Color.rgb(0x26, 0x32, 0x2d)) // 화면이 뜨기 전에도 칠판 빛깔 (board.html 의 --bg)
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
@@ -75,7 +77,8 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         super.onResume()
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         web?.onResume()
-        update()
+        // 다른 앱을 열었다가 돌아오면 즐겨찾는 앱을 다시 읽는다 (그사이 지워졌거나 아이콘이 바뀐 앱)
+        if (loaded) web?.evaluateJavascript("window.boardApps&&boardApps()", null) else update()
         // 칠판이 서비스를 꺼 두었더라도 화면을 열 때마다 급식과 학사일정을 받을 때가 됐는지 본다
         if (NeisSync.due(prefs) && !NeisSync.busy) Thread({ runCatching { NeisSync.sync(prefs) } }, "classboard-neis-open").start()
     }
@@ -112,6 +115,14 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         }
 
         @JavascriptInterface fun pageError(message: String) { prefs.pageError = message.take(300) }
+
+        /** 즐겨찾는 앱: [{pkg, label, icon}] (FavApps.json). */
+        @JavascriptInterface fun apps(): String = try { FavApps.json(this@BoardActivity, prefs) } catch (_: Exception) { "[]" }
+
+        /** 즐겨찾는 앱을 연다. 고른 앱만 열 수 있다. */
+        @JavascriptInterface fun launch(pkg: String) = runOnUiThread {
+            if (!FavApps.launch(this@BoardActivity, prefs, pkg)) Toast.makeText(this@BoardActivity, "이 앱을 열 수 없습니다", Toast.LENGTH_LONG).show()
+        }
     }
 
     // ---------------------------------------------------------------- 수행평가 등록
@@ -199,7 +210,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         /** 이 값들이 바뀌면 화면을 다시 그린다. */
         private val WATCHED = setOf(
             "notices", "connected", "className", "classCode", "timetable", "timetableNext", "comci",
-            "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset",
+            "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset", "apps",
         )
     }
 }

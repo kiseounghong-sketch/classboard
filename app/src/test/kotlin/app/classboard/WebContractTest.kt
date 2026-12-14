@@ -113,10 +113,9 @@ class WebContractTest {
         // 학교 공통
         assertEquals("평소로 되돌린 뒤", "normal", Cloud.day(prefs, today))
         assertFalse(d.has("day"))
-        val after = d.getJSONArray("afterschool")
-        assertEquals(1, after.length())
-        assertEquals("영어 회화", after.getJSONObject(0).getString("name"))
-        assertTrue(after.getJSONObject(0).getBoolean("off"))
+        val after = d.getJSONObject("after")
+        assertFalse(after.getBoolean("all"))
+        assertEquals("[\"영어 회화\"]", after.getJSONArray("off").toString())
 
         val events = d.getJSONArray("events")
         val exam = (0 until events.length()).map { events.getJSONObject(it) }.single { it.getString("name") == "기말고사" }

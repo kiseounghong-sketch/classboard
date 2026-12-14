@@ -36,7 +36,7 @@ class CloudTest {
 
     @Test fun nothingStored_meansNoExtraPanels() {
         val d = BoardData.build(prefs, now)
-        for (key in listOf("afterschool", "birthdays", "letters", "zones", "on", "schedules")) assertFalse(key, d.has(key))
+        for (key in listOf("after", "birthdays", "letters", "zones", "on", "schedules")) assertFalse(key, d.has(key))
         assertEquals("normal", d.optString("day", "normal"))
         assertEquals("normal", Cloud.day(prefs, today))
         assertNull(Cloud.bells(prefs))
@@ -96,6 +96,28 @@ class CloudTest {
         assertTrue(Cloud.isOn(prefs, "sched"))
     }
 
+    @Test fun afterAll_overridesSingleCancellations() {
+        prefs.schoolJson = o()
+            .put("afterOff", o().put("a1", o().put("date", "2026-12-10").put("name", "영어 회화")))
+            .put("afterAll", o()
+                .put("b1", o().put("date", "2026-12-10").put("keep", "수학 심화, 코딩 기초"))
+                .put("b2", o().put("date", "2026-12-10").put("keep", "코딩 기초,\n국어 논술"))
+                .put("b3", o().put("date", "2026-12-11")))
+            .toString()
+        val after = BoardData.build(prefs, now).getJSONObject("after")
+        assertTrue(after.getBoolean("all"))
+        assertEquals("전체 휴강인 날에는 강좌 하나씩의 휴강을 보지 않는다", 0, after.getJSONArray("off").length())
+        assertEquals("[\"수학 심화\",\"코딩 기초\",\"국어 논술\"]", after.getJSONArray("keep").toString())
+
+        // 하는 강좌가 없는 전체 휴강
+        prefs.schoolJson = o().put("afterAll", o().put("b1", o().put("date", "2026-12-10"))).toString()
+        assertEquals(Cloud.After(true, emptyList(), emptyList()), Cloud.after(prefs, today))
+        // 다른 날의 전체 휴강은 오늘과 상관없다
+        prefs.schoolJson = o().put("afterAll", o().put("b1", o().put("date", "2026-12-11"))).toString()
+        assertNull(Cloud.after(prefs, today))
+        assertFalse(BoardData.build(prefs, now).has("after"))
+    }
+
     @Test fun schoolData_setsTheDayAndCommonPanels() {
         val bells = o().put("normal", o().put("starts", org.json.JSONArray(listOf("08:30", "09:30"))).put("classMin", 50).put("clean", "16:10").put("closingEnd", "16:30"))
         prefs.schoolJson = o()
@@ -112,10 +134,10 @@ class CloudTest {
         var d = BoardData.build(prefs, now)
         assertEquals("short", d.getString("day"))
         assertEquals(50, d.getJSONObject("schedules").getJSONObject("normal").getInt("classMin"))
-        val after = d.getJSONArray("afterschool")
-        assertEquals(1, after.length())
-        assertEquals("영어 회화", after.getJSONObject(0).getString("name"))
-        assertTrue(after.getJSONObject(0).getBoolean("off"))
+        val after = d.getJSONObject("after")
+        assertFalse(after.getBoolean("all"))
+        assertEquals("[\"영어 회화\"]", after.getJSONArray("off").toString())
+        assertEquals(0, after.getJSONArray("keep").length())
         val events = d.getJSONArray("events")
         assertEquals("2학기 기말고사 2026-12-14", events.getJSONObject(0).let { "${it.getString("name")} ${it.getString("date")}" })
         assertEquals(1, events.length())

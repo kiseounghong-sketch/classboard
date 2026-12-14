@@ -86,6 +86,15 @@
       <textarea id="text" rows="3" maxlength="300" placeholder="칠판에 보일 내용" aria-labelledby="h-compose"></textarea>
 
       <div class="form">
+        <label for="to" id="to-label" hidden>받는 반</label>
+        <div id="to-row" hidden>
+          <select id="to">
+            <option value="one">이 반만</option>
+            <option value="all">모든 반</option>
+          </select>
+          <div class="note" id="to-note" hidden>같은 공지가 모든 반 칠판에 한꺼번에 뜹니다. 내리거나 지울 때도 모든 반에서 함께 처리됩니다.</div>
+        </div>
+
         <span></span>
         <div>
           <label><input type="checkbox" id="urgent"> <b class="warn">긴급</b>으로 보내기</label>
@@ -255,6 +264,10 @@
       <h2>방과후 휴강 <span id="n-after"></span></h2>
       <form id="form-after" class="row">
         <input id="after-date" type="date" aria-label="날짜" required>
+        <select id="after-kind" aria-label="휴강 범위">
+          <option value="one">강좌 하나만</option>
+          <option value="all">전체 휴강</option>
+        </select>
         <input id="after-name" maxlength="30" placeholder="휴강인 강좌 이름" aria-label="휴강인 강좌 이름" class="grow" required>
         <button>추가</button>
         <span id="after-msg" role="status"></span>
@@ -263,6 +276,7 @@
         <thead><tr><th>날짜</th><th>강좌</th><th><span class="sr">관리</span></th></tr></thead>
         <tbody id="list-after"></tbody>
       </table>
+      <p class="note">전체 휴강인 날에도 하는 강좌가 있으면 쉼표로 나눠 적습니다 (예: 영어 회화, 코딩 기초). 없으면 비워 둡니다.</p>
 
       <h2>시험과 방학 D-day <span id="n-event"></span></h2>
       <form id="form-event" class="row">

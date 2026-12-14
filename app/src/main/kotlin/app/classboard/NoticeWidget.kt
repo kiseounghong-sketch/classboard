@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -77,14 +78,20 @@ class NoticeWidget : AppWidgetProvider() {
          */
         internal fun build(ctx: Context, id: Int): RemoteViews {
             val prefs = Prefs(ctx)
-            if (Build.VERSION.SDK_INT < 31) return single(ctx, prefs, id, null)
-            return RemoteViews(SIZES.associateWith { single(ctx, prefs, id, it) })
+            // 즐겨찾는 앱의 아이콘은 한 번만 그려서 크기별 위젯이 함께 쓴다 (같은 그림은 한 번만 넘어간다)
+            val apps = appIcons(ctx, prefs)
+            if (Build.VERSION.SDK_INT < 31) return single(ctx, prefs, id, null, apps)
+            return RemoteViews(SIZES.associateWith { single(ctx, prefs, id, it, apps) })
         }
 
-        private fun single(ctx: Context, prefs: Prefs, id: Int, size: SizeF?): RemoteViews {
+        /** 즐겨찾는 앱과 그 아이콘 그림. 읽지 못하면 빈 목록. */
+        internal fun appIcons(ctx: Context, prefs: Prefs): List<Pair<FavApps.Shown, Bitmap>> =
+            try { FavApps.shown(ctx, prefs).map { it to FavApps.bitmap(it.icon) } } catch (_: Exception) { emptyList() }
+
+        private fun single(ctx: Context, prefs: Prefs, id: Int, size: SizeF?, apps: List<Pair<FavApps.Shown, Bitmap>>): RemoteViews {
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
             val bodyDp = size?.let { WidgetRows.bodyDp(it.width, prefs.textScale) }
-            fill(ctx, prefs, rv, size?.let { headerDp(it.width, it.height) }, bodyDp)
+            fill(ctx, prefs, rv, size?.let { headerDp(it.width, it.height) }, bodyDp, apps = apps)
 
             // 크기별로 글자 크기가 다르므로 목록을 채우는 쪽도 크기별·목록별로 따로 둔다 (주소가 다르면 따로 만들어진다)
             for ((list, part) in listOf(R.id.widget_list to PART_NOTICES, R.id.widget_side to PART_SIDE)) {
@@ -118,7 +125,10 @@ class NoticeWidget : AppWidgetProvider() {
          * headerDp 는 머리줄 시각의 글자 크기(dp), bodyDp 는 줄글 크기(dp). null 이면 설정의 글자 크기(sp)에 맞춘다.
          * content 는 시험에서 미리 만든 것을 넘길 때 쓴다.
          */
-        internal fun fill(ctx: Context, prefs: Prefs, rv: RemoteViews, headerDp: Float? = null, bodyDp: Float? = null, content: WidgetRows.Content? = null) {
+        internal fun fill(
+            ctx: Context, prefs: Prefs, rv: RemoteViews, headerDp: Float? = null, bodyDp: Float? = null,
+            content: WidgetRows.Content? = null, apps: List<Pair<FavApps.Shown, Bitmap>>? = null,
+        ) {
             val c = content ?: try { WidgetRows.build(ctx, prefs) } catch (_: Exception) { WidgetRows.Content.EMPTY }
             // 글자 크기는 위젯 크기를 알면 dp 로, 모르면 설정의 글자 크기(sp)로 준다
             val unit = if (headerDp != null) TypedValue.COMPLEX_UNIT_DIP else TypedValue.COMPLEX_UNIT_SP
@@ -177,7 +187,34 @@ class NoticeWidget : AppWidgetProvider() {
             rv.setTextViewText(R.id.widget_status, status)
             rv.setTextViewTextSize(R.id.widget_status, unit, body * 0.8f)
             rv.setViewVisibility(R.id.widget_status, if (status.isEmpty()) View.GONE else View.VISIBLE)
+
+            // 맨 아래 가운데: 즐겨찾는 앱. 누르면 그 앱이 열린다. 고른 것이 없으면 줄째로 없다
+            val shown = (apps ?: appIcons(ctx, prefs)).take(APP_SLOTS.size)
+            rv.setViewVisibility(R.id.widget_apps, if (shown.isEmpty()) View.GONE else View.VISIBLE)
+            for (i in APP_SLOTS.indices) {
+                val app = shown.getOrNull(i)
+                val tap = app?.let { FavApps.pendingLaunch(ctx, prefs, it.first.pkg, APP_REQUEST + i) }
+                rv.setViewVisibility(APP_SLOTS[i], if (app == null || tap == null) View.GONE else View.VISIBLE)
+                if (app == null || tap == null) continue
+                rv.setImageViewBitmap(APP_ICONS[i], app.second)
+                rv.setTextViewText(APP_LABELS[i], app.first.label)
+                rv.setTextViewTextSize(APP_LABELS[i], unit, body * 0.8f)
+                rv.setContentDescription(APP_SLOTS[i], "${app.first.label} 열기")
+                rv.setOnClickPendingIntent(APP_SLOTS[i], tap)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    rv.setViewLayoutWidth(APP_ICONS[i], body * APP_ICON, unit)
+                    rv.setViewLayoutHeight(APP_ICONS[i], body * APP_ICON, unit)
+                }
+            }
         }
+
+        private val APP_SLOTS = intArrayOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3, R.id.widget_app4, R.id.widget_app5, R.id.widget_app6)
+        private val APP_ICONS = intArrayOf(R.id.widget_app1_icon, R.id.widget_app2_icon, R.id.widget_app3_icon, R.id.widget_app4_icon, R.id.widget_app5_icon, R.id.widget_app6_icon)
+        private val APP_LABELS = intArrayOf(R.id.widget_app1_label, R.id.widget_app2_label, R.id.widget_app3_label, R.id.widget_app4_label, R.id.widget_app5_label, R.id.widget_app6_label)
+        /** 즐겨찾는 앱 아이콘은 줄글 글자의 몇 배인지. */
+        private const val APP_ICON = 1.9f
+        /** 앱 아이콘을 누를 때 쓰는 PendingIntent 번호의 시작 (알림판 여는 것은 0과 1). */
+        private const val APP_REQUEST = 100
 
         private data class Bottom(val row: Int, val label: Int, val text: Int, val value: CharSequence?)
 

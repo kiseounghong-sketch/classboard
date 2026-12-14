@@ -156,6 +156,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("demo", false)
         set(v) = sp.edit().putBoolean("demo", v).apply()
 
+    /** 즐겨찾는 앱: 패키지 이름을 쉼표로 이은 것(고른 순서대로). 알림판과 위젯 아래쪽에 놓인다 (FavApps). */
+    var apps: String
+        get() = sp.getString("apps", "") ?: ""
+        set(v) = sp.edit().putString("apps", v).apply()
+
     /** 알림판 화면(웹 화면)에서 마지막으로 난 오류. 설정 화면 아래에 보여 준다. */
     var pageError: String
         get() = sp.getString("pageError", "") ?: ""

@@ -99,7 +99,7 @@ class BoardServiceTest {
             waitFor("학교 공통 자료 수신") { Cloud.afterOff(prefs, today) == listOf("영어 회화") }
             val data = BoardData.build(prefs, prefs.now())
             assertEquals("체험학습 동의서", data.getJSONArray("letters").getJSONObject(0).getString("text"))
-            assertEquals("영어 회화", data.getJSONArray("afterschool").getJSONObject(0).getString("name"))
+            assertEquals("영어 회화", data.getJSONObject("after").getJSONArray("off").getString(0))
             assertEquals("1시간 전에 시작된 긴급 공지는 뒤늦게 띠를 띄우지 않음", 0, overlayViews(wm).size)
 
             // 선생님이 긴급 공지를 보냄 → 띠가 뜬다

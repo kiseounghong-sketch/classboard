@@ -7,7 +7,7 @@ import java.time.LocalDate
 /**
  * 입력 페이지에서 넣은 자료(파이어베이스)를 기기에 저장해 둔 것에서 꺼낸다. 모양은 docs/data-v2.md.
  *  - 반 자료(/v2/classes/{code}): 공지, 수행평가, 가정통신문, 생일, 청소 구역, 칸 켜고 끄기
- *  - 학교 공통(/v2/school): 오늘 일과(단축수업·모의고사), 일과표, 방과후 휴강, 시험·방학 D-day
+ *  - 학교 공통(/v2/school): 오늘 일과(단축수업·모의고사), 일과표, 방과후 휴강(강좌 하나 또는 전체), 시험·방학 D-day
  * 모양이 틀린 항목은 건너뛴다.
  */
 object Cloud {
@@ -69,6 +69,23 @@ object Cloud {
 
     /** 그 칸이 켜져 있는지 (위젯용). */
     fun isOn(prefs: Prefs, key: String): Boolean = klass(prefs).optJSONObject("on")?.optBoolean(key, true) ?: true
+
+    /** 오늘 방과후: 전체 휴강이면 all 이 참이고 keep 에 그래도 하는 강좌, 아니면 off 에 휴강인 강좌. */
+    data class After(val all: Boolean, val off: List<String>, val keep: List<String>)
+
+    /** 오늘 알릴 방과후 휴강. 전체 휴강인 날에는 강좌 하나씩 넣은 휴강을 보지 않는다. 알릴 것이 없으면 null. */
+    fun after(prefs: Prefs, today: LocalDate): After? {
+        afterAll(prefs, today)?.let { return After(true, emptyList(), it) }
+        val off = afterOff(prefs, today).distinct()
+        return if (off.isEmpty()) null else After(false, off, emptyList())
+    }
+
+    /** 오늘이 방과후 전체 휴강인 날이면 그래도 하는 강좌 이름(없으면 빈 목록), 아니면 null. */
+    fun afterAll(prefs: Prefs, today: LocalDate): List<String>? {
+        val days = children(school(prefs).optJSONObject("afterAll")).filter { (_, o) -> date(o.optString("date")) == today }
+        if (days.isEmpty()) return null
+        return days.flatMap { (_, o) -> o.optString("keep").split(Regex("[,，、\n]+")) }.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
 
     /** 오늘 휴강인 방과후 강좌 이름. */
     fun afterOff(prefs: Prefs, today: LocalDate): List<String> = children(school(prefs).optJSONObject("afterOff")).mapNotNull { (_, o) ->

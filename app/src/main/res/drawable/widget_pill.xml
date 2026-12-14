@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 맨 아래 즐겨찾는 앱 줄의 바탕: 판과 같은 빛깔의 둥근 띠 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/chalk_panel" />
+    <corners android:radius="999dp" />
+</shape>

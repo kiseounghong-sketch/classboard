@@ -108,10 +108,18 @@ object WidgetRows {
             }
         }
 
-        // 방과후 휴강: 휴강인 강좌 이름만
-        if (shown("ac")) {
-            val off = list(d.optJSONArray("afterschool")).filter { it.optBoolean("off") }.map { it.optString("name") }.filter { it.isNotBlank() }
-            if (off.isNotEmpty()) side += WidgetRow("방과후", off.joinToString(", ") + " 휴강", tint = R.color.chalk_sky)
+        // 방과후 휴강: 휴강인 강좌 이름만. 전체 휴강인 날에는 "오늘은 모두 휴강"과 그래도 하는 강좌
+        if (shown("ac")) d.optJSONObject("after")?.let { a ->
+            fun names(key: String) = a.optJSONArray(key)?.let { arr -> List(arr.length()) { arr.optString(it).trim() } }.orEmpty().filter { it.isNotEmpty() }
+            val keep = names("keep")
+            val off = names("off")
+            if (a.optBoolean("all")) {
+                side += WidgetRow("방과후", SpannableStringBuilder().bold("오늘은 모두 휴강").apply {
+                    if (keep.isNotEmpty()) append("\n").soft("하는 강좌 ").append(keep.joinToString(", "))
+                }, tint = R.color.chalk_sky)
+            } else if (off.isNotEmpty()) {
+                side += WidgetRow("방과후", off.joinToString(", ") + " 휴강", tint = R.color.chalk_sky)
+            }
         }
 
         // 생일: 일주일 전부터. 당일에는 축하 글

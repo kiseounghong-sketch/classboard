@@ -78,6 +78,8 @@ check "300자가 넘는 공지는 거부"                         401 PUT "v2/cl
 check "내리는 때가 없는 공지는 거부"                     401 PUT "v2/classes/$C/notices/n3.json?$NS&auth=$T1" '{"text":"x","showAt":1}'
 check "날짜 형식이 아닌 마감일은 거부"                   401 PUT "v2/classes/$C/notices/n3.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"due":"내일"}'
 check "너무 긴 긴급 띠 시간은 거부"                      401 PUT "v2/classes/$C/notices/n3.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"bannerSec":99999}'
+check "모든 반에 보낸 공지 표시는 참·거짓만"             200 PUT "v2/classes/$C/notices/n4.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true}'
+check "모든 반 표시가 참·거짓이 아니면 거부"             401 PUT "v2/classes/$C/notices/n5.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":"yes"}'
 check "공지 내리기(내리는 때만 고치기)"                  200 PATCH "v2/classes/$C/notices/n2.json?$NS&auth=$T1" '{"expireAt":5}'
 check "수행평가 쓰기"                                    200 PUT "v2/classes/$C/perfs/p1.json?$NS&auth=$T1" '{"subject":"국어","text":"독서 보고서","date":"2026-12-24"}'
 check "내용 없는 수행평가도 됨"                          200 PUT "v2/classes/$C/perfs/p2.json?$NS&auth=$T1" '{"subject":"국어","date":"2026-12-24"}'
@@ -118,6 +120,12 @@ check "과목이 빠진 모의고사 줄은 거부"                   401 PUT "v
 check "없는 일과표 이름은 거부"                          401 PUT "v2/school/bells/holiday.json?$NS&auth=$T1" "$BELL"
 check "방과후 휴강 쓰기"                                 200 PUT "v2/school/afterOff/a1.json?$NS&auth=$T1" '{"date":"2026-12-24","name":"영어 회화"}'
 check "30자가 넘는 강좌 이름은 거부"                     401 PUT "v2/school/afterOff/a2.json?$NS&auth=$T1" "{\"date\":\"2026-12-24\",\"name\":\"$(printf '가%.0s' $(seq 31))\"}"
+check "방과후 전체 휴강 쓰기 (하는 강좌 없이)"            200 PUT "v2/school/afterAll/b1.json?$NS&auth=$T1" '{"date":"2026-12-24"}'
+check "방과후 전체 휴강 쓰기 (하는 강좌와 함께)"          200 PUT "v2/school/afterAll/b2.json?$NS&auth=$T1" '{"date":"2026-12-24","keep":"수학 심화, 코딩 기초"}'
+check "날짜가 빠진 전체 휴강은 거부"                     401 PUT "v2/school/afterAll/b3.json?$NS&auth=$T1" '{"keep":"수학 심화"}'
+check "100자가 넘는 하는 강좌는 거부"                    401 PUT "v2/school/afterAll/b4.json?$NS&auth=$T1" "{\"date\":\"2026-12-24\",\"keep\":\"$(printf '가%.0s' $(seq 101))\"}"
+check "전체 휴강에 정해지지 않은 항목은 거부"            401 PUT "v2/school/afterAll/b5.json?$NS&auth=$T1" '{"date":"2026-12-24","memo":"x"}'
+check "로그인 없이 전체 휴강은 못 씀"                    401 PUT "v2/school/afterAll/b6.json?$NS" '{"date":"2026-12-24"}'
 check "D-day 쓰기"                                       200 PUT "v2/school/events/e1.json?$NS&auth=$T1" '{"name":"기말고사","date":"2026-12-24"}'
 check "20자가 넘는 D-day 이름은 거부"                    401 PUT "v2/school/events/e2.json?$NS&auth=$T1" "{\"name\":\"$(printf '가%.0s' $(seq 21))\",\"date\":\"2026-12-24\"}"
 check "학교 공통에 정해지지 않은 항목은 거부"            401 PUT "v2/school/memo.json?$NS&auth=$T1" '"x"'

@@ -53,7 +53,21 @@
     background: var(--bg); border: 10px solid #10150f; border-radius: 14px;
     color: var(--ink);
   }
-  .home-label { position: absolute; left: 3cqw; bottom: .6cqw; color: var(--past); font-size: 1.2cqw; }
+  /* 맨 아래 줄: 왼쪽에 상태 글(평소에는 비어 있다), 가운데에 즐겨찾는 앱. 손이 닿기 쉽게 화면 아래에 둔다 */
+  .foot {
+    position: absolute; left: 3cqw; right: 3cqw; bottom: .6cqw;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 2cqw;
+  }
+  .home-label { color: var(--past); font-size: 1.2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock { grid-column: 2; display: flex; gap: .4cqw; padding: .35cqw; background: var(--panel); border-radius: 99cqw; }
+  .dock button {
+    display: flex; align-items: center; gap: .7cqw; max-width: 15cqw; padding: .25cqw 1.3cqw .25cqw .25cqw;
+    background: none; color: var(--ink); border: 0; border-radius: 99cqw; font-size: var(--s); line-height: 1.2;
+  }
+  .dock button:active { background: var(--panel-2); }
+  .dock img { width: 3cqw; height: 3cqw; flex: none; border-radius: .8cqw; }
+  .dock .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .board.has-dock .widget { bottom: 5.4cqw; }
   .board button { font: inherit; cursor: pointer; }
   .board :focus-visible { outline: .3cqw solid var(--butter); outline-offset: .2cqw; }
   .board .small-btn { font-size: var(--s); padding: .3cqw 1.2cqw; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 99cqw; white-space: nowrap; }
@@ -112,7 +126,7 @@
   /* 아래 판이 길어지거나 급식 메뉴가 길어 자리가 모자라면 오른쪽 판들의 여백을 줄이고, 그래도 모자라면 글자를 한 단계 줄인다 */
   .col-side.tight { gap: .5cqw; }
   .col-side.tight > .zone { padding: .45cqw 1.4cqw; }
-  .col-side.small .side-meal, .col-side.small #ac-text { font-size: var(--s); }
+  .col-side.small .side-meal, .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
   .col-side.small .side-meal { gap: .3cqw; }
 
   /* 공지: 이 화면에서 가장 큰 글자. 공지가 많아 판에 다 들어가지 않으면 글자를 한 단계 줄인다 */
@@ -126,6 +140,11 @@
     background: var(--pink); color: var(--on-pink); font-size: .62em; font-weight: bold; letter-spacing: 0; line-height: 1.5;
   }
   .rows .dday { font-weight: bold; margin-left: 1cqw; white-space: nowrap; color: var(--butter); }
+
+  /* 방과후: 휴강인 강좌 이름. 전체 휴강인 날에는 "오늘은 모두 휴강입니다" 아래에 그래도 하는 강좌를 적는다 */
+  #ac-text.all { font-weight: bold; }
+  .ac-keep { margin-top: .3cqw; }
+  .ac-keep-label { font-size: var(--s); color: var(--sub); }
 
   /* 생일: 일주일 전부터 보이고, 당일에는 판 전체가 분홍빛이 된다. 색 바탕은 이 판 하나뿐이다 */
   .zone-bday.today { background: var(--rose); --c: var(--pink); }
@@ -174,6 +193,18 @@
   .mock-list .past > * { color: var(--past); }
   .mock-list .rest .sub { color: var(--sub); }
   .mock-list .now > * { color: var(--on-butter); font-weight: bold; }
+
+  /* 판이 좁을 때(교시가 많거나 아래 줄이 있을 때) 모의고사 시간표를 한두 단계 줄인다 */
+  .mock .dense .mock-list li { font-size: var(--m); padding: .2cqw 1cqw; }
+  .mock .denser .mock-list li { font-size: var(--s); padding: .05cqw 1cqw; }
+  .mock .denser .mock-list .t, .mock .denser .mock-list .no { font-size: 1.3cqw; }
+
+  /* 모의고사 날 아래 줄: 재적·응시·결시를 칠판 펜이나 손가락으로 칸에 바로 쓴다. 쓴 것은 그날 동안 이 칠판에 남는다 */
+  .tally { flex: 0 0 11cqw; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .tally-cell { position: relative; padding: 0; overflow: hidden; --c: var(--butter); }
+  .tally-cell .zone-title { position: absolute; left: 1.4cqw; top: .9cqw; margin: 0; font-size: var(--m); pointer-events: none; }
+  .tally-cell canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .tally-clear { position: absolute; right: .9cqw; top: .8cqw; }
 
   /* 청소 시간: 구역마다 판 하나. 구역 이름은 작게, 맡은 번호는 교실 뒤에서도 읽히게 크게 */
   .zones { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--gap); }
@@ -241,7 +272,8 @@
   <span class="controls-title">상황</span>
   <label><input type="checkbox" data-state="mock"> 모의고사 날</label>
   <label><input type="checkbox" data-state="short"> 단축수업</label>
-  <label><input type="checkbox" data-state="noac"> 방과후 없는 날</label>
+  <label><input type="checkbox" data-state="acall"> 방과후 전체 휴강</label>
+  <label><input type="checkbox" data-state="noac"> 방과후 휴강 없음</label>
   <label><input type="checkbox" data-state="noperf" id="chk-noperf"> 수행평가 없음</label>
   <label><input type="checkbox" data-state="noletter"> 가정통신문 없음</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
@@ -289,8 +321,11 @@
           </section>
           <div class="col-side" id="col-side">
             <section class="zone side-row" id="ac-box">
-              <h2 class="zone-title" id="ac-label"></h2>
-              <p id="ac-text"></p>
+              <h2 class="zone-title">방과후 휴강</h2>
+              <div>
+                <p id="ac-text"></p>
+                <p class="ac-keep" id="ac-keep"><span class="ac-keep-label">하는 강좌</span> <span id="ac-keep-names"></span></p>
+              </div>
             </section>
             <section class="zone side-row zone-bday" id="bday-box">
               <h2 class="zone-title">생일</h2>
@@ -325,9 +360,26 @@
             <p class="mock-what"><span class="label" id="mock-label"></span> <span id="mock-what"></span></p>
             <p class="mock-when" id="mock-when"></p>
           </section>
-          <section class="zone">
+          <section class="zone" id="mock-tt">
             <h2 class="zone-title">모의고사 시간표</h2>
             <ol class="mock-list" id="mock-list"></ol>
+          </section>
+        </div>
+        <div class="tally" id="tally">
+          <section class="zone tally-cell" data-key="total">
+            <h2 class="zone-title">재적</h2>
+            <canvas aria-label="재적 쓰는 칸"></canvas>
+            <button class="small-btn tally-clear" type="button" aria-label="재적 지우기" hidden>지우기</button>
+          </section>
+          <section class="zone tally-cell" data-key="present">
+            <h2 class="zone-title">응시</h2>
+            <canvas aria-label="응시 쓰는 칸"></canvas>
+            <button class="small-btn tally-clear" type="button" aria-label="응시 지우기" hidden>지우기</button>
+          </section>
+          <section class="zone tally-cell" data-key="absent">
+            <h2 class="zone-title">결시</h2>
+            <canvas aria-label="결시 쓰는 칸"></canvas>
+            <button class="small-btn tally-clear" type="button" aria-label="결시 지우기" hidden>지우기</button>
           </section>
         </div>
       </div>
@@ -388,7 +440,10 @@
       <button class="banner-close" id="btn-close">닫기</button>
     </div>
 
-    <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
+    <div class="foot">
+      <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
+      <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
+    </div>
   </div>
 </div>
 
@@ -399,9 +454,12 @@
   <li>단축수업 날에는 입력 페이지에서 "오늘 단축수업"만 켭니다. 가림, 청소, 종례 시각이 함께 당겨지고 시간표에 시작 시각이 붙습니다. 이 예시의 단축수업은 40분 수업에 청소 15:10입니다.</li>
   <li>시간표에서 지금 교시(쉬는 시간에는 다음 교시)는 노란 칸으로 표시하고, 오늘 바뀐 수업에는 교시 옆에 "바뀜"이 붙습니다.</li>
   <li>칸 켜고 끄기는 실제로는 입력 페이지에서 반마다 정합니다. 끈 칸의 자리는 남은 칸이 채웁니다.</li>
+  <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
+  <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
+  <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나오고, 그날도 하는 강좌가 있으면 그 아래에 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
   <li>급식과 학사일정은 나이스에서 저절로 받아 옵니다. 학사일정은 가까운 순으로 자리에 들어가는 만큼 보이고, 가장 가까운 시험과 방학은 위쪽 D-day로도 나옵니다.</li>
   <li>공지, 시간표, 급식, 학사일정, 방과후, 청소 구역, 학생 이름은 모두 예시입니다.</li>
 </ul>
@@ -456,7 +514,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, sched: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true };
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", mock: false, short: false, noac: false, noperf: false, noletter: false, nobday: false };
+  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   const samplePerfs = () => [
     { subject: "국어", text: "독서 보고서 제출", date: school(1) },
@@ -498,7 +556,8 @@
         lunch: ["현미밥", "쇠고기미역국", "닭갈비", "계란말이", "배추김치", "귤"],
         dinner: ["흰쌀밥", "김치찌개", "돈가스", "양배추샐러드", "깍두기"],
       },
-      afterschool: state.noac ? [] : [{ name: "수학 심화" }, { name: "국어 논술" }, { name: "코딩 기초" }, { name: "영어 회화", off: true }],
+      // 방과후: 휴강인 강좌. 전체 휴강인 날에는 all 이 참이고 keep 에 그래도 하는 강좌가 든다
+      after: state.noac ? null : state.acall ? { all: true, keep: ["수학 심화"] } : { off: ["영어 회화"] },
       birthdays: state.nobday ? [] : [{ name: "김민지", date: at(0) }, { name: "이서준", date: at(3) }],
       perfs,
       letters: state.noletter ? [] : [
@@ -539,7 +598,10 @@
       next: d.next && list(d.next.lessons).length ? { label: d.next.label || "내일", lessons: d.next.lessons } : null,
       notices: list(d.notices).map(n => ({ text: n.text || "", urgent: !!n.urgent, due: toDate(n.due) })).filter(n => n.text),
       lunch: list(meals.lunch), dinner: list(meals.dinner),
-      afterschool: Array.isArray(d.afterschool) ? d.afterschool : null, // 방과후 정보가 없으면 null (칸을 숨긴다)
+      // 방과후 휴강: 알릴 것이 없으면 null (칸을 숨긴다)
+      after: d.after && typeof d.after === "object"
+        ? { all: !!d.after.all, off: list(d.after.off).map(String).filter(Boolean), keep: list(d.after.keep).map(String).filter(Boolean) }
+        : null,
       birthdays: dated(d.birthdays), perfs: dated(d.perfs), letters: dated(d.letters), events: dated(d.events),
       // 학사일정: 하루짜리는 to 가 없다. open 은 끝나는 날을 아직 모른다는 뜻
       schedule: list(d.schedule).map(e => ({ name: e.name || "", from: toDate(e.from), to: toDate(e.to) || toDate(e.from), open: !!e.open }))
@@ -555,6 +617,7 @@
       try { raw = JSON.parse(ClassBoard.data()); } catch (e) { raw = null; }
       if (!raw) { if (!data) data = normalize({}); return; } // 읽지 못하면 마지막 자료를 그대로 둔다
       clockOffset = +raw.clockOffset || 0;
+      loadApps(String(raw.appsKey || "")); // 고른 앱이 바뀌었을 때만 아이콘을 다시 받는다
       if (raw.demo) raw = Object.assign(sampleData(), { on: ALL_ON, status: raw.status });
     } else {
       raw = sampleData();
@@ -674,6 +737,128 @@
     }));
   }
 
+  // ---- 모의고사 날 재적·응시·결시: 칸에 칠판 펜이나 손가락으로 쓴다 ----
+  // 획은 칸 크기에 대한 비율(0~1)로 저장해서, 화면 크기가 바뀌어도 같은 자리에 다시 그린다.
+  // 이 칠판(브라우저)에만 그날 동안 남고, 날짜가 바뀌면 비운다. 저장할 수 없는 곳(일부 예시 화면)에서는 화면을 닫을 때까지만 남는다
+  const TALLY_KEY = "classboard.tally";
+  const TALLY_MAX = 400; // 칸 하나에 남기는 획 수
+  const tallyCells = [...document.querySelectorAll(".tally-cell")];
+  const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const tallyStore = (() => { try { const s = window.localStorage; s.getItem(TALLY_KEY); return s; } catch (e) { return null; } })();
+  let tally = { date: "", ink: {} };
+  function tallySave() { try { if (tallyStore) tallyStore.setItem(TALLY_KEY, JSON.stringify(tally)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
+  function tallyLoad() {
+    const date = dayKey(at(0));
+    if (tally.date === date) return;
+    let saved = null;
+    try { saved = JSON.parse(tallyStore && tallyStore.getItem(TALLY_KEY)); } catch (e) { saved = null; }
+    const fresh = !(saved && saved.date === date && saved.ink && typeof saved.ink === "object");
+    tally = fresh ? { date, ink: {} } : saved;
+    if (fresh && saved) tallySave(); // 지난날 것은 지운다
+  }
+  // 글씨 굵기: 칠판 너비의 0.38%. 칠판이 크면 함께 굵어진다
+  const inkWidth = () => Math.max(2, document.querySelector(".board").clientWidth * .0038);
+  function tallyDraw(cell) {
+    const c = cell.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (!r.width || !r.height) return; // 안 보이는 동안에는 그리지 않는다
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d"), strokes = tally.ink[cell.dataset.key] || [];
+    g.clearRect(0, 0, w, h);
+    g.lineCap = g.lineJoin = "round";
+    g.lineWidth = inkWidth() * dpr;
+    g.strokeStyle = getComputedStyle(cell).getPropertyValue("--ink").trim() || "#f2eee3";
+    for (const s of strokes) {
+      if (!Array.isArray(s) || s.length < 2) continue;
+      g.beginPath();
+      g.moveTo(s[0] * w, s[1] * h);
+      if (s.length === 2) g.lineTo(s[0] * w + .1, s[1] * h); // 점 하나
+      for (let i = 2; i < s.length; i += 2) g.lineTo(s[i] * w, s[i + 1] * h);
+      g.stroke();
+    }
+    cell.querySelector(".tally-clear").hidden = !strokes.length;
+  }
+  const tallyDrawAll = () => { tallyLoad(); tallyCells.forEach(tallyDraw); };
+  for (const cell of tallyCells) {
+    const c = cell.querySelector("canvas"), key = cell.dataset.key, live = new Map(); // 지금 쓰는 획: 펜(손가락)마다 하나
+    const point = (s, e) => {
+      const r = c.getBoundingClientRect();
+      const x = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1000) / 1000;
+      const y = Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 1000) / 1000;
+      const n = s.length;
+      if (n >= 2 && s[n - 2] === x && s[n - 1] === y) return;
+      s.push(x, y);
+    };
+    c.addEventListener("pointerdown", e => {
+      if (e.button > 0) return;
+      // 쓰는 손의 손바닥이 닿은 것(넓은 터치)은 글씨로 치지 않는다
+      if (e.pointerType === "touch" && (e.width > 60 || e.height > 60)) return;
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 칸 안에서는 쓸 수 있다 */ }
+      tallyLoad();
+      const list = tally.ink[key] = tally.ink[key] || [];
+      if (list.length >= TALLY_MAX) list.shift();
+      const s = [];
+      list.push(s);
+      live.set(e.pointerId, s);
+      point(s, e);
+      tallyDraw(cell);
+    });
+    c.addEventListener("pointermove", e => {
+      const s = live.get(e.pointerId);
+      if (!s) return;
+      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of all.length ? all : [e]) point(s, ev);
+      tallyDraw(cell);
+    });
+    const end = e => { if (live.delete(e.pointerId)) tallySave(); };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+    cell.querySelector(".tally-clear").addEventListener("click", () => {
+      tallyLoad();
+      tally.ink[key] = [];
+      tallySave();
+      tallyDraw(cell);
+    });
+  }
+
+  // ---- 아래쪽 즐겨찾는 앱: 칠판 앱 설정에서 고른 앱이고, 누르면 그 앱이 열린다.
+  //      예시 화면에서는 모양만 보이는 아이콘을 놓고, 눌러도 아무것도 열지 않는다 ----
+  const sampleIcon = (bg, glyph) => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="${bg}"/>` +
+    `<g fill="none" stroke="#2b2a1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`);
+  const SAMPLE_APPS = [
+    { label: "인터넷", icon: sampleIcon("#a9d0e0", '<circle cx="24" cy="24" r="13"/><path d="M11 24h26M24 11c-6 7-6 19 0 26M24 11c6 7 6 19 0 26"/>') },
+    { label: "발표 자료", icon: sampleIcon("#f2d88f", '<rect x="10" y="12" width="28" height="18" rx="2"/><path d="M24 30v7M18 37h12"/>') },
+    { label: "동영상", icon: sampleIcon("#f4a99e", '<rect x="9" y="13" width="30" height="22" rx="5"/><path d="M21 19l8 5-8 5z" fill="#2b2a1c"/>') },
+    { label: "문서", icon: sampleIcon("#a8d8b9", '<path d="M15 9h13l7 7v23H15z"/><path d="M20 22h10M20 28h10M20 34h6"/>') },
+  ];
+  let appsKey = null; // 칠판 앱에서 고른 앱 목록. 바뀌었을 때만 아이콘을 다시 받는다
+  function renderDock(apps) {
+    const dock = $("dock");
+    dock.replaceChildren(...apps.map(a => {
+      const b = el("button");
+      b.type = "button";
+      b.setAttribute("aria-label", `${a.label} 열기`);
+      const img = el("img");
+      img.src = a.icon;
+      img.alt = "";
+      b.append(img, el("span", "name", a.label));
+      b.addEventListener("click", () => { if (APP && a.pkg) ClassBoard.launch(a.pkg); });
+      return b;
+    }));
+    dock.hidden = !apps.length;
+    document.querySelector(".board").classList.toggle("has-dock", apps.length > 0);
+  }
+  function loadApps(key) {
+    if (key === appsKey) return;
+    appsKey = key;
+    let apps = [];
+    try { apps = key ? JSON.parse(ClassBoard.apps()) : []; } catch (e) { apps = []; }
+    renderDock((Array.isArray(apps) ? apps : []).filter(a => a && a.pkg && a.label && a.icon));
+  }
+
+
   // ---- 학사일정: 오늘 이후(오늘 포함) 일정을 가까운 순으로. 자리가 모자라면 fit() 이 뒤에서부터 덜어 낸다. 없으면 칸째 숨긴다 ----
   const SCHED_ROWS = 6;
   // 하루짜리는 요일까지 "12/25(금)". 여러 날은 짧게 "12/14~16", 달이 넘어가면 "12/31~2/1", 끝나는 날을 모르면 "12/31부터".
@@ -695,13 +880,15 @@
     }));
   }
 
-  // ---- 방과후: 휴강인 강좌만. 휴강이 없으면 칸째 숨긴다. 방과후가 아예 없는 날과 모두 휴강인 날은 한 줄로 알린다 ----
+  // ---- 방과후: 휴강인 강좌만. 휴강이 없으면 칸째 숨긴다. 전체 휴강인 날은 한 줄로 알리고, 그래도 하는 강좌를 그 아래에 ----
   function renderAfterschool() {
-    const list = data.afterschool || [], off = list.filter(a => a.off);
-    const all = list.length > 0 && off.length === list.length;
-    $("ac-box").hidden = !data.on.ac || !data.afterschool || (list.length > 0 && !off.length);
-    $("ac-label").textContent = list.length ? "방과후 휴강" : "방과후";
-    $("ac-text").textContent = !list.length ? "오늘은 없습니다" : all ? "오늘은 모두 휴강입니다" : off.map(a => a.name).join(", ");
+    const a = data.after, all = !!(a && a.all);
+    $("ac-box").hidden = !data.on.ac || !a || (!all && !a.off.length);
+    if ($("ac-box").hidden) return;
+    $("ac-text").textContent = all ? "오늘은 모두 휴강입니다" : a.off.join(", ");
+    $("ac-text").classList.toggle("all", all);
+    $("ac-keep").hidden = !all || !a.keep.length;
+    $("ac-keep-names").textContent = a.keep.join(", ");
   }
 
   // ---- 생일: 일주일 전부터 보인다. 당일은 분홍빛 판, 그 전에는 D-day. 없으면 칸째 숨긴다 ----
@@ -795,7 +982,14 @@
     trim(2);
     for (const c of ["tight", "small"]) if (zones.some(over)) side.classList.add(c);
     trim(1);
-    for (const box of document.querySelectorAll(".zone-notice, .closing-main")) {
+    // 그래도 한 줄이 안 들어가면(수행평가가 아주 많은 날) 학사일정 칸을 접고, 바로 위 판이 남는 높이를 채운다
+    if (zones.some(over) && !$("sched-box").hidden) {
+      $("sched-box").hidden = true;
+      const rest = zones.filter(z => !z.hidden);
+      for (const z of zones) z.classList.toggle("fill", z === rest[rest.length - 1]);
+      side.hidden = !rest.length;
+    }
+    for (const box of document.querySelectorAll(".zone-notice, .closing-main, #mock-tt")) {
       box.classList.remove("dense", "denser");
       for (const c of ["dense", "denser"]) if (over(box)) box.classList.add(c);
     }
@@ -821,6 +1015,7 @@
     $("btn-add-empty").hidden = !data.on.perf || perfCount > 0; // 줄이 사라져도 등록할 길은 남긴다
     renderStrip("letter", data.letters, data.on.letter);
     applyView(now);
+    if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
   }
   const update = () => { load(); render(); };
@@ -858,10 +1053,13 @@
     size();
     window.addEventListener("resize", () => { size(); if (data) render(); });
     window.boardUpdate = update;
+    window.boardApps = () => { appsKey = null; update(); }; // 앱이 화면으로 돌아올 때 부른다 (지워진 앱, 바뀐 아이콘)
     window.addEventListener("error", e => { try { ClassBoard.pageError(String(e.message || e)); } catch (_) { /* 알릴 곳이 없으면 그만둔다 */ } });
     $("btn-settings").hidden = false;
     $("btn-settings").addEventListener("click", () => ClassBoard.openSettings());
   }
+
+  if (!APP) renderDock(SAMPLE_APPS);
 
   // 시계가 늦지 않게 매 분 0초에 맞춰 다시 그린다. 앱에서는 이때 자료도 다시 읽는다 (날짜가 바뀌거나 예약한 공지가 뜰 때)
   (function tick() {

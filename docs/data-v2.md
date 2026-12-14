@@ -28,7 +28,8 @@
 ```
 /v2/classes/{code}
   name: "1학년 3반"                                  40자까지
-  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt? }
+  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all? }
+    (all: 입력 페이지에서 "모든 반"으로 보낸 공지. 모든 반에 같은 {id}로 들어가고, 내리기·지우기도 모든 반에서 함께 한다)
       text 300자까지, showAt·expireAt·createdAt 은 밀리초 시각, due 는 "YYYY-MM-DD", bannerSec 은 10~3600
   perfs/{id}:     { subject, text?, date }           수행평가. subject 12자, text 40자, date "YYYY-MM-DD"
   letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
@@ -51,13 +52,15 @@
     mock:   { items: [{ no: "1교시", sub: "국어", start: "08:40", end: "10:00", rest?: true }], clean: "16:40", closingEnd: "17:00" }
       없는 것은 화면의 기본값을 쓴다 (board/board.html 의 SCHEDULES)
   afterOff/{id}: { date: "YYYY-MM-DD", name }             그날 휴강인 방과후 강좌. name 30자
+  afterAll/{id}: { date: "YYYY-MM-DD", keep? }            그날 방과후 전체 휴강. keep 은 그래도 하는 강좌를 쉼표로 이은 것(100자까지).
+                                                          전체 휴강인 날에는 afterOff 를 보지 않는다
   events/{id}:   { name, date }                           머리줄 D-day 로 보일 시험·방학. name 20자
 ```
 
 ## 칠판이 쓰는 것 (로그인 없이)
 
 ```
-/v2/presence/{code}: { seen: <서버 시각>, ver: "2.4" }    1분마다. 들어온 선생님만 읽는다
+/v2/presence/{code}: { seen: <서버 시각>, ver: "2.5" }    1분마다. 들어온 선생님만 읽는다
 /v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
 ```
 

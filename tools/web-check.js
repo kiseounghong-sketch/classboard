@@ -124,6 +124,7 @@ const overflow = (page) => page.evaluate(() => {
   console.log("공지");
   const notices = async () => (await db("GET", `v2/classes/${code}/notices`)) || {};
   await A.click("#tabbtn-notice");
+  ok(!(await A.isVisible("#to-row")) && !(await A.isVisible("#to-label")), "반이 하나뿐이면 받는 반 칸이 없다");
   await A.click("#btn-send");
   ok((await text(A, "#send-error")).includes("내용을 적어"), "빈 공지는 보내지 않는다");
   await A.fill("#text", "체육복 챙겨 오기"); await A.click("#btn-send");
@@ -265,6 +266,23 @@ const overflow = (page) => page.evaluate(() => {
   await A.fill("#after-name", "영어 회화"); await submit(A, "#form-after");
   s = await until(async () => { const x = await school(); return values(x.afterOff).length === 1 ? x : null; });
   ok(s && JSON.stringify(values(s.afterOff)[0]) === JSON.stringify({ date: ymd(0), name: "영어 회화" }), "방과후 휴강: 날짜는 오늘이 기본", s && s.afterOff);
+  // 전체 휴강: 강좌 이름 칸이 "그래도 하는 강좌"로 바뀌고 비워 둬도 된다. 쉼표로 나눈 것을 고르게 이어 둔다
+  await A.selectOption("#after-kind", "all");
+  ok((await A.getAttribute("#after-name", "placeholder")).includes("그래도 하는 강좌") && !(await A.evaluate(() => document.getElementById("after-name").required)), "전체 휴강을 고르면 하는 강좌 칸으로 바뀐다");
+  await A.fill("#after-date", ymd(2)); await A.fill("#after-name", " 수학 심화 ,코딩 기초,, "); await submit(A, "#form-after");
+  s = await until(async () => { const x = await school(); return values(x.afterAll).length === 1 ? x : null; });
+  ok(s && JSON.stringify(values(s.afterAll)[0]) === JSON.stringify({ date: ymd(2), keep: "수학 심화, 코딩 기초" }), "방과후 전체 휴강과 하는 강좌", s && s.afterAll);
+  ok(await until(async () => (await text(A, "#list-after")).includes("전체 휴강 (하는 강좌: 수학 심화, 코딩 기초)")), "표에 전체 휴강이 나온다");
+  await A.fill("#after-date", ymd(2)); await submit(A, "#form-after");
+  ok(await until(async () => (await text(A, "#after-msg")).includes("이미 전체 휴강")) && values((await school()).afterAll).length === 1, "같은 날 전체 휴강은 두 번 넣지 않는다");
+  await A.fill("#after-date", ymd(3)); await A.fill("#after-name", ""); await submit(A, "#form-after");
+  s = await until(async () => { const x = await school(); return values(x.afterAll).length === 2 ? x : null; });
+  ok(s && values(s.afterAll).some((a) => JSON.stringify(a) === JSON.stringify({ date: ymd(3) })), "하는 강좌 없이 전체 휴강", s && s.afterAll);
+  const allRow = A.locator("#list-after tr", { hasText: "전체 휴강" }).last();
+  await allRow.locator("button").click();
+  ok(await until(async () => values((await school()).afterAll).length === 1), "전체 휴강 지우기");
+  await A.selectOption("#after-kind", "one");
+  ok((await A.getAttribute("#after-name", "placeholder")) === "휴강인 강좌 이름" && await A.evaluate(() => document.getElementById("after-name").required), "강좌 하나만으로 되돌리면 원래 칸");
   await A.fill("#event-name", "기말고사"); await A.fill("#event-date", ymd(9)); await submit(A, "#form-event");
   s = await until(async () => { const x = await school(); return values(x.events).length === 1 ? x : null; });
   ok(s && JSON.stringify(values(s.events)[0]) === JSON.stringify({ date: ymd(9), name: "기말고사" }) && await until(async () => (await text(A, "#list-event")).includes("D-9")), "시험 D-day", s && s.events);
@@ -301,6 +319,40 @@ const overflow = (page) => page.evaluate(() => {
   ok(await until(async () => (await text(A, "#board-status")) === "칠판 켜짐"), "반을 바꾸면 그 반의 칠판 상태가 나온다");
   await A.click("#tabbtn-notice");
   ok(await until(async () => (await text(A, "#list-active")).includes("전달됨")), "반을 바꾸면 그 반의 공지가 나온다");
+
+  // 모든 반에 한 번에 보내기
+  const both = async (t) => { const a = find((await db("GET", `v2/classes/${code}/notices`)) || {}, (n) => n.text === t), b = find((await db("GET", `v2/classes/${code2}/notices`)) || {}, (n) => n.text === t); return [a, b]; };
+  ok(await A.isVisible("#to-row") && (await A.inputValue("#to")) === "one" && (await text(A, '#to option[value="one"]')) === "1학년 4반만" && (await text(A, '#to option[value="all"]')) === "모든 반 (2개)",
+    "반이 둘이 되면 받는 반 칸이 생기고, 처음에는 보고 있는 반만이다");
+  await A.selectOption("#to", "all");
+  ok((await text(A, "#btn-send")) === "모든 반에 보내기" && await A.isVisible("#to-note"), "모든 반을 고르면 단추 이름이 바뀌고 설명이 나온다");
+  await A.check("#urgent");
+  ok((await text(A, "#btn-send")) === "모든 반에 긴급으로 보내기", "모든 반 + 긴급");
+  await A.fill("#text", "오늘 6교시 뒤 전체 조회"); await A.click("#btn-send");
+  ok(await until(async () => (await text(A, "#msg")) === "모든 반(2개)에 보냈습니다."), "모든 반에 보냈다고 알려 준다", await text(A, "#msg"));
+  let [ga, gb] = await until(async () => { const r = await both("오늘 6교시 뒤 전체 조회"); return r[0] && r[1] ? r : null; }) || [];
+  ok(ga && gb && ga[0] === gb[0] && ga[1].all === true && gb[1].all === true && ga[1].urgent === true && typeof ga[1].bannerSec === "number" && ga[1].bannerSec === gb[1].bannerSec && ga[1].expireAt === gb[1].expireAt && typeof gb[1].createdAt === "number",
+    "모든 반에 같은 번호, 같은 내용으로 들어간다", [ga, gb]);
+  ok((await A.inputValue("#to")) === "one" && !(await A.isChecked("#urgent")), "보낸 뒤 받는 반과 긴급은 처음으로 돌아간다");
+  ok(await until(async () => (await text(A, "#list-active")).includes("긴급 모든 반 오늘 6교시 뒤 전체 조회")), "목록에 모든 반 공지로 표시된다");
+  await A.click('tr.notice:has-text("전체 조회") button:has-text("내리기")');
+  ok(await until(async () => { const [a, b] = await both("오늘 6교시 뒤 전체 조회"); return a && b && Math.abs(a[1].expireAt - Date.now()) < 5000 && Math.abs(b[1].expireAt - Date.now()) < 5000; }), "모든 반 공지를 내리면 모든 반에서 내려간다");
+  ok(await until(async () => (await text(A, "#msg")) === "모든 반에서 내렸습니다."), "모든 반에서 내렸다고 알려 준다");
+  await A.click('#list-past tr.notice:has-text("전체 조회") button:has-text("다시 쓰기")');
+  ok((await A.inputValue("#to")) === "all" && (await A.inputValue("#text")) === "오늘 6교시 뒤 전체 조회", "다시 쓰기는 받는 반도 모든 반으로 둔다");
+  await A.fill("#text", "");
+  await A.click('#list-past tr.notice:has-text("전체 조회") button:has-text("지우기")');
+  ok(await until(async () => { const [a, b] = await both("오늘 6교시 뒤 전체 조회"); return !a && !b; }), "모든 반 공지를 지우면 모든 반에서 지워진다");
+  // 한 반에서 먼저 지운 뒤 다른 반에서 내려도, 지운 반에 조각이 생기지 않고 내리기가 된다
+  await A.selectOption("#to", "all"); await A.fill("#text", "한 반에서 먼저 지운 공지"); await A.click("#btn-send");
+  [ga, gb] = await until(async () => { const r = await both("한 반에서 먼저 지운 공지"); return r[0] && r[1] ? r : null; }) || [];
+  await db("DELETE", `v2/classes/${code}/notices/${ga[0]}`);
+  await A.click('tr.notice:has-text("한 반에서 먼저 지운 공지") button:has-text("내리기")');
+  ok(await until(async () => { const [a, b] = await both("한 반에서 먼저 지운 공지"); return !a && b && Math.abs(b[1].expireAt - Date.now()) < 5000; }) && !(((await db("GET", `v2/classes/${code}/notices`)) || {})[ga[0]]),
+    "이미 지운 반은 건드리지 않고 남은 반에서 내린다");
+  await A.click('#list-past tr.notice:has-text("한 반에서 먼저 지운 공지") button:has-text("지우기")');
+  await until(async () => !(await both("한 반에서 먼저 지운 공지"))[1]);
+
   await A.selectOption("#class-select", code); await A.click("#tabbtn-admin");
 
   await db("PATCH", "v2", { "index/gone-0001": "1학년 5반", "classes/gone-0001/name": "1학년 5반" });
@@ -358,16 +410,17 @@ const overflow = (page) => page.evaluate(() => {
     [`classes/${code}/letters/old3`]: { text: "지난 통신문", date: ymd(-2) },
     [`classes/${code}/letters/keep2`]: { text: "오늘 내는 통신문", date: ymd(0) },
     "school/afterOff/old4": { date: ymd(-1), name: "어제 휴강" },
+    "school/afterAll/old6": { date: ymd(-1) },
     "school/events/old5": { name: "지난 시험", date: ymd(-1) },
     "school/day": { date: ymd(-1), mode: "short" },
   });
   await A.reload();
   ok(await shown(A, "#view-main"), "쓰던 기기는 다시 열어도 비밀번호를 묻지 않는다");
   ok(Object.keys(await db("GET", "v2/auth/members")).join() === uidA, "다시 열 때 갱신 토큰으로 같은 사람으로 이어진다");
-  v2 = await until(async () => { const x = await db("GET", "v2"); const k = x.classes[code]; return !k.notices.old1 && !(x.acks || {})[code]?.old1 && !k.perfs.old2 && !k.letters.old3 && !x.school.afterOff.old4 && !(x.school.events || {}).old5 && !x.school.day ? x : null; });
+  v2 = await until(async () => { const x = await db("GET", "v2"); const k = x.classes[code]; return !k.notices.old1 && !(x.acks || {})[code]?.old1 && !k.perfs.old2 && !k.letters.old3 && !x.school.afterOff.old4 && !(x.school.afterAll || {}).old6 && !(x.school.events || {}).old5 && !x.school.day ? x : null; });
   ok(v2, "지난 수행평가·가정통신문·방과후 휴강·D-day·일과와 7일 넘은 공지가 지워진다");
   v2 = v2 || await db("GET", "v2");
-  ok(v2.classes[code].notices.keep1 && v2.classes[code].letters.keep2 && values(v2.classes[code].perfs).length === 1 && values(v2.school.afterOff).length === 1 && values(v2.school.events).length === 1, "남아야 할 것은 남는다");
+  ok(v2.classes[code].notices.keep1 && v2.classes[code].letters.keep2 && values(v2.classes[code].perfs).length === 1 && values(v2.school.afterOff).length === 1 && values(v2.school.afterAll).length === 1 && values(v2.school.events).length === 1, "남아야 할 것은 남는다");
 
   // ------------------------------------------------------------ 기기 시계가 틀릴 때
   console.log("기기 시계가 이틀 빠를 때");
@@ -397,7 +450,13 @@ const overflow = (page) => page.evaluate(() => {
   for (const [name, url] of [["?demo", `${BASE}/?demo`], ["설정이 빈 채로", `${BASE}/`]]) {
     const ctx = await browser.newContext({ ...LOOK, viewport: { width: 1000, height: 900 } });
     const outside = [];
-    await ctx.route("**/*", (route) => { const u = route.request().url(); if (u.startsWith(BASE)) return route.continue(); outside.push(u); return route.abort(); });
+    await ctx.route("**/*", (route) => {
+      const u = route.request().url();
+      // 실제 프로젝트 값이 들어 있어도, "설정이 빈 채로"는 값이 빈 config.js 를 준 것처럼 연다
+      if (name === "설정이 빈 채로" && new URL(u).pathname.endsWith("/config.js")) return route.fulfill({ contentType: "text/javascript", body: 'window.CLASSBOARD_CONFIG = { apiKey: "", databaseURL: "" };' });
+      if (u.startsWith(BASE)) return route.continue();
+      outside.push(u); return route.abort();
+    });
     const D = await ctx.newPage(); watch(D, `예시(${name})`);
     await D.goto(url);
     ok(await shown(D, "#view-main") && await D.isVisible("#demo-note") && !(await D.isVisible("#view-password")), `${name}: 비밀번호 없이 바로 열리고 예시라고 알려 준다`);

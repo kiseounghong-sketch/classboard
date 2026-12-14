@@ -72,8 +72,10 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
     await p.clock.install({ time: new Date(when) });
     await p.addInitScript(d => {
-      window.__data = d; window.__calls = [];
+      window.__data = d; window.__calls = []; window.__apps = []; window.__appsAsked = 0;
       window.ClassBoard = {
+        apps: () => { window.__appsAsked++; return JSON.stringify(window.__apps); },
+        launch: pkg => { window.__calls.push('launch:' + pkg); },
         data: () => typeof window.__data === 'string' ? window.__data : JSON.stringify(window.__data),
         addPerf: () => { window.__calls.push('addPerf'); },
         openSettings: () => { window.__calls.push('openSettings'); },
@@ -136,6 +138,36 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'redraws on boardUpdate()');
     ok(!(await vis(p, '#perf-box')) && await vis(p, '#btn-add-empty'), 'with no perfs only the small add button stays');
     await fits(p, 'after update');
+
+    // 즐겨찾는 앱: 고른 것이 없으면 줄도 없고 앱에 묻지도 않는다. 고르면 알림판 아래 가운데에 놓이고, 누르면 앱이 연다
+    ok(!(await vis(p, '#dock')) && await p.evaluate(() => window.__appsAsked) === 0 && !(await p.evaluate(() => document.querySelector('.board').classList.contains('has-dock'))), 'no favourite apps → no dock, app not asked');
+    const icon = color => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="${color}"/></svg>`).toString('base64');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web,com.example.slides'; window.boardUpdate(); },
+      [{ pkg: 'com.example.web', label: '인터넷', icon: icon('#5b8') }, { pkg: 'com.example.slides', label: '발표 자료', icon: icon('#db5') }]);
+    const dk = await p.evaluate(() => {
+      const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect(), w = document.querySelector('#widget').getBoundingClientRect();
+      return { n: d.querySelectorAll('button').length, names: [...d.querySelectorAll('.name')].map(e => e.textContent).join(), center: Math.abs((r.left + r.right) / 2 - B.width / 2), bottom: B.bottom - r.bottom, below: r.top >= w.bottom - 1, h: r.height / B.width * 100 };
+    });
+    ok(dk.n === 2 && dk.names === '인터넷,발표 자료' && dk.center < 2 && dk.bottom >= 0 && dk.below && dk.h > 2.5, 'favourite apps at the bottom centre, below the board', JSON.stringify(dk));
+    await p.click('#dock button:has-text("발표 자료")');
+    ok((await calls(p)).includes('launch:com.example.slides'), 'tapping an app asks the app to open it', JSON.stringify(await calls(p)));
+    const asked = await p.evaluate(() => window.__appsAsked);
+    await p.evaluate(() => window.boardUpdate());
+    ok(await p.evaluate(() => window.__appsAsked) === asked, 'icons are not fetched again on every update');
+    await p.evaluate(() => window.boardApps());
+    ok(await p.evaluate(() => window.__appsAsked) === asked + 1, 'boardApps() (back from settings) fetches them again');
+    await fits(p, 'with favourite apps');
+    await shot(p, 'dock');
+    // 방과후: 강좌 하나 휴강 / 모두 휴강 + 하는 강좌
+    await p.evaluate(() => { window.__data.after = { all: false, off: ['영어 회화', '코딩 기초'], keep: [] }; window.boardUpdate(); });
+    ok(await txt(p, '#ac-text') === '영어 회화, 코딩 기초' && !(await vis(p, '#ac-keep')), 'afterschool: cancelled courses', await txt(p, '#ac-box'));
+    await p.evaluate(() => { window.__data.after = { all: true, off: [], keep: ['수학 심화'] }; window.boardUpdate(); });
+    ok(await txt(p, '#ac-text') === '오늘은 모두 휴강입니다' && await txt(p, '#ac-keep') === '하는 강좌 수학 심화', 'afterschool: all cancelled, what still runs', await txt(p, '#ac-box'));
+    await p.evaluate(() => { window.__data.after = { all: true, off: [], keep: [] }; window.boardUpdate(); });
+    ok(await txt(p, '#ac-text') === '오늘은 모두 휴강입니다' && !(await vis(p, '#ac-keep')), 'afterschool: all cancelled, nothing runs');
+    await fits(p, 'afterschool all cancelled');
+    await p.evaluate(() => { delete window.__data.after; window.boardUpdate(); });
+    ok(!(await vis(p, '#ac-box')), 'afterschool: nothing cancelled → panel gone');
 
     // 자료를 읽지 못하면 마지막 화면을 그대로 둔다
     await p.evaluate(() => { window.__data = '{broken'; window.boardUpdate(); });
@@ -206,6 +238,40 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const q = await open({}, T('10:50'));
     ok(await txt(q, '#rows') === '공지가 없습니다' && q.errs.length === 0, 'bare {} still draws', JSON.stringify(q.errs));
     await q.context().close();
+  }
+
+  // ---------------------------------------------------------------- 모의고사 날: 재적·응시·결시 손글씨
+  {
+    const mock = Object.assign({}, real, { day: 'mock', schedules: { mock: { items: [
+      { no: '1교시', sub: '국어', start: '08:40', end: '10:00' }, { no: '2교시', sub: '수학', start: '10:30', end: '12:10' },
+      { no: '', sub: '점심', start: '12:10', end: '13:00', rest: true }, { no: '3교시', sub: '영어', start: '13:10', end: '14:20' },
+    ], clean: '16:10', closingEnd: '16:30' } } });
+    const p = await open(mock, T('10:50'));
+    console.log('[mock day, handwriting]');
+    ok(await vis(p, '#view-mock') && (await p.locator('.tally-cell .zone-title').allInnerTexts()).join() === '재적,응시,결시', 'mock view with 재적, 응시, 결시');
+    const cv = await p.locator('.tally-cell[data-key=total] canvas').boundingBox();
+    ok(cv && cv.height / 1920 * 100 > 6, 'boxes are tall enough to write in', JSON.stringify(cv));
+    // 펜으로 "1" 을 쓰듯이 (펜 입력)
+    const cdp = await p.context().newCDPSession(p);
+    const pen = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 1, radiusY: 1, force: .5 }] });
+    await pen('touchStart', cv.x + cv.width / 2, cv.y + cv.height * .3);
+    for (let i = 1; i <= 6; i++) await pen('touchMove', cv.x + cv.width / 2, cv.y + cv.height * (.3 + i * .08));
+    await pen('touchEnd');
+    const ink = await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.tally') || 'null'));
+    ok(ink && ink.date === '2026-12-10' && (ink.ink.total || []).length === 1, 'a touch stroke is kept for today', JSON.stringify(ink).slice(0, 160));
+    // 손바닥처럼 넓은 터치는 글씨가 아니다
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cv.x + cv.width * .7, y: cv.y + cv.height * .5, radiusX: 60, radiusY: 60 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cv.x + cv.width * .8, y: cv.y + cv.height * .6, radiusX: 60, radiusY: 60 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    ok((await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.tally')).ink.total.length)) === 1, 'a palm-sized touch does not write');
+    await fits(p, 'mock with writing');
+    await shot(p, 'mock-tally');
+    // 다음 날이면 지난 글씨는 지워진다
+    await p.clock.setFixedTime(new Date('2026-12-11T10:50:00+09:00'));
+    await p.evaluate(() => window.boardUpdate());
+    ok(!(await vis(p, '.tally-clear')) && (await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.tally')).date)) === '2026-12-11', 'yesterday’s writing is gone the next day');
+    ok(p.errs.length === 0, 'no page errors', JSON.stringify(p.errs));
+    await p.context().close();
   }
 
   // ---------------------------------------------------------------- 토요일, 시계가 틀린 칠판, 예시 자료

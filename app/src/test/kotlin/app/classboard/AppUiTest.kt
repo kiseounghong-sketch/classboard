@@ -2,8 +2,10 @@ package app.classboard
 
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -91,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.4 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.5 · 안드로이드 "))
 
         // 열어 둔 채로 바뀌어도 따라 바뀐다
         Meals.saveSchool(prefs, Meals.School("M10", "8000001", "테스트고등학교", "충청북도", "고등학교"))
@@ -259,6 +261,7 @@ class AppUiTest {
         val web = act.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView
         assertEquals("file:///android_asset/board.html", shadowOf(web).lastLoadedUrl)
         assertTrue(web.settings.javaScriptEnabled)
+        assertTrue("모의고사 날 손글씨를 그날 동안 남긴다", web.settings.domStorageEnabled)
         assertTrue("화면이 꺼지지 않게 한다", act.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
         assertEquals("아무것도 연결하지 않았으면 설정부터", MainActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
         assertTrue(JSONObject(bridge(act).data()).getString("status").contains("아직 연결한 것이 없습니다"))
@@ -579,5 +582,83 @@ class AppUiTest {
         assertEquals(0, overlayViews(wm).size)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         assertEquals(1, shadowOf(nm).allNotifications.size)
+    }
+    // ---------------------------------------------------------------- 즐겨찾는 앱
+
+    /** 칠판에 앱 하나가 깔린 것처럼 한다 (홈 화면에 아이콘이 있는 앱). */
+    private fun install(pkg: String, label: String) {
+        val pm = shadowOf(ctx.packageManager)
+        val comp = ComponentName(pkg, "$pkg.Main")
+        pm.addActivityIfNotPresent(comp).nonLocalizedLabel = label
+        pm.addIntentFilterForActivity(comp, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+    }
+
+    @Test fun favoriteApps_areChosenInSettings_andOpenFromBoardAndWidget() {
+        val names = listOf("하마 그림판", "가나 브라우저", "다람 동영상", "라온 발표", "마루 문서", "바다 계산기", "사과 타이머")
+        names.forEachIndexed { i, n -> install("com.example.app$i", n) }
+
+        // 설정: 깔린 앱이 이름순으로 나오고(이 앱은 빠진다), 6개까지만 고를 수 있다
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        assertTrue(act.findViewById<TextView>(R.id.apps_setting).text.contains("즐겨찾는 앱을 고르면"))
+        act.findViewById<Button>(R.id.btn_apps).performClick()
+        val dialog = act.appsDialog!!
+        val list = dialog.listView
+        assertEquals(names.sorted(), List(list.adapter.count) { list.adapter.getItem(it).toString() })
+        for (i in 0 until 7) shadowOf(list).performItemClick(i)
+        assertEquals("일곱째는 도로 꺼진다", 6, (0 until 7).count { list.isItemChecked(it) })
+        assertEquals("${FavApps.MAX}개까지 고를 수 있습니다", ShadowToast.getTextOfLatestToast())
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        val chosen = names.sorted().take(6).map { n -> "com.example.app${names.indexOf(n)}" }
+        assertEquals(chosen.joinToString(","), prefs.apps)
+        assertEquals("즐겨찾는 앱: ${names.sorted().take(6).joinToString(", ")}", act.findViewById<TextView>(R.id.apps_setting).text.toString())
+
+        // 다시 고를 때: 남긴 것은 원래 자리에, 새로 고른 것은 뒤에
+        FavApps.save(prefs, listOf("com.example.app6", chosen[2], chosen[0]))
+        assertEquals(listOf(chosen[0], chosen[2], "com.example.app6"), FavApps.chosen(prefs))
+
+        // 알림판 화면: 아이콘 그림과 이름을 넘기고, 누르면 그 앱이 열린다. 고르지 않은 앱은 열지 않는다
+        val board = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
+        idle()
+        assertEquals(prefs.apps, JSONObject(bridge(board).data()).getString("appsKey"))
+        val apps = org.json.JSONArray(bridge(board).apps())
+        assertEquals(listOf("가나 브라우저", "라온 발표", "사과 타이머"), List(apps.length()) { apps.getJSONObject(it).getString("label") })
+        assertTrue(apps.getJSONObject(0).getString("icon").startsWith("data:image/png;base64,"))
+        while (shadowOf(board).nextStartedActivity != null) Unit // 처음 열 때 띄운 것은 비운다
+        bridge(board).launch("com.example.app6")
+        idle()
+        assertEquals("com.example.app6", shadowOf(board).nextStartedActivity?.component?.packageName)
+        bridge(board).launch("com.example.app0") // 고르지 않은 앱
+        idle()
+        assertNull(shadowOf(board).nextStartedActivity)
+        assertEquals("이 앱을 열 수 없습니다", ShadowToast.getTextOfLatestToast())
+
+        // 고른 뒤에 지워진 앱은 건너뛴다
+        prefs.apps = "com.example.gone,${chosen[0]},${chosen[2]}"
+        assertEquals(listOf("가나 브라우저", "라온 발표"), FavApps.shown(ctx, prefs).map { it.label })
+
+        // 위젯: 맨 아래에 아이콘과 이름. 고른 것이 없으면 줄째로 없다
+        var v = widgetView(headerDp = 60f, bodyDp = 20f)
+        assertTrue(v.shown(R.id.widget_apps))
+        assertEquals(listOf(true, true, false), listOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3).map { v.shown(it) })
+        assertEquals("가나 브라우저", v.text(R.id.widget_app1_label))
+        assertEquals("가나 브라우저 열기", v.findViewById<View>(R.id.widget_app1).contentDescription)
+        prefs.apps = ""
+        v = widgetView()
+        assertFalse(v.shown(R.id.widget_apps))
+        assertEquals("[]", bridge(board).apps())
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
+    fun widget_afterschoolAllCancelled_listsWhatStillRuns() {
+        val today = LocalDate.now(SchoolZone)
+        prefs.schoolJson = JSONObject()
+            .put("afterOff", JSONObject().put("x", JSONObject().put("date", today.toString()).put("name", "영어 회화")))
+            .put("afterAll", JSONObject().put("y", JSONObject().put("date", today.toString()).put("keep", "수학 심화, 코딩 기초")))
+            .toString()
+        assertEquals("방과후" to "오늘은 모두 휴강\n하는 강좌 수학 심화, 코딩 기초", side().first().let { it.first to it.second.text.toString() })
+        prefs.schoolJson = JSONObject().put("afterAll", JSONObject().put("y", JSONObject().put("date", today.toString()))).toString()
+        assertEquals("방과후" to "오늘은 모두 휴강", side().first().let { it.first to it.second.text.toString() })
     }
 }

@@ -90,7 +90,13 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(!/감독|사감|날씨|미세먼지|시험 기간|시험 시간표|있습니다|그 밖에 \d+개|낼 것/.test(await body()), 'removed things are gone');
     ok(/^기말고사 D-\d+ 겨울방학 D-20$/.test(await txt(p, '#ddays')), 'ddays', await txt(p, '#ddays'));
     ok(await p.locator('#rows li').count() === 4, '4 notices');
-    ok(await txt(p, '#ac-label') === '방과후 휴강' && await txt(p, '#ac-text') === '영어 회화', 'afterschool: cancelled only', await txt(p, '#ac-box'));
+    ok(await txt(p, '#ac-box .zone-title') === '방과후 휴강' && await txt(p, '#ac-text') === '영어 회화' && !(await vis(p, '#ac-keep')), 'afterschool: cancelled only', await txt(p, '#ac-box'));
+    // 즐겨찾는 앱: 알림판 아래 가운데, 알림판과 겹치지 않는다
+    const dock = await p.evaluate(() => {
+      const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect(), w = document.querySelector('#widget').getBoundingClientRect();
+      return { n: d.querySelectorAll('button').length, names: [...d.querySelectorAll('.name')].map(e => e.textContent), center: Math.abs((r.left + r.right) / 2 - (B.left + B.right) / 2), inside: r.left >= B.left - 1 && r.right <= B.right + 1 && r.bottom <= B.bottom + 1, below: r.top >= w.bottom - 1, lowHalf: r.top > B.top + B.height * .8, imgs: [...d.querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0) };
+    });
+    ok(dock.n === 4 && dock.names.join() === '인터넷,발표 자료,동영상,문서' && dock.center < 2 && dock.inside && dock.below && dock.lowHalf && dock.imgs, 'favourite apps sit at the bottom centre, below the board', JSON.stringify(dock));
     ok(await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2, 'all perf and letters shown');
     const bord = await p.evaluate(() => [...document.querySelectorAll('#tt li')].map(li => { const c = getComputedStyle(li); return [li.classList.contains('now'), c.borderTopColor, parseFloat(c.borderTopWidth), c.backgroundColor]; }));
     ok(bord.filter(b => b[0]).length === 1 && bord.filter(b => b[0]).every(b => b[3] !== 'rgba(0, 0, 0, 0)' && b[1] === b[3] && b[2] >= 2) && bord.filter(b => !b[0]).every(b => b[1] === 'rgba(0, 0, 0, 0)' && b[3] === 'rgba(0, 0, 0, 0)' && b[2] >= 2), 'current period is a filled cell, others keep a transparent border', JSON.stringify(bord));
@@ -116,6 +122,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 수업 중: 가림, 가운데 버튼
     await sim(p, 'class');
     ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'hidden in class');
+    ok(await vis(p, '#dock'), 'favourite apps stay during class');
     await p.click('#btn-show');
     ok(await vis(p, '#widget') && await vis(p, '#btn-hide') && await txt(p, '#time') === '10:50', 'shown again');
     await fits(p, 'class shown');
@@ -207,6 +214,24 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(mb.color !== 'rgba(0, 0, 0, 0)' && mb.inside, 'mock: now row has a border inside its panel', JSON.stringify(mb));
     await fits(p, 'mock exam');
     await shot('mock');
+    ok(await p.locator('.tally-cell').count() === 3 && (await p.locator('.tally-cell .zone-title').allInnerTexts()).join() === '재적,응시,결시', 'mock: 재적, 응시, 결시 boxes');
+    ok(await p.locator('.tally-clear:visible').count() === 0, 'mock: nothing written yet');
+    const cv = await p.locator('.tally-cell[data-key=present] canvas').boundingBox();
+    await p.mouse.move(cv.x + cv.width * .3, cv.y + cv.height * .4); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(cv.x + cv.width * (.3 + i * .04), cv.y + cv.height * (.4 + i * .04));
+    await p.mouse.up();
+    const ink = await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.tally')));
+    ok(ink && ink.ink.present && ink.ink.present.length === 1 && ink.ink.present[0].length >= 10 && !(ink.ink.total || []).length, 'mock: pen stroke stored', JSON.stringify(ink).slice(0, 120));
+    const painted = await p.evaluate(() => { const c = document.querySelector('.tally-cell[data-key=present] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+    ok(painted > 50, 'mock: stroke drawn on the box', String(painted));
+    ok(await vis(p, '.tally-cell[data-key=present] .tally-clear') && !(await vis(p, '.tally-cell[data-key=total] .tally-clear')), 'mock: clear button only on the written box');
+    await fits(p, 'mock with tally');
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await st(p, 'mock'); await sim(p, 'class');
+    ok(await vis(p, '.tally-cell[data-key=present] .tally-clear'), 'mock: writing survives a reload');
+    await p.click('.tally-cell[data-key=present] .tally-clear');
+    ok(await p.locator('.tally-clear:visible').count() === 0 && (await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.tally')).ink.present.length)) === 0, 'mock: clear');
+    ok(await vis(p, '#dock'), 'mock: favourite apps still at the bottom');
     await p.click('#btn-swap');
     ok(await vis(p, '#view-normal') && await txt(p, '#btn-swap') === '모의고사 화면 보기' && await txt(p, '#time') === '10:40', 'mock → normal (header clock back)');
     ok(await p.locator('#tt li').count() === 5 && await txt(p, '#tt li:nth-child(1)') === '1교시 08:40 국어' && await txt(p, '#tt li:nth-child(5)') === '15:35 탐구', 'mock timetable row', await txt(p, '#tt'));
@@ -254,8 +279,14 @@ const addPerf = async (p, subj, text, inDays) => {
 
     // 상황 체크 상자
     await st(p, 'noac');
-    ok(await txt(p, '#ac-box') === '방과후 오늘은 없습니다', 'no afterschool', await txt(p, '#ac-box'));
+    ok(!(await vis(p, '#ac-box')) && await vis(p, '#bday-box'), 'no afterschool cancellations → panel gone');
     await st(p, 'noac', false);
+    await st(p, 'acall');
+    ok(await txt(p, '#ac-text') === '오늘은 모두 휴강입니다' && await txt(p, '#ac-keep') === '하는 강좌 수학 심화', 'all cancelled, lists what still runs', await txt(p, '#ac-box'));
+    await fits(p, 'afterschool all cancelled');
+    await shot('ac-all');
+    await st(p, 'acall', false);
+    ok(await txt(p, '#ac-text') === '영어 회화', 'back to one cancellation');
     await st(p, 'nobday');
     ok(!(await vis(p, '#bday-box')), 'no birthday');
     await st(p, 'nobday', false);

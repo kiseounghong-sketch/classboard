@@ -20,7 +20,8 @@ object BoardData {
 
     fun json(prefs: Prefs, now: Long = prefs.now()): String {
         if (prefs.demo) {
-            return JSONObject().put("demo", true).put("status", "예시 자료를 보여 주는 중입니다. 설정에서 끌 수 있습니다.").toString()
+            return JSONObject().put("demo", true).put("status", "예시 자료를 보여 주는 중입니다. 설정에서 끌 수 있습니다.")
+                .put("appsKey", prefs.apps).toString()
         }
         return build(prefs, now).toString()
     }
@@ -31,6 +32,7 @@ object BoardData {
         val selection = Timetable.selection(prefs)
         val o = JSONObject()
         o.put("className", prefs.className.ifBlank { selection?.label.orEmpty() })
+        o.put("appsKey", prefs.apps) // 즐겨찾는 앱이 바뀌면 화면이 아이콘을 다시 받는다 (ClassBoard.apps())
         o.put("status", status(prefs))
         o.put("clockOffset", prefs.clockOffset) // 칠판 시계가 틀렸을 때 화면이 더할 값(밀리초)
 
@@ -95,8 +97,9 @@ object BoardData {
         // ---- 입력 페이지에서 넣는 것들 (docs/data-v2.md). 없으면 그 칸은 화면에 나오지 않는다
         Cloud.day(prefs, today).takeIf { it != "normal" }?.let { o.put("day", it) }
         Cloud.bells(prefs)?.let { o.put("schedules", it) }
-        Cloud.afterOff(prefs, today).takeIf { it.isNotEmpty() }?.let { off ->
-            o.put("afterschool", JSONArray().apply { for (name in off) put(JSONObject().put("name", name).put("off", true)) })
+        // 방과후: { all: 전체 휴강인지, off: 휴강인 강좌, keep: 전체 휴강인 날에도 하는 강좌 }. 알릴 것이 없으면 넣지 않는다
+        Cloud.after(prefs, today)?.let { a ->
+            o.put("after", JSONObject().put("all", a.all).put("off", JSONArray(a.off)).put("keep", JSONArray(a.keep)))
         }
         Cloud.birthdays(prefs, today).takeIf { it.isNotEmpty() }?.let { list ->
             o.put("birthdays", JSONArray().apply { for ((name, date) in list) put(JSONObject().put("name", name).put("date", date.toString())) })

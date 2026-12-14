@@ -81,6 +81,9 @@
               "bannerSec": {
                 ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 3600"
               },
+              "all": {
+                ".validate": "newData.isBoolean()"
+              },
               "$other": {
                 ".validate": false
               }
@@ -247,6 +250,20 @@
             },
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "afterAll": {
+          "$id": {
+            ".validate": "newData.hasChildren(['date'])",
+            "date": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "keep": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
             },
             "$other": {
               ".validate": false

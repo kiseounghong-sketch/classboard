@@ -35,6 +35,15 @@ class NoticesTest {
         assertEquals(emptyList<Notice>(), Notices.parse("not json"))
     }
 
+    @Test fun noticeSentToAllClasses_isAnOrdinaryNotice() {
+        // 입력 페이지에서 "모든 반"으로 보낸 공지에는 all 이 붙는다. 칠판은 여느 공지처럼 보여 주고, 긴급이면 띠도 띄운다
+        val n = Notices.parse("""{"-Pall0000000000000001":{"text":"오늘 6교시 뒤 전체 조회","urgent":true,"bannerSec":300,"showAt":1,"expireAt":${now + 60_000},"createdAt":1,"all":true}}""").single()
+        assertEquals("오늘 6교시 뒤 전체 조회", n.text)
+        assertEquals(true, n.urgent)
+        assertEquals(300, n.bannerSec)
+        assertEquals(listOf(n), Notices.active(listOf(n), now))
+    }
+
     @Test fun active_hidesScheduledAndExpired_urgentFirstThenNewest() {
         val ids = Notices.active(Notices.parse(json), now).map { it.id }
         assertEquals(listOf("b", "a", "f"), ids)

@@ -42,6 +42,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<Button>(R.id.btn_meal).setOnClickListener { askMealSchool() }
         findViewById<Button>(R.id.btn_neis).setOnClickListener { fetchNeisNow() }
         findViewById<Button>(R.id.btn_perfs).setOnClickListener { choosePerfsToRemove() }
+        findViewById<Button>(R.id.btn_apps).setOnClickListener { chooseApps() }
         findViewById<CheckBox>(R.id.in_demo).apply {
             isChecked = prefs.demo
             setOnCheckedChangeListener { _, on -> prefs.demo = on }
@@ -82,6 +83,41 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         finish()
     }
 
+    // ---------------------------------------------------------------- 즐겨찾는 앱
+
+    /** 칠판에 깔린 앱 목록에서 알림판 아래쪽에 놓을 앱을 고른다. */
+    internal fun chooseApps() {
+        val all = FavApps.installed(this)
+        if (all.isEmpty()) {
+            Toast.makeText(this, "고를 수 있는 앱을 찾지 못했습니다", Toast.LENGTH_LONG).show()
+            return
+        }
+        val before = FavApps.chosen(prefs)
+        val checked = BooleanArray(all.size) { all[it].pkg in before }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("즐겨찾는 앱 (${FavApps.MAX}개까지)")
+            .setMultiChoiceItems(all.map { it.label }.toTypedArray(), checked) { d, which, on ->
+                // 고른 수가 넘치면 방금 누른 것을 도로 끈다 (checked 는 창이 먼저 바꿔 둔다)
+                if (on && checked.count { it } > FavApps.MAX) {
+                    checked[which] = false
+                    (d as AlertDialog).listView.setItemChecked(which, false)
+                    Toast.makeText(this, "${FavApps.MAX}개까지 고를 수 있습니다", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setPositiveButton("저장") { _, _ ->
+                FavApps.save(prefs, all.filterIndexed { i, _ -> checked[i] }.map { it.pkg })
+                NoticeWidget.updateAll(this)
+                showState()
+            }
+            .setNegativeButton("취소", null)
+            .create()
+        dialog.show()
+        appsDialog = dialog
+    }
+
+    /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
+    internal var appsDialog: AlertDialog? = null
+
     // ---------------------------------------------------------------- 지금 상태 보여 주기
 
     private fun showState() {
@@ -110,6 +146,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             if (perfs == 0) "칠판에서 등록한 수행평가가 없습니다. 알림판의 ‘수행평가 등록’으로 넣습니다."
             else "칠판에서 등록한 수행평가가 ${perfs}개 있습니다. 잘못 넣은 것은 여기에서 지웁니다."
         findViewById<View>(R.id.btn_perfs).visibility = if (perfs == 0) View.GONE else View.VISIBLE
+
+        val apps = FavApps.shown(this, prefs).map { it.label }
+        findViewById<TextView>(R.id.apps_setting).text =
+            if (apps.isEmpty()) "즐겨찾는 앱을 고르면 알림판과 위젯 아래쪽에 아이콘이 놓여, 누르면 바로 열립니다 (${FavApps.MAX}개까지)."
+            else "즐겨찾는 앱: ${apps.joinToString(", ")}"
 
         findViewById<TextView>(R.id.status).text = when {
             !prefs.configured -> "아직 반이 연결되지 않았습니다. 입력 페이지를 만든 뒤 아래에 반 코드를 입력해 주세요. 반을 연결하지 않아도 시간표와 급식, 학사일정은 나옵니다."
