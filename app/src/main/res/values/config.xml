@@ -3,5 +3,5 @@
     <!-- 파이어베이스 Realtime Database 주소. 여기에 적어 두고 빌드하면 칠판에서는 "반 코드"만 입력하면 됩니다.
          예: https://my-project-default-rtdb.asia-southeast1.firebasedatabase.app
          비워 두면 칠판 앱의 설정 화면에서 직접 입력합니다. -->
-    <string name="default_db_url" translatable="false"></string>
+    <string name="default_db_url" translatable="false">https://classboard-82f65-default-rtdb.asia-southeast1.firebasedatabase.app</string>
 </resources>

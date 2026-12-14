@@ -320,7 +320,7 @@ function demoData() {
       afterOff: { "-D00l": { date: d(0), name: "영어 회화" } },
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
-    presence: { "abcd-efgh": { seen: now, ver: "2.3" } },
+    presence: { "abcd-efgh": { seen: now, ver: "2.4" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
   };

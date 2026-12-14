@@ -91,7 +91,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 2.3 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 2.4 · 안드로이드 "))
 
         // 열어 둔 채로 바뀌어도 따라 바뀐다
         Meals.saveSchool(prefs, Meals.School("M10", "8000001", "테스트고등학교", "충청북도", "고등학교"))

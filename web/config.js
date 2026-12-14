@@ -3,6 +3,6 @@
 // 누가 쓸 수 있는지는 파이어베이스의 보안 규칙(database.rules.json)과 공용 비밀번호가 막습니다.
 // 둘 다 비워 두면 저장하지 않는 예시 화면으로 열립니다.
 window.CLASSBOARD_CONFIG = {
-  apiKey: "",
-  databaseURL: "",
+  apiKey: "AIzaSyC1D_F3bPAV-1ziH39yN6KE2xuXQiMUkT0",
+  databaseURL: "https://classboard-82f65-default-rtdb.asia-southeast1.firebasedatabase.app",
 };

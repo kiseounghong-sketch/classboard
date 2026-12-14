@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 깃허브에서 자동으로 만들 때마다 번호가 올라가서, 칠판에 덮어 설치(업데이트)할 수 있다.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(7) ?: 7
-        versionName = "2.3"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(8) ?: 8
+        versionName = "2.4"
     }
 
     signingConfigs {
