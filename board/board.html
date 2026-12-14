@@ -21,6 +21,14 @@
     --butter: #f2d88f; --on-butter: #2b2a1c; --pink: #f4a99e; --on-pink: #3b1d18;
     --sky: #a9d0e0; --mint: #a8d8b9; --lav: #c9bbe8; --rose: #5b464d; --red: #c2564a;
   }
+  /* 테마: 빛깔 변수만 바꾼다. 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
+     크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland) */
+  :root[data-theme="xmas"] {
+    --page: #11161e; --bg: #1a222f; --panel: #24342f; --panel-2: #34483f;
+    --ink: #f1efe7; --sub: #b4c1bc; --past: #7b8b86; --line: #3d5048;
+    --butter: #f1d48c; --on-butter: #2b2716; --pink: #f2a69c; --on-pink: #3a1b19;
+    --sky: #a9cfe0; --mint: #a6d4b1; --lav: #cdbfe6; --rose: #5a3b43; --red: #b84f56;
+  }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -34,6 +42,7 @@
   .controls-title { color: var(--sub); min-width: 6.5rem; }
   .controls label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; cursor: pointer; }
   .controls input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--butter); }
+  .controls select { font: inherit; min-height: 2.25rem; padding: 0 .8rem; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 10px; }
   .controls button { font: inherit; min-height: 2.25rem; padding: 0 1.1rem; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 99px; cursor: pointer; }
   .controls :focus-visible { outline: 3px solid var(--butter); outline-offset: 3px; }
   .notes { margin: 1rem 0 0; padding-left: 1.2rem; max-width: 46rem; color: var(--sub); font-size: .9rem; }
@@ -92,6 +101,13 @@
   #ac-box, #letter-box, #closing-tt-box { --c: var(--sky); }
   #bday-box, #perf-box, .mock { --c: var(--butter); }
   #meal-box { --c: var(--mint); }
+
+  /* 테마 장식: 알림판 맨 위에 얹는 그림 한 겹(칠판 너비 전체). 자리를 차지하지 않고 눌리지도 않는다 */
+  .deco { position: absolute; left: -1.6cqw; right: -1.6cqw; top: -1.2cqw; pointer-events: none; }
+  .deco svg { display: block; width: 100%; height: auto; overflow: visible; }
+  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
+  .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; pointer-events: none; }
+  .deco-foot svg { display: block; width: 100%; height: auto; }
 
   /* 머리줄: 판 없이 바탕 위에 놓는다 */
   .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; }
@@ -310,6 +326,16 @@
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
+<div class="controls" role="group" aria-label="테마 바꿔 보기">
+  <span class="controls-title">테마</span>
+  <label>
+    <select id="theme-pick" aria-label="테마">
+      <option value="">자동 (오늘 날짜대로)</option>
+      <option value="chalk">칠판</option>
+      <option value="xmas">크리스마스 (12/18~12/25)</option>
+    </select>
+  </label>
+</div>
 <div class="controls" role="group" aria-label="칸 켜고 끄기">
   <span class="controls-title">칸 켜고 끄기</span>
   <label><input type="checkbox" data-sec="tt" checked> 시간표</label>
@@ -329,7 +355,8 @@
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
     <div class="widget" id="widget">
-      <div class="head">
+      <div class="deco" id="deco" aria-hidden="true"></div>
+      <div class="head" id="head">
         <span class="time" id="time"></span>
         <span class="date" id="date"></span>
         <b id="day-tag" hidden></b>
@@ -478,6 +505,7 @@
       <button class="banner-close" id="btn-close">닫기</button>
     </div>
 
+    <div class="deco-foot" id="deco-foot" aria-hidden="true" hidden></div>
     <div class="foot">
       <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
@@ -495,6 +523,7 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
+  <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -527,6 +556,11 @@
     });
   }
   const SIMS = ["real", "break", "class", "clean", "closing", "after"];
+  // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마는 그 기간에만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
+  const BASES = ["chalk"];
+  const SEASONS = [
+    { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
+  ];
   const APP = !!window.ClassBoard;
   const DAY = 86400000;
   const HIDE_AFTER = 5; // 수업 시작 몇 분 뒤부터 가릴지
@@ -571,7 +605,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true };
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -672,6 +706,8 @@
       photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
         .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
       on: Object.assign({}, ALL_ON, d.on || {}),
+      // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
+      theme: { base: BASES.includes(d.theme && d.theme.base) ? d.theme.base : "chalk", auto: !(d.theme && d.theme.auto === false) },
     };
   }
   let data;
@@ -1211,6 +1247,72 @@
     applyView(now);
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
+    renderTheme();
+  }
+  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
+  function themeNow() {
+    if (state.theme) return state.theme; // 예시 화면에서 고른 것
+    const t = nowDate(), season = data.theme.auto && SEASONS.find(s => s.on(t));
+    return season ? season.name : data.theme.base;
+  }
+  let decoKey = "";
+  function renderTheme() {
+    const root = document.documentElement, name = themeNow(), deco = $("deco");
+    if ((root.dataset.theme || "chalk") !== name) {
+      if (name === "chalk") delete root.dataset.theme; else root.dataset.theme = name;
+    }
+    const foot = $("deco-foot");
+    if (name !== "xmas") {
+      if (decoKey) { deco.replaceChildren(); foot.replaceChildren(); decoKey = ""; }
+      foot.hidden = true;
+      return;
+    }
+    // 전나무는 아래 오른쪽 구석에: 알림판이 보이고, 즐겨찾는 앱 줄이 있어 아래가 비었고, 그 줄과 닿지 않을 때만
+    if (!foot.firstChild) foot.innerHTML = FIR;
+    foot.hidden = $("widget").hidden || $("dock").hidden;
+    if (!foot.hidden) foot.hidden = $("dock").getBoundingClientRect().right > foot.getBoundingClientRect().left - foot.offsetWidth * .4;
+    // 전구 줄은 머리줄의 글자를 피해 건다: 글자 위에서는 얕게, 가운데 빈 곳에서는 깊게 늘어진다
+    const box = deco.getBoundingClientRect();
+    if (!box.width) return; // 알림판을 가려 둔 동안에는 그대로 둔다
+    const unit = x => (x - box.left) / box.width * 100;
+    const shown = [...$("head").children].filter(e => !e.hidden && e.id !== "deco" && e.getBoundingClientRect().width > 0);
+    const end = $("head").querySelector(".head-end");
+    const left = Math.max(0, ...shown.filter(e => e !== end).map(e => unit(e.getBoundingClientRect().right)));
+    const right = [...end.children].filter(e => !e.hidden && e.getBoundingClientRect().width > 0)
+      .reduce((m, e) => Math.min(m, unit(e.getBoundingClientRect().left)), 100);
+    const key = `${left.toFixed(1)}|${right.toFixed(1)}`;
+    if (key === decoKey) return;
+    decoKey = key;
+    deco.innerHTML = garland(left + 1.5, right - 1.5);
+  }
+  // 전나무: 세 겹의 가지, 꼭대기의 별, 방울 몇 개
+  const FIR = `<svg viewBox="0 0 36 43" xmlns="http://www.w3.org/2000/svg">` +
+    `<rect x="15.6" y="36" width="4.8" height="6" rx="1.2" fill="var(--past)"/>` +
+    `<g fill="var(--panel-2)" stroke="var(--panel-2)" stroke-width="2.4" stroke-linejoin="round"><path d="M18 9L25.5 19.5H10.5Z"/><path d="M18 15L28.5 28H7.5Z"/><path d="M18 22L31.5 36.5H4.5Z"/></g>` +
+    `<path d="M18.00 1.50L19.00 4.02L21.71 4.19L19.62 5.93L20.29 8.56L18.00 7.10L15.71 8.56L16.38 5.93L14.29 4.19L17.00 4.02Z" fill="var(--butter)"/>` +
+    `<circle cx="15" cy="17" r="1.35" fill="var(--sky)"/><circle cx="21.5" cy="24" r="1.35" fill="var(--pink)"/><circle cx="13" cy="26.5" r="1.35" fill="var(--butter)"/>` +
+    `<circle cx="10.5" cy="33.5" r="1.35" fill="var(--pink)"/><circle cx="18.5" cy="32" r="1.35" fill="var(--sky)"/><circle cx="26" cy="33.5" r="1.35" fill="var(--butter)"/></svg>`;
+  // 전구 줄 그림. 길이의 단위는 칠판 너비의 1% 다. from~to 는 머리줄에서 글자가 없는 가운데 빈 곳
+  function garland(from, to) {
+    const TOP = .3, SHALLOW = .34, STEP = 2.6, BULBS = ["--butter", "--pink", "--mint", "--sky"];
+    const swags = []; // [시작 x, 끝 x, 늘어지는 깊이]
+    const shallow = (a, b) => { const n = Math.max(1, Math.round((b - a) / 9)); for (let i = 0; i < n; i++) swags.push([a + (b - a) * i / n, a + (b - a) * (i + 1) / n, SHALLOW]); };
+    if (to - from >= 9) { shallow(-1, from); swags.push([from, to, Math.min(3.3, .6 + (to - from) * .13)]); shallow(to, 101); }
+    else shallow(-1, 101);
+    const n2 = v => +v.toFixed(2);
+    let wire = `M${n2(swags[0][0])} ${TOP}`, bulbs = "", k = 0;
+    for (const [a, b, dip] of swags) {
+      wire += `Q${n2((a + b) / 2)} ${n2(TOP + 2 * dip)} ${n2(b)} ${TOP}`;
+      const count = Math.max(1, Math.round((b - a) / STEP));
+      for (let i = 0; i < count; i++, k++) {
+        const t = (i + .5) / count, x = a + (b - a) * t, y = TOP + dip * 4 * t * (1 - t), tilt = (k * 37 % 5 - 2) * 3.5, c = `var(${BULBS[k % BULBS.length]})`;
+        bulbs += `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${tilt})">` +
+          `<circle cy=".6" r="1" fill="${c}" opacity=".08"/><circle cy=".6" r=".62" fill="${c}" opacity=".12"/>` +
+          `<rect x="-.11" y=".02" width=".22" height=".17" rx=".04" fill="var(--past)"/>` +
+          `<path d="M0 .17C.31 .32 .28 .88 0 .92C-.28 .88 -.31 .32 0 .17Z" fill="${c}"/></g>`;
+      }
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><path d="${wire}" fill="none" stroke="var(--sub)" stroke-opacity=".55" stroke-width=".08" stroke-linecap="round"/>${bulbs}</svg>`;
   }
   const update = () => { load(); render(); };
   // 글꼴이 다 실리면 글자 폭이 달라지므로 자리 맞춤을 한 번 더 한다
@@ -1227,6 +1329,7 @@
       update();
     });
   }
+  $("theme-pick").addEventListener("change", e => { state.theme = e.target.value; update(); });
   for (const c of document.querySelectorAll("input[data-sec]")) {
     c.addEventListener("change", () => { on[c.dataset.sec] = c.checked; update(); });
   }

@@ -20,7 +20,7 @@ const fit = p => p.evaluate(() => {
   const W = w.getBoundingClientRect(), cqw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || document.querySelector('.board').clientWidth / 100;
   const shown = e => e.getClientRects().length > 0;
   for (const e of w.querySelectorAll('*')) {
-    if (!shown(e)) continue;
+    if (!shown(e) || e.closest('.deco')) continue; // 테마 장식은 일부러 칠판 끝까지 건다
     const r = e.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     if (r.right > W.right + 1 || r.bottom > W.bottom + 1 || r.left < W.left - 1 || r.top < W.top - 1) bad.push(`out:${e.tagName}.${e.className}#${e.id}`);
@@ -422,6 +422,56 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.waitForTimeout(50);
     ok(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--u').trim()) === '12.8px', 'a real size change is followed');
     await fits(p, 'after resize');
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 테마: 앱에 넣은 화면에서도 날짜대로 켜지는지
+  {
+    console.log('[themes in the app page]');
+    const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
+    const look = p => p.evaluate(() => {
+      const deco = document.querySelector('#deco').getBoundingClientRect(), board = document.querySelector('.board').getBoundingClientRect(), foot = document.querySelector('#deco-foot');
+      const low = [...document.querySelectorAll('#deco svg g path')].map(e => e.getBoundingClientRect().bottom).sort((a, c) => c - a)[0];
+      return { theme: document.documentElement.dataset.theme || 'chalk', panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
+        bulbs: document.querySelectorAll('#deco svg g').length, wide: Math.abs(deco.width - board.width) < 2 && Math.abs(deco.top - board.top) < 2,
+        above: low ? low < document.querySelector('.body').getBoundingClientRect().top : null, tree: !foot.hidden };
+    });
+    const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
+    let p = await open(real, D(17));
+    let l = await look(p);
+    ok(l.theme === 'chalk' && l.panel === '#32413a' && l.bulbs === 0 && !l.tree, '12/17: chalk, nothing hung', JSON.stringify(l));
+    await p.context().close();
+
+    p = await open(real, D(18));
+    l = await look(p);
+    ok(l.theme === 'xmas' && l.panel === '#24342f' && l.bulbs > 20 && l.wide && l.above, '12/18: xmas, lights span the board and stay in the header', JSON.stringify(l));
+    ok(!l.tree, '12/18: no tree while there is no dock');
+    await fits(p, 'xmas, real data');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+    l = await look(p);
+    ok(l.tree && l.bulbs > 20, '12/18: with a dock the tree stands at the bottom right', JSON.stringify(l));
+    await fits(p, 'xmas with dock');
+    await shot(p, 'xmas');
+    // 날이 바뀌면 다시 그릴 때 테마도 바뀐다
+    await p.clock.setFixedTime(new Date('2026-12-26T10:35:00+09:00'));
+    await p.evaluate(() => window.boardUpdate());
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.bulbs === 0 && !l.tree && l.panel === '#32413a', '12/26: back to chalk on the next redraw', JSON.stringify(l));
+    ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'themes: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
+
+    // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
+    p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.bulbs === 0, '12/20 with theme.auto = false: stays chalk', JSON.stringify(l));
+    await p.context().close();
+    p = await open(Object.assign({}, real, { theme: { base: 'no-such-theme' } }), D(20));
+    l = await look(p);
+    ok(l.theme === 'xmas' && p.errs.length === 0, '12/20 with an unknown base: season theme still on, no errors', JSON.stringify([l, p.errs]));
+    await p.context().close();
+    p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
+    l = await look(p);
+    ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));
     await p.context().close();
   }
 
