@@ -378,14 +378,22 @@ function lostAccess() {
   askPassword(true, "비밀번호가 바뀌었습니다. 새 비밀번호를 넣어 주세요.");
 }
 
-/** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true. */
+const OLD_RULES = "저장하지 못했습니다. 파이어베이스의 보안 규칙이 예전 것이라 이 설정을 받지 않습니다. 파이어베이스 콘솔의 Realtime Database > 규칙에 새 보안 규칙(firebase-rules.json)을 통째로 붙여 넣고 게시한 뒤 다시 눌러 주세요.";
+
+/** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true.
+ *  거절당했을 때: 아직 들어와 있는데 거절당했다면 비밀번호가 아니라 보안 규칙이 이 자료를 받지 않는 것이다(예전 규칙).
+ *  그때 비밀번호를 다시 물으면 넣어도 저장되지 않아 같은 일이 되풀이되므로, 규칙을 새로 붙여 넣으라고 알린다 */
 async function run(msgId, work, failText) {
   try {
     await work();
     return true;
   } catch (e) {
-    if (e && e.denied) lostAccess();
-    else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    if (e && e.denied) {
+      let member = false;
+      try { member = await isMember(); } catch (_) { member = null; }
+      if (member === false) lostAccess();
+      else say(msgId, member ? OLD_RULES : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    } else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
     return false;
   }
 }
@@ -1268,13 +1276,20 @@ async function addBirthdays() {
 async function setOn(key, on) {
   // 켠 것은 지우고, 끈 것만 false 로 적어 둔다. 기본이 꺼짐인 칸은 거꾸로 켠 것만 true 로 적는다
   const off = OFF_BY_DEFAULT.has(key);
-  await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+  const ok = await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+  // 저장되지 않았으면 체크도 되돌린다. 칠판에 보이는 것과 다르게 체크된 채로 두지 않는다
+  if (!ok) { const box = document.querySelector(`input[data-on="${key}"]`); if (box) box.checked = !on; }
 }
 // 바탕 테마: 고른 것 하나만 true 로 적고 나머지는 지운다(칠판이면 모두 지운다). 시기별 테마는 끈 것만 false 로 적는다
 async function setTheme() {
   const base = $("theme-base").value, patch = { themeAuto: $("theme-auto").checked ? null : false };
   for (const [name, key] of Object.entries(THEME_KEYS)) patch[key] = name === base ? true : null;
-  await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
+  const ok = await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
+  if (!ok) {
+    const on = (state.cls && state.cls.on) || {};
+    $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
+    $("theme-auto").checked = on.themeAuto !== false;
+  }
 }
 
 function checkBells(b, name) {

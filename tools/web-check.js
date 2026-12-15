@@ -287,6 +287,14 @@ const overflow = (page) => page.evaluate(() => {
   await until(async () => (await A.locator('input[data-on="play"]').count()) === 1 && (await A.isChecked('input[data-on="play"]')));
   await A.uncheck('input[data-on="play"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === null), "끄면 지운다");
+  // 예전 보안 규칙(놀이 칸을 모름)이면 거절당한다. 비밀번호를 다시 묻지 않고(넣어도 저장되지 않으므로) 규칙을 새로 붙여 넣으라고 알린다
+  const noPlay = (route) => route.request().method() === "PUT" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
+  await A.route(/\/on\/play\.json/, noPlay);
+  await A.click('input[data-on="play"]');
+  ok(await until(async () => (await text(A, "#on-msg")).includes("보안 규칙이 예전 것")) && await shown(A, "#view-main") && !(await A.isVisible("#view-password")),
+    "예전 규칙이 놀이 칸을 거절하면 비밀번호가 아니라 규칙을 새로 붙여 넣으라고 알린다", await text(A, "#on-msg"));
+  ok(await until(async () => !(await A.isChecked('input[data-on="play"]'))) && (await db("GET", `v2/classes/${code}/on/play`)) === null, "그때 놀이 칸은 꺼진 채로 보인다");
+  await A.unroute(/\/on\/play\.json/, noPlay);
   // 칠판 테마: 고른 것 하나만 true, 칠판이면 모두 지운다. 시기별 테마는 끈 것만 false
   ok((await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")), "테마는 칠판, 시기별 테마는 켜져 있다");
   await A.selectOption("#theme-base", "jogakbo");
@@ -301,6 +309,13 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "chalk");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return !Object.keys(o).some((k) => k.startsWith("theme")); }), "칠판·자동으로 돌리면 테마 값이 모두 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")));
+  // 예전 보안 규칙이 테마를 거절해도 비밀번호를 묻지 않고, 고른 테마는 저장된 것(칠판)으로 되돌린다
+  const noTheme = (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
+  await A.route(/\/on\.json/, noTheme);
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => (await text(A, "#theme-msg")).includes("보안 규칙이 예전 것")) && (await A.inputValue("#theme-base")) === "chalk" && await shown(A, "#view-main"),
+    "예전 규칙이 테마를 거절하면 규칙을 새로 붙여 넣으라고 알리고 칠판 테마로 되돌린다", await text(A, "#theme-msg"));
+  await A.unroute(/\/on\.json/, noTheme);
   await A.uncheck('input[data-on="mealboth"]');
   ok(await until(async () => ((await cls()).on || {}).mealboth === false), "중식·석식 함께 보기 끄기: mealboth 를 false 로 적는다");
   await until(async () => (await A.locator('input[data-on="mealboth"]').count()) === 1 && !(await A.isChecked('input[data-on="mealboth"]')));
