@@ -584,6 +584,16 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await p.locator('#omok circle[r=".43"]').count() === 1 && await txt(p, '#omok-turn') === '백 차례' && ob.width > 400, 'a stone is placed on the big board', JSON.stringify(ob));
     await fits(p, 'big omok in the app page');
     await shot(p, 'play-omok');
+    // 체스: 오목 다음 장. 앱 화면에서도 판이 정사각형으로 크고, 말을 옮길 수 있다
+    await p.click('#play-next');
+    const kb = await p.locator('#chess').boundingBox(), sqc = n => [kb.x + (n.charCodeAt(0) - 96.5) * kb.width / 8, kb.y + (8.5 - +n[1]) * kb.height / 8];
+    await p.mouse.click(...sqc('e2'));
+    const to = await p.locator('#chess .chess-to').count();
+    await p.mouse.click(...sqc('e4'));
+    ok(await txt(p, '#play-title') === '체스' && Math.abs(kb.width - kb.height) < 1 && kb.width > 400 && to === 2 && await txt(p, '#chess-turn') === '흑 차례' && await p.locator('#chess text, #chess path').count() === 32, 'chess in the app page: a big square board, e2-e4 played', JSON.stringify([kb, to]));
+    await fits(p, 'big chess in the app page');
+    await shot(p, 'play-chess');
+    await p.click('#play-prev');
     await p.click('#play-prev'); await p.click('#play-prev'); await p.click('#play-prev');
     const db = await p.locator('#draw').boundingBox();
     await p.mouse.move(db.x + 40, db.y + 40); await p.mouse.down(); await p.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 4 }); await p.mouse.up();

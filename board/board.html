@@ -577,6 +577,9 @@
   #omok { display: block; touch-action: none; }
   .omok-turn { font-size: var(--s); text-align: center; white-space: nowrap; }
   .play.big .omok-turn { font-size: var(--m); }
+  /* 체스: 나무 빛깔 판(어느 테마에서나 같다). 말은 글꼴의 체스 기호로 그리고, 폰만 그림으로 그린다(폰 기호는 칠판에서 그림 문자로 뜰 수 있다) */
+  #chess { display: block; touch-action: none; --chess-light: #cbb895; --chess-dark: #8a6e52; }
+  #chess text { font-family: "Noto Sans Symbols 2", "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
   /* 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 한 문제. 누르면 정답 */
   .quiz-stage { flex-direction: column; gap: .4cqw; text-align: center; }
   /* 작은 판: 갈래 이름은 놀이 이름과 같은 줄에, "정답 보기"는 넘기기 줄의 왼쪽 빈 곳에, 덧붙이는 말은 큰 판에서만 */
@@ -907,6 +910,14 @@
                       <p class="omok-turn" id="omok-turn" aria-live="polite"></p>
                       <button type="button" class="small-btn" id="omok-undo">무르기</button>
                       <button type="button" class="small-btn" id="omok-reset">다시</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="chess" hidden>
+                    <div class="play-stage" id="chess-stage"><svg id="chess" role="img" aria-label="체스판"></svg></div>
+                    <div class="play-side">
+                      <p class="omok-turn" id="chess-turn" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="chess-undo">무르기</button>
+                      <button type="button" class="small-btn" id="chess-reset">다시</button>
                     </div>
                   </div>
                   <div class="play-page" data-page="quiz" hidden>
@@ -1883,7 +1894,7 @@
   // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
   // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
   const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
-  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["quiz", "오늘의 퀴즈"], ["speed", "순발력"], ["timer", "타이머"]];
+  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["chess", "체스"], ["quiz", "오늘의 퀴즈"], ["speed", "순발력"], ["timer", "타이머"]];
   const TOOLS = ["pick", "timer"]; // 수업 도구: 수업 시간에 놀이를 숨겨도(on.playhide) 남는다
   // 지금이 수업 시간인지 (교시 시작부터 끝까지. 모의고사 날과 수업이 없는 날은 아니다)
   const lessonNow = () => { const now = nowMin(); return data.day !== "mock" && schoolDay() && periods().some(p => now >= p.start && now < p.end); };
@@ -1958,6 +1969,7 @@
     if (play.page === "pick") pickShow();
     if (play.page === "ask") askShow();
     if (play.page === "omok") omokShow();
+    if (play.page === "chess") chessShow();
     if (play.page === "quiz") quizShow();
     if (play.page === "speed") speedShow();
     if (play.page === "timer") timerShow();
@@ -2125,6 +2137,141 @@
   }
   $("omok-undo").addEventListener("click", () => { play.stones.pop(); play.won = null; omokShow(); });
   $("omok-reset").addEventListener("click", () => { play.stones = []; play.won = null; omokShow(); });
+
+  // 체스: 백부터 번갈아 둔다. 말을 누르면 갈 수 있는 칸에 점이 찍히고, 그 칸을 누르면 옮긴다. 판은 백이 아래쪽이다.
+  // 캐슬링과 앙파상을 따르고, 끝줄에 닿은 폰은 퀸이 된다. 체크메이트, 스테일메이트, 킹과 작은 말만 남은 것(기물 부족)을 알린다.
+  // 말: 대문자는 백, 소문자는 흑. 칸 번호는 위 왼쪽(흑 쪽 a8)이 0, 아래 오른쪽(백 쪽 h1)이 63. 오목처럼 화면을 다시 열면 새 판이다
+  const CHESS_START = "rnbqkbnrpppppppp" + "".padEnd(32) + "PPPPPPPPRNBQKBNR";
+  const CHESS_GLYPH = { k: "\u265a", q: "\u265b", r: "\u265c", b: "\u265d", n: "\u265e" };
+  const CHESS_STEP = { n: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]], k: [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] };
+  const CHESS_RAY = { r: [[1, 0], [-1, 0], [0, 1], [0, -1]], b: [[1, 1], [1, -1], [-1, 1], [-1, -1]] };
+  // 폰: 한 칸(1×1) 안의 머리, 목, 몸, 받침
+  const CHESS_PAWN = "M.5 .17a.13 .13 0 1 1 0 .26a.13 .13 0 1 1 0-.26ZM.38 .45H.62L.58 .52Q.62 .63 .7 .72H.3Q.38 .63 .42 .52ZM.24 .73H.76L.78 .83H.22Z";
+  const chessSide = p => p ? (p === p.toUpperCase() ? "w" : "b") : "";
+  const chessSq = (r, c) => r * 8 + c;
+  const chessIn = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+  function chessNew() { return { b: [...CHESS_START].map(ch => ch.trim()), turn: "w", castle: "KQkq", ep: -1, last: null }; }
+  // 칸 i 를 by 쪽 말이 노리는지
+  function chessHit(b, i, by) {
+    const r = i >> 3, c = i & 7, pr = by === "w" ? r + 1 : r - 1;
+    for (const dc of [-1, 1]) if (chessIn(pr, c + dc) && b[chessSq(pr, c + dc)] === (by === "w" ? "P" : "p")) return true;
+    for (const t of ["n", "k"]) for (const [dr, dc] of CHESS_STEP[t]) {
+      if (chessIn(r + dr, c + dc) && b[chessSq(r + dr, c + dc)] === (by === "w" ? t.toUpperCase() : t)) return true;
+    }
+    for (const t of ["r", "b"]) for (const [dr, dc] of CHESS_RAY[t]) {
+      for (let rr = r + dr, cc = c + dc; chessIn(rr, cc); rr += dr, cc += dc) {
+        const p = b[chessSq(rr, cc)];
+        if (!p) continue;
+        if (chessSide(p) === by && (p.toLowerCase() === t || p.toLowerCase() === "q")) return true;
+        break;
+      }
+    }
+    return false;
+  }
+  function chessCheck(s, who) { const k = s.b.indexOf(who === "w" ? "K" : "k"); return k >= 0 && chessHit(s.b, k, who === "w" ? "b" : "w"); }
+  // 한 수 둔 뒤의 판 (원래 판은 그대로 둔다)
+  function chessPlay(s, m) {
+    const b = s.b.slice(), p = b[m.from], me = chessSide(p), behind = m.to + (me === "w" ? 8 : -8);
+    b[m.to] = p; b[m.from] = "";
+    if (m.ep) b[behind] = "";
+    if ("rook" in m) { b[(m.from + m.to) / 2] = b[m.rook]; b[m.rook] = ""; } // 캐슬링: 룩은 킹이 지나간 칸으로
+    if (p.toLowerCase() === "p" && (m.to < 8 || m.to >= 56)) b[m.to] = me === "w" ? "Q" : "q";
+    let castle = s.castle;
+    if (p === "K") castle = castle.replace(/[KQ]/g, "");
+    if (p === "k") castle = castle.replace(/[kq]/g, "");
+    for (const [i, k] of [[63, "K"], [56, "Q"], [7, "k"], [0, "q"]]) if (m.from === i || m.to === i) castle = castle.replace(k, "");
+    return { b, turn: me === "w" ? "b" : "w", castle, ep: m.two ? (m.from + m.to) / 2 : -1, last: [m.from, m.to] };
+  }
+  // 칸 from 의 말이 둘 수 있는 수. 자기 킹이 잡히게 되는 수는 뺀다
+  function chessMoves(s, from) {
+    const b = s.b, p = b[from], me = chessSide(p), foe = me === "w" ? "b" : "w";
+    if (!p || me !== s.turn) return [];
+    const r = from >> 3, c = from & 7, t = p.toLowerCase(), out = [];
+    const add = (to, extra) => out.push(Object.assign({ from, to }, extra));
+    if (t === "p") {
+      const dir = me === "w" ? -1 : 1;
+      if (chessIn(r + dir, c) && !b[chessSq(r + dir, c)]) {
+        add(chessSq(r + dir, c));
+        if (r === (me === "w" ? 6 : 1) && !b[chessSq(r + 2 * dir, c)]) add(chessSq(r + 2 * dir, c), { two: true });
+      }
+      for (const dc of [-1, 1]) {
+        if (!chessIn(r + dir, c + dc)) continue;
+        const to = chessSq(r + dir, c + dc);
+        if (chessSide(b[to]) === foe) add(to);
+        else if (to === s.ep) add(to, { ep: true });
+      }
+    } else if (CHESS_STEP[t]) {
+      for (const [dr, dc] of CHESS_STEP[t]) if (chessIn(r + dr, c + dc) && chessSide(b[chessSq(r + dr, c + dc)]) !== me) add(chessSq(r + dr, c + dc));
+      const row = me === "w" ? 7 : 0, rook = me === "w" ? "R" : "r";
+      if (t === "k" && from === chessSq(row, 4) && !chessHit(b, from, foe)) {
+        const free = cs => cs.every(cc => !b[chessSq(row, cc)]), safe = cs => cs.every(cc => !chessHit(b, chessSq(row, cc), foe));
+        if (s.castle.includes(me === "w" ? "K" : "k") && b[chessSq(row, 7)] === rook && free([5, 6]) && safe([5, 6])) add(chessSq(row, 6), { rook: chessSq(row, 7) });
+        if (s.castle.includes(me === "w" ? "Q" : "q") && b[chessSq(row, 0)] === rook && free([1, 2, 3]) && safe([2, 3])) add(chessSq(row, 2), { rook: chessSq(row, 0) });
+      }
+    } else {
+      for (const [dr, dc] of t === "q" ? CHESS_RAY.r.concat(CHESS_RAY.b) : CHESS_RAY[t]) {
+        for (let rr = r + dr, cc = c + dc; chessIn(rr, cc); rr += dr, cc += dc) {
+          const to = chessSq(rr, cc);
+          if (chessSide(b[to]) === me) break;
+          add(to);
+          if (b[to]) break;
+        }
+      }
+    }
+    return out.filter(m => !chessCheck(chessPlay(s, m), me));
+  }
+  // 지금 판의 형편: 체크인지, 끝났는지(체크메이트·스테일메이트·기물 부족)
+  function chessState(s) {
+    let can = false;
+    for (let i = 0; i < 64 && !can; i++) can = chessSide(s.b[i]) === s.turn && chessMoves(s, i).length > 0;
+    const check = chessCheck(s, s.turn), rest = s.b.filter(p => p && p.toLowerCase() !== "k");
+    const thin = rest.length === 0 || (rest.length === 1 && "bn".includes(rest[0].toLowerCase()));
+    return { check, mate: !can && check, stale: !can && !check, thin, over: !can || thin };
+  }
+  function chessPiece(p, i) {
+    const x = i & 7, y = i >> 3, white = chessSide(p) === "w";
+    const look = `fill="${white ? "#f6f1e4" : "#27221d"}" stroke="${white ? "#2b2520" : "#eee6d4"}" stroke-width=".07" paint-order="stroke" stroke-linejoin="round"`;
+    if (p.toLowerCase() === "p") return `<path transform="translate(${x} ${y})" d="${CHESS_PAWN}" ${look}/>`;
+    return `<text x="${x + .5}" y="${y + .53}" font-size=".84" text-anchor="middle" dominant-baseline="central" ${look}>${CHESS_GLYPH[p.toLowerCase()]}</text>`;
+  }
+  function chessShow() {
+    const svg = $("chess"), stage = $("chess-stage"), side = Math.floor(Math.min(stage.clientWidth, stage.clientHeight));
+    if (!side) return;
+    if (!play.chess) { play.chess = chessNew(); play.chessPast = []; play.chessSel = -1; }
+    const s = play.chess, st = chessState(s), sel = st.over ? -1 : play.chessSel;
+    svg.style.width = svg.style.height = `${side}px`;
+    svg.setAttribute("viewBox", "0 0 8 8");
+    const cell = (i, fill, op) => `<rect x="${i & 7}" y="${i >> 3}" width="1" height="1" fill="${fill}"${op ? ` opacity="${op}"` : ""}/>`;
+    let g = "";
+    for (let i = 0; i < 64; i++) g += cell(i, ((i >> 3) + (i & 7)) % 2 ? "var(--chess-dark)" : "var(--chess-light)");
+    if (s.last) for (const i of s.last) g += cell(i, "var(--butter)", ".35");
+    if (sel >= 0) g += cell(sel, "var(--butter)", ".7");
+    if (st.check) g += cell(s.b.indexOf(s.turn === "w" ? "K" : "k"), "var(--red)", ".7");
+    s.b.forEach((p, i) => { if (p) g += chessPiece(p, i); });
+    if (sel >= 0) for (const m of chessMoves(s, sel)) {
+      const x = (m.to & 7) + .5, y = (m.to >> 3) + .5;
+      g += s.b[m.to] || m.ep ? `<circle class="chess-to" cx="${x}" cy="${y}" r=".44" fill="none" stroke="#1d1a16" stroke-width=".08" opacity=".45"/>`
+        : `<circle class="chess-to" cx="${x}" cy="${y}" r=".15" fill="#1d1a16" opacity=".45"/>`;
+    }
+    svg.innerHTML = g;
+    const who = s.turn === "w" ? "백" : "흑";
+    $("chess-turn").textContent = st.mate ? `체크메이트, ${s.turn === "w" ? "흑" : "백"} 승` : st.stale ? "비김 (스테일메이트)" : st.thin ? "비김 (기물 부족)" : st.check ? `체크! ${who} 차례` : `${who} 차례`;
+    $("chess-undo").disabled = !play.chessPast.length; $("chess-reset").disabled = !play.chessPast.length;
+  }
+  function chessTap(e) {
+    if (!play.big) { playSize(true); syncPlay(); return; } // 작은 판은 누르면 커진다
+    const s = play.chess;
+    if (!s || chessState(s).over) return;
+    const r = $("chess").getBoundingClientRect();
+    const c = Math.floor((e.clientX - r.left) / r.width * 8), rr = Math.floor((e.clientY - r.top) / r.height * 8);
+    if (!chessIn(rr, c)) return;
+    const i = chessSq(rr, c), m = play.chessSel >= 0 && chessMoves(s, play.chessSel).find(x => x.to === i);
+    if (m) { play.chessPast.push(s); play.chess = chessPlay(s, m); play.chessSel = -1; }
+    else play.chessSel = chessSide(s.b[i]) === s.turn && play.chessSel !== i ? i : -1; // 같은 말을 다시 누르면 고르기를 푼다
+    chessShow();
+  }
+  $("chess-undo").addEventListener("click", () => { if (play.chessPast.length) play.chess = play.chessPast.pop(); play.chessSel = -1; chessShow(); });
+  $("chess-reset").addEventListener("click", () => { play.chess = chessNew(); play.chessPast = []; play.chessSel = -1; chessShow(); });
 
   // 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 하나. [묻는 말, 정답, 덧붙이는 말]
   const QUIZ = {
@@ -2365,14 +2512,15 @@
     node.addEventListener("pointerdown", e => {
       swiped = false;
       play.touched = Date.now();
-      from = e.button > 0 || e.target.closest("#draw") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: !!e.target.closest("#omok") };
+      const game = e.target.closest("#omok, #chess"); // 판을 누른 것은 두는 것으로 본다(밀면 넘기기)
+      from = e.button > 0 || e.target.closest("#draw") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: game ? game.id : "" };
     });
     node.addEventListener("pointerup", e => {
       if (!from || from.id !== e.pointerId) return;
       const dx = e.clientX - from.x, dy = e.clientY - from.y, far = document.querySelector(".board").clientWidth * .04, f = from;
       from = null;
       if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
-      else if (f.board && Math.hypot(dx, dy) < far / 2) omokTap(e);
+      else if (f.board && Math.hypot(dx, dy) < far / 2) (f.board === "chess" ? chessTap : omokTap)(e);
     });
     node.addEventListener("pointercancel", () => { from = null; });
   }
