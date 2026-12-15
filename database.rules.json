@@ -84,6 +84,9 @@
               "all": {
                 ".validate": "newData.isBoolean()"
               },
+              "to": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+              },
               "$other": {
                 ".validate": false
               }
@@ -156,7 +159,7 @@
           },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|play|themeNight|themeWalnut|themeInk|themeAuto)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|play|playhide|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
             }
           },
           "$other": {

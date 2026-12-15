@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -93,7 +94,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 3.1 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 ${BuildConfigCompat.VERSION} · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -119,6 +120,35 @@ class AppUiTest {
         act.findViewById<Button>(R.id.btn_board).performClick()
         assertEquals(BoardActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
         assertTrue(act.isFinishing)
+    }
+
+    @Test fun settings_buttonsSitAtTheBottom_andDialogsOpenLow() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        // 큰 칠판에서 손이 닿는 맨 아래 줄: 알림판 보기, 긴급 띠 시험
+        val root = act.findViewById<ViewGroup>(R.id.settings).parent as ViewGroup
+        val bar = act.findViewById<ViewGroup>(R.id.action_bar)
+        assertEquals("아래 줄은 화면의 맨 끝", root.childCount - 1, root.indexOfChild(bar))
+        assertEquals(bar, act.findViewById<View>(R.id.btn_board).parent)
+        assertEquals(bar, act.findViewById<View>(R.id.btn_test).parent)
+        // 좁은 화면(기본 960dp)에서는 두 칸으로 접는다
+        assertEquals(View.GONE, act.findViewById<View>(R.id.col_c).visibility)
+        assertEquals(act.findViewById<View>(R.id.col_a), act.findViewById<View>(R.id.card_class).parent)
+        // 묻는 창도 아래쪽에 뜬다
+        act.findViewById<Button>(R.id.btn_meal).performClick()
+        val ask = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals(android.view.Gravity.BOTTOM, ask.window!!.attributes.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK)
+        assertTrue(ask.window!!.attributes.y > 0)
+        ask.dismiss()
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR-w1920dp-h1080dp-land-mdpi")
+    fun settings_wideBoard_usesThreeColumns() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        assertEquals(View.VISIBLE, act.findViewById<View>(R.id.col_c).visibility)
+        assertEquals(act.findViewById<View>(R.id.col_c), act.findViewById<View>(R.id.card_class).parent)
+        assertEquals(act.findViewById<View>(R.id.col_c), act.findViewById<View>(R.id.card_banner).parent)
     }
 
     @Test fun settings_saveClassCode() {
@@ -457,8 +487,8 @@ class AppUiTest {
         assertEquals(listOf("국어", "독서 보고서 제출", day.toString()), listOf(saved.subject, saved.text, saved.date))
     }
 
-    private fun widgetView(headerDp: Float? = null, bodyDp: Float? = null): View {
-        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.widget).also { NoticeWidget.fill(ctx, prefs, it, headerDp, bodyDp) }
+    private fun widgetView(size: android.util.SizeF? = null): View {
+        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.widget).also { NoticeWidget.fill(ctx, prefs, it, size) }
         val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
         return rv.apply(act, FrameLayout(act)).also { act.setContentView(it); idle() }
     }
@@ -466,6 +496,21 @@ class AppUiTest {
     private fun texts(g: View): List<String> =
         if (g is ViewGroup) (0 until g.childCount).flatMap { texts(g.getChildAt(it)) }
         else listOfNotNull((g as? TextView)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString())
+
+    /** 위젯 가운데 칸들을 놓인 차례대로: 줄마다 (칸 이름, 글 칸). 띠는 이름 대신 읽어 주는 글(contentDescription)로. */
+    private fun widgetLayout(v: View): List<List<Pair<String, TextView>>> {
+        val body = v.findViewById<ViewGroup>(R.id.widget_body)
+        return (0 until body.childCount).map { i ->
+            val row = body.getChildAt(i)
+            if (row is TextView) listOf(row.contentDescription.toString() to row)
+            else (row as ViewGroup).let { g ->
+                (0 until g.childCount).map { g.getChildAt(it) }.filter { it.id == R.id.card_root }
+                    .map { c -> c.findViewById<TextView>(R.id.card_label).text.toString() to c.findViewById<TextView>(R.id.card_text) }
+            }
+        }
+    }
+    private fun widgetParts(v: View) = widgetLayout(v).map { r -> r.map { it.first } }
+    private fun widgetText(v: View, title: String) = widgetLayout(v).flatten().firstOrNull { it.first == title }?.second
 
     @Test @Config(sdk = [34], qualifiers = "ko-rKR")
     fun widgetHeader_isOnlyABigClockAndDate() {
@@ -484,23 +529,24 @@ class AppUiTest {
         assertEquals(Prefs.ROW_SP[1] * NoticeWidget.TIME_SCALE, time.textSize / sd, 0.5f)
         assertEquals(Prefs.ROW_SP[1] * NoticeWidget.TIME_SCALE * NoticeWidget.DATE_RATIO, date.textSize / sd, 0.5f)
 
-        // 아무것도 연결하지 않았을 때만 목록 자리에 안내 글이 있다. "새 알림이 없습니다"도 띄우지 않는다
-        assertTrue(v.findViewById<TextView>(R.id.widget_empty).text.contains("아직 연결한 것이 없습니다"))
+        // 아무것도 연결하지 않았을 때만 안내 글이 있다
+        assertEquals(listOf(listOf("공지")), widgetParts(v))
+        assertTrue(widgetText(v, "공지")!!.text.contains("아직 연결한 것이 없습니다"))
         assertEquals(View.GONE, v.findViewById<View>(R.id.widget_status).visibility)
 
-        // 시간표만 연결해 쓰는 칠판: 반 코드를 넣으라는 글이 없다
+        // 시간표만 연결해 쓰는 칠판: 반 코드를 넣으라는 글이 없고, 보일 것이 없으면 칸도 없다
         prefs.comciSelection = """{"code":29318,"name":"테스트고","region":"충북","grade":1,"class":3}"""
         v = widgetView()
         assertEquals(View.GONE, v.findViewById<View>(R.id.widget_status).visibility)
-        assertEquals("", v.findViewById<TextView>(R.id.widget_empty).text.toString())
+        assertEquals(emptyList<List<String>>(), widgetParts(v))
 
-        // 반을 연결했는데 끊겨 있으면 알린다
+        // 반을 연결했는데 끊겨 있으면 알린다. 공지가 없으면 "공지가 없습니다"
         prefs.dbUrl = "https://example-default-rtdb.firebaseio.com"
         prefs.classCode = "abcd-efgh"
         prefs.className = "1학년 3반"
         v = widgetView()
         assertEquals("인터넷 연결을 확인하는 중입니다", v.findViewById<TextView>(R.id.widget_status).text.toString())
-        assertEquals("공지가 없습니다", v.findViewById<TextView>(R.id.widget_empty).text.toString())
+        assertEquals("공지가 없습니다", widgetText(v, "공지")!!.text.toString())
         assertFalse("머리줄에 반 이름이나 제목을 두지 않는다", texts(v).any { it.contains("1학년 3반") || it.contains("우리 반") })
     }
 
@@ -513,54 +559,58 @@ class AppUiTest {
         assertEquals("아주 작은 위젯에서도 읽을 수 있게", 22f, NoticeWidget.headerDp(120f, 60f), 0.01f)
 
         val density = ctx.resources.displayMetrics.density
-        val v = widgetView(NoticeWidget.headerDp(960f, 600f))
-        assertEquals(NoticeWidget.HEADER_HEIGHT * 600f, v.findViewById<TextView>(R.id.widget_time).textSize / density, 0.5f)
-        assertEquals(NoticeWidget.HEADER_HEIGHT * 600f * NoticeWidget.DATE_RATIO, v.findViewById<TextView>(R.id.widget_date).textSize / density, 0.5f)
+        val v = widgetView(android.util.SizeF(960f, 600f))
+        assertEquals(NoticeWidget.headerDp(960f, 600f), v.findViewById<TextView>(R.id.widget_time).textSize / density, 0.5f)
+        assertEquals(NoticeWidget.headerDp(960f, 600f) * NoticeWidget.DATE_RATIO, v.findViewById<TextView>(R.id.widget_date).textSize / density, 0.5f)
 
         // 홈 화면에 주는 크기별 묶음: 16벌을 넘지 않고(안드로이드의 한도), 가로가 커질수록 머리줄도 커진다
         assertTrue(NoticeWidget.SIZES.size in 8..16)
         val sizes = NoticeWidget.SIZES.map { NoticeWidget.headerDp(it.width, it.height) }
         assertEquals(sizes.sorted(), sizes)
         assertTrue("칠판만 한 위젯까지 마련한다", NoticeWidget.SIZES.last().width >= 1800f && sizes.last() > 140f)
-        // 시각은 가장 큰 글자이되 지나치게 크지 않다: 공지 글자의 두 배에서 두 배 반 사이, 날짜와 D-day 는 그 옆에 두 줄로 들어간다
+        // 시각은 가장 큰 글자이되 지나치게 크지 않다: 공지 글자의 두 배에서 두 배 반 사이
         for (s in NoticeWidget.SIZES.filter { it.width >= 600f }) {
             val ratio = NoticeWidget.headerDp(s.width, s.height) / (WidgetRows.bodyDp(s.width, 1) * WidgetRows.BIG)
             assertTrue("너비 ${s.width}: 시각이 공지 글자의 ${ratio}배", ratio in 2.0f..2.6f)
         }
-        assertTrue(NoticeWidget.DATE_RATIO + NoticeWidget.DDAY_RATIO <= 0.7f)
         // 묶음째로 만들어도 그려진다 (크기를 모르는 곳에서는 가장 작은 벌이 쓰인다)
         val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
         val built = NoticeWidget.build(ctx, 7).apply(act, FrameLayout(act))
         assertEquals(sizes.first(), built.findViewById<TextView>(R.id.widget_time).textSize / density, 0.5f)
     }
 
-    /** 위젯 목록을 채우는 서비스가 만든 줄들을 (이름표, 내용) 으로 읽는다. part 는 왼쪽 공지 또는 오른쪽 칸. */
-    private fun widgetRows(part: String, bodyDp: Float = -1f): List<Pair<String, TextView>> {
-        val svc = Robolectric.buildService(NoticeWidgetService::class.java).create().get()
-        val factory = svc.onGetViewFactory(Intent().putExtra(NoticeWidget.EXTRA_BODY_DP, bodyDp).putExtra(NoticeWidget.EXTRA_PART, part))
-        factory.onCreate()
-        factory.onDataSetChanged()
-        assertNull(factory.getViewAt(factory.count))
-        return List(factory.count) { i ->
-            val row = factory.getViewAt(i)!!.apply(ctx, FrameLayout(ctx))
-            val label = row.findViewById<TextView>(R.id.row_label)
-            (if (label.visibility == View.VISIBLE) label.text.toString() else "") to row.findViewById<TextView>(R.id.row_body)
-        }
-    }
-
-    private fun notices() = widgetRows(NoticeWidget.PART_NOTICES)
-    private fun side() = widgetRows(NoticeWidget.PART_SIDE)
     private fun View.shown(id: Int) = findViewById<View>(id).visibility == View.VISIBLE
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString().replace('\u00A0', ' ')
+    private fun TextView.plain() = text.toString().replace('\u00A0', ' ').replace("\u2060", "").replace("\n \n", "\n\n")
 
-    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
-    fun widget_showsEverythingTheBoardScreenShows() {
-        assertEquals("연결한 것이 없으면 줄도 없다", 0, notices().size + side().size)
-        var v = widgetView()
-        assertFalse(v.shown(R.id.widget_side) || v.shown(R.id.widget_side_line) || v.shown(R.id.widget_bottom))
+    @Test fun widgetParts_orderAndRows() {
+        // 고른 것이 없으면 기본 차례, 모두 켬
+        assertEquals(WidgetParts.DEFAULT.map { WidgetParts.Choice(it, true) }, WidgetParts.load(prefs))
+        // 적어 둔 차례대로. 모르는 이름과 겹친 것은 버리고, 빠진 칸은 뒤에 켠 채로
+        prefs.widgetParts = "meal, -tt,bogus,meal,-x"
+        assertEquals(
+            listOf("meal" to true, "tt" to false, "notice" to true, "perf" to true, "letter" to true, "dday" to true),
+            WidgetParts.load(prefs).map { it.part.key to it.on },
+        )
+        WidgetParts.save(prefs, WidgetParts.load(prefs))
+        assertEquals("meal,-tt,notice,perf,letter,dday", prefs.widgetParts)
+        assertEquals("급식, 공지, 수행평가, 가정통신문, D-day", WidgetParts.summary(WidgetParts.load(prefs)))
+        assertEquals(listOf(WidgetPart.MEAL, WidgetPart.NOTICE, WidgetPart.PERF, WidgetPart.LETTER, WidgetPart.DDAY), WidgetParts.shown(prefs))
 
-        val now = System.currentTimeMillis()
-        val today = LocalDate.now(SchoolZone)
+        // 띠는 혼자 한 줄, 판은 둘씩 (다음이 띠이거나 끝이면 혼자). D-day 는 머리줄에 놓으므로 줄을 만들지 않는다
+        val p = WidgetPart.values().associateBy { it.key }
+        fun rows(vararg k: String) = WidgetParts.rows(k.map { p.getValue(it) }).map { r -> r.joinToString("+") { it.key } }
+        assertEquals(listOf("tt", "notice+meal", "perf+letter"), rows("tt", "notice", "meal", "perf", "letter", "dday"))
+        assertEquals(listOf("notice", "tt", "meal+perf", "letter"), rows("notice", "tt", "meal", "perf", "dday", "letter"))
+        assertEquals(emptyList<String>(), rows())
+        // 남는 높이는 공지가 든 줄이, 공지가 없으면 마지막 판 줄이 받는다. 띠뿐이면 없다
+        assertEquals(1, WidgetParts.fillRow(WidgetParts.rows(listOf(WidgetPart.TT, WidgetPart.MEAL, WidgetPart.NOTICE, WidgetPart.DDAY))))
+        assertEquals(2, WidgetParts.fillRow(WidgetParts.rows(listOf(WidgetPart.MEAL, WidgetPart.TT, WidgetPart.PERF, WidgetPart.DDAY))))
+        assertEquals(-1, WidgetParts.fillRow(WidgetParts.rows(listOf(WidgetPart.TT, WidgetPart.DDAY))))
+    }
+
+    /** 위젯 시험에 쓰는 자료: 공지 셋, 급식, 수행평가 둘, 가정통신문, 학사일정(겨울방학), 생일과 방과후 휴강(위젯에는 나오지 않는다). */
+    private fun widgetSample(today: LocalDate, now: Long) {
         prefs.dbUrl = "https://example-default-rtdb.firebaseio.com"
         prefs.classCode = "abcd-efgh"
         prefs.connected = true
@@ -574,91 +624,194 @@ class AppUiTest {
             Schedule.Event(today.plusDays(20), "겨울방학식", false),
         )))
         Perfs.add(prefs, "국어", "독서 보고서", today.plusDays(2), today)
-        // 입력 페이지에서 넣은 것: 가정통신문, 생일, 수행평가, 방과후 휴강
         val md = { d: LocalDate -> "%02d-%02d".format(d.monthValue, d.dayOfMonth) }
         prefs.classJson = JSONObject()
             .put("letters", JSONObject().put("l1", JSONObject().put("text", "체험학습 동의서").put("date", today.plusDays(1).toString())))
-            .put("birthdays", JSONObject()
-                .put("b1", JSONObject().put("name", "김민지").put("md", md(today)))
-                .put("b2", JSONObject().put("name", "이서준").put("md", md(today.plusDays(3))))
-                .put("b3", JSONObject().put("name", "박하늘").put("md", md(today.plusDays(30)))))
+            .put("birthdays", JSONObject().put("b1", JSONObject().put("name", "김민지").put("md", md(today))))
             .put("perfs", JSONObject().put("p1", JSONObject().put("subject", "수학").put("text", "단원 평가").put("date", today.plusDays(4).toString())))
             .toString()
         prefs.schoolJson = JSONObject()
-            .put("afterOff", JSONObject().put("x", JSONObject().put("date", today.toString()).put("name", "영어 회화"))
-                .put("y", JSONObject().put("date", today.plusDays(1).toString()).put("name", "내일 휴강인 강좌")))
+            .put("afterOff", JSONObject().put("x", JSONObject().put("date", today.toString()).put("name", "영어 회화")))
             .toString()
+    }
 
-        // 왼쪽: 공지 (이름표 없이 크게)
-        val left = notices()
-        assertEquals(
-            listOf("" to "긴급 철수 교무실로", "" to "체육복 챙기기", "" to "수행평가 제출  ${Notices.dday("2999-01-01", now)}"),
-            left.map { it.first to it.second.text.toString() },
-        )
-        val urgent = left[0].second.text as android.text.Spanned
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
+    fun widget_showsTheChosenParts_inPanelsAndStrips() {
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now(SchoolZone)
+        widgetSample(today, now)
+
+        // 기본 차례: 공지·급식 / 수행평가·가정통신문 (시간표는 연결하지 않아서 빠진다). D-day 는 칸 없이 날짜 옆에
+        var v = widgetView()
+        assertEquals(listOf(listOf("공지", "급식"), listOf("수행평가", "가정통신문")), widgetParts(v))
+        assertEquals("긴급 철수 교무실로\n\n체육복 챙기기\n\n수행평가 제출  ${Notices.dday("2999-01-01", now)}", widgetText(v, "공지")!!.plain())
+        val urgent = widgetText(v, "공지")!!.text as android.text.Spanned
         assertEquals("“긴급”은 분홍 분필 빛깔", ctx.getColor(R.color.chalk_pink), urgent.getSpans(0, 2, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
-
-        // 오른쪽: 방과후 휴강, 생일, 급식
-        val right = side()
-        assertEquals(
-            listOf(
-                "방과후" to "영어 회화 휴강",
-                "생일" to "🎂 김민지 생일 축하해요 🎉\nD-3  이서준  ${Schedule.md(today.plusDays(3))}",
-                "중식" to "혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스",
-                "석식" to "흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치",
-            ),
-            right.map { it.first to it.second.text.toString() },
-        )
-
-        // 머리줄 날짜 아래에 D-day, 맨 아래에 수행평가(칠판에서 등록한 것과 입력 페이지에서 넣은 것)·가정통신문. 학사일정 줄은 없다
-        v = widgetView()
-        assertTrue(v.shown(R.id.widget_side) && v.shown(R.id.widget_side_line) && v.shown(R.id.widget_bottom))
-        assertEquals("겨울방학 D-20", v.text(R.id.widget_dday))
-        assertEquals("D-2 국어 독서 보고서 ${Schedule.md(today.plusDays(2))}       D-4 수학 단원 평가 ${Schedule.md(today.plusDays(4))}", v.text(R.id.widget_perf_text))
-        assertEquals("D-1 체험학습 동의서 ${Schedule.md(today.plusDays(1))}", v.text(R.id.widget_letter_text))
+        assertEquals("중식  혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스\n\n석식  흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", widgetText(v, "급식")!!.plain())
+        assertEquals("D-2  국어 독서 보고서  ${Schedule.md(today.plusDays(2))}\nD-4  수학 단원 평가  ${Schedule.md(today.plusDays(4))}", widgetText(v, "수행평가")!!.plain())
+        assertEquals("D-1  체험학습 동의서  ${Schedule.md(today.plusDays(1))}", widgetText(v, "가정통신문")!!.plain())
+        val dday = v.findViewById<TextView>(R.id.widget_dday)
+        assertTrue(v.shown(R.id.widget_dday))
+        assertEquals("겨울방학 D-20", dday.plain())
+        assertEquals("D-day 는 날짜와 같은 머리줄에 있다", v.findViewById<View>(R.id.widget_head_side), dday.parent)
+        // 수업 중에 보기에 맞지 않는 방과후 휴강, 생일은 위젯에 없다
+        assertFalse(texts(v).any { it.contains("영어 회화") || it.contains("김민지") || it.contains("방과후") || it.contains("생일") })
         assertFalse(v.shown(R.id.widget_status))
 
-        // 글자 크기: 위젯 크기를 모르면 설정의 글자 크기를 따르고, 공지는 다른 줄보다 크다
+        // 판 이름은 칸마다 다른 색분필 빛깔, 공지 판은 옆 판보다 넓고 남는 높이를 받는다
+        val body = v.findViewById<ViewGroup>(R.id.widget_body)
+        val first = body.getChildAt(0) as ViewGroup
+        assertEquals(1f, (first.layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        assertEquals(0f, (body.getChildAt(1).layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        val cards = (0 until first.childCount).map { first.getChildAt(it) }.filter { it.id == R.id.card_root }
+        assertTrue((cards[0].layoutParams as android.widget.LinearLayout.LayoutParams).weight > (cards[1].layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        assertEquals(ctx.getColor(R.color.chalk_mint), cards[1].findViewById<TextView>(R.id.card_label).currentTextColor)
+
+        // 글자 크기: 위젯 크기를 모르면 설정의 글자 크기를 따르고, 공지는 크게, 급식은 조금 작게
         val sd = ctx.resources.displayMetrics.scaledDensity
-        assertEquals(WidgetRows.fallbackSp(1) * WidgetRows.BIG, left[0].second.textSize / sd, 0.5f)
-        assertEquals(WidgetRows.fallbackSp(1), right[0].second.textSize / sd, 0.5f)
-        assertEquals("급식 줄은 조금 작게", WidgetRows.fallbackSp(1) * WidgetRows.MEAL, right[2].second.textSize / sd, 0.5f)
+        assertEquals(WidgetRows.fallbackSp(1) * WidgetRows.BIG, widgetText(v, "공지")!!.textSize / sd, 0.5f)
+        assertEquals(WidgetRows.fallbackSp(1) * WidgetRows.MEAL, widgetText(v, "급식")!!.textSize / sd, 0.5f)
+        assertEquals(WidgetRows.fallbackSp(1), widgetText(v, "수행평가")!!.textSize / sd, 0.5f)
         // 위젯 크기를 알면 그 크기에 맞춘다 (가로 1000dp 위젯의 줄글 20dp)
         val density = ctx.resources.displayMetrics.density
         assertEquals(20f, WidgetRows.bodyDp(1000f, 1), 0.01f)
         assertTrue(WidgetRows.bodyDp(1000f, 3) > WidgetRows.bodyDp(1000f, 1))
-        assertEquals(20f, widgetRows(NoticeWidget.PART_SIDE, 20f)[0].second.textSize / density, 0.5f)
-        assertEquals(20f, widgetView(100f, 20f).findViewById<TextView>(R.id.widget_perf_text).textSize / density, 0.5f)
+        v = widgetView(android.util.SizeF(1000f, 640f))
+        assertEquals(20f, widgetText(v, "수행평가")!!.textSize / density, 0.5f)
+        assertEquals(20f * WidgetRows.BIG, widgetText(v, "공지")!!.textSize / density, 0.5f)
+        // 넉넉하면 줄 수를 묶지 않고, 판이 작으면 들어가는 줄 수만큼만 쓰고 끝을 줄인다
+        assertEquals(Int.MAX_VALUE, widgetText(v, "공지")!!.maxLines)
+        assertTrue("글에 맞춘 판은 넷째 줄까지 다 들어가면 줄이지 않는다", widgetText(v, "수행평가")!!.maxLines >= NoticeWidget.FIT_LINES)
+        v = widgetView(android.util.SizeF(560f, 260f))
+        assertTrue("작은 위젯: ${widgetText(v, "공지")!!.maxLines}줄", widgetText(v, "공지")!!.maxLines in 1..4)
+        assertEquals(android.text.TextUtils.TruncateAt.END, widgetText(v, "공지")!!.ellipsize)
 
-        // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만
+        // 칠판 앱 설정에서 고른 차례: D-day 를 맨 위로, 급식은 끄고, 공지는 수행평가 뒤로
+        WidgetParts.save(prefs, listOf("dday", "perf", "notice", "-meal", "letter", "tt").map { WidgetParts.Choice(WidgetPart.of(it.removePrefix("-"))!!, !it.startsWith("-")) })
+        v = widgetView()
+        assertEquals(listOf(listOf("수행평가", "공지"), listOf("가정통신문")), widgetParts(v))
+        assertEquals("공지가 든 줄이 남는 높이를 받는다", 1f, (v.findViewById<ViewGroup>(R.id.widget_body).getChildAt(0).layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        assertTrue(v.shown(R.id.widget_dday))
+        // D-day 를 끄면 날짜 옆도 빈다
+        WidgetParts.save(prefs, listOf("perf", "notice", "letter", "-dday").map { WidgetParts.Choice(WidgetPart.of(it.removePrefix("-"))!!, !it.startsWith("-")) })
+        assertFalse(widgetView().shown(R.id.widget_dday))
+        prefs.widgetParts = ""
+
+        // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 (하나만 보일 때는 앞에 이름이 없다)
         val before = prefs.classJson
         prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("mealboth", false)).toString()
-        fun mealsAt(h: Int, m: Int) = WidgetRows.build(ctx, prefs, today.atTime(h, m).atZone(SchoolZone).toInstant().toEpochMilli())
-            .side.map { it.label }.filter { it == "중식" || it == "석식" }
-        assertEquals(listOf("중식"), mealsAt(13, 19))
-        assertEquals(listOf("석식"), mealsAt(13, 20))
+        fun mealAt(h: Int, m: Int) = WidgetRows.build(ctx, prefs, today.atTime(h, m).atZone(SchoolZone).toInstant().toEpochMilli())[WidgetPart.MEAL].toString()
+        assertEquals("혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스", mealAt(13, 19).replace("\u2060", ""))
+        assertEquals("흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", mealAt(13, 20).replace("\u2060", ""))
+        assertEquals("낱말 안에서는 줄이 바뀌지 않는다", "혼\u2060합\u2060잡\u2060곡\u2060밥,", mealAt(13, 19).substringBefore(' '))
         prefs.classJson = before
-        assertEquals(listOf("중식", "석식"), mealsAt(13, 20))
 
         // 입력 페이지에서 끈 칸은 위젯에서도 빠진다
-        prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("meal", false).put("bday", false).put("dday", false).put("letter", false)).toString()
-        assertEquals(listOf("방과후"), side().map { it.first })
-        v = widgetView()
-        assertTrue(v.shown(R.id.widget_perf))
-        assertFalse(v.shown(R.id.widget_letter) || v.shown(R.id.widget_dday))
+        prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("meal", false).put("dday", false).put("letter", false)).toString()
+        assertEquals(listOf(listOf("공지", "수행평가")), widgetParts(widgetView()))
 
-        // 석식이 없는 날에는 그 줄만 빠진다. 아래에 둘 것이 없으면 아래 칸도 없다
+        // 석식이 없는 날에는 그 줄만 빠진다. 보일 것이 없는 칸은 칸째로 없다
         prefs.classJson = ""
         Perfs.remove(prefs, Perfs.all(prefs).map { it.id }.toSet())
         Meals.save(prefs, Meals.Day(today.toString(), listOf("카레라이스"), emptyList()))
-        assertEquals(listOf("중식" to "카레라이스"), side().filter { it.first == "중식" || it.first == "석식" }.map { it.first to it.second.text.toString() })
         Schedule.clear(prefs)
-        assertFalse(widgetView().shown(R.id.widget_bottom))
+        v = widgetView()
+        assertEquals(listOf(listOf("공지", "급식")), widgetParts(v))
+        assertEquals("카레라이스", widgetText(v, "급식")!!.plain())
 
         // 공지가 없으면 알림판처럼 "공지가 없습니다"
         prefs.noticesJson = "{}"
-        assertEquals(0, notices().size)
-        assertEquals("공지가 없습니다", widgetView().text(R.id.widget_empty))
+        assertEquals("공지가 없습니다", widgetText(widgetView(), "공지")!!.plain())
+    }
+
+    @Test fun widgetLines_fitTheHeight() {
+        // 한글은 한 글자, 영문·숫자는 반 글자 남짓으로 어림한다 (낱말 단위로 줄이 바뀌므로 너비는 90%만 친다)
+        assertEquals(20f * WidgetRows.LINE, WidgetRows.height("가나다라", 20f, 100f), 0.01f)
+        assertEquals(2 * 20f * WidgetRows.LINE, WidgetRows.height("가나다라마", 20f, 100f), 0.01f)
+        assertEquals(20f * WidgetRows.LINE, WidgetRows.height("ab cd", 20f, 100f), 0.01f)
+        assertEquals("가\u2060나 다", WidgetRows.words("가나 다"))
+        assertEquals("ab, 가\u2060나", WidgetRows.words("ab, 가나"))
+        // 항목 사이 틈 줄은 반 줄쯤
+        assertEquals((2 + WidgetRows.GAP) * 20f * WidgetRows.LINE, WidgetRows.height("가나\n\n다라", 20f, 100f), 0.01f)
+        // 다 들어가면 묶지 않고, 아니면 들어가는 데까지 (틈 줄도 한 줄로 센다)
+        assertEquals(Int.MAX_VALUE, WidgetRows.maxLines("가나\n\n다라", 20f, 100f, 200f))
+        assertEquals(3, WidgetRows.maxLines("가나\n\n다라\n\n마바", 20f, 100f, (2 + WidgetRows.GAP) * 20f * WidgetRows.LINE + 5f))
+        assertEquals("틈 줄에서 끝나지 않는다", 1, WidgetRows.maxLines("가나\n\n다라", 20f, 100f, (1 + WidgetRows.GAP) * 20f * WidgetRows.LINE + 5f))
+        assertEquals("한 줄도 안 들어가도 한 줄은 쓴다", 1, WidgetRows.maxLines("가나다라", 20f, 100f, 3f))
+    }
+
+    // 위젯 글은 앱 안에서 기기 글꼴로 실제로 놓아 잰다: 같은 글을 같은 크기·너비로 놓은 위젯의 글 칸과 높이·줄이 같아야 한다
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun widgetRuler_measuresLikeTheWidgetText() {
+        val d = ctx.resources.displayMetrics.density
+        val ruler = WidgetRows.Ruler(d)
+        val text = android.text.SpannableStringBuilder("긴급 김철수 교무실로 와 주세요\n").apply {
+            val from = length
+            append(" \n")
+            setSpan(android.text.style.RelativeSizeSpan(WidgetRows.GAP), from, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append("체육복 챙겨 오기, 실내화도 꼭 챙겨 오세요")
+        }
+        val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val card = android.view.LayoutInflater.from(act).inflate(R.layout.widget_card, FrameLayout(act), false)
+        val tv = card.findViewById<TextView>(R.id.card_text)
+        val label = card.findViewById<TextView>(R.id.card_label)
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f)
+        tv.text = text
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f)
+        label.text = "공지"
+        val width = 220f
+        for (t in listOf(tv, label)) t.measure(View.MeasureSpec.makeMeasureSpec((width * d).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        assertEquals(tv.measuredHeight / d, ruler.height(text, 24f, width), 1f)
+        assertEquals(label.measuredHeight / d, ruler.label(15f), 1f)
+        assertTrue("시험 글은 여러 줄이다", tv.lineCount >= 4)
+        // 다 들어가면 묶지 않는다
+        assertEquals(Int.MAX_VALUE, ruler.maxLines(text, 24f, width, tv.measuredHeight / d + 1f))
+        // 틈 줄까지만 들어가는 높이면 틈 줄이 아니라 그 앞 항목의 끝에서 묶는다 ("…"이 빈 줄에 혼자 찍히지 않게)
+        val gap = (0 until tv.lineCount).first { tv.text.subSequence(tv.layout.getLineStart(it), tv.layout.getLineEnd(it)).isBlank() }
+        assertEquals(gap, ruler.maxLines(text, 24f, width, tv.layout.getLineBottom(gap) / d + 0.5f))
+        // 다음 항목의 첫 줄까지 들어가면 거기까지
+        assertEquals(gap + 2, ruler.maxLines(text, 24f, width, tv.layout.getLineBottom(gap + 1) / d + 0.5f))
+    }
+
+    /** 위젯을 w×h(dp) 크기로 실제로 재고 놓아 본 뒤, 판마다 글이 판 안에 들어가는지(아래가 잘리지 않는지) 본다. */
+    private fun assertFits(w: Float, h: Float) {
+        val dm = ctx.resources.displayMetrics
+        val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.widget).also { NoticeWidget.fill(ctx, prefs, it, android.util.SizeF(w, h)) }
+        val v = rv.apply(act, FrameLayout(act))
+        v.measure(View.MeasureSpec.makeMeasureSpec((w * dm.density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((h * dm.density).toInt(), View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val body = v.findViewById<ViewGroup>(R.id.widget_body)
+        assertTrue("${w}x$h: 칸들이 위젯 안에 있다 (${body.bottom} > ${v.height})", body.bottom <= v.height)
+        // 날짜 옆 D-day: 놓은 것은 잘리지 않고 다 보인다 (들어가지 않는 것은 아예 놓지 않는다)
+        val dday = v.findViewById<TextView>(R.id.widget_dday)
+        if (dday.visibility == View.VISIBLE) {
+            assertTrue("${w}x$h: D-day 가 날짜 옆에 들어간다 (${dday.text})", dday.layout.getEllipsisCount(0) == 0 && dday.lineCount == 1)
+            assertTrue("${w}x$h: D-day 가 머리줄 안에 있다", dday.right <= (dday.parent as View).width)
+        }
+        for ((title, text) in widgetLayout(v).flatten()) {
+            val card = text.parent as? ViewGroup ?: continue
+            if (card.id != R.id.card_root) continue
+            val need = text.layout.getLineBottom(minOf(text.lineCount, text.maxLines) - 1) + text.paddingTop + text.paddingBottom
+            assertTrue("${w}x$h $title: 글 ${need}px 이 글 칸 ${text.height}px 에 들어간다", need <= text.height + 1)
+            assertTrue("${w}x$h $title: 글 칸이 판 밖으로 나가지 않는다 (${text.bottom} > ${card.height - card.paddingBottom})", text.bottom <= card.height - card.paddingBottom + 1)
+        }
+    }
+
+    // 글자를 실제 글꼴로 재야 하므로 그림 그리기를 진짜로 한다 (기본 모드에서는 글자 높이가 가짜다)
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun widget_textNeverOverflowsItsPanel() {
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now(SchoolZone)
+        widgetSample(today, now)
+        // 공지가 많고 긴 날
+        prefs.noticesJson = JSONObject().apply {
+            for (i in 1..9) put("n$i", JSONObject().put("text", "${i}번째 공지입니다. 내일까지 가정통신문 회신서를 담임 선생님께 꼭 내 주세요").put("showAt", now - 60_000).put("expireAt", now + 3_600_000))
+        }.toString()
+        for ((w, h) in listOf(620f to 330f, 760f to 420f, 960f to 540f, 1300f to 700f, 1800f to 1000f, 1000f to 900f)) assertFits(w, h)
+        // 차례를 바꾸어도
+        prefs.widgetParts = "notice,dday,meal,tt,perf,letter"
+        for ((w, h) in listOf(620f to 330f, 960f to 540f, 1800f to 1000f)) assertFits(w, h)
     }
 
     @Test @Config(sdk = [34], qualifiers = "ko-rKR")
@@ -668,13 +821,60 @@ class AppUiTest {
         prefs.noticesJson = sample(System.currentTimeMillis())
         val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
         val v = NoticeWidget.build(ctx, 7).apply(act, FrameLayout(act))
-        // 머리줄을 누르면 알림판이 열린다
+        // 머리줄을 누르면 알림판이 열린다. 판을 눌러도 (위젯 전체가 눌림을 받는다)
         v.findViewById<View>(R.id.widget_header).performClick()
+        idle()
+        assertEquals(BoardActivity::class.java.name, shadowOf(act.application).nextStartedActivity?.component?.className)
+        v.findViewById<View>(R.id.widget_root).performClick()
         idle()
         assertEquals(BoardActivity::class.java.name, shadowOf(act.application).nextStartedActivity?.component?.className)
         // 줄글 크기도 가장 작은 벌의 것
         val density = ctx.resources.displayMetrics.density
-        assertEquals(WidgetRows.bodyDp(NoticeWidget.SIZES.first().width, 1), v.findViewById<TextView>(R.id.widget_empty).textSize / density, 0.5f)
+        assertEquals(WidgetRows.bodyDp(NoticeWidget.SIZES.first().width, 1) * WidgetRows.BIG, widgetText(v, "공지")!!.textSize / density, 0.5f)
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
+    fun settings_widgetParts_toggleAndReorder() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        val state = act.findViewById<TextView>(R.id.widget_setting)
+        assertEquals("위젯에 보일 칸: 시간표, 공지, 급식, 수행평가, 가정통신문, D-day", state.text.toString())
+        act.findViewById<Button>(R.id.btn_widget_parts).performClick()
+        idle()
+        val dialog = act.partsDialog!!
+        assertTrue(dialog.isShowing)
+        fun root() = dialog.findViewById<ViewGroup>(android.R.id.content)
+        fun all(g: View): List<View> = if (g is ViewGroup) listOf(g) + (0 until g.childCount).flatMap { all(g.getChildAt(it)) } else listOf(g)
+        fun boxes() = all(root()).filterIsInstance<CheckBox>()
+        fun button(desc: String) = all(root()).filterIsInstance<Button>().single { it.contentDescription == desc }
+        assertEquals(listOf("시간표", "공지", "급식", "수행평가", "가정통신문", "D-day (날짜 옆)"), boxes().map { it.text.toString() })
+        assertFalse("맨 위 칸은 더 올릴 수 없다", button("시간표 위로").isEnabled)
+        assertFalse("날짜 옆에 놓는 D-day 아래로는 못 내린다", button("가정통신문 아래로").isEnabled)
+        assertTrue("D-day 는 차례가 없어 ▲▼ 가 없다", all(root()).filterIsInstance<Button>().none { it.contentDescription?.startsWith("D-day") == true })
+        // 가정통신문을 두 번 올리고, 급식을 끈다
+        button("가정통신문 위로").performClick()
+        button("가정통신문 위로").performClick()
+        idle()
+        boxes().single { it.text == "급식" }.performClick()
+        assertEquals(listOf("시간표", "공지", "가정통신문", "급식", "수행평가", "D-day (날짜 옆)"), boxes().map { it.text.toString() })
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals("tt,notice,letter,-meal,perf,dday", prefs.widgetParts)
+        assertEquals("위젯에 보일 칸: 시간표, 공지, 가정통신문, 수행평가, D-day", state.text.toString())
+
+        // 취소하면 그대로, 처음대로를 누르면 기본 차례
+        act.findViewById<Button>(R.id.btn_widget_parts).performClick()
+        idle()
+        boxes().forEach { if (it.isChecked) it.performClick() }
+        act.partsDialog!!.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertEquals("tt,notice,letter,-meal,perf,dday", prefs.widgetParts)
+        act.findViewById<Button>(R.id.btn_widget_parts).performClick()
+        idle()
+        act.partsDialog!!.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick()
+        idle()
+        assertEquals("", prefs.widgetParts)
+        assertEquals("위젯에 보일 칸: 시간표, 공지, 급식, 수행평가, 가정통신문, D-day", state.text.toString())
     }
 
     @Test fun banner_showsOnTop_thenDisappearsByItself() {
@@ -782,7 +982,7 @@ class AppUiTest {
         prefs.apps = "com.example.gone,${chosen[0]},${chosen[2]}"
 
         // 위젯: 맨 아래에 아이콘과 이름. 고른 것이 없으면 줄째로 없다
-        var v = widgetView(headerDp = 60f, bodyDp = 20f)
+        var v = widgetView(android.util.SizeF(1000f, 500f))
         assertTrue(v.shown(R.id.widget_apps))
         assertEquals(listOf(true, true, false), listOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3).map { v.shown(it) })
         assertEquals("가나 브라우저", v.text(R.id.widget_app1_label))
@@ -793,15 +993,4 @@ class AppUiTest {
         assertEquals("[]", bridge(board).apps())
     }
 
-    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
-    fun widget_afterschoolAllCancelled_listsWhatStillRuns() {
-        val today = LocalDate.now(SchoolZone)
-        prefs.schoolJson = JSONObject()
-            .put("afterOff", JSONObject().put("x", JSONObject().put("date", today.toString()).put("name", "영어 회화")))
-            .put("afterAll", JSONObject().put("y", JSONObject().put("date", today.toString()).put("keep", "수학 심화, 코딩 기초")))
-            .toString()
-        assertEquals("방과후" to "오늘은 모두 휴강\n하는 강좌 수학 심화, 코딩 기초", side().first().let { it.first to it.second.text.toString() })
-        prefs.schoolJson = JSONObject().put("afterAll", JSONObject().put("y", JSONObject().put("date", today.toString()))).toString()
-        assertEquals("방과후" to "오늘은 모두 휴강", side().first().let { it.first to it.second.text.toString() })
-    }
 }

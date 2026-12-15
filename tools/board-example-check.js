@@ -75,7 +75,6 @@ const addPerf = async (p, subj, text, inDays) => {
     const p = await b.newPage({ viewport: { width, height: 1000 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
-    await p.selectOption('#theme-pick', 'chalk');
     console.log(`[width ${width}]`);
     const shot = n => width === 1400 ? p.locator('.board').screenshot({ path: `${out}/w-${n}.png` }) : null;
     const body = async () => p.locator('.board').innerText();
@@ -202,8 +201,14 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'class');
     ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'hidden in class');
     ok(await vis(p, '#dock'), 'favourite apps stay during class');
+    // 누르는 것은 모두 아래쪽에 (칠판이 커서 위쪽은 손이 닿기 어렵다)
+    const low = async s => { const r = await p.locator(s).boundingBox(), bd = await p.locator('.board').boundingBox(); return { mid: Math.abs(r.x + r.width / 2 - (bd.x + bd.width / 2)), y: (r.y + r.height / 2 - bd.y) / bd.height }; };
+    const sb = await low('#btn-show'), dk = await p.locator('#dock').boundingBox(), sbb = await p.locator('#btn-show').boundingBox();
+    ok(sb.mid < 2 && sb.y > .8 && sbb.y + sbb.height <= dk.y, 'show button: bottom centre, just above the apps', JSON.stringify([sb, sbb, dk]));
     await p.click('#btn-show');
     ok(await vis(p, '#widget') && await vis(p, '#btn-hide') && await txt(p, '#time') === '10:50', 'shown again');
+    const hb = await low('#btn-hide');
+    ok(hb.y > .9, 'hide-again button sits in the bottom row', JSON.stringify(hb));
     await fits(p, 'class shown');
     await p.click('#btn-hide');
     ok(!(await vis(p, '#widget')), 'hidden again');
@@ -218,6 +223,8 @@ const addPerf = async (p, subj, text, inDays) => {
     await fits(p, 'clean');
     await shot('clean');
     ok(await txt(p, '#btn-swap') === '평소 화면 보기', 'swap label');
+    const swb = await p.locator('#btn-swap').boundingBox(), bdb = await p.locator('.board').boundingBox();
+    ok((swb.y + swb.height / 2 - bdb.y) / bdb.height > .9 && swb.x - bdb.x < bdb.width * .3, 'swap button sits at the bottom left', JSON.stringify([swb, bdb]));
     await p.click('#btn-swap');
     ok(await vis(p, '#view-normal') && await vis(p, '#bottom') && await txt(p, '#btn-swap') === '청소 구역 보기' && !(await vis(p, '#view-tag')), 'swap to normal');
     await p.click('#btn-swap');
@@ -463,23 +470,25 @@ const addPerf = async (p, subj, text, inDays) => {
       const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
       return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink') };
     });
-    const CHALK = '#32413a', XMAS = '#24342f';
-    for (const [y, m, d, want] of [[2026, 11, 17, 'winter'], [2026, 11, 18, 'xmas'], [2026, 11, 25, 'xmas'], [2026, 11, 26, 'dawn'], [2027, 0, 20, 'winter']]) {
+    const CHALK = '#32413a', XMAS = '#24342f', NEWYEAR = '#2c2536';
+    const PANEL = { chalk: CHALK, xmas: XMAS, newyear: NEWYEAR };
+    // 장식이 맞는지: 크리스마스는 전구 스무 개 넘게와 전나무, 새해는 방패연 하나와 복주머니, 칠판은 아무것도 없다
+    const hung = (want, l) => want === 'xmas' ? l.bulbs > 20 && l.tree : want === 'newyear' ? l.bulbs === 1 && l.tree : l.bulbs === 0 && !l.tree;
+    for (const [y, m, d, want] of [[2026, 11, 17, 'chalk'], [2026, 11, 18, 'xmas'], [2026, 11, 25, 'xmas'], [2026, 11, 26, 'newyear'], [2026, 11, 31, 'newyear'], [2027, 0, 1, 'newyear'], [2027, 0, 3, 'newyear'], [2027, 0, 4, 'chalk'], [2027, 0, 20, 'chalk']]) {
       const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e)));
       await p.clock.install({ time: new Date(y, m, d, 10, 35, 0) });
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await sim(p, 'break');
       const l = await look(p);
-      ok(await theme(p) === want && l.panel === ({ xmas: XMAS, winter: '#34414b', dawn: '#323e4d' }[want]) && (want === 'xmas' ? l.bulbs > 20 && l.tree : l.bulbs === 0 && !l.tree),
-        `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), l]));
-      if (want === 'xmas') {
-        await fits(p, `${m + 1}/${d} xmas`);
+      ok(await theme(p) === want && l.panel === PANEL[want] && hung(want, l), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), l]));
+      if (want !== 'chalk') {
+        await fits(p, `${m + 1}/${d} ${want}`);
         await p.selectOption('#theme-pick', 'chalk');
         const c = await look(p);
         ok(await theme(p) === 'chalk' && c.panel === CHALK && c.bulbs === 0 && !c.tree, `${m + 1}/${d}: picking 칠판 turns the season theme off`, JSON.stringify(c));
         await p.selectOption('#theme-pick', '');
-        ok(await theme(p) === 'xmas', `${m + 1}/${d}: 자동 follows the date again`);
+        ok(await theme(p) === want, `${m + 1}/${d}: 자동 follows the date again`);
       }
       ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
       await p.close();
@@ -490,9 +499,8 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await sim(p, 'break');
-      await p.selectOption('#theme-pick', 'chalk');
       const base = await contrast(p);
-      ok(await theme(p) === 'chalk' && (await look(p)).bulbs === 0, `[${width}] 칠판 직접 선택: 장식 없음`);
+      ok(await theme(p) === 'chalk' && (await look(p)).bulbs === 0, `[${width}] 12/10: chalk, nothing hung`);
       await p.selectOption('#theme-pick', 'xmas');
       const l = await look(p), c = await contrast(p);
       ok(await theme(p) === 'xmas' && l.panel === XMAS && l.bulbs > 20 && l.tree, `[${width}] picked xmas`, JSON.stringify(l));
@@ -541,6 +549,456 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(errs.length === 0, `[${width}] themes: no page errors`, JSON.stringify(errs));
       await p.close();
     }
+  }
+
+  // 새해: 방패연은 머리줄의 빈 곳에, 색동띠는 머리줄과 판 사이에(판 제목 위의 끝동은 없다). 글과 누름을 막지 않는다
+  console.log('[new year theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: lum('--bg') };
+    });
+    // 색동 장식이 놓인 자리: 머리줄 아래 띠(::after), 판의 끝동(없어야 한다), 지금 교시 칸, 연
+    const saekdong = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), hr = head.getBoundingClientRect(), a = getComputedStyle(head, '::after');
+      const u = document.querySelector('.board').clientWidth / 100;
+      const band = { top: hr.bottom - parseFloat(a.bottom) - parseFloat(a.height), bottom: hr.bottom - parseFloat(a.bottom), grad: a.backgroundImage.startsWith('repeating-linear-gradient') };
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && getComputedStyle(z).display !== 'none' && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const cuffs = zones.filter(z => getComputedStyle(z).backgroundImage.startsWith('linear-gradient')).length;
+      const now = document.querySelector('.tt .now');
+      const kite = document.querySelector('#deco svg g');
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const k = kite && kite.getBoundingClientRect();
+      return { band, top, u, zones: zones.length, cuffs, now: now ? getComputedStyle(now).backgroundImage.startsWith('linear-gradient') : null,
+        kite: k ? { l: k.left, r: k.right, b: k.bottom } : null, left, right, headBottom: hr.bottom };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      await p.selectOption('#theme-pick', 'newyear');
+      const c = await contrast(p);
+      ok(await theme(p) === 'newyear' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2c2536', `[${width}] picked newyear`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] newyear: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] newyear: nothing moves`);
+      await fits(p, 'newyear break');
+      let k = await saekdong(p);
+      ok(k.band.grad && k.band.top > k.headBottom - 1 && k.band.bottom <= k.top + 1, `[${width}] newyear: the 색동 band sits between the header and the boards`, JSON.stringify(k.band) + ' top ' + k.top);
+      ok(k.cuffs === 0 && k.zones >= 5 && k.now === true, `[${width}] newyear: no 끝동 over the board titles, the period now has its 색동`, JSON.stringify(k));
+      ok(!k.kite || (k.kite.l >= k.left - 1 && k.kite.r <= k.right + 1 && k.kite.b <= k.band.top + 1), `[${width}] newyear: the kite stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.kite, `[${width}] newyear: a wide board has room for the kite`);
+      ok(await vis(p, '#deco-foot') && await p.locator('#deco-foot svg').count() === 1, `[${width}] newyear: the lucky pouch in the corner`);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-newyear.png` });
+      await st(p, 'mock');
+      await fits(p, 'newyear mock');
+      k = await saekdong(p);
+      ok(await vis(p, '#view-mock') && k.cuffs === 0 && k.band.bottom <= k.top + 1, `[${width}] newyear mock day: 색동 band kept, nothing covered`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-newyear-mock.png` });
+      await st(p, 'mock', false);
+      await sim(p, 'clean');
+      await fits(p, 'newyear clean');
+      await sim(p, 'closing');
+      await fits(p, 'newyear closing');
+      k = await saekdong(p);
+      ok(k.band.bottom <= k.top + 1 && (!k.kite || (k.kite.l >= k.left - 1 && k.kite.r <= k.right + 1)), `[${width}] newyear closing: band and kite moved with the header`, JSON.stringify(k));
+      await p.click('#btn-swap');
+      ok(await vis(p, '#view-normal'), `[${width}] newyear: a bottom button still works`);
+      await p.click('#btn-swap');
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] newyear class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] newyear: shown again with the board`);
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
+      ok(await vis(p, '#banner') && over, `[${width}] newyear: the urgent banner covers the kite`);
+      await p.click('#btn-close');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await saekdong(p);
+      ok(await theme(p) === 'chalk' && !k.band.grad && k.cuffs === 0 && k.now === false && !k.kite, `[${width}] back to chalk: no 색동 left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] newyear: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+
+  // 졸업: 금박 테두리는 칠판 가장자리에만, 졸업장은 머리줄의 빈 곳에, 꽃다발은 아래 구석에. 판 안에는 아무것도 두지 않는다
+  console.log('[graduation theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: lum('--bg') };
+    });
+    // 졸업장(머리줄)과 꽃다발(아래 구석), 금박 테두리가 놓인 자리
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const g = document.querySelector('#deco svg g'), d = g && g.getBoundingClientRect();
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect();
+      const frame = getComputedStyle(document.querySelector('.board'), '::before');
+      const dock = document.querySelector('#dock').getBoundingClientRect();
+      return { left, right, top, dip: d ? { l: d.left, r: d.right, b: d.bottom, t: d.top } : null, foot: !foot.hidden, footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom, w: board.width },
+        frame: frame.borderTopStyle === 'solid' && frame.backgroundImage.includes('svg'), inside: zones.filter(z => getComputedStyle(z).backgroundImage !== 'none').length };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: no 졸업식 in the example data, so chalk`);
+      await p.selectOption('#theme-pick', 'grad');
+      const c = await contrast(p);
+      ok(await theme(p) === 'grad' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2d1f25', `[${width}] picked grad`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] grad: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] grad: nothing moves`);
+      await fits(p, 'grad break');
+      let k = await parts(p);
+      ok(k.frame && k.inside === 0, `[${width}] grad: the gold frame is on the board edge, nothing drawn inside the panels`, JSON.stringify(k));
+      ok(!k.dip || (k.dip.l >= k.left - 1 && k.dip.r <= k.right + 1 && k.dip.b <= k.top + 1), `[${width}] grad: the diploma stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.dip, `[${width}] grad: a wide board has room for the diploma`);
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] grad: the bouquet in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-grad.png` });
+      await st(p, 'mock');
+      await fits(p, 'grad mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.dip || k.dip.b <= k.top + 1), `[${width}] grad mock day: diploma kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      await sim(p, 'clean');
+      await fits(p, 'grad clean');
+      await sim(p, 'closing');
+      await fits(p, 'grad closing');
+      k = await parts(p);
+      ok(!k.dip || (k.dip.l >= k.left - 1 && k.dip.r <= k.right + 1), `[${width}] grad closing: the diploma moved with the header`, JSON.stringify(k));
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] grad class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] grad: shown again with the board`);
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
+      ok(await vis(p, '#banner') && over, `[${width}] grad: the urgent banner covers the diploma`);
+      await p.click('#btn-close');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.frame && !k.dip, `[${width}] back to chalk: no frame or diploma left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] grad: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+
+  // 시기별 테마의 뼈대: 빛깔만이 아니라 판의 모서리, 판 둘레, 판 사이, 칠판 바탕이 테마마다 다르다
+  // 새 학기: 3/2~3/8 에 저절로 켜진다. 잎사귀 모양 판, 연두 지금 교시, 머리줄의 연필, 아래 구석의 새싹 화분
+  console.log('[new term theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), bg: lum('--bg') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect(), u = board.width / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const svg = document.querySelector('#deco svg'), g = svg && [...svg.children].map(e => e.getBoundingClientRect());
+      const pen = g && g.length ? { l: Math.min(...g.map(r => r.left)), r: Math.max(...g.map(r => r.right)), b: Math.max(...g.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dock = document.querySelector('#dock').getBoundingClientRect();
+      const z = getComputedStyle(document.querySelector('.zone-notice')), now = document.querySelector('.tt .now');
+      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom },
+        tl: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), tr: +(parseFloat(z.borderTopRightRadius) / u).toFixed(2), br: +(parseFloat(z.borderBottomRightRadius) / u).toFixed(2), bl: +(parseFloat(z.borderBottomLeftRadius) / u).toFixed(2),
+        nowBg: now && getComputedStyle(now).backgroundColor, nowTl: now && parseFloat(getComputedStyle(now).borderTopLeftRadius), nowTr: now && parseFloat(getComputedStyle(now).borderTopRightRadius),
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    // 날짜: 3/1 은 아니고 3/2~3/8 만
+    for (const [m, d, want] of [[1, 28, 'chalk'], [2, 1, 'chalk'], [2, 2, 'sprout'], [2, 5, 'sprout'], [2, 8, 'sprout'], [2, 9, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === want && (want === 'sprout') === k.foot, `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), k.foot]));
+      ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      await p.selectOption('#theme-pick', 'sprout');
+      const c = await contrast(p);
+      ok(await theme(p) === 'sprout' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2e3a31', `[${width}] picked sprout`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] sprout: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] sprout: nothing moves`);
+      await fits(p, 'sprout break');
+      let k = await parts(p);
+      ok(k.tl > 1.5 && k.br === k.tl && k.tr < .5 && k.bl === k.tr, `[${width}] sprout: leaf panels (two round corners, two pointed)`, JSON.stringify(k));
+      ok(k.nowBg === 'rgb(213, 227, 154)' && k.nowTl > k.nowTr * 3, `[${width}] sprout: the period now is a fresh green leaf`, JSON.stringify(k));
+      ok(k.back.includes('svg') && k.back.includes('linear-gradient'), `[${width}] sprout: sprouts and morning light on the board`, k.back.slice(0, 80));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1), `[${width}] sprout: the pencil and its line stay in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.pen, `[${width}] sprout: a wide board has room for the pencil`);
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] sprout: the sprout pot in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-sprout.png` });
+      await st(p, 'mock');
+      await fits(p, 'sprout mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] sprout mock day: pencil kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `sprout ${s}`); }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] sprout class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] sprout: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.tl === k.tr, `[${width}] back to chalk: no leaf corners, pencil or pot left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] sprout: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+  // 벚꽃: 4/1~4/10 에 저절로 켜진다. 꽃등 같은 판, 연분홍 지금 교시, 머리줄의 벚나무 가지, 판 뒤로 천천히 흩날리는 꽃잎
+  console.log('[cherry blossom theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), dday: r('--butter', '--panel'), bg: lum('--bg') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const svg = document.querySelector('#deco svg'), g = svg && [...svg.children].map(e => e.getBoundingClientRect());
+      const br = g && g.length ? { l: Math.min(...g.map(r => r.left)), r: Math.max(...g.map(r => r.right)), b: Math.max(...g.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const sky = document.querySelector('#petals'), widget = document.querySelector('#widget');
+      const now = document.querySelector('.tt .now'), z = getComputedStyle(document.querySelector('.zone-notice'));
+      return { left, right, top, br, petals: sky.hidden ? 0 : sky.children.length, moving: document.getAnimations().length,
+        behind: !!(sky.compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(sky).zIndex === 'auto' && getComputedStyle(widget).zIndex === 'auto',
+        inBoard: (() => { const r = sky.getBoundingClientRect(); return getComputedStyle(sky).overflow === 'hidden' && r.left >= board.left - 1 && r.right <= board.right + 1 && r.top >= board.top - 1 && r.bottom <= board.bottom + 1; })(), // 바깥에서 들어오는 꽃잎은 칠판 가장자리에서 잘린다
+        foot: !document.querySelector('#deco-foot').hidden, nowBg: now && getComputedStyle(now).backgroundColor, shadow: z.boxShadow,
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    for (const [m, d, want] of [[2, 31, 'chalk'], [3, 1, 'blossom'], [3, 10, 'blossom'], [3, 11, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === want && (want === 'blossom' ? k.petals === 14 && !!k.br : k.petals === 0 && k.moving === 0), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), k.petals, k.moving]));
+      ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      await p.selectOption('#theme-pick', 'blossom');
+      const c = await contrast(p);
+      ok(await theme(p) === 'blossom' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#33282f', `[${width}] picked blossom`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.dday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] blossom: text contrast`, JSON.stringify([c, base]));
+      await fits(p, 'blossom break');
+      let k = await parts(p);
+      ok(k.petals === 14 && k.moving === 14 && k.behind && k.inBoard, `[${width}] blossom: 14 petals drift behind the panels`, JSON.stringify(k));
+      ok(k.nowBg === 'rgb(243, 207, 214)' && k.shadow.includes('rgba(243, 196, 206') && k.back.includes('svg') && !k.foot, `[${width}] blossom: lantern-lit panels, pink period now, fallen petals on the ground`, JSON.stringify(k));
+      ok(!k.br || (k.br.l >= k.left - 1 && k.br.r <= k.right + 1 && k.br.b <= k.top + 1), `[${width}] blossom: the branch stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.br, `[${width}] blossom: a wide board has room for the branch`);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-blossom.png` });
+      await st(p, 'mock');
+      await fits(p, 'blossom mock');
+      k = await parts(p);
+      ok(!k.br || k.br.b <= k.top + 1, `[${width}] blossom mock day: branch kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `blossom ${s}`); }
+      await sim(p, 'class');
+      k = await parts(p);
+      ok(!(await vis(p, '#widget')) && k.petals === 0 && k.moving === 0 && !(await vis(p, '#deco')) && await vis(p, '#btn-show'), `[${width}] blossom class time: petals and branch hidden with the board, nothing moves`, JSON.stringify(k));
+      await p.click('#btn-show');
+      k = await parts(p);
+      ok(await vis(p, '#deco') && k.petals === 14, `[${width}] blossom: back with the board`, JSON.stringify(k));
+      await sim(p, 'break');
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      k = await parts(p);
+      ok(k.petals === 14 && k.moving === 0, `[${width}] blossom: still petals when the device asks for less motion`, JSON.stringify(k));
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && k.petals === 0 && k.moving === 0 && !k.br, `[${width}] back to chalk: no petals or branch left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] blossom: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+  // 감사: 5/8(어버이날)~5/15(스승의 날)에 저절로 켜진다. 핑킹가위로 자른 카드 같은 판, 리본 모양 지금 교시, 머리줄의 카네이션, 아래 구석의 편지
+  console.log('[thanks theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), bg: lum('--bg') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect(), u = board.width / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const svg = document.querySelector('#deco svg'), g = svg && [...svg.children].map(e => e.getBoundingClientRect());
+      const pen = g && g.length ? { l: Math.min(...g.map(r => r.left)), r: Math.max(...g.map(r => r.right)), t: Math.min(...g.map(r => r.top)), b: Math.max(...g.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const mask = e => { const c = getComputedStyle(e); return { image: c.webkitMaskImage || c.maskImage || '', repeat: c.webkitMaskRepeat || c.maskRepeat || '', size: c.webkitMaskSize || c.maskSize || '' }; };
+      const z = getComputedStyle(document.querySelector('.zone-notice')), now = document.querySelector('.tt .now, .mock-list .now');
+      // 톱니가 판의 글자를 깎지 않는지: 보이는 판마다 맨 위·맨 아래 글자와 판 가장자리 사이가 톱니 높이보다 넓어야 한다
+      const tooth = parseFloat(mask(document.querySelector('.zone-notice')).size.split(',')[0].trim().split(' ')[1]) || 0;
+      let tight = null;
+      for (const zone of zones) {
+        const zr = zone.getBoundingClientRect();
+        for (const e of zone.querySelectorAll('*')) {
+          if (e.children.length || !e.textContent.trim() || e.closest('[hidden]')) continue;
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          const d = Math.min(r.top - zr.top, zr.bottom - r.bottom);
+          if (tight === null || d < tight.d) tight = { d: +d.toFixed(1), id: zone.id || zone.className, text: e.textContent.trim().slice(0, 12) };
+        }
+      }
+      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+        tl: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), mask: mask(document.querySelector('.zone-notice')), dockMask: mask(dockEl), dockR2: +(parseFloat(getComputedStyle(dockEl).borderTopLeftRadius) / u).toFixed(2),
+        tooth: +(tooth / u).toFixed(2), tight, gap: +((document.querySelector('#tt-box').getBoundingClientRect().left - document.querySelector('.zone-notice').getBoundingClientRect().right) / u).toFixed(2),
+        nowBg: now && getComputedStyle(now).backgroundColor, nowClip: now && getComputedStyle(now).clipPath,
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    // 날짜: 5/7 은 아니고 5/8~5/15 만
+    for (const [m, d, want] of [[4, 7, 'chalk'], [4, 8, 'thanks'], [4, 12, 'thanks'], [4, 15, 'thanks'], [4, 16, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === want && (want === 'thanks') === k.foot && (want === 'thanks') === k.mask.image.includes('svg'), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), k.foot, k.mask.image.slice(0, 30)]));
+      ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p), plain = await parts(p);
+      await p.selectOption('#theme-pick', 'thanks');
+      const c = await contrast(p);
+      ok(await theme(p) === 'thanks' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#3f3230', `[${width}] picked thanks`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] thanks: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] thanks: nothing moves`);
+      await fits(p, 'thanks break');
+      let k = await parts(p);
+      ok(k.tl < .5 && k.mask.image.split('url(').length === 3 && k.mask.image.includes('linear-gradient') && k.mask.repeat.includes('round'), `[${width}] thanks: panels are cards cut with pinking shears (square corners, toothed top and bottom)`, JSON.stringify([k.tl, k.mask]));
+      ok(k.tooth > .2 && k.tooth < .6 && k.tight && k.tight.d > k.tooth * width / 100 * .9, `[${width}] thanks: the teeth stay clear of the text in every panel`, JSON.stringify([k.tooth, k.tight]));
+      ok(k.dockMask.image.includes('svg') && k.dockR2 < .5 && k.gap > plain.gap, `[${width}] thanks: the dock is the same card, wider gaps between panels`, JSON.stringify([k.dockMask.image.slice(0, 30), k.dockR2, k.gap, plain.gap]));
+      ok(k.nowBg === 'rgb(240, 223, 186)' && /polygon/.test(k.nowClip), `[${width}] thanks: the period now is an ivory ribbon with notched ends`, JSON.stringify([k.nowBg, k.nowClip]));
+      ok(k.back.includes('repeating-linear-gradient'), `[${width}] thanks: striped wrapping paper on the board`, k.back.slice(0, 80));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] thanks: the carnation stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.pen, `[${width}] thanks: a wide board has room for the carnation`);
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] thanks: the letter in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-thanks.png` });
+      // 큰 놀이 판도 같은 카드
+      await sec(p, 'play', true);
+      await p.click('#play-next'); await p.click('#play-size');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'), c = e && getComputedStyle(e); return e ? (c.webkitMaskImage || c.maskImage || '') : null; });
+      ok(big !== null && big.includes('svg'), `[${width}] thanks: the big play board is the same card`, String(big).slice(0, 40));
+      await fits(p, 'thanks play big');
+      await p.click('#play-size');
+      await sec(p, 'play', false);
+      await st(p, 'mock');
+      await fits(p, 'thanks mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] thanks mock day: carnation kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `thanks ${s}`); }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] thanks class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] thanks: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.mask.image === 'none' && k.dockMask.image === 'none' && k.nowClip === 'none' && k.gap === plain.gap, `[${width}] back to chalk: no teeth, ribbon, carnation or letter left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] thanks: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+  console.log('[season theme structure]');
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    const shape = () => p.evaluate(() => {
+      const z = getComputedStyle(document.querySelector('.zone-notice')), u = document.querySelector('.board').clientWidth / 100;
+      const now = document.querySelector('.tt .now'), head = getComputedStyle(document.querySelector('#head'), '::after');
+      const a = document.querySelector('.zone-notice').getBoundingClientRect(), c = document.querySelector('#tt-box').getBoundingClientRect();
+      return { r: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), shadow: z.boxShadow, gap: +((c.left - a.right) / u).toFixed(2),
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage, nowBg: now && getComputedStyle(now).backgroundColor,
+        nowInk: now && getComputedStyle(now.querySelector('.sub')).color, ink: getComputedStyle(document.querySelector('.board')).color, rule: head.content !== 'none' && head.content !== 'normal' };
+    });
+    await p.selectOption('#theme-pick', 'chalk');
+    const chalk = await shape();
+    ok(chalk.shadow === 'none' && chalk.r === 1.3, 'chalk: plain rounded panels', JSON.stringify(chalk));
+    await p.selectOption('#theme-pick', 'xmas');
+    let k = await shape();
+    ok(k.r === 1.7 && k.shadow.includes('rgba(0, 0, 0') && k.back.includes('repeating-linear-gradient') && k.gap > chalk.gap, 'xmas: gift-box panels on tartan paper, wider gaps', JSON.stringify(k));
+    ok(k.nowBg === 'rgb(126, 41, 48)' && k.nowInk === k.ink, 'xmas: the period now is cranberry with white text', JSON.stringify(k));
+    await fits(p, 'xmas structure');
+    await p.selectOption('#theme-pick', 'newyear');
+    k = await shape();
+    ok(k.r === .2 && k.shadow.includes('rgb(75, 56, 44)') && k.gap > chalk.gap, 'newyear: square paper panes with wooden muntins', JSON.stringify(k));
+    await fits(p, 'newyear structure');
+    await p.selectOption('#theme-pick', 'grad');
+    k = await shape();
+    ok(k.r === .45 && k.shadow.includes('inset') && k.shadow.includes('rgba(207, 166, 90') && k.rule, 'grad: certificate panels with a gold line, a gold rule under the header', JSON.stringify(k));
+    await fits(p, 'grad structure');
+    await p.selectOption('#theme-pick', 'chalk');
+    k = await shape();
+    ok(k.shadow === 'none' && k.r === 1.3 && k.gap === chalk.gap && !k.rule, 'back to chalk: nothing left behind', JSON.stringify(k));
+    ok(errs.length === 0, 'season structure: no page errors', JSON.stringify(errs));
+    await p.close();
   }
 
   // 바탕 테마 넷: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림
@@ -691,7 +1149,7 @@ const addPerf = async (p, subj, text, inDays) => {
     for (const width of [1400, 760, 390]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-      await p.clock.install({ time: new Date(2026, 1, 12, 10, 35, 0) });
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await sim(p, 'break');
       let k = await sky(p);
@@ -805,17 +1263,23 @@ const addPerf = async (p, subj, text, inDays) => {
     const far = (await box('.board')).width * .1;
     ok(!(await vis(p, '#play')) && await vis(p, '#frame'), `[${width}] off by default: only the photo`);
     await sec(p, 'play', true);
-    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o....' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
+    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o........' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
     const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
-    ok(fr.y >= hd.y + hd.height - 1 && fr.y + fr.height <= al.y + al.height && fr.height > al.height * .4, `[${width}] photo sits under the play head, inside the panel`, JSON.stringify([fr, hd, al]));
+    ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
+    // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 넘기기 단추는 칸의 맨 아래. 이름은 줄을 따로 차지하지 않고 왼쪽 위 빈 곳에
+    const ml = await box('#meal-box');
+    ok(al.y >= ml.y + ml.height - 1 && hd.y + hd.height >= al.y + al.height * .8, `[${width}] play zone sits below the meals, its head at the bottom`, JSON.stringify([ml, al, hd]));
+    const tl = await box('#play-title');
+    ok(tl.y < al.y + al.height * .25 && tl.x < al.x + al.width * .25 && tl.y + tl.height < hd.y, `[${width}] play title sits in the top-left corner, above the page buttons`, JSON.stringify([tl, al, hd]));
     ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `[${width}] 방과후·생일 stay under the notices (album layout)`);
     await fits(p, 'play photo page');
 
     // 낙서장
     await p.click('#play-next');
     const cv = await box('#draw');
-    ok(await title() === '낙서장' && await dots() === '.o...' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
+    ok(await title() === '낙서장' && await dots() === '.o.......' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
+    ok(await p.evaluate(() => { const r = document.querySelector('#play-title').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id === 'draw'; }), `[${width}] 낙서장: the name sits over the canvas but touches go to the canvas`);
     await swipe('#draw', cv.width * .5, cv.height * .3);
     const one = await inkCount();
     ok(one > 20 && await title() === '낙서장' && !(await p.isDisabled('#draw-clear')), `[${width}] dragging on the canvas draws (and does not turn the page)`, String(one));
@@ -850,6 +1314,8 @@ const addPerf = async (p, subj, text, inDays) => {
     // 오늘의 질문
     await p.click('#play-next');
     ok(await title() === '오늘의 질문' && (await txt(p, '#ask-q')).length > 5 && await txt(p, '#ask-a b') === '0' && await txt(p, '#ask-b b') === '0', `[${width}] 오늘의 질문`, await txt(p, '#ask-q'));
+    const [qt, qq] = [await box('#play-title'), await box('#ask-q')];
+    ok(qq.y >= qt.y + qt.height - 1, `[${width}] 오늘의 질문: the question starts below the name`, JSON.stringify([qt, qq]));
     await p.click('#ask-a'); await p.click('#ask-a'); await p.click('#ask-b');
     const bar = await p.evaluate(() => [...document.querySelectorAll('#ask-bar i')].map(i => i.getBoundingClientRect().width));
     ok(await txt(p, '#ask-a b') === '2' && await txt(p, '#ask-b b') === '1' && Math.abs(bar[0] / bar[1] - 2) < .1, `[${width}] taps are counted, the bar follows`, JSON.stringify(bar));
@@ -862,11 +1328,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] …and does not press that button`, await txt(p, '#ask-a b'));
     // 오목: 작은 판을 누르면 커진다
     await swipe('.ask-q', -far);
-    ok(await title() === '오목' && await dots() === '....o' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
+    ok(await title() === '오목' && await dots() === '....o....' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
     await fits(p, 'play omok small');
     await p.click('#omok');
     const cols = await box('#view-normal .cols'), big = await box('#play');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o'
+    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o....'
       && await p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length) === 0, `[${width}] tapping the small board makes it big (no stone yet), photo page left out`, JSON.stringify([big, cols, await dots()]));
     const place = async (x, y) => { const r = await box('#omok'), c = r.width / 14; await p.mouse.click(r.x + x * c, r.y + y * c); };
     const stones = () => p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length);
@@ -890,6 +1356,74 @@ const addPerf = async (p, subj, text, inDays) => {
     for (const [x, y] of [[1, 13], [3, 3], [2, 13], [4, 4], [3, 13], [5, 5], [5, 13], [6, 6], [6, 13], [7, 7]]) await place(x, y);
     ok(await txt(p, '#omok-turn') === '백 승', `[${width}] diagonal five for 백`, await txt(p, '#omok-turn'));
 
+    // 체스: 오목 다음 장. 말을 누르면 갈 칸에 점, 그 칸을 누르면 옮긴다
+    await p.click('#play-next');
+    ok(await title() === '체스' && await dots() === '....o...' && await txt(p, '#chess-turn') === '백 차례' && await p.isDisabled('#chess-undo') && await p.isDisabled('#chess-reset'), `[${width}] 체스 comes after 오목`, await title() + ' ' + await dots());
+    const cboard = () => p.evaluate(() => {
+      const g = { '\u265a': 'k', '\u265b': 'q', '\u265c': 'r', '\u265d': 'b', '\u265e': 'n' }, out = Array(64).fill('.');
+      for (const t of document.querySelectorAll('#chess text')) { const i = Math.floor(+t.getAttribute('y')) * 8 + Math.floor(+t.getAttribute('x')), l = g[t.textContent]; out[i] = t.getAttribute('fill') === '#f6f1e4' ? l.toUpperCase() : l; }
+      for (const e of document.querySelectorAll('#chess path')) { const [c, r] = e.getAttribute('transform').match(/[\d.]+/g).map(Number); out[r * 8 + c] = e.getAttribute('fill') === '#f6f1e4' ? 'P' : 'p'; }
+      return out.join('');
+    });
+    const START = 'rnbqkbnrpppppppp' + '.'.repeat(32) + 'PPPPPPPPRNBQKBNR';
+    const at = async n => (await cboard())[(8 - +n[1]) * 8 + n.charCodeAt(0) - 97];
+    const sq = async n => { const r = await box('#chess'); await p.mouse.click(r.x + (n.charCodeAt(0) - 96.5) * r.width / 8, r.y + (8.5 - +n[1]) * r.height / 8); };
+    const moves = async list => { for (const m of list.split(' ')) { await sq(m.slice(0, 2)); await sq(m.slice(2)); } };
+    const dotsOn = () => p.locator('#chess .chess-to').count();
+    ok(await cboard() === START, `[${width}] 체스: the opening position, 백 at the bottom`, await cboard());
+    const sb = await box('#chess'), sst = await box('#chess-stage');
+    ok(Math.abs(sb.width - sb.height) < 1 && sb.width >= Math.min(sst.width, sst.height) - 2, `[${width}] 체스: a square board filling the stage`, JSON.stringify([sb, sst]));
+    await fits(p, 'play chess big');
+    await sq('e7');
+    ok(await dotsOn() === 0, `[${width}] 체스: 흑 cannot move first`);
+    await sq('e2');
+    ok(await dotsOn() === 2, `[${width}] 체스: a pawn shows two squares`, String(await dotsOn()));
+    await sq('e2');
+    ok(await dotsOn() === 0, `[${width}] 체스: tapping it again lets go`);
+    await sq('g1');
+    ok(await dotsOn() === 2, `[${width}] 체스: a knight shows f3 and h3`);
+    await sq('g4');
+    ok(await dotsOn() === 0 && await at('g1') === 'N' && await txt(p, '#chess-turn') === '백 차례', `[${width}] 체스: a wrong square moves nothing`);
+    // 바보의 메이트
+    await moves('f2f3 e7e5 g2g4');
+    ok(await txt(p, '#chess-turn') === '흑 차례' && !(await p.isDisabled('#chess-undo')), `[${width}] 체스: turns alternate`);
+    await moves('d8h4');
+    ok(await txt(p, '#chess-turn') === '체크메이트, 흑 승' && await p.locator('#chess rect[fill="var(--red)"]').count() === 1, `[${width}] 체스: fool's mate`, await txt(p, '#chess-turn'));
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-chess.png` });
+    await sq('a2'); await sq('a3');
+    ok(await at('a2') === 'P', `[${width}] 체스: no moves after the game ends`);
+    await p.click('#chess-undo');
+    ok(await txt(p, '#chess-turn') === '흑 차례' && await at('d8') === 'q', `[${width}] 체스: 무르기 takes back one move`);
+    await p.click('#chess-reset');
+    ok(await cboard() === START && await txt(p, '#chess-turn') === '백 차례' && await p.isDisabled('#chess-undo'), `[${width}] 체스: 다시`);
+    // 캐슬링
+    await moves('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6');
+    await sq('e1');
+    ok(await dotsOn() === 3, `[${width}] 체스: the king can castle (e2, f1, g1)`, String(await dotsOn()));
+    await sq('g1');
+    ok(await at('g1') === 'K' && await at('f1') === 'R' && await at('h1') === '.' && await at('e1') === '.', `[${width}] 체스: castling moves the rook too`, await cboard());
+    // 앙파상
+    await p.click('#chess-reset');
+    await moves('e2e4 a7a6 e4e5 d7d5 e5d6');
+    ok(await at('d6') === 'P' && await at('d5') === '.' && await at('e5') === '.', `[${width}] 체스: en passant`, await cboard());
+    // 끝줄에 닿은 폰은 퀸
+    await p.click('#chess-reset');
+    await moves('a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6 b7a8');
+    ok(await at('a8') === 'Q' && await txt(p, '#chess-turn') === '흑 차례', `[${width}] 체스: a pawn on the last row becomes a queen`, await cboard());
+    // 스테일메이트 (샘 로이드의 열 수)
+    await p.click('#chess-reset');
+    await moves('e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6');
+    ok(await txt(p, '#chess-turn') === '비김 (스테일메이트)', `[${width}] 체스: stalemate`, await txt(p, '#chess-turn') + ' ' + await cboard());
+    // 작은 판은 누르면 커지기만 한다
+    await p.click('#chess-reset');
+    await p.click('#play-size');
+    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await title() === '체스', `[${width}] 체스: small again`);
+    await fits(p, 'play chess small');
+    await sq('e2');
+    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && await dotsOn() === 0, `[${width}] 체스: tapping the small board only makes it big`);
+    await p.click('#play-prev');
+    ok(await title() === '오목', `[${width}] 체스 → back to 오목`);
+
     // 큰 판에서도 넘긴다. 그림은 그대로 남는다
     await swipe('#play-head', far);
     ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] big: swipe right → previous page, counts kept`);
@@ -902,7 +1436,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#draw-clear');
     ok(await inkCount() === 0, `[${width}] 지우기`);
     await p.click('#play-size');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o...' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
+    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o.......' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
     await fits(p, 'play small again');
 
     // 다른 화면으로 바뀌면: 큰 판은 접히고, 알림판과 함께 가려진다
@@ -919,15 +1453,15 @@ const addPerf = async (p, subj, text, inDays) => {
 
     // 사진이 없어도 그 자리에 선다. 세로 사진은 세우지 않고 첫 장에 넣는다. 테마가 바뀌어도 들어간다
     await st(p, 'nophoto');
-    ok(await vis(p, '#play') && await dots() === 'o...' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
+    ok(await vis(p, '#play') && await dots() === 'o.......' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
     await fits(p, 'play without photo');
     await st(p, 'nophoto', false); await st(p, 'tallphoto');
     await p.waitForTimeout(150);
-    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 5, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
+    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 9, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
     await fits(p, 'play with a portrait photo');
     await st(p, 'tallphoto', false);
     await sec(p, 'photo', false);
-    ok(await vis(p, '#play') && (await dots()).length === 4, `[${width}] photo section off: games only`);
+    ok(await vis(p, '#play') && (await dots()).length === 8, `[${width}] photo section off: games only`);
     await sec(p, 'photo', true);
     await p.selectOption('#theme-pick', 'xmas');
     await fits(p, 'play in xmas');
@@ -965,6 +1499,156 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#play-next'); await p.click('#play-next'); await p.click('#play-next');
     ok(await txt(p, '#ask-b b') === '0' && await txt(p, '#ask-q') !== q1, 'next day: a new question, counts start over', await txt(p, '#ask-q'));
     ok(errs.length === 0, 'play clock: no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+  // 수업 시간에는 놀이 숨기기(on.playhide): 수업 중에는 앨범·뽑기·타이머만, 쉬는 시간에는 모두. 기본은 꺼짐
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    // 지금 장부터 한 바퀴 넘기며 이름을 모은다. 첫 장(앨범이 있으면 앨범)부터 읽은 차례로 돌려 놓는다
+    const names = async () => {
+      const out = [];
+      for (let i = 0; i < 12; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
+      const first = out.includes('앨범') ? '앨범' : out.includes('낙서장') ? '낙서장' : '뽑기', k = Math.max(0, out.indexOf(first));
+      return out.slice(k).concat(out.slice(0, k)).join(',');
+    };
+    const ALL = '앨범,낙서장,뽑기,오늘의 질문,오목,체스,오늘의 퀴즈,순발력,타이머';
+    await sim(p, 'break'); await sec(p, 'play', true);
+    ok(!(await p.isChecked('input[data-sec=playhide]')), 'playhide is off by default');
+    await sim(p, 'class'); await p.click('#btn-show');
+    ok(await names() === ALL, 'playhide off: every page during class', await names());
+    await sim(p, 'break'); await sec(p, 'playhide', true);
+    ok(await names() === ALL, 'playhide on, break: every page');
+    await p.click('#play-next'); await p.click('#play-size');
+    ok(await txt(p, '#play-title') === '낙서장' && await p.evaluate(() => document.querySelector('#play').classList.contains('big')), 'big 낙서장 at break');
+    await sim(p, 'class'); await p.click('#btn-show');
+    ok(await txt(p, '#play-title') === '앨범' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), 'class starts: 낙서장 closes, back to the album', await txt(p, '#play-title'));
+    ok(await names() === '앨범,뽑기,타이머' && await p.locator('#play-dots i').count() === 3, 'playhide on, class: only the album, 뽑기, 타이머', await names());
+    await fits(p, 'playhide in class');
+    await st(p, 'nophoto');
+    ok(await names() === '뽑기,타이머', 'no photo: 뽑기 and 타이머', await names());
+    await st(p, 'nophoto', false);
+    await sec(p, 'playhide', false);
+    ok(await names() === ALL, 'turned off again: every page during class');
+    await sec(p, 'playhide', true); await st(p, 'mock');
+    ok(!(await vis(p, '#play')), 'mock day: the mock view, no play zone');
+    await st(p, 'mock', false);
+    ok(errs.length === 0, 'playhide: no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+
+  // 놀이 칸의 오늘의 퀴즈, 순발력, 타이머 (시각을 마음대로 돌리려고 따로 연다)
+  console.log('[play: quiz, speed, timer]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 15, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await sec(p, 'play', true);
+    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    for (let i = 0; i < 9 && await title() !== '오늘의 퀴즈'; i++) await p.click('#play-next');
+    // 오늘의 퀴즈
+    const kind = await txt(p, '#quiz-kind');
+    ok(await title() === '오늘의 퀴즈' && ['사자성어', '영단어', '상식'].includes(kind) && (await txt(p, '#quiz-q')).length > 4 && !(await vis(p, '#quiz-a')) && await vis(p, '#quiz-show'), `[${width}] 오늘의 퀴즈: a question, the answer hidden`, kind);
+    await fits(p, 'quiz small');
+    const [qs, nav] = [await p.locator('#quiz-show').boundingBox(), await p.locator('.play-nav').boundingBox()];
+    ok(qs.x + qs.width < nav.x && Math.abs((qs.y + qs.height / 2) - (nav.y + nav.height / 2)) < nav.height, `[${width}] 정답 보기 sits in the free left end of the page row`, JSON.stringify([qs, nav]));
+    await p.click('#quiz-show');
+    ok(await vis(p, '#quiz-a') && !(await vis(p, '#quiz-show')) && (await txt(p, '#quiz-a')).length > 1, `[${width}] 정답 보기 shows the answer`, await txt(p, '#quiz-a'));
+    await fits(p, 'quiz small, answer shown');
+    await p.click('#play-size');
+    ok(await big() && await vis(p, '#quiz-a'), `[${width}] big quiz keeps the answer open`);
+    await fits(p, 'quiz big');
+    await p.click('#play-size');
+    // 순발력: 불 켜지면 누르기
+    await p.click('#play-next');
+    ok(await title() === '순발력' && await vis(p, '#speed-menu') && await txt(p, '#speed-react-rec') === '아직 기록이 없어요', `[${width}] 순발력: two games, no records yet`);
+    await fits(p, 'speed small');
+    await p.click('#speed-react');
+    const light = () => txt(p, '#speed-light'), tap = s => p.locator(s).dispatchEvent('pointerdown');
+    ok(await big() && await vis(p, '#speed-light') && (await light()).startsWith('불이 켜지면'), `[${width}] starting makes the panel big, waiting for the light`, await light());
+    await tap('#speed-light');
+    ok((await light()).startsWith('너무 빨랐어요'), `[${width}] pressing before the light is too early`, await light());
+    await tap('#speed-light');
+    await p.clock.runFor(5000);
+    ok(await light() === '지금!' && await p.evaluate(() => document.querySelector('#speed-light').classList.contains('go')), `[${width}] the light comes on`, await light());
+    await fits(p, 'speed light on');
+    await p.clock.runFor(400);
+    await tap('#speed-light');
+    const r1 = await light();
+    ok(/^\d\.\d{3}초 우리 반 최고 기록!$/.test(r1), `[${width}] reaction time and a class record`, r1);
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-speed.png` });
+    // 1~25
+    await p.click('#speed-back');
+    ok(/^오늘 \d\.\d{3}초 · 우리 반 \d\.\d{3}초$/.test(await txt(p, '#speed-react-rec')), `[${width}] the menu shows today's and the class's best`, await txt(p, '#speed-react-rec'));
+    await p.click('#speed-order');
+    ok(await p.locator('#speed-grid button').count() === 25 && await vis(p, '#speed-side'), `[${width}] 1~25: a 5×5 grid`);
+    await tap('#speed-grid button[data-n="2"]');
+    ok(await p.evaluate(() => document.querySelector('#speed-grid button[data-n="2"]').classList.contains('miss')) && (await txt(p, '#speed-clock')).endsWith('다음 1'), `[${width}] a wrong number is refused`);
+    for (let n = 1; n <= 25; n++) { await p.clock.runFor(300); await tap(`#speed-grid button[data-n="${n}"]`); }
+    const r2 = await txt(p, '#speed-clock');
+    ok(/^\d+\.\d{2}초 우리 반 최고 기록!$/.test(r2) && await p.locator('#speed-grid button.hit').count() === 25, `[${width}] all 25 in order: time and a class record`, r2);
+    const g = await p.locator('#speed-grid').boundingBox();
+    ok(Math.abs(g.width - g.height) < 2 && g.height > (await p.locator('.board').boundingBox()).width * .2, `[${width}] the grid is square and big`, JSON.stringify(g));
+    await fits(p, 'speed 1~25');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-order.png` });
+    await p.click('#speed-back');
+    await p.click('#play-size');
+    // 타이머
+    await p.click('#play-next');
+    const num = () => txt(p, '#timer-num');
+    ok(await title() === '타이머' && await num() === '00:00' && await p.isDisabled('#timer-run') && await p.isDisabled('#timer-reset'), `[${width}] 타이머: nothing running`);
+    await fits(p, 'timer small');
+    ok(await txt(p, '.timer-side [data-min="1"]') === '+1분' && await txt(p, '.timer-side [data-min="5"]') === '+5분', `[${width}] the buttons add 1 and 5 minutes`);
+    await p.click('.timer-side [data-min="5"]');
+    ok(await num() === '05:00' && await txt(p, '#timer-run') === '멈춤', `[${width}] +5분 starts at once`, await num());
+    await p.clock.runFor(61000);
+    ok(await num() === '03:59', `[${width}] it counts down`, await num());
+    await p.click('.timer-side [data-min="1"]');
+    ok(await num() === '04:59' && await txt(p, '#timer-run') === '멈춤', `[${width}] +1분 while running adds a minute and keeps going`, await num());
+    await p.click('#timer-run');
+    await p.clock.runFor(10000);
+    ok(await num() === '04:59' && await txt(p, '#timer-run') === '계속', `[${width}] 멈춤 holds it`, await num());
+    await p.click('.timer-side [data-min="1"]');
+    await p.clock.runFor(2000);
+    ok(await num() === '05:59' && await txt(p, '#timer-run') === '계속', `[${width}] +1분 while paused adds a minute and stays paused`, await num());
+    await p.click('#timer-run');
+    await p.clock.runFor(1000);
+    ok(await num() === '05:58', `[${width}] 계속 goes on`, await num());
+    // 수업 중 가려 둔 화면에도 크게. 끝나면 "끝"
+    await sim(p, 'class');
+    await p.clock.runFor(300);
+    ok(await vis(p, '#cover-timer') && await txt(p, '#cover-timer') === '05:58' && !(await vis(p, '#play')), `[${width}] class time: the timer shows big on the covered board`, await txt(p, '#cover-timer'));
+    const ct = await p.locator('#cover-timer').boundingBox(), sb = await p.locator('#btn-show').boundingBox();
+    ok(ct.y + ct.height < sb.y, `[${width}] the big timer sits above 알림판 보기`, JSON.stringify([ct, sb]));
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-cover-timer.png` });
+    await p.clock.runFor(6 * 60000);
+    ok(await txt(p, '#cover-timer') === '끝', `[${width}] time is up`, await txt(p, '#cover-timer'));
+    await sim(p, 'break');
+    ok(await title() === '타이머' && await num() === '끝', `[${width}] back to the board: the timer page says 끝`, await title());
+    await p.clock.runFor(61000);
+    ok(await num() === '00:00' && !(await vis(p, '#cover-timer')), `[${width}] a minute later it is cleared`, await num());
+    // 타이머가 가는 동안에는 3분이 지나도 앨범으로 돌아가지 않는다
+    await p.click('.timer-side [data-min="5"]');
+    await p.click('.timer-side [data-min="5"]');
+    ok(await num() === '10:00', `[${width}] +5분 twice makes 10 minutes`, await num());
+    await p.clock.runFor(4 * 60000);
+    ok(await title() === '타이머' && await num() === '06:00', `[${width}] a running timer keeps its page past the idle time`, await title() + ' ' + await num());
+    for (let i = 0; i < 25; i++) await p.click('.timer-side [data-min="5"]');
+    ok(await num() === '99:00', `[${width}] it stops at 99 minutes`, await num());
+    await fits(p, 'timer small, 99 minutes');
+    await p.click('#timer-reset');
+    await p.clock.runFor(4 * 60000);
+    ok(await title() === '앨범', `[${width}] once stopped, the panel goes back to the photo`, await title());
+    // 기록은 이 칠판에 남는다
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await sec(p, 'play', true);
+    for (let i = 0; i < 9 && await title() !== '순발력'; i++) await p.click('#play-next');
+    ok(/우리 반 \d+\.\d{2}초$/.test(await txt(p, '#speed-order-rec')), `[${width}] records are kept after reopening`, await txt(p, '#speed-order-rec'));
+    ok(errs.length === 0, `[${width}] quiz, speed, timer: no page errors`, JSON.stringify(errs));
     await p.close();
   }
 
@@ -1009,8 +1693,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.clock.runFor((4 * 60 + 6) * 60000);
     {
       const q = await b.newPage({ viewport: { width: 1400, height: 1000 } });
-      await q.clock.install({ time: new Date(2026, 11, 10, 10, 58, 46) });
-      await q.clock.pauseAt(new Date(2026, 11, 10, 10, 58, 47));
+      await q.clock.install({ time: new Date(2026, 11, 10, 10, 58, 47) });
       await q.goto(FILE); await q.evaluate(() => document.fonts.ready);
       await st(q, 'mock');
       const a = await txt(q, '#mock-clock');
@@ -1047,118 +1730,75 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(errs.length === 0 && bad.length === 0, `${name}: opens and fits`, JSON.stringify([errs, bad]));
     await p.close();
   }
-  // 같은 예시 자료와 배치에서 팔레트만 바꿔 실제 화면의 겹침과 명도 대비를 본다.
-  const demo = await b.newPage({ viewport: { width: 1600, height: 900 } });
-  await demo.goto(FILE);
-  await demo.evaluate(() => document.fonts.ready);
-  await sim(demo, 'break');
-  const choices = await demo.locator('#theme-pick option').evaluateAll(opts => opts.map(o => o.value).filter(Boolean));
-  ok(choices.length === 25, '바탕 6개, 시기별 18개, 날씨 1개');
-  for (const key of choices) {
-    await demo.selectOption('#theme-pick', key);
-    const coast = demo.locator('.dokdo-print');
-    ok(await coast.isVisible() === (key === 'islets'), key + ' 독도 판화 표시 조건');
-    if (key === 'islets') {
-      const bounds = await coast.boundingBox();
-      const widget = await demo.locator('#widget').boundingBox();
-      const dock = await demo.locator('#dock').boundingBox();
-      ok(bounds.y >= widget.y + widget.height && bounds.x >= dock.x + dock.width, '독도 판화가 칸과 앱 줄 바깥에 놓임');
-    }
-    await fits(demo, key);
-    const contrast = await demo.evaluate(() => {
-      const css = getComputedStyle(document.documentElement);
-      const luminance = name => {
-        const hex = css.getPropertyValue(name).trim().slice(1);
-        const [r, g, b] = hex.match(/../g).map(s => parseInt(s, 16) / 255)
-          .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
-        return .2126 * r + .7152 * g + .0722 * b;
-      };
-      const ratio = (fg, bg) => (luminance(fg) + .05) / (luminance(bg) + .05);
-      return { body: ratio('--ink', '--panel'), sub: ratio('--sub', '--panel'), past: ratio('--past', '--panel') };
+  // 독도 주간의 양 끝과 자정 전환, 교실에서의 가독성과 물결의 움직임.
+  {
+    const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' });
+    const at = (day, h = 10, m = 35) => new Date(2027, 9, day, h, m);
+    await p.clock.install({ time: at(18, 23, 58) });
+    await p.clock.pauseAt(at(18, 23, 59));
+    await p.goto(FILE);
+    await sim(p, 'break');
+    const theme = () => p.locator('html').getAttribute('data-theme');
+    ok(await theme() !== 'islets', '10월 18일에는 독도 주간 전');
+    await p.clock.runFor(60000);
+    const coast = p.locator('#deco-foot'), wave = coast.locator('.dokdo-ripple');
+    ok(await theme() === 'islets' && await coast.isVisible(), '19일 자정에 독도 판화가 나타남');
+    const animation = await wave.evaluate(el => {
+      const a = el.getAnimations()[0];
+      return a && [a.animationName, a.effect.getTiming().duration, a.effect.getTiming().iterations];
     });
-    ok(contrast.body >= 7 && contrast.sub >= 4.5 && (key === 'chalk' || contrast.past >= 4.5),
-      key + ' 글자 대비', JSON.stringify(contrast));
-    ok((await demo.locator('html').getAttribute('data-theme') || 'chalk') === key, key + ' 즉시 선택');
+    ok(animation && animation.join('/') === 'dokdo-tide/3200/1', '잔물결은 3.2초 동안 한 번 움직임');
+    await wave.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await p.clock.runFor(60000);
+    ok(await wave.evaluate(el => el.getAnimations().length === 0), '다음 분에 물결이 다시 시작되지 않음');
+    const box = await coast.boundingBox(), panel = await p.locator('#widget').boundingBox(), dock = await p.locator('#dock').boundingBox();
+    ok(box && box.y >= panel.y + panel.height && box.x >= dock.x + dock.width, '판화가 칸과 즐겨찾기 바깥에 놓임');
+    const ratios = await p.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const l = key => {
+        const c = css.getPropertyValue(key).trim().slice(1).match(/../g).map(v => parseInt(v, 16) / 255)
+          .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+      };
+      return ['--ink', '--sub', '--past'].map(k => (l(k) + .05) / (l('--panel') + .05));
+    });
+    ok(ratios[0] >= 7 && ratios.slice(1).every(v => v >= 4.5), '독도 본문과 흐린 글자의 대비', ratios.join('/'));
+    await fits(p, '독도 쉬는 시간');
+    await sim(p, 'class');
+    ok(!(await coast.isVisible()), '수업 중 가림에서 독도 판화 숨김');
+    await sim(p, 'break');
+    for (const [day, expected] of [[25, true], [26, false]]) {
+      await p.clock.setSystemTime(at(day));
+      await p.selectOption('#theme-pick', 'chalk');
+      await p.selectOption('#theme-pick', '');
+      ok((await theme() === 'islets') === expected, day + '일 독도 자동 선택');
+    }
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.selectOption('#theme-pick', 'islets');
+    ok(await wave.evaluate(el => getComputedStyle(el).animationName === 'none'), '동작 줄이기에서 잔물결 정지');
+    // 입력 페이지와 같은 틀에서 자료를 보내, 즐겨찾는 앱이 없는 칠판도 확인한다.
+    await p.clock.setSystemTime(at(21));
+    await p.evaluate(() => {
+      const frame = document.createElement('iframe');
+      frame.src = location.href.split('#')[0] + '#embed';
+      frame.width = 960; frame.height = 540;
+      document.body.appendChild(frame);
+    });
+    const frame = p.frameLocator('iframe').last();
+    await frame.locator('html.app').waitFor();
+    const send = board => p.locator('iframe').last().evaluate((f, board) => {
+      f.contentWindow.postMessage({ type: 'classboard-preview', sim: 'break', board }, location.origin === 'null' ? '*' : location.origin);
+    }, board);
+    await send({ theme: { base: 'night', auto: false } });
+    await frame.locator('html[data-theme=night]').waitFor();
+    ok(await frame.locator('.dokdo-ripple').count() === 0, '자동을 끄면 반에서 고른 바탕으로 바뀌고 독도 장식도 사라짐');
+    await send({ events: [{ name: '졸업식', date: '2027-10-24' }] });
+    await frame.locator('html[data-theme=islets] #deco-foot').waitFor();
+    const small = await frame.locator('#deco-foot').boundingBox(), widget = await frame.locator('#widget').boundingBox();
+    ok(small.y >= widget.y + widget.height - 1 && !(await frame.locator('#theme-pick').isVisible()),
+      '자료에 테마가 없으면 독도 주간이 졸업식보다 먼저이며 미리보기에서도 판화가 칸 밖에 놓임');
+    await p.close();
   }
-  await demo.emulateMedia({ reducedMotion: 'no-preference' });
-  await demo.selectOption('#theme-pick', 'islets');
-  const wave = demo.locator('.dokdo-ripple');
-  const motion = await wave.evaluate(el => {
-    const style = getComputedStyle(el);
-    return [style.animationName, style.animationIterationCount, style.animationDuration];
-  });
-  ok(motion.join('/') === 'ripple-arrive/1/3.2s', '독도 물결은 한 번만 움직임', motion.join('/'));
-  await demo.emulateMedia({ reducedMotion: 'reduce' });
-  ok(await wave.evaluate(el => getComputedStyle(el).animationName === 'none'), '동작 줄이기에서는 물결 정지');
-  // 입력 페이지의 미리보기와 같은 부모 창에서 테마 자료를 보낸다.
-  await demo.evaluate(url => {
-    const frame = document.createElement('iframe');
-    frame.id = 'theme-preview';
-    frame.src = url + '#embed';
-    document.body.appendChild(frame);
-  }, FILE);
-  const preview = demo.frameLocator('#theme-preview');
-  await preview.locator('html.app').waitFor({ state: 'attached' });
-  await demo.evaluate(() => {
-    document.querySelector('#theme-preview').contentWindow.postMessage({
-      type: 'classboard-preview', board: { theme: { base: 'walnut', auto: false } },
-    }, self.origin === 'null' ? '*' : self.origin);
-  });
-  await preview.locator('html[data-theme=walnut]').waitFor({ state: 'attached' });
-  ok(!(await preview.locator('#theme-pick').isVisible()), '미리보기에서 받은 테마 적용, 조작부 숨김');
-  await demo.close();
-
-  // 앱과 같은 진입점으로 자료를 교체한다. 실제 시각은 고정하고 칠판이 주는 보정값으로 날짜를 옮긴다.
-  const app = await b.newPage();
-  await app.clock.install({ time: new Date(2027, 0, 1) });
-  await app.addInitScript(() => {
-    window.fixture = {};
-    window.ClassBoard = { data: () => JSON.stringify(window.fixture), apps: () => '[]' };
-  });
-  await app.goto(FILE);
-  const checkTheme = async (date, expected, events = [], theme) => {
-    const actual = await app.evaluate(({ date, events, theme }) => {
-      window.fixture = { clockOffset: Date.parse(date + 'T12:00:00') - Date.now(), events, theme };
-      window.boardUpdate();
-      return document.documentElement.dataset.theme || 'chalk';
-    }, { date, events, theme });
-    ok(actual === expected, date + ' → ' + expected, actual);
-  };
-  ok(!(await vis(app, '#theme-pick')), '앱에서 테마 조작 숨김');
-  await checkTheme('2027-02-01', 'chalk');
-  await checkTheme('2027-12-07', 'night', [], { base: 'night', auto: false });
-  await checkTheme('2027-12-07', 'winter', [], { base: 'other', auto: 'false' });
-  for (const [date, key] of [
-    ['01-03','dawn'], ['01-04','winter'], ['01-31','winter'], ['03-02','sprout'], ['03-08','sprout'],
-    ['04-01','blossom'], ['04-10','blossom'], ['05-15','thanks'], ['06-01','memory'], ['06-24','rain'],
-    ['07-07','rain'], ['07-15','summer'], ['08-15','liberty'], ['09-08','harvest'], ['10-03','hangul'],
-    ['10-25','islets'], ['11-01','maple'], ['11-11','csat'], ['11-18','csat'], ['12-01','winter'],
-    ['12-17','winter'], ['12-18','xmas'], ['12-25','xmas'], ['12-26','dawn'],
-  ]) await checkTheme('2027-' + date, key);
-  await checkTheme('2027-12-07', 'winter', [], { base: 'other', auto: false });
-  await checkTheme('2028-09-26', 'harvest');
-  await checkTheme('2028-10-03', 'hangul');
-  await checkTheme('2029-09-22', 'harvest');
-  await checkTheme('2030-09-12', 'harvest');
-  await checkTheme('2031-11-20', 'chalk');
-  await checkTheme('2031-09-24', 'harvest');
-  await checkTheme('2032-09-15', 'chalk');
-  const event = (name, date) => ({ name, date });
-  await checkTheme('2027-08-09', 'exam', [event('고사','2027-08-16'), event('축제','2027-08-10')]);
-  await checkTheme('2027-08-09', 'liberty', [event('축제','2027-08-10'), event('모의고사','2027-08-11')]);
-  await checkTheme('2027-12-20', 'festival', [event('체육대회','2027-12-20'), event('졸업식','2027-12-21')]);
-  await checkTheme('2027-12-20', 'bouquet', [event('졸업식','2027-12-27')]);
-  await checkTheme('2027-07-16', 'chalk', [event('여름방학식','2027-07-30')]);
-  await checkTheme('2027-07-23', 'summer', [event('여름방학식','2027-07-30')]);
-  await checkTheme('2027-02-01', 'chalk', [event('시험','2027-02-01')]);
-  await app.evaluate(() => {
-    window.fixture = { clockOffset: Date.parse('2027-12-17T23:59:00') - Date.now() };
-    window.boardUpdate();
-  });
-  await app.clock.runFor(61000);
-  ok(await app.locator('html').getAttribute('data-theme') === 'xmas', '자정을 지나면 열린 칠판에서 테마 교체');
-  await app.close();
-
   await b.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 })();

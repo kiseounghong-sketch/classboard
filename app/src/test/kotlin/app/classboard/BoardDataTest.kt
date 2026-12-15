@@ -72,6 +72,7 @@ class BoardDataTest {
         assertFalse(d.has("meals"))
         assertFalse(d.has("schedule"))
         assertFalse(d.has("events"))
+        assertFalse(d.has("grad"))
         assertEquals(0, d.getJSONArray("notices").length())
         assertEquals(0, d.getJSONArray("perfs").length())
         assertEquals("", d.getString("className"))
@@ -124,6 +125,8 @@ class BoardDataTest {
         assertFalse(d.has("schedule"))
         val events = d.getJSONArray("events").let { a -> List(a.length()) { a.getJSONObject(it) } }
         assertEquals(listOf("2학기 2차 지필평가 2026-12-14", "겨울방학 2026-12-30"), events.map { "${it.getString("name")} ${it.getString("date")}" })
+        // 졸업식 날은 D-day 와 따로 넘긴다 (화면이 그 7일 전부터 졸업 테마로)
+        assertEquals("2027-02-05", d.getString("grad"))
 
         val perfs = d.getJSONArray("perfs")
         assertEquals(listOf("수학", "국어"), List(2) { perfs.getJSONObject(it).getString("subject") })

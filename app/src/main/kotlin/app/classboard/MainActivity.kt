@@ -30,9 +30,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         Bars.dark(window)
         prefs = Prefs(this)
         setContentView(R.layout.activity_main)
+        arrangeColumns()
 
         findViewById<Button>(R.id.btn_board).setOnClickListener { openBoard() }
         findViewById<Button>(R.id.btn_save).setOnClickListener { save() }
+        findViewById<Button>(R.id.btn_photos_clear).contentDescription = "칠판에서 고른 사진 지우기"
         findViewById<Button>(R.id.btn_test).setOnClickListener {
             applyDisplayOptions()
             BoardService.start(this, BoardService.ACTION_TEST_BANNER)
@@ -45,11 +47,30 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<Button>(R.id.btn_neis).setOnClickListener { fetchNeisNow() }
         findViewById<Button>(R.id.btn_perfs).setOnClickListener { choosePerfsToRemove() }
         findViewById<Button>(R.id.btn_apps).setOnClickListener { chooseApps() }
+        findViewById<Button>(R.id.btn_widget_parts).setOnClickListener { chooseWidgetParts() }
         findViewById<Button>(R.id.btn_photos).setOnClickListener { pickPhotos() }
         findViewById<Button>(R.id.btn_photos_clear).setOnClickListener {
             PhotoStore.clearLocal(prefs)
             Toast.makeText(this, "칠판에서 고른 사진을 지웠습니다", Toast.LENGTH_SHORT).show()
         }
+        findViewById<CheckBox>(R.id.in_home).apply {
+            isChecked = HomeMode.enabled(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                HomeMode.setEnabled(this@MainActivity, on)
+                if (on && !HomeMode.isDefault(this@MainActivity)) pickHome() // 켜면 바로 기본 홈 앱으로 고르게 한다
+                showHomeState()
+            }
+        }
+        findViewById<Button>(R.id.btn_home_pick).setOnClickListener { pickHome() }
+        findViewById<CheckBox>(R.id.in_home_return).apply {
+            isChecked = prefs.homeReturn
+            setOnCheckedChangeListener { _, on ->
+                prefs.homeReturn = on
+                showHomeState()
+                if (on) askHomeReturnPermission() // 켜면 아직 허용하지 않은 것부터 허용하게 한다
+            }
+        }
+        findViewById<Button>(R.id.btn_home_perm).setOnClickListener { askHomeReturnPermission() }
         findViewById<CheckBox>(R.id.in_demo).apply {
             isChecked = prefs.demo
             setOnCheckedChangeListener { _, on -> prefs.demo = on }
@@ -72,8 +93,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
         findViewById<EditText>(R.id.in_code).setText(prefs.classCode)
         findViewById<EditText>(R.id.in_db).setText(prefs.dbUrl)
-        findViewById<RadioGroup>(R.id.in_scale).check(scaleIds[prefs.textScale])
-        findViewById<CheckBox>(R.id.in_sound).isChecked = prefs.soundOn
+        // 글자 크기와 알림음은 고르는 즉시 저장한다 (저장 버튼은 반 코드만)
+        findViewById<RadioGroup>(R.id.in_scale).apply {
+            check(scaleIds[prefs.textScale])
+            setOnCheckedChangeListener { _, _ -> applyDisplayOptions(); NoticeWidget.updateAll(this@MainActivity) }
+        }
+        findViewById<CheckBox>(R.id.in_sound).apply {
+            isChecked = prefs.soundOn
+            setOnCheckedChangeListener { _, _ -> applyDisplayOptions() }
+        }
         Seed.applyOnce(prefs)
         BoardService.start(this)
     }
@@ -82,6 +110,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onResume()
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         showState()
+        showHomeState() // 기본 홈 앱 고르기나 권한 허용 화면에서 돌아왔을 때
         // 설정을 열면 새 알림판 화면이 올라왔는지 바로 본다 (방금 확인했으면 건너뛴다). 결과는 화면 아래쪽 글에 나온다
         if (prefs.screenAuto && PageSync.url(this).isNotEmpty() && System.currentTimeMillis() - prefs.screenTriedAt !in 0 until PAGE_RECHECK_MS) {
             PageSync.start(this, prefs, "classboard-page-now")
@@ -97,8 +126,30 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         runOnUiThread { showState() }
     }
 
-    /** 알림판 화면으로 간다. 그 화면에서 왔으면 돌아가고, 아니면 새로 연다. */
+    /** 판을 세 줄로 놓을 만큼 넓지 않으면(칠판보다 작은 화면) 셋째 줄의 판을 앞의 두 줄 끝으로 옮겨 두 줄로 놓는다. */
+    private fun arrangeColumns() {
+        // 판이 화면에 다 들어가면 아래쪽에 붙이고, 넘쳐서 굴려야 하면 위에서부터 놓는다 (위가 비어 보이지 않게)
+        val scroll = findViewById<View>(R.id.settings)
+        val row = findViewById<android.widget.LinearLayout>(R.id.columns)
+        row.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val tallest = (0 until row.childCount).map { row.getChildAt(it) }.filter { it.visibility == View.VISIBLE }.maxOfOrNull { it.height } ?: 0
+            val g = if (tallest > scroll.height - scroll.paddingTop - scroll.paddingBottom) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
+            if (row.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK != g) row.post { row.gravity = g }
+        }
+        if (resources.configuration.screenWidthDp >= WIDE_DP) return
+        val c = findViewById<android.widget.LinearLayout>(R.id.col_c)
+        val cls = findViewById<View>(R.id.card_class)
+        val banner = findViewById<View>(R.id.card_banner)
+        c.removeView(cls)
+        c.removeView(banner)
+        findViewById<android.widget.LinearLayout>(R.id.col_a).addView(cls)
+        findViewById<android.widget.LinearLayout>(R.id.col_b).addView(banner)
+        c.visibility = View.GONE
+    }
+
+    /** 알림판 화면으로 간다. 그 화면에서 왔으면 돌아가고, 아니면 새로 연다. 반 코드를 고쳐 두고 저장을 잊었으면 먼저 저장한다. */
     private fun openBoard() {
+        if (classChanged() && !save()) return
         startActivity(Intent(this, BoardActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }
@@ -169,12 +220,81 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             }
             .setNegativeButton("취소", null)
             .create()
+        dialog.low()
         dialog.show()
         appsDialog = dialog
     }
 
     /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
     internal var appsDialog: AlertDialog? = null
+
+    // ---------------------------------------------------------------- 위젯 칸
+
+    /**
+     * 위젯에 놓을 칸을 켜고 끄고, ▲▼ 로 차례를 바꾼다. ‘저장’을 눌러야 위젯이 바뀐다.
+     * 시간표·D-day 는 한 줄 띠, 나머지는 차례대로 둘씩 나란히 놓인다(WidgetParts.rows).
+     */
+    internal fun chooseWidgetParts() {
+        // 날짜 옆에 놓는 것(D-day)은 차례가 없으므로 맨 아래에 두고 ▲▼ 없이 켜고 끄기만 한다
+        val work = WidgetParts.load(prefs).sortedBy { it.part.head }.toMutableList()
+        val px = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(px(24), px(4), px(24), 0)
+        }
+        fun draw() {
+            list.removeAllViews()
+            list.addView(TextView(this).apply {
+                text = "시간표는 가로 한 줄로, 나머지는 차례대로 둘씩 나란히 놓입니다. D-day 는 칸을 따로 만들지 않고 날짜 옆 빈자리에 들어가는 만큼 놓입니다. 그날 보일 것이 없는 칸은 저절로 빠집니다."
+                setPadding(0, 0, 0, px(8))
+            })
+            work.forEachIndexed { i, choice ->
+                val row = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+                row.addView(CheckBox(this).apply {
+                    text = if (choice.part.head) "${choice.part.title} (날짜 옆)" else choice.part.title
+                    textSize = 20f
+                    isChecked = choice.on
+                    setOnCheckedChangeListener { _, on -> work[i] = work[i].copy(on = on) }
+                }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (!choice.part.head) for ((arrow, step) in listOf("▲" to -1, "▼" to 1)) {
+                    row.addView(Button(this).apply {
+                        text = arrow
+                        isEnabled = i + step in work.indices && !work[i + step].part.head
+                        contentDescription = "${choice.part.title} ${if (step < 0) "위로" else "아래로"}"
+                        setOnClickListener {
+                            val moved = work[i]
+                            work[i] = work[i + step]
+                            work[i + step] = moved
+                            draw()
+                        }
+                    }, android.widget.LinearLayout.LayoutParams(px(72), android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                list.addView(row)
+            }
+        }
+        draw()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("위젯에 보일 칸")
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setPositiveButton("저장") { _, _ ->
+                WidgetParts.save(prefs, work)
+                NoticeWidget.updateAll(this)
+                showState()
+            }
+            .setNeutralButton("처음대로") { _, _ ->
+                prefs.widgetParts = ""
+                NoticeWidget.updateAll(this)
+                showState()
+            }
+            .setNegativeButton("취소", null)
+            .create()
+        dialog.low()
+        dialog.show()
+        partsDialog = dialog
+    }
+
+    /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
+    internal var partsDialog: AlertDialog? = null
 
     // ---------------------------------------------------------------- 지금 상태 보여 주기
 
@@ -208,13 +328,13 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
         val apps = FavApps.shown(this, prefs).map { it.label }
         findViewById<TextView>(R.id.apps_setting).text =
-            if (apps.isEmpty()) "즐겨찾는 앱을 고르면 알림판과 위젯 아래쪽에 아이콘이 놓여, 누르면 바로 열립니다 (${FavApps.MAX}개까지)."
+            if (apps.isEmpty()) "즐겨찾는 앱을 고르면 알림판과 위젯 맨 아래에 놓입니다 (${FavApps.MAX}개까지)."
             else "즐겨찾는 앱: ${apps.joinToString(", ")}"
+        findViewById<TextView>(R.id.widget_setting).text = "위젯에 보일 칸: ${WidgetParts.summary(WidgetParts.load(prefs))}"
 
         val cloud = PhotoStore.cloudCount(prefs)
         val local = PhotoStore.localCount(prefs)
         findViewById<TextView>(R.id.photo_setting).text = listOf(
-            "사진이 있으면 알림판 오른쪽 위에 앨범으로 보이고, 여러 장이면 3분마다 바뀝니다.",
             if (cloud > 0) "입력 페이지에서 올린 사진 ${cloud}장" else "입력 페이지에서 올린 사진 없음",
             if (local > 0) "칠판에서 고른 사진 ${local}장 (${PhotoStore.LOCAL_MAX}장까지, 인터넷에 올라가지 않습니다)"
             else "칠판에서 고른 사진 없음 (${PhotoStore.LOCAL_MAX}장까지, 인터넷에 올라가지 않습니다)",
@@ -329,7 +449,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         prefs.soundOn = findViewById<CheckBox>(R.id.in_sound).isChecked
     }
 
-    private fun save() {
+    /** 반 코드나 데이터베이스 주소 칸을 고쳐 두고 아직 저장하지 않았는지. */
+    private fun classChanged(): Boolean {
+        val code = findViewById<EditText>(R.id.in_code).text.toString().trim()
+        val db = RtdbClient.normalize(findViewById<EditText>(R.id.in_db).text.toString())
+        return code != prefs.classCode || (code.isNotEmpty() && db != prefs.dbUrl)
+    }
+
+    /** 반 코드와 데이터베이스 주소를 저장한다. 잘못 넣었으면 까닭을 띄우고 false. */
+    private fun save(): Boolean {
         val code = findViewById<EditText>(R.id.in_code).text.toString().trim()
         val db = RtdbClient.normalize(findViewById<EditText>(R.id.in_db).text.toString())
         applyDisplayOptions()
@@ -337,15 +465,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         // 반 코드를 비워 두면 글자 크기와 알림음만 저장한다 (반을 아직 연결하지 않은 칠판)
         if (code.isEmpty() && !prefs.configured) {
             toast("저장했습니다.")
-            return
+            return true
         }
         if (code.isEmpty() || db.isEmpty()) {
             toast("반 코드와 데이터베이스 주소를 모두 입력해 주세요.")
-            return
+            return false
         }
         if (!Regex("^[A-Za-z0-9_-]{4,64}$").matches(code)) {
             toast("반 코드는 영문, 숫자, - 만 쓸 수 있습니다.")
-            return
+            return false
         }
         if (code != prefs.classCode || db != prefs.dbUrl) {
             prefs.clearClassData()
@@ -355,9 +483,62 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         BoardService.start(this, BoardService.ACTION_RECONFIG)
         NoticeWidget.updateAll(this)
         toast("저장했습니다.")
+        return true
     }
 
     private fun canDrawOverlays() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+
+    // ---------------------------------------------------------------- 홈 화면
+
+    /** 홈 화면 판의 글과 단추를 지금 상태에 맞춘다. */
+    internal fun showHomeState() {
+        val on = HomeMode.enabled(this)
+        val home = HomeMode.isDefault(this)
+        findViewById<TextView>(R.id.home_state).text = when {
+            !on -> "켜면 다른 앱을 쓰다 홈 버튼을 누를 때 칠판 홈 화면 대신 알림판이 뜹니다. 칠판 홈 화면은 알림판 아래 ‘원래 홈’ 단추로 갑니다."
+            home -> "홈 버튼을 누르면 알림판이 뜹니다. 칠판 홈 화면(위젯, 모든 앱)은 알림판 아래 ‘원래 홈’ 단추로 갑니다."
+            else -> "아직 칠판 홈 화면이 기본입니다. 아래 단추를 눌러 ‘교실 알림판’을 기본 홈 앱으로 골라 주세요. 고를 수 없게 막혀 있으면 아래 ‘돌아오기’를 켜 주세요."
+        }
+        findViewById<View>(R.id.btn_home_pick).visibility = if (on && !home) View.VISIBLE else View.GONE
+        val usage = HomeReturn.usageAllowed(this)
+        val overlay = canDrawOverlays()
+        val missing = listOfNotNull("‘사용 정보 접근’".takeIf { !usage }, "‘다른 앱 위에 표시’".takeIf { !overlay })
+        findViewById<TextView>(R.id.home_return_state).text = when {
+            !prefs.homeReturn -> "알림판을 기본 홈 앱으로 고를 수 없는 칠판에서 켜 주세요. 다른 앱을 쓰고 칠판 홈 화면으로 나온 뒤 1분이 지나면 알림판이 다시 뜹니다."
+            missing.isNotEmpty() -> "${missing.joinToString("과 ")}${if (!overlay) "를" else "을"} 허용해야 알림판으로 돌아올 수 있습니다. 아래 단추를 누르고 목록에서 ‘교실 알림판’을 찾아 켜 주세요."
+            else -> "칠판 홈 화면에 1분 넘게 머물면 알림판이 다시 뜹니다."
+        }
+        findViewById<Button>(R.id.btn_home_perm).apply {
+            visibility = if (prefs.homeReturn && missing.isNotEmpty()) View.VISIBLE else View.GONE
+            text = "${missing.firstOrNull().orEmpty()} 허용하기"
+        }
+    }
+
+    /** 알림판을 기본 홈 앱으로 고르게 한다. 안드로이드가 묻고, 못 물으면 기본 홈 앱 설정 화면을 연다. */
+    private fun pickHome() {
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(HomeMode.chooser(this), REQ_HOME)
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            } catch (e2: Exception) {
+                toast("칠판 설정 > 앱 > 기본 앱 > 홈 앱에서 ‘교실 알림판’을 골라 주세요.")
+            }
+        }
+    }
+
+    /** 돌아오기에 필요한 것 가운데 아직 허용하지 않은 것의 설정 화면을 연다 (사용 정보 접근 먼저). */
+    private fun askHomeReturnPermission() {
+        if (!HomeReturn.usageAllowed(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (e: Exception) {
+                toast("칠판 설정에서 ‘사용 정보 접근’을 찾아 ‘교실 알림판’을 켜 주세요.")
+            }
+        } else if (!canDrawOverlays()) {
+            requestOverlay()
+        }
+    }
 
     private fun updatePermissionRow() {
         val ok = canDrawOverlays()
@@ -398,7 +579,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 prefs.mealSchoolTriedAt = prefs.now() // 곧바로 저절로 다시 연결되지 않게
             }
         }
-        builder.show()
+        builder.showLow()
     }
 
     private fun searchMealSchool(name: String) {
@@ -422,7 +603,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                             toast("${found[i].name}의 급식과 학사일정을 연결했습니다.")
                             fetchNeisNow()
                         }
-                        .setNegativeButton("취소", null).show()
+                        .setNegativeButton("취소", null).showLow()
                 }
             }
         }, "classboard-meal-search").start()
@@ -439,14 +620,17 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 if (on) picked.add(items[i].id) else picked.remove(items[i].id)
             }
             .setPositiveButton("지우기") { _, _ -> if (picked.isNotEmpty()) Perfs.remove(prefs, picked) }
-            .setNegativeButton("취소", null).show()
+            .setNegativeButton("취소", null).showLow()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     private companion object {
         const val REQ_PHOTOS = 7
+        const val REQ_HOME = 8
         /** 설정 화면을 열 때, 새 알림판 화면을 이 시간 안에 이미 확인했으면 다시 확인하지 않는다. */
         const val PAGE_RECHECK_MS = 5 * 60_000L
+        /** 이만큼 넓은 화면(칠판)에서는 설정 판을 세 줄로 놓는다. 좁으면 두 줄 */
+        const val WIDE_DP = 1200
     }
 }

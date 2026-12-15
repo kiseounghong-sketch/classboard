@@ -58,6 +58,11 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("textScale", 1).coerceIn(0, 3)
         set(v) = sp.edit().putInt("textScale", v.coerceIn(0, 3)).apply()
 
+    /** 위젯에 놓을 칸과 차례 (WidgetParts 가 읽고 쓴다). 비어 있으면 기본 차례. */
+    var widgetParts: String
+        get() = sp.getString("widgetParts", "") ?: ""
+        set(v) = sp.edit().putString("widgetParts", v).apply()
+
     var soundOn: Boolean
         get() = sp.getBoolean("soundOn", true)
         set(v) = sp.edit().putBoolean("soundOn", v).apply()
@@ -198,6 +203,11 @@ class Prefs(ctx: Context) {
     var pageError: String
         get() = sp.getString("pageError", "") ?: ""
         set(v) = sp.edit().putString("pageError", v).apply()
+
+    /** 칠판 회사 홈 화면에 1분 넘게 머물면 알림판을 다시 띄울지 (HomeReturn). 처음에는 꺼져 있다. */
+    var homeReturn: Boolean
+        get() = sp.getBoolean("homeReturn", false)
+        set(v) = sp.edit().putBoolean("homeReturn", v).apply()
 
     // ---- 알림판 화면을 인터넷에서 새로 받기 (PageSync)
     private fun text(key: String) = sp.getString(key, "") ?: ""

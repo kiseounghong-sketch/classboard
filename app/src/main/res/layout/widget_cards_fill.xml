@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 판을 둘씩 나란히 놓는 줄 (남는 높이를 다 받는다). 판(widget_card*)과 틈(widget_gap)은 NoticeWidget 이 넣는다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cards_row"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginTop="6dp"
+    android:baselineAligned="false"
+    android:orientation="horizontal" />

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯의 한 줄 띠: 시간표, 시험·방학 D-day. 가로를 다 쓰고 한 줄이 넘치면 끝을 줄인다. 글자 크기는 NoticeWidget 이 정한다 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/strip_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:background="@drawable/widget_panel"
+    android:ellipsize="end"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:paddingStart="16dp"
+    android:paddingTop="9dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="9dp"
+    android:textColor="@color/chalk_ink"
+    android:textSize="19sp" />

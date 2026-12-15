@@ -80,10 +80,11 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         data: () => typeof window.__data === 'string' ? window.__data : JSON.stringify(window.__data),
         addPerf: () => { window.__calls.push('addPerf'); },
         openSettings: () => { window.__calls.push('openSettings'); },
+        openHome: () => { window.__calls.push('openHome'); },
         pageError: m => { window.__calls.push('error:' + m); },
       };
     }, data);
-    await p.goto(process.env.BOARD_APP_URL || FILE); await p.evaluate(() => document.fonts.ready);
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     return p;
   };
   const fits = async (p, name) => { const bad = await fit(p); ok(bad.length === 0, `fits (${name})`, JSON.stringify(bad)); };
@@ -125,11 +126,26 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await fits(p, 'real data');
     await shot(p, 'normal');
 
-    // 버튼은 앱으로 넘어간다
+    // 버튼은 앱으로 넘어간다. 설정 버튼은 손이 닿는 맨 아래 줄에
+    const sg = await p.locator('#btn-settings').boundingBox();
+    ok(sg && sg.y + sg.height / 2 > 1080 * .93 && sg.x < 1920 * .3, 'settings button sits at the bottom left', JSON.stringify(sg));
     await p.click('#btn-settings');
     await p.click('#btn-add');
     ok(JSON.stringify(await calls(p)) === '["openSettings","addPerf"]', 'buttons call the app', JSON.stringify(await calls(p)));
     ok(!(await vis(p, '#form')), 'the example form stays closed in the app');
+
+    // 알림판이 칠판의 홈 화면이면 "원래 홈" 단추가 설정 옆에 생기고, 누르면 앱이 칠판 회사 홈 화면을 연다
+    ok(!(await vis(p, '#btn-home')), 'no home button unless the board is the home');
+    await p.evaluate(() => { window.__data.home = true; window.boardUpdate(); });
+    const hb = await p.locator('#btn-home').boundingBox();
+    ok(await vis(p, '#btn-home') && await txt(p, '#btn-home') === '원래 홈' && hb.y + hb.height / 2 > 1080 * .93 && hb.x < 1920 * .3 && hb.x > sg.x,
+      'home button sits next to the settings button at the bottom left', JSON.stringify([sg, hb]));
+    await fits(p, 'home button');
+    await p.click('#btn-home');
+    ok((await calls(p)).includes('openHome'), 'home button calls the app');
+    await p.evaluate(() => { delete window.ClassBoard.openHome; window.boardUpdate(); });
+    ok(!(await vis(p, '#btn-home')), 'an older app without openHome: no home button');
+    await p.evaluate(() => { window.__data.home = false; window.boardUpdate(); });
 
     // 앱이 자료가 바뀌었다고 알리면 바로 다시 그린다
     await p.evaluate(() => {
@@ -247,7 +263,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.clock.runFor(60000);
     ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), '10:45 hidden by itself');
     const bb = await p.locator('#btn-show').boundingBox();
-    ok(Math.abs(bb.x + bb.width / 2 - 960) < 2 && Math.abs(bb.y + bb.height / 2 - 540) < 2, 'show button sits in the middle', JSON.stringify(bb));
+    ok(Math.abs(bb.x + bb.width / 2 - 960) < 2 && bb.y + bb.height / 2 > 1080 * .8, 'show button sits at the bottom centre (in reach)', JSON.stringify(bb));
     await shot(p, 'hidden');
     await p.click('#btn-show');
     ok(await vis(p, '#widget') && await vis(p, '#btn-hide'), 'tap shows it again');
@@ -439,7 +455,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
     let p = await open(real, D(17));
     let l = await look(p);
-    ok(l.theme === 'winter' && l.panel === '#34414b' && l.bulbs === 0 && !l.tree, '12/17: 겨울 눈', JSON.stringify(l));
+    ok(l.theme === 'chalk' && l.panel === '#32413a' && l.bulbs === 0 && !l.tree, '12/17: chalk, nothing hung', JSON.stringify(l));
     await p.context().close();
 
     p = await open(real, D(18));
@@ -456,9 +472,78 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.clock.setFixedTime(new Date('2026-12-26T10:35:00+09:00'));
     await p.evaluate(() => window.boardUpdate());
     l = await look(p);
-    ok(l.theme === 'dawn' && l.bulbs === 0 && !l.tree && l.panel === '#323e4d', '12/26: 새해로 전환', JSON.stringify(l));
+    ok(l.theme === 'newyear' && l.panel === '#2c2536' && l.bulbs === 1 && l.tree && l.wide && l.above, '12/26: new year on the next redraw, the kite in the header and the pouch at the bottom right', JSON.stringify(l));
+    const band = await p.evaluate(() => getComputedStyle(document.querySelector('#head'), '::after').backgroundImage);
+    ok(band.startsWith('repeating-linear-gradient') && !/cqw/.test(band), '12/26: the 색동 band is drawn in app units', band.slice(0, 80));
+    await fits(p, 'new year with dock');
+    await shot(p, 'newyear');
+    await p.clock.setFixedTime(new Date('2027-01-04T10:35:00+09:00'));
+    await p.evaluate(() => window.boardUpdate());
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.bulbs === 0 && !l.tree && l.panel === '#32413a', '1/4: back to chalk on the next redraw', JSON.stringify(l));
     ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'themes: no page errors', JSON.stringify([p.errs, await calls(p)]));
     await p.context().close();
+
+    // 졸업: 앱이 넘긴 졸업식 날(grad)의 7일 전부터 당일까지. 다른 시기별 테마보다 먼저다
+    const G = d => `${d}T10:35:00+09:00`;
+    const grad = l => l.theme === 'grad' && l.panel === '#2d1f25' && l.bulbs === 1 && l.above;
+    ok(real.grad === '2027-02-05', 'the app hands the graduation day over', String(real.grad));
+    for (const [day, want] of [['2027-01-28', 'chalk'], ['2027-01-29', 'grad'], ['2027-02-05', 'grad'], ['2027-02-06', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(want === 'grad' ? grad(l) : l.theme === 'chalk' && l.bulbs === 0, `${day} (졸업식 2/5): ${want}`, JSON.stringify(l));
+      if (day === '2027-01-29') {
+        await fits(p, 'grad, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'grad: with a dock the bouquet stands at the bottom right', JSON.stringify(l));
+        const frame = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.board'), '::before'); return a.borderTopWidth + ' ' + a.inset + ' ' + a.boxShadow; });
+        ok(!/cqw/.test(frame) && parseFloat(frame) > 0, 'grad: the gold frame is drawn in app units', frame);
+        await fits(p, 'grad with dock');
+        await shot(p, 'grad');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    // 앱 3.2 처럼 grad 를 넘기지 않아도, 입력 페이지 D-day 에 "졸업식" 이 있으면 켜진다 (예행연습은 아니다)
+    const noGrad = Object.assign({}, real); delete noGrad.grad;
+    p = await open(Object.assign({}, noGrad, { events: [{ name: '제45회 졸업식', date: '2027-02-05' }] }), G('2027-02-01'));
+    ok(grad(await look(p)), 'a D-day named 졸업식 also turns grad on', JSON.stringify(await look(p)));
+    await p.context().close();
+    p = await open(Object.assign({}, noGrad, { events: [{ name: '졸업식 예행연습', date: '2027-02-04' }] }), G('2027-02-01'));
+    ok((await look(p)).theme === 'chalk', 'a rehearsal does not');
+    await p.context().close();
+    // 졸업식이 새해 기간에 겹치면 졸업이 먼저다. 자동을 끄면 졸업도 꺼진다
+    p = await open(Object.assign({}, real, { grad: '2027-01-02' }), D(30));
+    ok(grad(await look(p)), '12/30 with 졸업식 on 1/2: grad wins over new year', JSON.stringify(await look(p)));
+    await p.context().close();
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-02-03'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no graduation theme either');
+    await p.context().close();
+
+    // 감사(5/8~5/15): 판의 톱니와 리본 끝은 길이를 앱 단위(--u)로 바꿔 넣은 화면에서도 그대로 그려져야 한다
+    for (const [day, want] of [['2027-05-07', 'chalk'], ['2027-05-10', 'thanks'], ['2027-05-16', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      const card = await p.evaluate(() => {
+        const z = document.querySelector('.zone'), c = getComputedStyle(z), u = document.querySelector('.board').clientWidth / 100;
+        const size = (c.webkitMaskSize || c.maskSize || '').split(',')[0].trim().split(' ').map(parseFloat);
+        return { image: c.webkitMaskImage || c.maskImage || '', tooth: size.map(v => +(v / u).toFixed(2)), back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+      });
+      ok(l.theme === want && (want === 'thanks') === card.image.includes('svg'), `${day}: ${want}`, JSON.stringify([l.theme, card.image.slice(0, 30)]));
+      if (want === 'thanks') {
+        ok(l.panel === '#3f3230' && l.bulbs === 2 && l.wide && l.above, '5/10: thanks, the carnation in the header', JSON.stringify(l));
+        ok(card.tooth[0] > .5 && card.tooth[0] < 1.2 && card.tooth[1] > .2 && card.tooth[1] < .6 && !/cqw/.test(card.back) && card.back.includes('repeating-linear-gradient'), '5/10: the teeth and the wrapping paper are drawn in app units', JSON.stringify(card));
+        await fits(p, 'thanks, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'thanks: with a dock the letter lies at the bottom right', JSON.stringify(l));
+        await fits(p, 'thanks with dock');
+        await shot(p, 'thanks');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
 
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
@@ -470,7 +555,6 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(l.theme === 'xmas' && p.errs.length === 0, '12/20 with an unknown base: season theme still on, no errors', JSON.stringify([l, p.errs]));
     await p.context().close();
     // 바탕 테마와 놀이 칸은 칸 켜고 끄기(on)의 참·거짓으로 온다 (지금 깔린 앱이 그대로 넘겨주는 값)
-    const plainDay = '2026-02-12T10:35:00+09:00'; // 시기별 테마가 없는 겨울 목요일
     const withOn = extra => Object.assign({}, real, { on: Object.assign({}, real.on, extra) });
     // 테마의 생김새가 앱에 넣은 화면(길이 단위를 바꾼 것)에서도 그대로 먹는지: 바탕 그림, 판의 모서리와 틈, 바늘땀·꺾쇠, 별
     const skinOf = p => p.evaluate(() => {
@@ -484,7 +568,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         tones: new Set(zones.map(z => getComputedStyle(z).backgroundColor)).size, stars: document.querySelectorAll('#deco svg > circle, #deco svg > path[fill^="var"]').length,
       };
     });
-    p = await open(withOn({ themeNight: true, play: true }), plainDay);
+    p = await open(withOn({ themeNight: true, play: true }), D(10));
     l = await look(p);
     ok(l.theme === 'night' && l.panel === '#222845' && l.bulbs === 0, 'on.themeNight → 밤하늘', JSON.stringify(l));
     let skin = await skinOf(p);
@@ -500,6 +584,16 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await p.locator('#omok circle[r=".43"]').count() === 1 && await txt(p, '#omok-turn') === '백 차례' && ob.width > 400, 'a stone is placed on the big board', JSON.stringify(ob));
     await fits(p, 'big omok in the app page');
     await shot(p, 'play-omok');
+    // 체스: 오목 다음 장. 앱 화면에서도 판이 정사각형으로 크고, 말을 옮길 수 있다
+    await p.click('#play-next');
+    const kb = await p.locator('#chess').boundingBox(), sqc = n => [kb.x + (n.charCodeAt(0) - 96.5) * kb.width / 8, kb.y + (8.5 - +n[1]) * kb.height / 8];
+    await p.mouse.click(...sqc('e2'));
+    const to = await p.locator('#chess .chess-to').count();
+    await p.mouse.click(...sqc('e4'));
+    ok(await txt(p, '#play-title') === '체스' && Math.abs(kb.width - kb.height) < 1 && kb.width > 400 && to === 2 && await txt(p, '#chess-turn') === '흑 차례' && await p.locator('#chess text, #chess path').count() === 32, 'chess in the app page: a big square board, e2-e4 played', JSON.stringify([kb, to]));
+    await fits(p, 'big chess in the app page');
+    await shot(p, 'play-chess');
+    await p.click('#play-prev');
     await p.click('#play-prev'); await p.click('#play-prev'); await p.click('#play-prev');
     const db = await p.locator('#draw').boundingBox();
     await p.mouse.move(db.x + 40, db.y + 40); await p.mouse.down(); await p.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 4 }); await p.mouse.up();
@@ -520,7 +614,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await fits(p, 'jogakbo, real data');
     await shot(p, 'theme-jogakbo');
     await p.context().close();
-    p = await open(withOn({ themeInk: true, play: 'yes' }), plainDay);
+    p = await open(withOn({ themeInk: true, play: 'yes' }), D(10));
     l = await look(p);
     ok(l.theme === 'grid' && l.panel === '#1e2630' && !(await vis(p, '#play')), 'on.themeInk → 모눈종이; a non-boolean play value does not turn the panel on', JSON.stringify(l));
     skin = await skinOf(p);
@@ -528,18 +622,27 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await fits(p, 'grid, real data');
     await shot(p, 'theme-grid');
     await p.context().close();
-    p = await open(Object.assign({}, real, { theme: 'broken' }), plainDay);
+    p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
     l = await look(p);
     ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));
+    await p.context().close();
+    // 입력 페이지에서 시기별 테마를 직접 고른 반: 날짜와 상관없이 그 테마다. 크리스마스 주간에 새해를 골라도 새해, 끈 자동도 상관없다
+    for (const [key, name, day] of [['themeXmas', 'xmas', 10], ['themeNewyear', 'newyear', 20], ['themeSprout', 'sprout', 10], ['themeBlossom', 'blossom', 10], ['themeThanks', 'thanks', 10], ['themeGrad', 'grad', 10]]) {
+      p = await open(withOn({ [key]: true, themeNight: true, themeAuto: false }), D(day));
+      l = await look(p);
+      ok(l.theme === name && p.errs.length === 0, `on.${key} on 12/${day}: ${name} (beats the base theme, the season and auto off)`, JSON.stringify([l.theme, p.errs]));
+      await fits(p, `picked ${name}`);
+      await p.context().close();
+    }
+    p = await open(withOn({ themeXmas: 'yes' }), D(10));
+    ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
     await p.context().close();
   }
 
   // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날 테마가 켜진다
   {
     console.log('[weather in the app page]');
-    // 날씨만 바뀌는 날과 크리스마스에 겹치는 날을 각각 확인한다.
-    const christmas = '2026-12-21T10:35:00+09:00';
-    const D = (d, t = '10:35') => `2026-02-${d}T${t}:00+09:00`;
+    const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
     const at = (d, min = 0) => Date.parse(D(d)) + min * 60000;
     const withOn = (extra, more) => Object.assign({}, real, { on: Object.assign({}, real.on, extra) }, more);
     const SNOW = '#2e3947', CHALK = '#32413a';
@@ -592,13 +695,20 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0, 'the same weather three minutes later (91 minutes old): no longer used', JSON.stringify(l));
     await p.context().close();
     for (const [name, weather] of [['91 minutes old', { kind: 'snow', now: true, at: at(10, -91) }], ['from two hours ahead (a wrong clock)', { kind: 'snow', now: true, at: at(10, 120) }],
-      ['rain outside the seasonal rain period', { kind: 'rain', now: true, at: at(10) }], ['an unknown kind', { kind: 'hail', now: true, at: at(10) }],
+      ['rain (no rain theme yet)', { kind: 'rain', now: true, at: at(10) }], ['an unknown kind', { kind: 'hail', now: true, at: at(10) }],
       ['without a time', { kind: 'snow', now: true }], ['not an object', 'snow'], ['null', null]]) {
       p = await open(Object.assign({}, real, { weather }), D(10));
       l = await look(p);
       ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0 && p.errs.length === 0, `weather ${name}: stays chalk, nothing moves, no errors`, JSON.stringify([l, p.errs]));
       await p.context().close();
     }
+
+    // 입력 페이지에서 "눈 오는 날"을 고른 반: 날씨가 없어도 눈 오는 날 테마이고 눈송이가 내린다
+    p = await open(withOn({ themeSnow: true, themeAuto: false }), D(10));
+    l = await look(p);
+    ok(l.theme === 'snow' && l.flakes === 26 && l.running === 26, 'on.themeSnow without weather: the snow theme with falling flakes', JSON.stringify(l));
+    await fits(p, 'picked snow');
+    await p.context().close();
 
     // 저절로 바꾸기를 끈 반: 눈이 와도 고른 바탕 테마 그대로
     p = await open(withOn({ themeNight: true, themeAuto: false }, { weather: { kind: 'snow', now: true, at: at(10) } }), D(10));
@@ -615,13 +725,13 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
 
     // 시기별 테마가 먼저다: 크리스마스 주간에는 크리스마스 테마 위에 눈송이만 내린다
-    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: Date.parse(christmas) } }), christmas);
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(21) } }), D(21));
     l = await look(p);
     ok(l.theme === 'xmas' && l.bulbs > 20 && l.flakes === 26 && l.running === 26, '12/21 while it snows: xmas with flakes', JSON.stringify(l));
     await fits(p, 'xmas with snow, real data');
     await shot(p, 'theme-xmas-snow');
     await p.context().close();
-    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: false, at: Date.parse(christmas) } }), christmas);
+    p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: false, at: at(21) } }), D(21));
     l = await look(p);
     ok(l.theme === 'xmas' && l.flakes === 0 && l.running === 0, '12/21 after the snow stopped: xmas, nothing moves', JSON.stringify(l));
     await p.context().close();

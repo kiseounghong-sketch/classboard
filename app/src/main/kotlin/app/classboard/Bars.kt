@@ -1,6 +1,9 @@
 package app.classboard
 
+import android.app.AlertDialog
+import android.app.Dialog
 import android.graphics.Color
+import android.view.Gravity
 import android.os.Build
 import android.view.View
 import android.view.Window
@@ -33,3 +36,17 @@ object Bars {
         }
     }
 }
+
+/**
+ * 고르기·등록 창을 화면 가운데가 아니라 아래쪽에 띄운다. 칠판이 커서 가운데 위로는 손이 잘 닿지 않는다.
+ * 글을 쓸 때 화면 자판이 올라오면 창은 자판 위로 밀려 올라간다.
+ */
+internal fun Dialog.low(): Dialog = apply {
+    window?.let { w ->
+        w.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        w.attributes = w.attributes.apply { y = (context.resources.displayMetrics.heightPixels * 0.06f).toInt() }
+    }
+}
+
+/** [low] 로 띄운다. */
+internal fun AlertDialog.Builder.showLow(): AlertDialog = create().also { it.low(); it.show() }

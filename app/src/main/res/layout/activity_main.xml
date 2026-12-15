@@ -1,356 +1,372 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 설정 화면. 기기 기본 테마의 글상자·버튼을 그대로 쓴다. -->
+<!-- 설정 화면. 칠판이 커서 위쪽은 손이 닿기 어려우므로, 판들을 화면 아래쪽에 모으고 자주 누르는 버튼은 맨 아래 줄에 둔다.
+     판은 세 줄(칠판처럼 넓은 화면)로 놓고, 좁은 화면에서는 MainActivity 가 두 줄로 합친다. 빛깔은 알림판과 같은 어두운 칠판 빛깔(themes.xml) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/chalk_bg"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:paddingLeft="20dp"
+    android:paddingTop="16dp"
+    android:paddingRight="20dp"
+    android:paddingBottom="16dp">
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="bottom"
-        android:orientation="horizontal"
-        android:paddingBottom="8dp">
-
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="교실 알림판 설정"
-            android:textColor="@color/ink"
-            android:textSize="34sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btn_board"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="56dp"
-            android:text="알림판 보기"
-            android:textSize="20sp" />
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:background="@color/ink" />
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingLeft="4dp"
+        android:paddingBottom="8dp"
+        android:text="교실 알림판 설정"
+        android:textColor="@color/ink"
+        android:textSize="24sp"
+        android:textStyle="bold" />
 
     <ScrollView
         android:id="@+id/settings"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:fillViewport="true">
 
+        <!-- 판이 화면보다 짧으면 아래쪽에 붙는다 -->
         <LinearLayout
+            android:id="@+id/columns"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="40dp">
+            android:baselineAligned="false"
+            android:gravity="bottom"
+            android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="16dp"
-                android:text="시간표"
-                android:textColor="@color/ink"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tt_setting"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <Button
-                android:id="@+id/btn_timetable"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="컴시간 시간표 연결"
-                android:textSize="22sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="28dp"
-                android:text="급식, 학사일정, 날씨"
-                android:textColor="@color/ink"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/meal_setting"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
+            <!-- 첫째 줄: 시간표, 급식·학사일정·날씨 -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/col_a"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <Button
-                    android:id="@+id/btn_meal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="64dp"
-                    android:text="학교 찾기"
-                    android:textSize="22sp" />
+                <LinearLayout
+                    android:id="@+id/card_tt"
+                    style="@style/Card">
 
-                <Button
-                    android:id="@+id/btn_neis"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="64dp"
-                    android:text="지금 다시 받기"
-                    android:textSize="22sp" />
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="시간표" />
+
+                    <TextView
+                        android:id="@+id/tt_setting"
+                        style="@style/CardText" />
+
+                    <Button
+                        android:id="@+id/btn_timetable"
+                        style="@style/CardButton"
+                        android:text="컴시간 시간표 연결" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/card_meal"
+                    style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="급식, 학사일정, 날씨" />
+
+                    <TextView
+                        android:id="@+id/meal_setting"
+                        style="@style/CardText" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_neis"
+                            style="@style/CardButton"
+                            android:text="지금 다시 받기" />
+
+                        <Button
+                            android:id="@+id/btn_meal"
+                            style="@style/CardButton"
+                            android:text="학교 찾기" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 홈 화면: 다른 앱을 쓰고 나가면 알림판이 다시 뜨게 (HomeMode, HomeReturn) -->
+                <LinearLayout
+                    android:id="@+id/card_home"
+                    style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="홈 화면" />
+
+                    <CheckBox
+                        android:id="@+id/in_home"
+                        style="@style/CardCheck"
+                        android:text="홈 버튼을 누르면 알림판 띄우기" />
+
+                    <TextView
+                        android:id="@+id/home_state"
+                        style="@style/CardText" />
+
+                    <Button
+                        android:id="@+id/btn_home_pick"
+                        style="@style/CardButton"
+                        android:text="기본 홈 앱으로 고르기" />
+
+                    <CheckBox
+                        android:id="@+id/in_home_return"
+                        style="@style/CardCheck"
+                        android:layout_marginTop="6dp"
+                        android:text="칠판 홈 화면에 1분 넘게 있으면 알림판으로 돌아오기" />
+
+                    <TextView
+                        android:id="@+id/home_return_state"
+                        style="@style/CardText" />
+
+                    <Button
+                        android:id="@+id/btn_home_perm"
+                        style="@style/CardButton"
+                        android:text="허용하기" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="28dp"
-                android:text="알림판 화면"
-                android:textColor="@color/ink"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <CheckBox
-                android:id="@+id/in_demo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="56dp"
-                android:text="예시 자료로 보기 (화면 모양을 먼저 확인할 때)"
-                android:textSize="20sp" />
-
-            <TextView
-                android:id="@+id/perf_setting"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <Button
-                android:id="@+id/btn_perfs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="칠판에서 등록한 수행평가 지우기"
-                android:textSize="22sp" />
-
-            <TextView
-                android:id="@+id/apps_setting"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="12dp"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <Button
-                android:id="@+id/btn_apps"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="즐겨찾는 앱 고르기"
-                android:textSize="22sp" />
-
-            <TextView
-                android:id="@+id/photo_setting"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="12dp"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
+            <!-- 둘째 줄: 알림판에 놓는 것 -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/col_b"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <Button
-                    android:id="@+id/btn_photos"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="64dp"
-                    android:text="칠판 사진 고르기"
-                    android:textSize="22sp" />
+                <LinearLayout
+                    android:id="@+id/card_board"
+                    style="@style/Card">
 
-                <Button
-                    android:id="@+id/btn_photos_clear"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="64dp"
-                    android:text="칠판 사진 지우기"
-                    android:textSize="22sp" />
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="알림판 화면" />
+
+                    <TextView
+                        android:id="@+id/apps_setting"
+                        style="@style/CardText" />
+
+                    <Button
+                        android:id="@+id/btn_apps"
+                        style="@style/CardButton"
+                        android:text="즐겨찾는 앱 고르기" />
+
+                    <TextView
+                        android:id="@+id/photo_setting"
+                        style="@style/CardText"
+                        android:paddingTop="10dp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_photos"
+                            style="@style/CardButton"
+                            android:text="칠판 사진 고르기" />
+
+                        <Button
+                            android:id="@+id/btn_photos_clear"
+                            style="@style/CardButton"
+                            android:text="지우기" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/perf_setting"
+                        style="@style/CardText"
+                        android:paddingTop="10dp" />
+
+                    <Button
+                        android:id="@+id/btn_perfs"
+                        style="@style/CardButton"
+                        android:text="칠판에서 등록한 수행평가 지우기" />
+
+                    <CheckBox
+                        android:id="@+id/in_demo"
+                        style="@style/CardCheck"
+                        android:layout_marginTop="6dp"
+                        android:text="예시 자료로 보기" />
+
+                    <CheckBox
+                        android:id="@+id/in_screen_auto"
+                        style="@style/CardCheck"
+                        android:text="화면을 인터넷에서 새로 받기" />
+
+                    <TextView
+                        android:id="@+id/screen_state"
+                        style="@style/CardText" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="28dp"
-                android:text="공지 받기"
-                android:textColor="@color/ink"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/ink"
-                android:textSize="18sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="8dp"
-                android:text="반 코드: 입력 페이지의 ‘우리 반’ 탭 아래쪽 ‘칠판 연결’에 나오는 코드를 그대로 적습니다."
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <EditText
-                android:id="@+id/in_code"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="예: ydpt-yj8p"
-                android:imeOptions="actionDone"
-                android:inputType="textNoSuggestions"
-                android:maxLines="1"
-                android:minHeight="64dp"
-                android:textSize="24sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="8dp"
-                android:text="데이터베이스 주소: 이미 채워져 있으면 그대로 둡니다."
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <EditText
-                android:id="@+id/in_db"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="https://….firebasedatabase.app"
-                android:imeOptions="actionDone"
-                android:inputType="textNoSuggestions|textUri"
-                android:maxLines="1"
-                android:minHeight="64dp"
-                android:textSize="24sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingTop="28dp"
-                android:text="긴급 띠와 위젯"
-                android:textColor="@color/ink"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="글자 크기"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <RadioGroup
-                android:id="@+id/in_scale"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <RadioButton android:id="@+id/scale0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="작게" android:textSize="20sp" />
-                <RadioButton android:id="@+id/scale1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="보통" android:textSize="20sp" />
-                <RadioButton android:id="@+id/scale2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="크게" android:textSize="20sp" />
-                <RadioButton android:id="@+id/scale3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingRight="24dp" android:text="아주 크게" android:textSize="20sp" />
-            </RadioGroup>
-
-            <CheckBox
-                android:id="@+id/in_sound"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="56dp"
-                android:text="긴급 공지가 오면 알림음 내기"
-                android:textSize="20sp" />
-
+            <!-- 셋째 줄: 공지 받기, 긴급 띠와 위젯 (좁은 화면에서는 앞의 두 줄 끝으로 옮긴다) -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/col_c"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingTop="8dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <Button
-                    android:id="@+id/btn_save"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="64dp"
-                    android:text="저장"
-                    android:textSize="22sp" />
+                <LinearLayout
+                    android:id="@+id/card_class"
+                    style="@style/Card">
 
-                <Button
-                    android:id="@+id/btn_test"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginLeft="16dp"
-                    android:minHeight="64dp"
-                    android:text="긴급 띠 시험"
-                    android:textSize="22sp" />
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="공지 받기" />
+
+                    <TextView
+                        android:id="@+id/status"
+                        style="@style/CardText"
+                        android:textColor="@color/ink" />
+
+                    <TextView
+                        style="@style/CardText"
+                        android:paddingTop="8dp"
+                        android:text="반 코드 (입력 페이지 ‘우리 반’ 탭의 ‘칠판 연결’)" />
+
+                    <EditText
+                        android:id="@+id/in_code"
+                        style="@style/CardField"
+                        android:hint="예: ydpt-yj8p"
+                        android:inputType="textNoSuggestions" />
+
+                    <TextView
+                        style="@style/CardText"
+                        android:paddingTop="4dp"
+                        android:text="데이터베이스 주소 (채워져 있으면 그대로)" />
+
+                    <EditText
+                        android:id="@+id/in_db"
+                        style="@style/CardField"
+                        android:hint="https://….firebasedatabase.app"
+                        android:inputType="textNoSuggestions|textUri"
+                        android:textSize="18sp" />
+
+                    <Button
+                        android:id="@+id/btn_save"
+                        style="@style/CardButton"
+                        android:text="반 연결 저장" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/card_banner"
+                    style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="긴급 띠와 위젯" />
+
+                    <TextView
+                        style="@style/CardText"
+                        android:text="글자 크기" />
+
+                    <RadioGroup
+                        android:id="@+id/in_scale"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/scale0"
+                            style="@style/CardRadio"
+                            android:text="작게" />
+
+                        <RadioButton
+                            android:id="@+id/scale1"
+                            style="@style/CardRadio"
+                            android:text="보통" />
+
+                        <RadioButton
+                            android:id="@+id/scale2"
+                            style="@style/CardRadio"
+                            android:text="크게" />
+
+                        <RadioButton
+                            android:id="@+id/scale3"
+                            style="@style/CardRadio"
+                            android:text="아주 크게" />
+                    </RadioGroup>
+
+                    <CheckBox
+                        android:id="@+id/in_sound"
+                        style="@style/CardCheck"
+                        android:text="긴급 공지가 오면 알림음 내기" />
+
+                    <TextView
+                        android:id="@+id/perm_text"
+                        style="@style/CardText"
+                        android:paddingTop="6dp" />
+
+                    <Button
+                        android:id="@+id/btn_perm"
+                        style="@style/CardButton"
+                        android:text="‘다른 앱 위에 표시’ 허용하기" />
+
+                    <TextView
+                        android:id="@+id/widget_setting"
+                        style="@style/CardText"
+                        android:paddingTop="8dp" />
+
+                    <Button
+                        android:id="@+id/btn_widget_parts"
+                        style="@style/CardButton"
+                        android:text="위젯 칸 고르기" />
+
+                    <TextView
+                        style="@style/CardText"
+                        android:paddingTop="8dp"
+                        android:text="위젯: 홈 화면 빈 곳을 길게 누르고 ‘위젯’에서 ‘교실 알림판’을 골라 크게 늘립니다." />
+                </LinearLayout>
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/perm_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="16dp"
-                android:textColor="@color/ink"
-                android:textSize="20sp" />
-
-            <Button
-                android:id="@+id/btn_perm"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="‘다른 앱 위에 표시’ 허용하기"
-                android:textSize="22sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="24dp"
-                android:text="홈 화면에 놓기: 칠판 홈 화면의 빈 곳을 길게 누르고 ‘위젯’에서 ‘교실 알림판’을 고르면 알림판 화면의 내용(시간표, 공지, 급식, 학사일정, 수행평가 등)이 홈 화면에 보입니다. 위젯은 크게 늘릴수록 글자도 커집니다. 위젯을 놓을 수 없는 칠판에서는 이 앱의 알림판 화면을 열어 둡니다."
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <CheckBox
-                android:id="@+id/in_screen_auto"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:minHeight="56dp"
-                android:text="알림판 화면을 인터넷에서 자동으로 새로 받기"
-                android:textSize="20sp" />
-
-            <TextView
-                android:id="@+id/screen_state"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/ink_soft"
-                android:textSize="18sp" />
-
-            <TextView
-                android:id="@+id/about"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="24dp"
-                android:textColor="@color/ink_soft"
-                android:textSize="16sp" />
         </LinearLayout>
     </ScrollView>
+
+    <!-- 맨 아래 줄: 자주 누르는 버튼 -->
+    <LinearLayout
+        android:id="@+id/action_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="12dp">
+
+        <Button
+            android:id="@+id/btn_board"
+            style="@style/CardButton"
+            android:layout_marginRight="12dp"
+            android:backgroundTint="@color/chalk_butter"
+            android:minWidth="200dp"
+            android:minHeight="68dp"
+            android:text="알림판 보기"
+            android:textColor="@color/chalk_on_butter"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_test"
+            style="@style/CardButton"
+            android:minHeight="68dp"
+            android:text="긴급 띠 시험" />
+
+        <TextView
+            android:id="@+id/about"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="right"
+            android:paddingLeft="20dp"
+            android:paddingRight="4dp"
+            android:textColor="@color/chalk_past"
+            android:textSize="15sp" />
+    </LinearLayout>
 </LinearLayout>

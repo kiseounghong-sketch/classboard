@@ -44,12 +44,18 @@ const ON_KEYS = [
   ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
-  ["play", "놀이 칸 (낙서장, 뽑기, 오늘의 질문, 오목)"],
+  ["play", "놀이 칸 (낙서장, 뽑기, 오늘의 질문, 오목, 체스, 퀴즈, 순발력, 타이머)"],
+  ["playhide", "수업 시간에는 놀이 숨기기 (뽑기와 타이머는 남김)"],
 ];
-const OFF_BY_DEFAULT = new Set(["play"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
+const OFF_BY_DEFAULT = new Set(["play", "playhide"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
 // 칠판 테마는 칸 켜고 끄기(on)에 참·거짓으로 적는다: 지금 깔린 칠판 앱이 on 의 참·거짓을 그대로 화면에 넘겨주기 때문이다
 // 저장하는 이름은 처음 만든 테마(호두, 먹) 때의 것 그대로 둔다: 보안 규칙을 다시 붙여 넣지 않아도 되게 하려는 것
-const THEME_KEYS = { night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk" };
+// 고를 수 있는 테마와 저장하는 이름. 시기별 테마와 바탕 테마(칠판 말고 셋). 칠판은 아무것도 적지 않는다.
+// 둘 다 참으로 남아 있으면 칠판은 시기별 테마를 따르므로, 읽을 때도 시기별 테마를 먼저 찾는다(그래서 앞에 둔다)
+const THEME_KEYS = {
+  xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
+  night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
+};
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
@@ -378,14 +384,22 @@ function lostAccess() {
   askPassword(true, "비밀번호가 바뀌었습니다. 새 비밀번호를 넣어 주세요.");
 }
 
-/** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true. */
+const OLD_RULES = "저장하지 못했습니다. 파이어베이스의 보안 규칙이 예전 것이라 이 설정을 받지 않습니다. 파이어베이스 콘솔의 Realtime Database > 규칙에 새 보안 규칙(firebase-rules.json)을 통째로 붙여 넣고 게시한 뒤 다시 눌러 주세요.";
+
+/** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true.
+ *  거절당했을 때: 아직 들어와 있는데 거절당했다면 비밀번호가 아니라 보안 규칙이 이 자료를 받지 않는 것이다(예전 규칙).
+ *  그때 비밀번호를 다시 물으면 넣어도 저장되지 않아 같은 일이 되풀이되므로, 규칙을 새로 붙여 넣으라고 알린다 */
 async function run(msgId, work, failText) {
   try {
     await work();
     return true;
   } catch (e) {
-    if (e && e.denied) lostAccess();
-    else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    if (e && e.denied) {
+      let member = false;
+      try { member = await isMember(); } catch (_) { member = null; }
+      if (member === false) lostAccess();
+      else say(msgId, member ? OLD_RULES : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    } else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
     return false;
   }
 }
@@ -780,7 +794,7 @@ function renderNotices() {
 function noticeRow(n, kind) {
   const content = el("td", { class: "text" });
   if (n.urgent) content.append(el("b", { class: "warn", text: "긴급" }), " ");
-  if (n.all) content.append(el("b", { class: "all", text: "모든 반" }), " ");
+  if (n.all) content.append(el("b", { class: "all", text: n.to || "모든 반" }), " ");
   content.append(n.text);
   const d = dday(n.due);
   if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
@@ -837,12 +851,20 @@ function renderPlan() {
 
 // ---- 우리 반
 
+function foldLabel() {
+  const n = Object.keys(state.cls.birthdays || {}).length;
+  $("bday-toggle").textContent = $("bday-list").open ? "접기" : `넣은 생일 보기 (${n}명)`;
+}
+
 function renderClass() {
   const bdays = Object.entries(state.cls.birthdays || {}).map(([id, b]) => ({ id, ...b })).sort((a, b) => String(a.md).localeCompare(String(b.md)) || String(a.name).localeCompare(String(b.name), "ko"));
   fillTable("bday", bdays.map((b) => el("tr", {},
     el("td", { class: "when", text: `${+b.md.slice(0, 2)}월 ${+b.md.slice(3)}일` }), el("td", { text: b.name }),
     el("td", {}, removeButton(b.name, () => removeItem(`v2/classes/${state.code}/birthdays/${b.id}`, "bday-msg", loadClass))))));
   $("n-bday").textContent = bdays.length ? `(${bdays.length}명)` : "";
+  // 넣은 생일은 접어 둔다(한 반이 다 들어가면 길다). 눌러서 펼친다
+  $("bday-list").hidden = !bdays.length;
+  foldLabel();
 
   if (!state.zonesDirty && document.activeElement !== $("zones")) $("zones").value = state.cls.zones || "";
   renderPhotos();
@@ -1046,14 +1068,44 @@ function savePresets(list) {
   return saveThen("msg", () => api.put("v2/staff/presets", list.slice(0, 30)), loadPresets);
 }
 
+// ---- 받는 반: 이 반, 학년 묶음, 모든 반. 학년은 반 이름 앞의 숫자에서 읽는다("1학년 3반", "1-3")
+const GRADE_GROUPS = [["g1", [1], "1학년"], ["g2", [2], "2학년"], ["g3", [3], "3학년"], ["g12", [1, 2], "1·2학년"], ["g23", [2, 3], "2·3학년"], ["g13", [1, 3], "1·3학년"]];
+const gradeOf = (name) => { const m = /^\s*([1-3])\s*(?:학년|-|\.)/.exec(String(name || "")); return m ? Number(m[1]) : 0; };
+function targets(to) {
+  const all = Object.keys(state.classes || {});
+  if (to === "all") return all;
+  const g = GRADE_GROUPS.find(([v]) => v === to);
+  if (g) return all.filter((c) => g[1].includes(gradeOf(state.classes[c])));
+  return state.code ? [state.code] : [];
+}
+const targetName = (to) => (to === "all" ? "모든 반" : (GRADE_GROUPS.find(([v]) => v === to) || [])[2] || "");
+const toValueOf = (n) => (!n.all ? "one" : (GRADE_GROUPS.find((g) => g[2] === n.to) || ["all"])[0]);
+
+function syncTargets() {
+  const sel = $("to"), total = Object.keys(state.classes || {}).length;
+  const opts = [["one", state.code && state.classes[state.code] ? `${state.classes[state.code]}만` : "이 반만", false],
+    ...GRADE_GROUPS.map(([v, , name]) => { const n = targets(v).length; return [v, `${name}만 (${n}개 반)`, n === 0]; }),
+    ["all", `모든 반 (${total}개)`, false]];
+  const key = JSON.stringify(opts);
+  if (sel.dataset.key !== key) { // 바뀐 때만 다시 만든다 (열어 둔 목록이 닫히지 않게)
+    const keep = sel.value || "one";
+    sel.replaceChildren(...opts.map(([value, text, disabled]) => el("option", { value, text, disabled })));
+    sel.dataset.key = key;
+    sel.value = opts.some(([v, , off]) => v === keep && !off) ? keep : "one";
+  }
+  if (total <= 1) sel.value = "one";
+  $("to-label").hidden = $("to-row").hidden = total <= 1;
+  const to = sel.value, n = targets(to).length;
+  const unknown = Object.values(state.classes || {}).filter((name) => !gradeOf(name)).length;
+  $("to-note").hidden = to === "one";
+  $("to-note").textContent = to === "all" ? "같은 공지가 모든 반 칠판에 한꺼번에 뜹니다. 내리거나 지울 때도 모든 반에서 함께 처리됩니다."
+    : `같은 공지가 ${targetName(to)} ${n}개 반 칠판에 한꺼번에 뜹니다. 내리거나 지울 때도 그 반들에서 함께 처리됩니다.`
+      + (unknown ? ` 반 이름에서 학년을 읽지 못한 반(${unknown}개)은 빠집니다.` : "");
+}
+
 function syncForm() {
-  const many = Object.keys(state.classes || {}).length > 1;
-  if (!many) $("to").value = "one";
-  $("to-label").hidden = $("to-row").hidden = !many;
-  const toAll = $("to").value === "all";
-  $("to").options[0].textContent = state.code && state.classes[state.code] ? `${state.classes[state.code]}만` : "이 반만";
-  $("to").options[1].textContent = `모든 반 (${Object.keys(state.classes || {}).length}개)`;
-  $("to-note").hidden = !toAll;
+  syncTargets();
+  const to = $("to").value, toMany = to !== "one";
   const urgent = $("urgent").checked;
   const later = $("when").value === "later";
   $("urgent-opts").hidden = !urgent;
@@ -1072,7 +1124,7 @@ function syncForm() {
   if (custom && !$("until-at").value) $("until-at").value = toLocalInput(endOfDay(serverNow()));
 
   const btn = $("btn-send");
-  btn.textContent = (toAll ? "모든 반에 " : "") + (later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기");
+  btn.textContent = (toMany ? `${targetName(to)}에 ` : "") + (later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기");
   btn.classList.toggle("warn", urgent);
 }
 
@@ -1112,20 +1164,28 @@ async function send() {
   const btn = $("btn-send");
   const typed = $("text").value;
   const scheduled = showAt > now;
-  const codes = $("to").value === "all" ? Object.keys(state.classes) : [state.code];
+  const to = $("to").value, codes = targets(to), toMany = to !== "one";
+  if (!codes.length) { err.textContent = "받을 반이 없습니다. 받는 반을 다시 골라 주세요."; return; }
   btn.disabled = true;
   try {
-    if (codes.length > 1) {
-      // 모든 반: 같은 번호로 한 번에 쓴다. 하나라도 막히면 아무 반에도 쓰이지 않는다
+    if (toMany) {
+      // 여러 반(학년 묶음, 모든 반): 같은 번호로 한 번에 쓴다. 하나라도 막히면 아무 반에도 쓰이지 않는다
       const id = pushId(), patch = {};
-      for (const c of codes) patch[`classes/${c}/notices/${id}`] = { ...notice, all: true };
-      await api.patch("v2", patch);
+      for (const c of codes) patch[`classes/${c}/notices/${id}`] = { ...notice, all: true, ...(to === "all" ? {} : { to: targetName(to) }) };
+      try {
+        await api.patch("v2", patch);
+      } catch (e) {
+        if (!(e && e.denied) || to === "all") throw e;
+        // 받는 반 이름(to)을 모르는 예전 보안 규칙: 이름 없이 다시 쓴다(목록에는 "모든 반"으로 보인다)
+        for (const k of Object.keys(patch)) delete patch[k].to;
+        await api.patch("v2", patch);
+      }
     } else {
       await api.post(`v2/classes/${state.code}/notices`, notice);
     }
     // 보내는 사이에 다음 공지를 쓰기 시작했다면 글은 지우지 않는다. 긴급·예약·받는 반 같은 설정은 언제나 처음으로 돌려, 다음 공지가 실수로 긴급이나 전체 공지가 되지 않게 한다
     resetForm($("text").value !== typed);
-    say("msg", codes.length > 1 ? `모든 반(${codes.length}개)에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
+    say("msg", toMany ? `${to === "all" ? `모든 반(${codes.length}개)` : `${targetName(to)}(${codes.length}개 반)`}에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
       : scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.");
     await loadClass().catch(() => {});
     renderAll();
@@ -1155,12 +1215,12 @@ const takeDown = (n) => saveThen("msg", async () => {
   const at = Math.round(serverNow()), patch = {};
   for (const c of await copiesOf(n)) patch[`classes/${c}/notices/${n.id}/expireAt`] = at;
   await api.patch("v2", patch);
-}, loadClass, n.all ? "모든 반에서 내렸습니다." : undefined);
+}, loadClass, n.all ? `${n.to || "모든 반"}에서 내렸습니다.` : undefined);
 const deleteNotice = (n) => saveThen("msg", async () => {
   const patch = {};
   for (const c of await copiesOf(n)) { patch[`classes/${c}/notices/${n.id}`] = null; patch[`acks/${c}/${n.id}`] = null; }
   await api.patch("v2", patch);
-}, loadClass, n.all ? "모든 반에서 지웠습니다." : undefined);
+}, loadClass, n.all ? `${n.to || "모든 반"}에서 지웠습니다.` : undefined);
 /** 파이어베이스와 같은 꼴의 번호: 시각 8자 + 무작위 12자. 시간 순으로 정렬된다 */
 function pushId() {
   const C = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
@@ -1172,7 +1232,9 @@ function pushId() {
 function reuse(n) {
   $("text").value = n.text;
   $("urgent").checked = Boolean(n.urgent);
-  $("to").value = n.all && Object.keys(state.classes).length > 1 ? "all" : "one";
+  syncTargets();
+  const want = Object.keys(state.classes).length > 1 ? toValueOf(n) : "one";
+  $("to").value = $("to").querySelector(`option[value="${want}"]:not(:disabled)`) ? want : "one";
   syncForm();
   $("text").focus();
   window.scrollTo(0, 0);
@@ -1220,13 +1282,20 @@ async function addBirthdays() {
 async function setOn(key, on) {
   // 켠 것은 지우고, 끈 것만 false 로 적어 둔다. 기본이 꺼짐인 칸은 거꾸로 켠 것만 true 로 적는다
   const off = OFF_BY_DEFAULT.has(key);
-  await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+  const ok = await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+  // 저장되지 않았으면 체크도 되돌린다. 칠판에 보이는 것과 다르게 체크된 채로 두지 않는다
+  if (!ok) { const box = document.querySelector(`input[data-on="${key}"]`); if (box) box.checked = !on; }
 }
-// 바탕 테마: 고른 것 하나만 true 로 적고 나머지는 지운다(칠판이면 모두 지운다). 시기별 테마는 끈 것만 false 로 적는다
+// 테마: 고른 것 하나만 true 로 적고 나머지는 지운다(칠판이면 모두 지운다). 시기별 테마를 저절로 바꾸기는 끈 것만 false 로 적는다
 async function setTheme() {
   const base = $("theme-base").value, patch = { themeAuto: $("theme-auto").checked ? null : false };
   for (const [name, key] of Object.entries(THEME_KEYS)) patch[key] = name === base ? true : null;
-  await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
+  const ok = await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
+  if (!ok) {
+    const on = (state.cls && state.cls.on) || {};
+    $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
+    $("theme-auto").checked = on.themeAuto !== false;
+  }
 }
 
 function checkBells(b, name) {
@@ -1382,6 +1451,7 @@ function bindUi() {
     return { name, md: `${month}-${day}` };
   }, loadClass);
   on("btn-bday-bulk", addBirthdays);
+  $("bday-list").addEventListener("toggle", foldLabel);
   $("zones").addEventListener("input", () => { state.zonesDirty = true; });
   on("btn-zones", async () => {
     const text = $("zones").value.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");

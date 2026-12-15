@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯의 판 하나: 위에 작은 이름(칸마다 다른 색분필 빛깔), 그 아래 글. 공지 판은 옆 판보다 조금 넓다. 글자 크기와 줄 수는 NoticeWidget 이 정한다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/card_root"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1.25"
+    android:background="@drawable/widget_panel"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/card_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/chalk_soft"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/card_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:lineSpacingMultiplier="1.12"
+        android:textColor="@color/chalk_ink"
+        android:textSize="20sp" />
+</LinearLayout>

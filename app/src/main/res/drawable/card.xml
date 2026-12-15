@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 화면의 판: 알림판의 판과 같은 한 단계 밝은 둥근 판. 테두리와 그림자는 쓰지 않는다 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/chalk_panel" />
+    <corners android:radius="16dp" />
+</shape>

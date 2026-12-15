@@ -239,6 +239,14 @@ const overflow = (page) => page.evaluate(() => {
   ok(mds["이영희"] === "11-02" && mds["박지호"] === "05-21" && mds["최민수"] === "07-09", "여러 줄 붙여넣기: 여러 날짜 꼴을 읽고, 이미 있는 사람은 다시 넣지 않는다", mds);
   ok((await A.inputValue("#bday-lines")) === "이름만 있는 줄" && (await text(A, "#bday-bulk-msg")).includes("3명"), "읽지 못한 줄은 남겨 두고 알려 준다", await text(A, "#bday-bulk-msg"));
   ok(!JSON.stringify(c.birthdays).includes("2009"), "태어난 해는 저장하지 않는다");
+  // 넣은 생일 목록은 접혀 있고, 펼치기 단추로 연다
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "넣은 생일 보기 (4명)") && !(await A.isVisible("#tbl-bday")), "넣은 생일은 접혀 있고 몇 명인지만 보인다", await text(A, "#bday-toggle"));
+  await A.click("#bday-toggle");
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "접기") && await A.isVisible("#tbl-bday") && (await A.locator("#list-bday tr").count()) === 4, "펼치면 목록이 나오고 단추는 접기가 된다");
+  await A.click('#list-bday tr:has-text("최민수") button:has-text("지우기")');
+  ok(await until(async () => values((await cls()).birthdays).length === 3) && await until(async () => (await A.locator("#list-bday tr").count()) === 3) && await A.isVisible("#tbl-bday"), "펼친 채로 지울 수 있고, 지운 뒤에도 펼쳐 둔다");
+  await A.click("#bday-toggle");
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "넣은 생일 보기 (3명)") && !(await A.isVisible("#tbl-bday")), "다시 접는다", await text(A, "#bday-toggle"));
 
   await A.fill("#zones", "교실 쓸기: 1~5번\n\n  복도: 6~10번  \n"); await A.click("#btn-zones");
   ok(await until(async () => (await cls()).zones === "교실 쓸기: 1~5번\n복도: 6~10번"), "청소 구역: 빈 줄을 빼고 저장한다", (await cls()).zones);
@@ -272,13 +280,28 @@ const overflow = (page) => page.evaluate(() => {
     "로그인하지 않은 칠판은 사진을 넣지 못한다");
   await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
 
-  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#on-list input:checked").count()) === 12 && !(await A.isChecked('input[data-on="play"]')), "칸 13개 가운데 놀이 칸만 꺼져 있다");
+  ok((await A.locator("#on-list input").count()) === 14 && (await A.locator("#on-list input:checked").count()) === 12 && !(await A.isChecked('input[data-on="play"]'))
+    && !(await A.isChecked('input[data-on="playhide"]')), "칸 14개 가운데 놀이 칸과 수업 중 놀이 숨기기만 꺼져 있다");
   // 놀이 칸은 켜야 보인다: 켜면 true 로 적고, 끄면 지운다
   await A.check('input[data-on="play"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === true), "놀이 칸을 켜면 on/play 가 true");
   await until(async () => (await A.locator('input[data-on="play"]').count()) === 1 && (await A.isChecked('input[data-on="play"]')));
   await A.uncheck('input[data-on="play"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === null), "끄면 지운다");
+  // 수업 시간에는 놀이 숨기기도 켜야 적힌다
+  await A.check('input[data-on="playhide"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/playhide`)) === true), "수업 중 놀이 숨기기를 켜면 on/playhide 가 true");
+  await until(async () => (await A.locator('input[data-on="playhide"]').count()) === 1 && (await A.isChecked('input[data-on="playhide"]')));
+  await A.uncheck('input[data-on="playhide"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/playhide`)) === null), "수업 중 놀이 숨기기를 끄면 지운다");
+  // 예전 보안 규칙(놀이 칸을 모름)이면 거절당한다. 비밀번호를 다시 묻지 않고(넣어도 저장되지 않으므로) 규칙을 새로 붙여 넣으라고 알린다
+  const noPlay = (route) => route.request().method() === "PUT" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
+  await A.route(/\/on\/play\.json/, noPlay);
+  await A.click('input[data-on="play"]');
+  ok(await until(async () => (await text(A, "#on-msg")).includes("보안 규칙이 예전 것")) && await shown(A, "#view-main") && !(await A.isVisible("#view-password")),
+    "예전 규칙이 놀이 칸을 거절하면 비밀번호가 아니라 규칙을 새로 붙여 넣으라고 알린다", await text(A, "#on-msg"));
+  ok(await until(async () => !(await A.isChecked('input[data-on="play"]'))) && (await db("GET", `v2/classes/${code}/on/play`)) === null, "그때 놀이 칸은 꺼진 채로 보인다");
+  await A.unroute(/\/on\/play\.json/, noPlay);
   // 칠판 테마: 고른 것 하나만 true, 칠판이면 모두 지운다. 시기별 테마는 끈 것만 false
   ok((await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")), "테마는 칠판, 시기별 테마는 켜져 있다");
   await A.selectOption("#theme-base", "jogakbo");
@@ -290,9 +313,22 @@ const overflow = (page) => page.evaluate(() => {
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
+  await A.selectOption("#theme-base", "xmas");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeXmas === true && !("themeNight" in o) && !("themeAuto" in o); }), "시기별 테마(크리스마스)를 고르면 themeXmas 만 true, 바탕 테마는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "xmas" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  await A.selectOption("#theme-base", "snow");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o); }), "눈 오는 날로 바꾸면 크리스마스(themeXmas)는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "snow" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.selectOption("#theme-base", "chalk");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return !Object.keys(o).some((k) => k.startsWith("theme")); }), "칠판·자동으로 돌리면 테마 값이 모두 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")));
+  // 예전 보안 규칙이 테마를 거절해도 비밀번호를 묻지 않고, 고른 테마는 저장된 것(칠판)으로 되돌린다
+  const noTheme = (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
+  await A.route(/\/on\.json/, noTheme);
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => (await text(A, "#theme-msg")).includes("보안 규칙이 예전 것")) && (await A.inputValue("#theme-base")) === "chalk" && await shown(A, "#view-main"),
+    "예전 규칙이 테마를 거절하면 규칙을 새로 붙여 넣으라고 알리고 칠판 테마로 되돌린다", await text(A, "#theme-msg"));
+  await A.unroute(/\/on\.json/, noTheme);
   await A.uncheck('input[data-on="mealboth"]');
   ok(await until(async () => ((await cls()).on || {}).mealboth === false), "중식·석식 함께 보기 끄기: mealboth 를 false 로 적는다");
   await until(async () => (await A.locator('input[data-on="mealboth"]').count()) === 1 && !(await A.isChecked('input[data-on="mealboth"]')));
@@ -424,6 +460,45 @@ const overflow = (page) => page.evaluate(() => {
     "이미 지운 반은 건드리지 않고 남은 반에서 내린다");
   await A.click('#list-past tr.notice:has-text("한 반에서 먼저 지운 공지") button:has-text("지우기")');
   await until(async () => !(await both("한 반에서 먼저 지운 공지"))[1]);
+
+  // 학년 묶음으로 보내기: 반 이름 앞의 숫자로 학년을 읽는다
+  await db("PATCH", "v2", { "index/grade-0002": "2학년 1반", "classes/grade-0002/name": "2학년 1반" });
+  await wake(A); await until(async () => (await A.locator("#class-select option").count()) === 3);
+  const opt = async (v) => [await text(A, `#to option[value="${v}"]`), await A.locator(`#to option[value="${v}"]`).isDisabled()];
+  ok(await until(async () => (await opt("g12"))[0] === "1·2학년만 (3개 반)") && (await opt("g1"))[0] === "1학년만 (2개 반)" && (await opt("g2"))[0] === "2학년만 (1개 반)"
+    && JSON.stringify(await opt("g3")) === '["3학년만 (0개 반)",true]' && (await opt("g23"))[0] === "2·3학년만 (1개 반)" && (await opt("g13"))[0] === "1·3학년만 (2개 반)" && (await opt("all"))[0] === "모든 반 (3개)",
+    "받는 반에 학년 묶음이 생기고, 반이 없는 학년은 고를 수 없다", JSON.stringify(await Promise.all(["g1", "g2", "g3", "g12", "g23", "g13", "all"].map(opt))));
+  const in3 = (t) => Promise.all([code, code2, "grade-0002"].map(async (c) => find((await db("GET", `v2/classes/${c}/notices`)) || {}, (n) => n.text === t)));
+  await A.selectOption("#to", "g23");
+  ok((await text(A, "#btn-send")) === "2·3학년에 보내기" && (await text(A, "#to-note")).includes("2·3학년 1개 반"), "학년 묶음을 고르면 단추와 설명이 바뀐다", await text(A, "#to-note"));
+  await A.fill("#text", "2학년 강당으로"); await A.click("#btn-send");
+  ok(await until(async () => (await text(A, "#msg")) === "2·3학년(1개 반)에 보냈습니다."), "학년 묶음에 보냈다고 알려 준다", await text(A, "#msg"));
+  let g = await until(async () => { const r = await in3("2학년 강당으로"); return r[2] ? r : null; });
+  ok(g && !g[0] && !g[1] && g[2][1].all === true && g[2][1].to === "2·3학년", "보고 있는 반이 묶음에 없으면 그 묶음의 반에만 간다", g);
+  // 예전 보안 규칙(받는 반 이름을 모름)이면 이름 없이 다시 보낸다
+  const oldRules = (route) => { const r = route.request(); return r.method() === "PATCH" && (r.postData() || "").includes('"to"') ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue(); };
+  await A.route(/\/v2\.json/, oldRules);
+  await A.selectOption("#to", "g13"); await A.fill("#text", "예전 규칙에서 보낸 공지"); await A.click("#btn-send");
+  ok(await until(async () => (await text(A, "#msg")) === "1·3학년(2개 반)에 보냈습니다."), "예전 보안 규칙이어도 학년 묶음에 보내진다", await text(A, "#msg"));
+  await A.unroute(/\/v2\.json/, oldRules);
+  g = await until(async () => { const r = await in3("예전 규칙에서 보낸 공지"); return r[0] && r[1] ? r : null; });
+  ok(g && !g[2] && g[0][1].all === true && !("to" in g[0][1]) && !(await A.isVisible("#top-error")), "그때는 받는 반 이름 없이 들어간다", g);
+  await A.click('tr.notice:has-text("예전 규칙에서") button:has-text("내리기")');
+  await A.click('#list-past tr.notice:has-text("예전 규칙에서") button:has-text("지우기")');
+  await until(async () => (await in3("예전 규칙에서 보낸 공지")).every((x) => !x));
+  await A.selectOption("#to", "g12"); await A.fill("#text", "1·2학년 자습 안내"); await A.click("#btn-send");
+  g = await until(async () => { const r = await in3("1·2학년 자습 안내"); return r.every(Boolean) ? r : null; });
+  ok(g && g[0][0] === g[2][0] && g.every((x) => x[1].to === "1·2학년" && x[1].all === true), "1·2학년 묶음: 세 반에 같은 번호로 들어간다", g);
+  ok(await until(async () => (await text(A, "#list-active")).includes("1·2학년 1·2학년 자습 안내")), "목록에 받는 학년이 보인다");
+  await A.click('tr.notice:has-text("자습 안내") button:has-text("내리기")');
+  ok(await until(async () => (await text(A, "#msg")) === "1·2학년에서 내렸습니다.") && await until(async () => (await in3("1·2학년 자습 안내")).every((x) => x && Math.abs(x[1].expireAt - Date.now()) < 5000)), "학년 묶음 공지를 내리면 그 반들에서 함께 내린다");
+  await A.click('#list-past tr.notice:has-text("자습 안내") button:has-text("다시 쓰기")');
+  ok((await A.inputValue("#to")) === "g12", "다시 쓰기는 받는 학년도 그대로 둔다");
+  await A.fill("#text", ""); await A.selectOption("#to", "one");
+  await A.click('#list-past tr.notice:has-text("자습 안내") button:has-text("지우기")');
+  ok(await until(async () => (await in3("1·2학년 자습 안내")).every((x) => !x)), "학년 묶음 공지를 지우면 그 반들에서 함께 지워진다");
+  await db("PATCH", "v2", { "index/grade-0002": null, "classes/grade-0002": null });
+  await wake(A); await until(async () => (await A.locator("#class-select option").count()) === 2);
 
   await A.selectOption("#class-select", code); await A.click("#tabbtn-admin");
 
@@ -617,6 +692,10 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "jogakbo"), "조각보로 바꾸면 미리보기도 바뀐다 (themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
+    await W.selectOption("#theme-base", "blossom");
+    ok(await until(async () => (await themeOf()) === "blossom"), "시기별 테마(벚꽃)를 고르면 미리보기도 바로 벚꽃이다", await themeOf());
+    await W.selectOption("#theme-base", "night");
+    ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');
     ok(await until(async () => B.locator("#play").isVisible()) && (await B.locator("#play-title").innerText()) === "앨범", "놀이 칸을 켜면 미리보기의 앨범 자리에 놓인다");
     await B.locator("#play-next").click();

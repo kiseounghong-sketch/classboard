@@ -171,6 +171,19 @@ object Schedule {
         return listOfNotNull(exam, vacation).sortedBy { it.second }
     }
 
+    /** 졸업식인가: "졸업식", "제45회 졸업식" 은 맞고, "졸업식 예행연습", "졸업사정회" 는 아니다. */
+    fun isGraduation(name: String): Boolean {
+        val s = name.replace(Regex("""\s+"""), "")
+        return s.endsWith("졸업식") && "예행" !in s
+    }
+
+    /**
+     * 오늘(포함) 이후 가장 가까운 졸업식 날. 알림판의 졸업 테마가 이 날로 켜진다.
+     * 졸업식은 3학년 행사로 올라오지만 학교 전체의 일이라 학년은 가리지 않는다.
+     */
+    fun graduation(prefs: Prefs, today: LocalDate): LocalDate? =
+        stored(prefs)?.events?.filter { it.date >= today && isGraduation(it.name) }?.minOfOrNull { it.date }
+
     private val DAYS = arrayOf("월", "화", "수", "목", "금", "토", "일")
     fun md(d: LocalDate) = "${d.monthValue}/${d.dayOfMonth}(${DAYS[d.dayOfWeek.value - 1]})"
 

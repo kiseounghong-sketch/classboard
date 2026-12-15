@@ -169,11 +169,12 @@ class TimetableUiTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("테스트고 1학년 3반 시간표가 연결되어 있습니다.", main.findViewById<TextView>(R.id.tt_setting).text.toString())
 
-        // 위젯에 넣는 줄도 같은 내용
-        val rv = RemoteViews(ctx.packageName, R.layout.widget)
-        rv.setTextViewText(R.id.widget_tt, Timetable.todayLine(ctx, prefs))
+        // 위젯의 시간표 띠도 같은 내용 (맨 위 줄)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget).also { NoticeWidget.fill(ctx, prefs, it) }
         val widget = rv.apply(ctx, FrameLayout(ctx))
-        assertEquals("1 국어 바뀜    2 수학    3 영어    4 국어", widget.findViewById<TextView>(R.id.widget_tt).text.toString())
+        val strip = widget.findViewById<android.view.ViewGroup>(R.id.widget_body).getChildAt(0) as TextView
+        assertEquals("시간표", strip.contentDescription)
+        assertEquals("1 국어 바뀜    2 수학    3 영어    4 국어", strip.text.toString())
 
         // 다시 열면 연결된 내용이 채워져 있고, 끊으면 모두 사라진다
         val again = Robolectric.buildActivity(TimetableActivity::class.java).setup().get()

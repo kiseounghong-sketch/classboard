@@ -23,6 +23,9 @@ h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
 h2, summary { font-size: 1rem; font-weight: bold; margin: 1.8rem 0 .5rem; }
 h2 span, summary span { font-weight: normal; color: var(--sub); }
 summary { cursor: pointer; }
+/* 접어 두는 목록(생일): 단추처럼 보이는 펼치기 */
+details.fold > summary { display: inline-flex; align-items: center; min-height: 2.5rem; margin: .8rem 0 .3rem; padding: 0 1.1rem; background: var(--btn); border-radius: 99rem; font-weight: normal; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
 .more { margin-top: 2rem; border-bottom: 1px solid var(--line); }
 .more details { border-top: 1px solid var(--line); }
 .more summary { margin: .7rem 0; }

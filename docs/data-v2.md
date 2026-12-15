@@ -28,8 +28,10 @@
 ```
 /v2/classes/{code}
   name: "1학년 3반"                                  40자까지
-  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all? }
-    (all: 입력 페이지에서 "모든 반"으로 보낸 공지. 모든 반에 같은 {id}로 들어가고, 내리기·지우기도 모든 반에서 함께 한다)
+  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all?, to? }
+    (all: 입력 페이지에서 여러 반("모든 반" 또는 학년 묶음)으로 보낸 공지. 그 반들에 같은 {id}로 들어가고, 내리기·지우기도 그 반들에서 함께 한다)
+    (to: 학년 묶음으로 보낸 공지의 받는 반 이름, 예: "1·2학년". 20자까지. 없으면 "모든 반". 학년은 반 이름 앞의 숫자에서 읽는다("1학년 3반", "1-3").
+     예전 보안 규칙이 to 를 거부하면 입력 페이지가 to 없이 다시 보낸다)
       text 300자까지, showAt·expireAt·createdAt 은 밀리초 시각, due 는 "YYYY-MM-DD", bannerSec 은 10~3600
   perfs/{id}:     { subject, text?, date }           수행평가. subject 12자, text 40자, date "YYYY-MM-DD"
   letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
@@ -42,7 +44,7 @@
       sched(학사일정 판)는 2.6에서 판을 없애 쓰지 않는다. 규칙은 예전 자료를 위해 그대로 받아 준다
       play: 놀이 칸. 이것만 true 로 적어야 켜진다 (없으면 꺼진 것)
       themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다
-      themeAuto: false 면 시기별 테마(크리스마스)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다
+      themeAuto: false 면 시기별 테마(크리스마스, 새해, 졸업, 새 학기, 벚꽃, 감사)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다
 
 /v2/photos/{code}/{id}: { data: "data:image/jpeg;base64,..." }
       앨범 사진. 긴 변 1280 이하로 줄인 JPEG, 360000자까지. 반 자료와 따로 두어 칠판이 공지를 받을 때마다 사진까지 받지 않게 한다.
@@ -71,7 +73,7 @@
 ## 칠판이 쓰는 것 (로그인 없이)
 
 ```
-/v2/presence/{code}: { seen: <서버 시각>, ver: "3.1" }    1분마다. 들어온 선생님만 읽는다
+/v2/presence/{code}: { seen: <서버 시각>, ver: "3.2" }    1분마다. 들어온 선생님만 읽는다
 /v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
 ```
 

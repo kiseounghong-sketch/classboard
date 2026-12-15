@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -7,12 +8,21 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 칠판 회사 홈 화면에 오래 머물면 알림판을 다시 띄울 때(HomeReturn): 지금 앞에 뜬 앱을 알아야 한다. 칠판 설정에서 허용해야 쓰인다 -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- 즐겨찾는 앱: 칠판에 깔린 앱 가운데 홈 화면에 아이콘이 있는 것만 찾아서 연다 (안드로이드 11부터 이렇게 밝혀야 보인다) -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- 칠판 회사 홈 화면: 알림판을 홈 화면으로 쓸 때 "원래 홈" 단추로 연다 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
         </intent>
     </queries>
 
@@ -22,7 +32,7 @@
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="false"
-        android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        android:theme="@style/ClassBoard">
 
         <!-- 알림판 화면: 앱을 열면 이 화면이 뜬다 -->
         <activity
@@ -37,6 +47,18 @@
             </intent-filter>
         </activity>
 
+        <!-- 홈 화면 자격: 설정에서 "홈 버튼을 누르면 알림판"을 켜야 켜진다 (HomeMode). 처음에는 꺼져 있다 -->
+        <activity-alias
+            android:name=".HomeAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".BoardActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <!-- 설정 화면 -->
         <activity
             android:name=".MainActivity"
@@ -58,11 +80,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Classroom notice board: keeps a realtime connection to show notices and urgent banners" />
         </service>
-
-        <service
-            android:name=".NoticeWidgetService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <receiver
             android:name=".NoticeWidget"

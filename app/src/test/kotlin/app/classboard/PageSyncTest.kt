@@ -172,5 +172,47 @@ class PageSyncTest {
         assertTrue(PageSync.url(ctx).startsWith("https://"))
         assertTrue(PageSync.url(ctx).endsWith("/board.html"))
         assertFalse("주소가 없으면 아무것도 하지 않는다", PageSync.sync(ctx, prefs, "") { _, _ -> throw AssertionError("받으러 갔다") })
+        assertFalse("주소가 없으면 아무것도 하지 않는다", PageSync.sync(ctx, prefs, emptyList<String>()) { _, _ -> throw AssertionError("받으러 갔다") })
+    }
+
+    // 학교망이 github.io 를 막아서 파이어베이스 호스팅을 먼저 쓰고, 깃허브 페이지는 예비로 둔다
+    @Test fun addresses_firebaseFirst_githubAsBackup() {
+        val urls = PageSync.urls(ctx)
+        assertEquals(2, urls.size)
+        assertTrue(urls[0], urls[0].matches(Regex("https://[a-z0-9-]+\\.web\\.app/board\\.html")))
+        assertTrue(urls[1], urls[1].matches(Regex("https://[a-z0-9-]+\\.github\\.io/[a-z0-9-]+/board\\.html")))
+        assertEquals(urls[0], PageSync.url(ctx))
+    }
+
+    @Test fun sync_triesTheBackup_whenTheFirstAddressFails() {
+        val main = "https://main.test/board.html"
+        val backup = "https://backup.test/board.html"
+        val asked = ArrayList<String>()
+        // 첫 주소가 막혔다(연결이 끊김): 예비 주소에서 받는다
+        assertTrue(PageSync.sync(ctx, prefs, listOf(main, backup)) { url, _ ->
+            asked += url
+            if (url == main) throw IOException("연결이 끊겼습니다")
+            PageSync.Fetched(200, newer().toByteArray(Charsets.UTF_8), "\"b1\"", later)
+        })
+        assertEquals(listOf(main, backup), asked)
+        assertEquals("", prefs.screenError)
+        assertTrue(PageSync.usableHash(ctx, prefs).isNotEmpty())
+
+        // 첫 주소가 답을 주면 예비 주소에는 가지 않는다(바뀐 것 없음 304 도 답이다)
+        asked.clear()
+        assertFalse(PageSync.sync(ctx, prefs, listOf(main, backup)) { url, _ -> asked += url; PageSync.Fetched(304, ByteArray(0), "", 0L) })
+        assertEquals(listOf(main), asked)
+
+        // 첫 주소가 아직 비어 있다(404): 예비 주소의 304 를 쓴다
+        asked.clear()
+        assertFalse(PageSync.sync(ctx, prefs, listOf(main, backup)) { url, _ -> asked += url; PageSync.Fetched(if (url == main) 404 else 304, ByteArray(0), "", 0L) })
+        assertEquals(listOf(main, backup), asked)
+        assertEquals("", prefs.screenError)
+
+        // 둘 다 받지 못하면 쓰던 화면 그대로, 첫 주소의 까닭을 적어 둔다
+        val hash = PageSync.usableHash(ctx, prefs)
+        assertFalse(PageSync.sync(ctx, prefs, listOf(main, backup)) { url, _ -> if (url == main) throw IOException("첫 주소 막힘") else PageSync.Fetched(503, ByteArray(0), "", 0L) })
+        assertEquals(hash, PageSync.usableHash(ctx, prefs))
+        assertTrue(prefs.screenError, prefs.screenError.contains("첫 주소 막힘"))
     }
 }
