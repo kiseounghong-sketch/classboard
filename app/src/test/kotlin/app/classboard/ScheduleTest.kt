@@ -159,6 +159,21 @@ class ScheduleTest {
         assertEquals(emptyList<String>(), Schedule.ddays(emptyList(), d("2026-12-10")))
     }
 
+    @Test fun graduation_isTheNextGraduationDay_whateverTheGrade() {
+        assertNull("받아 둔 학사일정이 없으면 모른다", Schedule.graduation(prefs, d("2026-12-10")))
+        Schedule.save(prefs, Schedule.Stored(d("2026-12-10"), d("2027-02-28"), WINTER))
+        assertEquals("3학년 행사여도 학교 전체로 본다", d("2027-02-05"), Schedule.graduation(prefs, d("2026-12-10")))
+        assertEquals("당일까지", d("2027-02-05"), Schedule.graduation(prefs, d("2027-02-05")))
+        assertNull("지나면 없다", Schedule.graduation(prefs, d("2027-02-06")))
+        assertTrue(Schedule.isGraduation("졸업식"))
+        assertTrue(Schedule.isGraduation("제45회 졸업식"))
+        assertTrue(Schedule.isGraduation("졸업 식"))
+        assertFalse(Schedule.isGraduation("졸업식 예행연습"))
+        assertFalse(Schedule.isGraduation("졸업식예행연습"))
+        assertFalse(Schedule.isGraduation("졸업사정회"))
+        assertFalse(Schedule.isGraduation("학년말 방학식"))
+    }
+
     @Test fun storedSchedule_survivesSaving_andIsDroppedWithTheSchool() {
         assertNull(Schedule.stored(prefs))
         assertEquals(emptyList<Schedule.Span>(), Schedule.upcoming(prefs, d("2026-12-10")))

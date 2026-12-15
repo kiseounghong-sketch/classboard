@@ -630,6 +630,79 @@ const addPerf = async (p, subj, text, inDays) => {
     }
   }
 
+  // 졸업: 금박 테두리는 칠판 가장자리에만, 졸업장은 머리줄의 빈 곳에, 꽃다발은 아래 구석에. 판 안에는 아무것도 두지 않는다
+  console.log('[graduation theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: lum('--bg') };
+    });
+    // 졸업장(머리줄)과 꽃다발(아래 구석), 금박 테두리가 놓인 자리
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const g = document.querySelector('#deco svg g'), d = g && g.getBoundingClientRect();
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect();
+      const frame = getComputedStyle(document.querySelector('.board'), '::before');
+      const dock = document.querySelector('#dock').getBoundingClientRect();
+      return { left, right, top, dip: d ? { l: d.left, r: d.right, b: d.bottom, t: d.top } : null, foot: !foot.hidden, footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom, w: board.width },
+        frame: frame.borderTopStyle === 'solid' && frame.backgroundImage.includes('svg'), inside: zones.filter(z => getComputedStyle(z).backgroundImage !== 'none').length };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: no 졸업식 in the example data, so chalk`);
+      await p.selectOption('#theme-pick', 'grad');
+      const c = await contrast(p);
+      ok(await theme(p) === 'grad' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2d1f25', `[${width}] picked grad`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] grad: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] grad: nothing moves`);
+      await fits(p, 'grad break');
+      let k = await parts(p);
+      ok(k.frame && k.inside === 0, `[${width}] grad: the gold frame is on the board edge, nothing drawn inside the panels`, JSON.stringify(k));
+      ok(!k.dip || (k.dip.l >= k.left - 1 && k.dip.r <= k.right + 1 && k.dip.b <= k.top + 1), `[${width}] grad: the diploma stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.dip, `[${width}] grad: a wide board has room for the diploma`);
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] grad: the bouquet in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-grad.png` });
+      await st(p, 'mock');
+      await fits(p, 'grad mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.dip || k.dip.b <= k.top + 1), `[${width}] grad mock day: diploma kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      await sim(p, 'clean');
+      await fits(p, 'grad clean');
+      await sim(p, 'closing');
+      await fits(p, 'grad closing');
+      k = await parts(p);
+      ok(!k.dip || (k.dip.l >= k.left - 1 && k.dip.r <= k.right + 1), `[${width}] grad closing: the diploma moved with the header`, JSON.stringify(k));
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] grad class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] grad: shown again with the board`);
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
+      ok(await vis(p, '#banner') && over, `[${width}] grad: the urgent banner covers the diploma`);
+      await p.click('#btn-close');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.frame && !k.dip, `[${width}] back to chalk: no frame or diploma left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] grad: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+
   // 바탕 테마 넷: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림
   console.log('[base themes]');
   {

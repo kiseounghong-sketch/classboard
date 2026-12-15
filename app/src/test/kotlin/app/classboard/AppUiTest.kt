@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 3.2 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 ${BuildConfigCompat.VERSION} · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)

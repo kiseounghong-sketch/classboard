@@ -75,6 +75,8 @@ object BoardData {
                 for ((name, date) in ddays) put(JSONObject().put("name", name).put("date", date.toString()))
             })
         }
+        // 졸업식 날: 알림판이 그 7일 전부터 졸업 테마로 바뀐다
+        Schedule.graduation(prefs, today)?.let { o.put("grad", it.toString()) }
 
         // 수행평가: 칠판에서 등록한 것과 입력 페이지에서 넣은 것을 함께, 가까운 순으로
         o.put("perfs", JSONArray().apply {

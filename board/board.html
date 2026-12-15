@@ -26,10 +26,11 @@
   /* 테마: 빛깔 변수와 판의 생김새(위의 --zone, --r, --r-s)를 바꾼다. 칸의 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
      크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland)
      새해(12/26~1/3): 해맞이 새벽의 가지빛 하늘과 판. 머리줄의 빈 곳에는 방패연(아래 kite), 아래 구석에는 복주머니.
-     설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마 */
+     설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마.
+     졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -202,6 +203,21 @@
     background-image: linear-gradient(180deg, var(--sd-1) 0, var(--sd-1) 25%, var(--sd-3) 25%, var(--sd-3) 50%, var(--sd-4) 50%, var(--sd-4) 75%, var(--sd-5) 75%);
     background-size: .5cqw 100%; background-repeat: no-repeat; background-position: 0 0;
   }
+  /* 졸업: 졸업장 케이스의 와인빛 가죽. 판도 같은 빛이고, 지금 교시와 D-day 는 졸업식 꽃다발의 프리지아 노랑이다.
+     칠판 가장자리에는 졸업장처럼 금박 두 줄 테두리와 네 귀의 마름모를 두른다(글자와 판이 없는 바깥 여백 안). 판 안에는 장식을 두지 않는다 */
+  :root[data-theme="grad"] {
+    --page: #120c0f; --bg: #1f1418; --panel: #2d1f25; --panel-2: #43303a;
+    --ink: #f5eee6; --sub: #cbbdc2; --past: #8d7a82; --line: #4a3540;
+    --butter: #f3d36a; --on-butter: #2a220c; --pink: #f2a6a0; --on-pink: #3b1b18;
+    --sky: #a9c6e4; --mint: #a8d4bf; --lav: #cbbfe6; --rose: #5a3343; --red: #c0504a;
+    --paper: #efe6d2; --freesia: #f6c638; --ribbon: #d8434b; /* 그림에만 쓰는 빛깔: 졸업장 종이, 프리지아, 리본 */
+  }
+  :root[data-theme="grad"] .board::before {
+    inset: .5cqw; border: max(1px, .08cqw) solid rgba(207, 166, 90, .55);
+    box-shadow: inset 0 0 0 .28cqw var(--bg), inset 0 0 0 calc(.28cqw + max(1px, .05cqw)) rgba(207, 166, 90, .35);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") left .5cqw top .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") right .5cqw top .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") left .5cqw bottom .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") right .5cqw bottom .5cqw / .9cqw no-repeat;
+  }
+  :root[data-theme="grad"] .deco-foot { bottom: 1.1cqw; } /* 꽃다발 끝이 금박 테두리에 닿지 않게 */
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -586,6 +602,7 @@
       <option value="grid">모눈종이</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
+      <option value="grad">졸업 (졸업식 7일 전~당일)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -830,7 +847,7 @@
   <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
-  <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -867,6 +884,7 @@
   const BASES = ["chalk", "night", "jogakbo", "grid"];
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
+    { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
     { name: "newyear", on: d => (d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 3) }, // 새해: 12/26~1/3
   ];
@@ -1012,6 +1030,8 @@
         ? { all: !!d.after.all, off: list(d.after.off).map(String).filter(Boolean), keep: list(d.after.keep).map(String).filter(Boolean) }
         : null,
       birthdays: dated(d.birthdays), perfs: dated(d.perfs), letters: dated(d.letters), events: dated(d.events),
+      // 다가오는 졸업식 날(나이스 학사일정, 학년과 상관없이). 졸업 테마를 켜는 데만 쓴다. 앱 3.3 부터 준다
+      grad: toDate(d.grad),
       zones: list(d.zones),
       // 액자 사진: 앱은 기기에 저장해 둔 사진을 https://classboard.local/photo/... 로 준다
       photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
@@ -1065,6 +1085,17 @@
     const ps = periods(), p = ps[Math.min(ps.length - 1, data.day === "mock" ? 1 : 2)];
     const clean = mins(sched().clean), ref = p ? p.start : 10 * 60 + 40; // 수업이 없는 날(미리보기)에는 3교시 무렵으로
     return { break: ref - 5, class: ref + 10, clean: clean + 1, closing: clean + CLEAN_MIN + 7, after: mins(sched().closingEnd) + 10 }[state.sim];
+  }
+  // 졸업 테마: 졸업식 7일 전부터 당일까지. 졸업식 날은 앱이 나이스에서 읽어 준 것(grad)을 먼저 쓰고,
+  // 없으면 D-day(입력 페이지의 학교 공통 D-day)에서 이름이 "졸업식"으로 끝나는 것을 쓴다(예행연습은 뺀다)
+  const GRAD_DAYS = 7;
+  const isGrad = n => { const s = String(n || "").replace(/\s+/g, ""); return s.endsWith("졸업식") && !s.includes("예행"); };
+  function gradNear(t) {
+    const e = data.events.find(e => isGrad(e.name)), g = data.grad || (e && e.date);
+    if (!g) return false;
+    const t0 = new Date(t); t0.setHours(0, 0, 0, 0);
+    const n = Math.round((g - t0) / DAY);
+    return n >= 0 && n <= GRAD_DAYS;
   }
   const nowDate = () => {
     const t = clock(), m = simMinutes();
@@ -2037,10 +2068,43 @@
     `<rect x="10.4" y="14.2" width="15.2" height="2.6" rx="1.3" fill="var(--sd-2)"/>` +
     `<path d="M18 16.6L15.2 22.6M18 16.6L20.8 22.6" stroke="var(--sd-2)" stroke-width="1.1" stroke-linecap="round"/>` +
     `<circle cx="18" cy="15.5" r="1.6" fill="var(--sd-2)"/><circle cx="15" cy="23.2" r=".95" fill="var(--sd-2)"/><circle cx="21" cy="23.2" r=".95" fill="var(--sd-2)"/></svg>`;
+  // ---- 졸업 테마: 머리줄의 빈 곳 오른쪽에 리본으로 묶은 졸업장 두루마리 하나 ----
+  // 졸업장: 말린 종이(--paper)와 위아래의 빛과 그늘, 왼쪽 끝의 말린 단면, 가운데 리본 띠와 나비 매듭, 늘어진 리본 꼬리. 길이의 단위는 칠판 너비의 1%
+  function diploma(from, to) {
+    const L = 6.4, r = .62, h = L / 2, n2 = v => +v.toFixed(2);
+    if (to - from < L + 2.5) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const cx = to - h - 1.6, cy = 2.6, tilt = -7;
+    const bow = (s) => `<path d="M0 ${n2(-r + .05)}C${n2(s * .5)} ${n2(-r - 1.05)} ${n2(s * 1.55)} ${n2(-r - .55)} ${n2(s * 1.05)} ${n2(-r + .12)}C${n2(s * .8)} ${n2(-r + .3)} ${n2(s * .35)} ${n2(-r + .2)} 0 ${n2(-r + .05)}Z" fill="var(--ribbon)"/>`;
+    const tail = (s, len) => `<path d="M${n2(s * .08)} ${n2(-r + .1)}L${n2(s * .75)} ${n2(r + len)}L${n2(s * .5)} ${n2(r + len - .16)}L${n2(s * .36)} ${n2(r + len + .08)}L${n2(-s * .14)} ${n2(-r + .2)}Z" fill="var(--ribbon)"/>`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><g transform="translate(${n2(cx)} ${cy}) rotate(${tilt})">` +
+      `<rect x="${-h}" y="${-r}" width="${L}" height="${n2(2 * r)}" fill="var(--paper)"/>` +
+      `<ellipse cx="${h}" rx=".28" ry="${r}" fill="var(--paper)"/>` +
+      `<rect x="${-h}" y="${n2(-r + .12)}" width="${L}" height=".15" fill="#fff" fill-opacity=".5"/>` +
+      `<rect x="${-h}" y="${n2(r - .36)}" width="${n2(L + .28)}" height=".36" fill="#000" fill-opacity=".13"/>` +
+      `<ellipse cx="${-h}" rx=".28" ry="${r}" fill="#d8c9a6"/>` +
+      `<ellipse cx="${-h}" rx=".18" ry="${n2(r * .66)}" fill="none" stroke="#a8946a" stroke-width=".05"/>` +
+      `<ellipse cx="${-h}" rx=".08" ry="${n2(r * .3)}" fill="none" stroke="#a8946a" stroke-width=".05"/>` +
+      `<rect x="-.27" y="${-r}" width=".54" height="${n2(2 * r)}" fill="var(--ribbon)"/>` +
+      `<rect x="-.27" y="${n2(r - .36)}" width=".54" height=".36" fill="#000" fill-opacity=".15"/>` +
+      tail(-1, .55) + tail(1, .8) + bow(-1) + bow(1) +
+      `<ellipse cy="${n2(-r + .05)}" rx=".26" ry=".2" fill="var(--ribbon)"/><ellipse cy="${n2(-r + .05)}" rx=".26" ry=".2" fill="#000" fill-opacity=".12"/></g></svg>`;
+  }
+  // 프리지아 꽃다발: 연보라 포장지 두 겹, 노란 프리지아 송이와 안개꽃, 잎 둘, 목에 묶은 붉은 리본
+  const BOUQUET = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<path d="M7.5 17L3.4 9.6Q8.6 12.2 10 15.6Z M28.5 17L32.6 9.6Q27.4 12.2 26 15.6Z" fill="#6e9a63"/>` +
+    `<g fill="#f6f1e8">` + [[6.6, 12.4], [29.4, 12.2], [11.2, 5.6], [24.6, 5.2], [18, 3.6], [8.4, 8.6], [27.8, 8.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95"/>`).join("") + `</g>` +
+    [[12.2, 11.4], [18, 8.6], [23.8, 11.2], [15, 15.2], [21, 15.2], [9.4, 15.6], [26.6, 15.6]].map(([x, y]) =>
+      `<circle cx="${x}" cy="${y}" r="3.1" fill="var(--freesia)"/><circle cx="${x}" cy="${y}" r="1.05" fill="#e39a2a"/>`).join("") +
+    `<path d="M5 17.2H31L19.4 38.6H16.6Z" fill="var(--lav)"/>` +
+    `<path d="M5 17.2L20.6 18.6L17.4 38.6H16.6Z" fill="#9f90c4"/>` +
+    `<path d="M15.2 27.2Q11 24.4 10.6 27.4Q11 30 15.6 28.4Z M20.8 27.2Q25 24.4 25.4 27.4Q25 30 20.4 28.4Z" fill="var(--ribbon)"/>` +
+    `<path d="M16.8 28.2L14.6 34.2L16 33.6L16.4 35L18 28.6Z M19.2 28.2L21.4 34.2L20 33.6L19.6 35L18 28.6Z" fill="var(--ribbon)"/>` +
+    `<circle cx="18" cy="27.9" r="1.35" fill="var(--ribbon)"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
+    grad: { head: diploma, foot: BOUQUET },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },

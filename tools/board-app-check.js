@@ -470,6 +470,43 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'themes: no page errors', JSON.stringify([p.errs, await calls(p)]));
     await p.context().close();
 
+    // 졸업: 앱이 넘긴 졸업식 날(grad)의 7일 전부터 당일까지. 다른 시기별 테마보다 먼저다
+    const G = d => `${d}T10:35:00+09:00`;
+    const grad = l => l.theme === 'grad' && l.panel === '#2d1f25' && l.bulbs === 1 && l.above;
+    ok(real.grad === '2027-02-05', 'the app hands the graduation day over', String(real.grad));
+    for (const [day, want] of [['2027-01-28', 'chalk'], ['2027-01-29', 'grad'], ['2027-02-05', 'grad'], ['2027-02-06', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(want === 'grad' ? grad(l) : l.theme === 'chalk' && l.bulbs === 0, `${day} (졸업식 2/5): ${want}`, JSON.stringify(l));
+      if (day === '2027-01-29') {
+        await fits(p, 'grad, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'grad: with a dock the bouquet stands at the bottom right', JSON.stringify(l));
+        const frame = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.board'), '::before'); return a.borderTopWidth + ' ' + a.inset + ' ' + a.boxShadow; });
+        ok(!/cqw/.test(frame) && parseFloat(frame) > 0, 'grad: the gold frame is drawn in app units', frame);
+        await fits(p, 'grad with dock');
+        await shot(p, 'grad');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    // 앱 3.2 처럼 grad 를 넘기지 않아도, 입력 페이지 D-day 에 "졸업식" 이 있으면 켜진다 (예행연습은 아니다)
+    const noGrad = Object.assign({}, real); delete noGrad.grad;
+    p = await open(Object.assign({}, noGrad, { events: [{ name: '제45회 졸업식', date: '2027-02-05' }] }), G('2027-02-01'));
+    ok(grad(await look(p)), 'a D-day named 졸업식 also turns grad on', JSON.stringify(await look(p)));
+    await p.context().close();
+    p = await open(Object.assign({}, noGrad, { events: [{ name: '졸업식 예행연습', date: '2027-02-04' }] }), G('2027-02-01'));
+    ok((await look(p)).theme === 'chalk', 'a rehearsal does not');
+    await p.context().close();
+    // 졸업식이 새해 기간에 겹치면 졸업이 먼저다. 자동을 끄면 졸업도 꺼진다
+    p = await open(Object.assign({}, real, { grad: '2027-01-02' }), D(30));
+    ok(grad(await look(p)), '12/30 with 졸업식 on 1/2: grad wins over new year', JSON.stringify(await look(p)));
+    await p.context().close();
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-02-03'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no graduation theme either');
+    await p.context().close();
+
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
     l = await look(p);
