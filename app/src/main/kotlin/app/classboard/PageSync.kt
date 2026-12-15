@@ -12,7 +12,8 @@ import java.util.concurrent.locks.ReentrantLock
 /**
  * 알림판 화면(board.html)을 인터넷에서 새로 받아 온다. 화면 배치·글자·빛깔 같은 변경은 앱을 다시 설치하지 않아도 칠판에 반영된다.
  *
- * 받는 곳은 입력 페이지와 같은 주소에 게시된 board.html 하나뿐이다(res/values/config.xml 의 page_url, https 만).
+ * 받는 곳은 입력 페이지와 같은 주소에 게시된 board.html 이다(res/values/config.xml 의 page_url, https 만).
+ * 그곳에서 받지 못하면(학교망이 막았거나 서버 오류) 예비 주소(page_url_backup)에서 받는다.
  * 받은 화면은 아래를 모두 지킬 때만 쓰고, 아니면 앱에 든 화면(assets/board.html)을 그대로 쓴다.
  *  - 알림판 화면 파일이 맞는지: 크기, 꼭 있어야 하는 표시들, 끝까지 받았는지
  *  - 이 앱으로 띄울 수 있는지: 화면이 요구하는 연결 단계(<meta name="classboard:needs">)가 이 앱의 BRIDGE 이하
@@ -40,7 +41,11 @@ object PageSync {
 
     class Fetched(val code: Int, val body: ByteArray, val etag: String, val modified: Long)
 
-    fun url(ctx: Context): String = ctx.getString(R.string.page_url).trim().takeIf { it.startsWith("https://") }.orEmpty()
+    fun url(ctx: Context): String = urls(ctx).firstOrNull().orEmpty()
+
+    /** 받아 볼 주소들: 먼저 해 볼 곳부터. https 가 아닌 것은 뺀다. */
+    fun urls(ctx: Context): List<String> = listOf(R.string.page_url, R.string.page_url_backup)
+        .map { ctx.getString(it).trim() }.filter { it.startsWith("https://") }.distinct()
 
     fun file(ctx: Context): File = File(File(ctx.filesDir, "page"), "board.html")
 
@@ -86,17 +91,31 @@ object PageSync {
      * 새 화면이 올라왔는지 확인하고, 올라왔으면 받아 둔다. 네트워크를 쓰므로 화면 스레드에서 부르지 않는다.
      * 바뀐 것이 없으면(304) 몇백 바이트만 오간다. 새 화면을 받아 두었으면 true.
      */
-    fun sync(ctx: Context, prefs: Prefs, source: String = url(ctx), fetch: (String, String?) -> Fetched = http): Boolean {
-        if (source.isEmpty() || !prefs.screenAuto) return false
+    fun sync(ctx: Context, prefs: Prefs, source: String, fetch: (String, String?) -> Fetched = http): Boolean =
+        sync(ctx, prefs, listOf(source).filter { it.isNotEmpty() }, fetch)
+
+    /** 주소들을 차례로 해 보고, 처음으로 답을 준 곳(200 이나 304)의 것을 쓴다. 모두 받지 못하면 첫 주소의 까닭을 적어 둔다. */
+    fun sync(ctx: Context, prefs: Prefs, sources: List<String> = urls(ctx), fetch: (String, String?) -> Fetched = http): Boolean {
+        if (sources.isEmpty() || !prefs.screenAuto) return false
         if (!lock.tryLock()) return false
         try {
             prefs.screenTriedAt = System.currentTimeMillis()
             val file = file(ctx)
             // 마지막으로 본 것과 같으면 다시 받지 않는다. 받아 둔 파일이 사라졌으면 처음부터 받는다
             val seen = prefs.screenEtag.takeIf { it.isNotEmpty() && (file.exists() || prefs.screenProblem.isNotEmpty()) }
-            val r = fetch(source, seen)
+            var r: Fetched? = null
+            val failed = ArrayList<Exception>()
+            for (source in sources) {
+                try {
+                    val got = fetch(source, seen)
+                    if (got.code == 200 || got.code == 304) { r = got; break }
+                    failed += IOException("서버가 오류를 돌려주었습니다(${got.code})")
+                } catch (e: Exception) {
+                    failed += e
+                }
+            }
+            if (r == null) throw failed.first()
             if (r.code == 304) { prefs.screenError = ""; prefs.screenCheckedAt = prefs.screenTriedAt; return false }
-            if (r.code != 200) throw IOException("서버가 오류를 돌려주었습니다(${r.code})")
             prefs.screenError = ""
             prefs.screenCheckedAt = prefs.screenTriedAt
             prefs.screenEtag = r.etag

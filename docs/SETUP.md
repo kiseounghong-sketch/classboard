@@ -21,7 +21,16 @@
 2. 저장소 **Settings > Pages > Build and deployment > Source** 를 **GitHub Actions** 로 바꿉니다.
 3. `main` 에 올리면 자동으로:
    - 입력 페이지가 `https://<아이디>.github.io/<저장소이름>/` 에 뜨고,
+   - (아래 3-1을 마치면) 같은 입력 페이지가 `https://<프로젝트 ID>.web.app/` 에도 뜨고,
    - 칠판용 APK가 저장소 **Releases > 최신 버전** 에 `classboard.apk` 로 올라갑니다.
+3-1. **파이어베이스 호스팅(학교망용 주소)**. 학교망이 `github.io` 를 막는 곳이 있어서, 입력 페이지와 알림판 화면을 파이어베이스 주소(`https://<프로젝트 ID>.web.app/`)에도 올립니다. 칠판 앱은 이 주소에서 먼저 새 화면을 받고, 안 되면 `github.io` 에서 받습니다.
+   1. 파이어베이스 콘솔 **빌드 > Hosting > 시작하기**를 누르고, 나오는 안내는 **다음**만 눌러 끝까지 넘깁니다(명령어는 따라 하지 않아도 됩니다).
+   2. <https://console.cloud.google.com/iam-admin/serviceaccounts> 에서 이 프로젝트를 고르고 **서비스 계정 만들기**. 이름은 `github-hosting`, 역할은 **Firebase Hosting 관리자** 하나만 줍니다.
+   3. 만든 계정을 눌러 **키 > 키 추가 > 새 키 만들기 > JSON** 으로 키 파일을 받습니다.
+   4. 깃허브 저장소 **Settings > Secrets and variables > Actions > New repository secret** 에서 이름 `FIREBASE_SERVICE_ACCOUNT`, 값에 키 파일 내용을 통째로 붙여 넣습니다.
+   5. 받은 키 파일은 지웁니다. 이 키는 호스팅만 바꿀 수 있고 데이터베이스는 건드리지 못하지만, 남에게 보이면 안 됩니다.
+   6. **Actions > build > Run workflow** 로 한 번 돌리면 `web.app` 주소에 입력 페이지가 뜹니다.
+   - 저장소를 복사해 다른 학교에서 쓸 때는 `app/src/main/res/values/config.xml` 의 `page_url`(web.app)과 `page_url_backup`(github.io) 두 주소를 자기 것으로 고칩니다.
 4. 입력 페이지를 **바로** 열어 공용 비밀번호를 정합니다(8자 이상). 처음 여는 사람이 비밀번호를 정하게 되어 있으니, 주소를 남에게 알리기 전에 먼저 정해 둡니다.
    - 비밀번호는 길게 정합니다. 여러 번 틀려도 막는 장치가 없어서, 짧으면 맞혀 볼 수 있습니다.
 5. 첫 반을 만듭니다(이름 예: `1학년 3반`). **우리 반** 탭 아래쪽 **칠판 연결**에 **반 코드**와 **데이터베이스 주소**가 보입니다.
