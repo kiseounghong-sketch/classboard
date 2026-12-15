@@ -104,6 +104,7 @@ check "반에 정해지지 않은 항목은 거부"                   401 PUT "v
 check "급식 하나씩 보기(중식·석식 함께 끄기)"            200 PUT "v2/classes/$C/on/mealboth.json?$NS&auth=$T1" 'false'
 check "앨범 사진 칸 끄기"                                200 PUT "v2/classes/$C/on/photo.json?$NS&auth=$T1" 'false'
 check "놀이 칸 켜기"                                     200 PUT "v2/classes/$C/on/play.json?$NS&auth=$T1" 'true'
+check "수업 중 놀이 숨기기 켜기"                          200 PUT "v2/classes/$C/on/playhide.json?$NS&auth=$T1" 'true'
 check "바탕 테마 고르기 (밤하늘)"                        200 PATCH "v2/classes/$C/on.json?$NS&auth=$T1" '{"themeNight":true,"themeWalnut":null,"themeInk":null,"themeAuto":null}'
 check "시기별 테마 고르기 (크리스마스)"                  200 PATCH "v2/classes/$C/on.json?$NS&auth=$T1" '{"themeXmas":true,"themeNight":null,"themeWalnut":null,"themeInk":null}'
 check "시기별 테마 고르기 (눈 오는 날)"                  200 PUT "v2/classes/$C/on/themeSnow.json?$NS&auth=$T1" 'true'

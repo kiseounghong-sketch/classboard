@@ -80,6 +80,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         data: () => typeof window.__data === 'string' ? window.__data : JSON.stringify(window.__data),
         addPerf: () => { window.__calls.push('addPerf'); },
         openSettings: () => { window.__calls.push('openSettings'); },
+        openHome: () => { window.__calls.push('openHome'); },
         pageError: m => { window.__calls.push('error:' + m); },
       };
     }, data);
@@ -132,6 +133,19 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.click('#btn-add');
     ok(JSON.stringify(await calls(p)) === '["openSettings","addPerf"]', 'buttons call the app', JSON.stringify(await calls(p)));
     ok(!(await vis(p, '#form')), 'the example form stays closed in the app');
+
+    // 알림판이 칠판의 홈 화면이면 "원래 홈" 단추가 설정 옆에 생기고, 누르면 앱이 칠판 회사 홈 화면을 연다
+    ok(!(await vis(p, '#btn-home')), 'no home button unless the board is the home');
+    await p.evaluate(() => { window.__data.home = true; window.boardUpdate(); });
+    const hb = await p.locator('#btn-home').boundingBox();
+    ok(await vis(p, '#btn-home') && await txt(p, '#btn-home') === '원래 홈' && hb.y + hb.height / 2 > 1080 * .93 && hb.x < 1920 * .3 && hb.x > sg.x,
+      'home button sits next to the settings button at the bottom left', JSON.stringify([sg, hb]));
+    await fits(p, 'home button');
+    await p.click('#btn-home');
+    ok((await calls(p)).includes('openHome'), 'home button calls the app');
+    await p.evaluate(() => { delete window.ClassBoard.openHome; window.boardUpdate(); });
+    ok(!(await vis(p, '#btn-home')), 'an older app without openHome: no home button');
+    await p.evaluate(() => { window.__data.home = false; window.boardUpdate(); });
 
     // 앱이 자료가 바뀌었다고 알리면 바로 다시 그린다
     await p.evaluate(() => {

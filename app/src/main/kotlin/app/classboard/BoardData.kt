@@ -14,12 +14,13 @@ object BoardData {
     /** 머리줄에 보일 D-day 의 수. */
     private const val DDAYS = 2
 
-    fun json(prefs: Prefs, now: Long = prefs.now()): String {
+    /** [home]: 알림판이 칠판의 홈 화면으로 쓰이는 중(HomeMode). 화면이 칠판 회사 홈 화면으로 가는 단추를 둔다. */
+    fun json(prefs: Prefs, now: Long = prefs.now(), home: Boolean = false): String {
         if (prefs.demo) {
             return JSONObject().put("demo", true).put("status", "예시 자료를 보여 주는 중입니다. 설정에서 끌 수 있습니다.")
-                .put("appsKey", prefs.apps).toString()
+                .put("appsKey", prefs.apps).apply { if (home) put("home", true) }.toString()
         }
-        return build(prefs, now).toString()
+        return build(prefs, now).apply { if (home) put("home", true) }.toString()
     }
 
     /** 기기에 저장된 실제 자료로 만든 것 (예시 자료 설정과 상관없이). 위젯도 이것으로 그린다. */

@@ -831,6 +831,7 @@
   <label><input type="checkbox" data-sec="closing" checked> 종례 화면</label>
   <label><input type="checkbox" data-sec="photo" checked> 액자 사진</label>
   <label><input type="checkbox" data-sec="play"> 놀이 칸</label>
+  <label><input type="checkbox" data-sec="playhide"> 수업 중 놀이 숨기기</label>
 </div>
 
 <div class="wrap">
@@ -1068,6 +1069,7 @@
     <div class="foot">
       <span class="foot-start">
         <button class="small-btn" id="btn-settings" hidden>설정</button>
+        <button class="small-btn" id="btn-home" hidden>원래 홈</button>
         <button class="small-btn" id="btn-swap" hidden></button>
         <button class="small-btn" id="btn-hide" hidden>다시 가리기</button>
         <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
@@ -1175,7 +1177,7 @@
     normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
     short: { starts: ["08:40", "09:30", "10:20", "11:10", "12:50", "13:40", "14:30"], classMin: 40, clean: "15:10", closingEnd: "15:30" },
   };
-  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false }; // 놀이 칸만 켜야 보인다
+  const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false, playhide: false }; // 놀이 칸만 켜야 보인다. 수업 시간에 놀이를 숨기는 것도 켜야 한다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
   const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false };
@@ -1283,6 +1285,7 @@
       photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
         .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
       on: Object.assign({}, ALL_ON, d.on || {}),
+      home: d.home === true, // 앱이 칠판의 홈 화면으로 쓰이는 중: 칠판 회사 홈 화면으로 가는 단추를 둔다
       // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
       theme: themeOf(d),
       // 날씨: { kind: "snow" 눈 | "rain" 비, now: 지금 내리는지(거짓이면 조금 전에 그침), at: 앱이 받은 시각(ms) }. 앱 3.0 부터 준다
@@ -1313,7 +1316,7 @@
       if (!raw) { if (!data) data = normalize({}); return; } // 읽지 못하면 마지막 자료를 그대로 둔다
       clockOffset = +raw.clockOffset || 0;
       loadApps(String(raw.appsKey || "")); // 고른 앱이 바뀌었을 때만 아이콘을 다시 받는다
-      if (raw.demo) raw = Object.assign(sampleData(), { on: ALL_ON, status: raw.status });
+      if (raw.demo) raw = Object.assign(sampleData(), { on: ALL_ON, status: raw.status, home: raw.home });
     } else {
       raw = sampleData();
     }
@@ -1866,6 +1869,7 @@
     const perfCount = renderStrip("perf", data.perfs, data.on.perf);
     $("btn-add-empty").hidden = !data.on.perf || perfCount > 0; // 줄이 사라져도 등록할 길은 남긴다
     renderStrip("letter", data.letters, data.on.letter);
+    $("btn-home").hidden = !(APP && data.home && typeof ClassBoard.openHome === "function"); // 예전 앱에는 이 단추가 할 일이 없다
     applyView(now);
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
@@ -1880,6 +1884,9 @@
   // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
   const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
   const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["quiz", "오늘의 퀴즈"], ["speed", "순발력"], ["timer", "타이머"]];
+  const TOOLS = ["pick", "timer"]; // 수업 도구: 수업 시간에 놀이를 숨겨도(on.playhide) 남는다
+  // 지금이 수업 시간인지 (교시 시작부터 끝까지. 모의고사 날과 수업이 없는 날은 아니다)
+  const lessonNow = () => { const now = nowMin(); return data.day !== "mock" && schoolDay() && periods().some(p => now >= p.start && now < p.end); };
   const CHALKS = ["--ink", "--butter", "--pink", "--sky"];
   // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
   const ASKS = [
@@ -1937,7 +1944,8 @@
     playLoad();
     const idle = Date.now() - play.touched > PLAY_IDLE;
     if (idle && play.big) playSize(false);
-    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]));
+    const quiet = data.on.playhide === true && lessonNow();
+    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]).filter(g => !quiet || TOOLS.includes(g)));
     if (!play.pages.includes(play.page) || (idle && play.photo && !timerBusy())) play.page = play.pages[0];
     $("frame").hidden = play.page !== "photo";
     $("play-title").textContent = play.page === "photo" ? "앨범" : GAMES.find(g => g[0] === play.page)[1];
@@ -2749,6 +2757,7 @@
     window.addEventListener("error", e => { try { ClassBoard.pageError(String(e.message || e)); } catch (_) { /* 알릴 곳이 없으면 그만둔다 */ } });
     $("btn-settings").hidden = EMBED;
     $("btn-settings").addEventListener("click", () => ClassBoard.openSettings());
+    $("btn-home").addEventListener("click", () => ClassBoard.openHome());
     if (EMBED) window.parent.postMessage({ type: "classboard-preview-ready" }, HOME); // 이제 자료를 받을 수 있다
   }
 

@@ -1433,6 +1433,42 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(errs.length === 0, 'play clock: no page errors', JSON.stringify(errs));
     await p.close();
   }
+  // 수업 시간에는 놀이 숨기기(on.playhide): 수업 중에는 앨범·뽑기·타이머만, 쉬는 시간에는 모두. 기본은 꺼짐
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    // 지금 장부터 한 바퀴 넘기며 이름을 모은다. 첫 장(앨범이 있으면 앨범)부터 읽은 차례로 돌려 놓는다
+    const names = async () => {
+      const out = [];
+      for (let i = 0; i < 12; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
+      const first = out.includes('앨범') ? '앨범' : out.includes('낙서장') ? '낙서장' : '뽑기', k = Math.max(0, out.indexOf(first));
+      return out.slice(k).concat(out.slice(0, k)).join(',');
+    };
+    const ALL = '앨범,낙서장,뽑기,오늘의 질문,오목,오늘의 퀴즈,순발력,타이머';
+    await sim(p, 'break'); await sec(p, 'play', true);
+    ok(!(await p.isChecked('input[data-sec=playhide]')), 'playhide is off by default');
+    await sim(p, 'class'); await p.click('#btn-show');
+    ok(await names() === ALL, 'playhide off: every page during class', await names());
+    await sim(p, 'break'); await sec(p, 'playhide', true);
+    ok(await names() === ALL, 'playhide on, break: every page');
+    await p.click('#play-next'); await p.click('#play-size');
+    ok(await txt(p, '#play-title') === '낙서장' && await p.evaluate(() => document.querySelector('#play').classList.contains('big')), 'big 낙서장 at break');
+    await sim(p, 'class'); await p.click('#btn-show');
+    ok(await txt(p, '#play-title') === '앨범' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), 'class starts: 낙서장 closes, back to the album', await txt(p, '#play-title'));
+    ok(await names() === '앨범,뽑기,타이머' && await p.locator('#play-dots i').count() === 3, 'playhide on, class: only the album, 뽑기, 타이머', await names());
+    await fits(p, 'playhide in class');
+    await st(p, 'nophoto');
+    ok(await names() === '뽑기,타이머', 'no photo: 뽑기 and 타이머', await names());
+    await st(p, 'nophoto', false);
+    await sec(p, 'playhide', false);
+    ok(await names() === ALL, 'turned off again: every page during class');
+    await sec(p, 'playhide', true); await st(p, 'mock');
+    ok(!(await vis(p, '#play')), 'mock day: the mock view, no play zone');
+    await st(p, 'mock', false);
+    ok(errs.length === 0, 'playhide: no page errors', JSON.stringify(errs));
+    await p.close();
+  }
 
   // 놀이 칸의 오늘의 퀴즈, 순발력, 타이머 (시각을 마음대로 돌리려고 따로 연다)
   console.log('[play: quiz, speed, timer]');

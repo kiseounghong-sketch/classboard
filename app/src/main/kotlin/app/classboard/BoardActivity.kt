@@ -107,6 +107,13 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         super.onPause()
     }
 
+    /** 알림판이 홈 화면일 때는 뒤로 버튼으로 닫히지 않는다 (닫으면 다시 뜨느라 화면이 깜박인다). */
+    @Deprecated("Activity.onBackPressed: 이 앱은 아직 뒤로 버튼을 이것으로 받는다")
+    override fun onBackPressed() {
+        if (HomeMode.isDefault(this)) return
+        @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
     override fun onDestroy() {
         web?.destroy()
         web = null
@@ -151,7 +158,12 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
 
     /** 화면(자바스크립트)에서 부르는 것들. 화면을 그리는 쪽 스레드에서 불린다. */
     inner class Bridge {
-        @JavascriptInterface fun data(): String = BoardData.json(prefs)
+        @JavascriptInterface fun data(): String = BoardData.json(prefs, home = HomeMode.isDefault(this@BoardActivity))
+
+        /** 알림판을 홈 화면으로 쓰는 중에 칠판 회사 홈 화면으로 간다 ("원래 홈" 단추). */
+        @JavascriptInterface fun openHome() = runOnUiThread {
+            if (!HomeMode.openOther(this@BoardActivity)) Toast.makeText(this@BoardActivity, "칠판의 원래 홈 화면을 찾지 못했습니다", Toast.LENGTH_LONG).show()
+        }
 
         @JavascriptInterface fun addPerf() = runOnUiThread { showPerfDialog() }
 

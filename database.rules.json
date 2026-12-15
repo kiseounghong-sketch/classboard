@@ -159,7 +159,7 @@
           },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|play|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|play|playhide|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
             }
           },
           "$other": {

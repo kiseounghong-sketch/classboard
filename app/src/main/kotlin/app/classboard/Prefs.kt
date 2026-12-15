@@ -204,6 +204,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("pageError", "") ?: ""
         set(v) = sp.edit().putString("pageError", v).apply()
 
+    /** 칠판 회사 홈 화면에 1분 넘게 머물면 알림판을 다시 띄울지 (HomeReturn). 처음에는 꺼져 있다. */
+    var homeReturn: Boolean
+        get() = sp.getBoolean("homeReturn", false)
+        set(v) = sp.edit().putBoolean("homeReturn", v).apply()
+
     // ---- 알림판 화면을 인터넷에서 새로 받기 (PageSync)
     private fun text(key: String) = sp.getString(key, "") ?: ""
     private fun put(key: String, v: String) { if (v != text(key)) sp.edit().putString(key, v).apply() }

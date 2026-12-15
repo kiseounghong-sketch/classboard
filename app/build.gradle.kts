@@ -12,9 +12,10 @@ android {
         // 컴시간 연동 코드가 날짜·Base64 등 안드로이드 8.0(26) 이상의 기능을 쓴다.
         minSdk = 26
         targetSdk = 34
-        // 깃허브에서 자동으로 만들 때마다 번호가 올라가서, 칠판에 덮어 설치(업데이트)할 수 있다.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(19) ?: 19
-        versionName = "3.5"
+        // 판 번호(versionName)를 따라 정한다: 3.6 → 3060. 깃허브가 만든 것과 여기서 만든 것이 같은 번호라
+        // 어느 쪽을 깔아 두었든 덮어 설치된다 (예전에는 깃허브가 만든 것만 번호가 커서, 그것을 깐 칠판에는 여기서 만든 것이 깔리지 않았다)
+        versionName = "3.6"
+        versionCode = versionName!!.split('.').let { it[0].toInt() * 1000 + it[1].toInt() * 10 }
     }
 
     signingConfigs {

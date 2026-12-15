@@ -280,13 +280,20 @@ const overflow = (page) => page.evaluate(() => {
     "로그인하지 않은 칠판은 사진을 넣지 못한다");
   await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
 
-  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#on-list input:checked").count()) === 12 && !(await A.isChecked('input[data-on="play"]')), "칸 13개 가운데 놀이 칸만 꺼져 있다");
+  ok((await A.locator("#on-list input").count()) === 14 && (await A.locator("#on-list input:checked").count()) === 12 && !(await A.isChecked('input[data-on="play"]'))
+    && !(await A.isChecked('input[data-on="playhide"]')), "칸 14개 가운데 놀이 칸과 수업 중 놀이 숨기기만 꺼져 있다");
   // 놀이 칸은 켜야 보인다: 켜면 true 로 적고, 끄면 지운다
   await A.check('input[data-on="play"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === true), "놀이 칸을 켜면 on/play 가 true");
   await until(async () => (await A.locator('input[data-on="play"]').count()) === 1 && (await A.isChecked('input[data-on="play"]')));
   await A.uncheck('input[data-on="play"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === null), "끄면 지운다");
+  // 수업 시간에는 놀이 숨기기도 켜야 적힌다
+  await A.check('input[data-on="playhide"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/playhide`)) === true), "수업 중 놀이 숨기기를 켜면 on/playhide 가 true");
+  await until(async () => (await A.locator('input[data-on="playhide"]').count()) === 1 && (await A.isChecked('input[data-on="playhide"]')));
+  await A.uncheck('input[data-on="playhide"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/playhide`)) === null), "수업 중 놀이 숨기기를 끄면 지운다");
   // 예전 보안 규칙(놀이 칸을 모름)이면 거절당한다. 비밀번호를 다시 묻지 않고(넣어도 저장되지 않으므로) 규칙을 새로 붙여 넣으라고 알린다
   const noPlay = (route) => route.request().method() === "PUT" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
   await A.route(/\/on\/play\.json/, noPlay);

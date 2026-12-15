@@ -47,6 +47,7 @@ class BoardService : Service() {
             refreshTimetableIfDue()
             refreshNeisIfDue()
             refreshPageIfDue()
+            if (prefs.homeReturn) runCatching { HomeReturn.check(this@BoardService, prefs) } // 칠판 회사 홈 화면에 오래 머물면 알림판으로
             main.postDelayed(this, TICK_MS)
         }
     }
@@ -378,5 +379,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "3.5"
+    const val VERSION = "3.6"
 }

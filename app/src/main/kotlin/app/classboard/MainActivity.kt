@@ -53,6 +53,24 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             PhotoStore.clearLocal(prefs)
             Toast.makeText(this, "칠판에서 고른 사진을 지웠습니다", Toast.LENGTH_SHORT).show()
         }
+        findViewById<CheckBox>(R.id.in_home).apply {
+            isChecked = HomeMode.enabled(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                HomeMode.setEnabled(this@MainActivity, on)
+                if (on && !HomeMode.isDefault(this@MainActivity)) pickHome() // 켜면 바로 기본 홈 앱으로 고르게 한다
+                showHomeState()
+            }
+        }
+        findViewById<Button>(R.id.btn_home_pick).setOnClickListener { pickHome() }
+        findViewById<CheckBox>(R.id.in_home_return).apply {
+            isChecked = prefs.homeReturn
+            setOnCheckedChangeListener { _, on ->
+                prefs.homeReturn = on
+                showHomeState()
+                if (on) askHomeReturnPermission() // 켜면 아직 허용하지 않은 것부터 허용하게 한다
+            }
+        }
+        findViewById<Button>(R.id.btn_home_perm).setOnClickListener { askHomeReturnPermission() }
         findViewById<CheckBox>(R.id.in_demo).apply {
             isChecked = prefs.demo
             setOnCheckedChangeListener { _, on -> prefs.demo = on }
@@ -92,6 +110,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onResume()
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
         showState()
+        showHomeState() // 기본 홈 앱 고르기나 권한 허용 화면에서 돌아왔을 때
         // 설정을 열면 새 알림판 화면이 올라왔는지 바로 본다 (방금 확인했으면 건너뛴다). 결과는 화면 아래쪽 글에 나온다
         if (prefs.screenAuto && PageSync.url(this).isNotEmpty() && System.currentTimeMillis() - prefs.screenTriedAt !in 0 until PAGE_RECHECK_MS) {
             PageSync.start(this, prefs, "classboard-page-now")
@@ -469,6 +488,58 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private fun canDrawOverlays() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
 
+    // ---------------------------------------------------------------- 홈 화면
+
+    /** 홈 화면 판의 글과 단추를 지금 상태에 맞춘다. */
+    internal fun showHomeState() {
+        val on = HomeMode.enabled(this)
+        val home = HomeMode.isDefault(this)
+        findViewById<TextView>(R.id.home_state).text = when {
+            !on -> "켜면 다른 앱을 쓰다 홈 버튼을 누를 때 칠판 홈 화면 대신 알림판이 뜹니다. 칠판 홈 화면은 알림판 아래 ‘원래 홈’ 단추로 갑니다."
+            home -> "홈 버튼을 누르면 알림판이 뜹니다. 칠판 홈 화면(위젯, 모든 앱)은 알림판 아래 ‘원래 홈’ 단추로 갑니다."
+            else -> "아직 칠판 홈 화면이 기본입니다. 아래 단추를 눌러 ‘교실 알림판’을 기본 홈 앱으로 골라 주세요. 고를 수 없게 막혀 있으면 아래 ‘돌아오기’를 켜 주세요."
+        }
+        findViewById<View>(R.id.btn_home_pick).visibility = if (on && !home) View.VISIBLE else View.GONE
+        val usage = HomeReturn.usageAllowed(this)
+        val overlay = canDrawOverlays()
+        val missing = listOfNotNull("‘사용 정보 접근’".takeIf { !usage }, "‘다른 앱 위에 표시’".takeIf { !overlay })
+        findViewById<TextView>(R.id.home_return_state).text = when {
+            !prefs.homeReturn -> "알림판을 기본 홈 앱으로 고를 수 없는 칠판에서 켜 주세요. 다른 앱을 쓰고 칠판 홈 화면으로 나온 뒤 1분이 지나면 알림판이 다시 뜹니다."
+            missing.isNotEmpty() -> "${missing.joinToString("과 ")}${if (!overlay) "를" else "을"} 허용해야 알림판으로 돌아올 수 있습니다. 아래 단추를 누르고 목록에서 ‘교실 알림판’을 찾아 켜 주세요."
+            else -> "칠판 홈 화면에 1분 넘게 머물면 알림판이 다시 뜹니다."
+        }
+        findViewById<Button>(R.id.btn_home_perm).apply {
+            visibility = if (prefs.homeReturn && missing.isNotEmpty()) View.VISIBLE else View.GONE
+            text = "${missing.firstOrNull().orEmpty()} 허용하기"
+        }
+    }
+
+    /** 알림판을 기본 홈 앱으로 고르게 한다. 안드로이드가 묻고, 못 물으면 기본 홈 앱 설정 화면을 연다. */
+    private fun pickHome() {
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(HomeMode.chooser(this), REQ_HOME)
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            } catch (e2: Exception) {
+                toast("칠판 설정 > 앱 > 기본 앱 > 홈 앱에서 ‘교실 알림판’을 골라 주세요.")
+            }
+        }
+    }
+
+    /** 돌아오기에 필요한 것 가운데 아직 허용하지 않은 것의 설정 화면을 연다 (사용 정보 접근 먼저). */
+    private fun askHomeReturnPermission() {
+        if (!HomeReturn.usageAllowed(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (e: Exception) {
+                toast("칠판 설정에서 ‘사용 정보 접근’을 찾아 ‘교실 알림판’을 켜 주세요.")
+            }
+        } else if (!canDrawOverlays()) {
+            requestOverlay()
+        }
+    }
+
     private fun updatePermissionRow() {
         val ok = canDrawOverlays()
         findViewById<TextView>(R.id.perm_text).text =
@@ -556,6 +627,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private companion object {
         const val REQ_PHOTOS = 7
+        const val REQ_HOME = 8
         /** 설정 화면을 열 때, 새 알림판 화면을 이 시간 안에 이미 확인했으면 다시 확인하지 않는다. */
         const val PAGE_RECHECK_MS = 5 * 60_000L
         /** 이만큼 넓은 화면(칠판)에서는 설정 판을 세 줄로 놓는다. 좁으면 두 줄 */
