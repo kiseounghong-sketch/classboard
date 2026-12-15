@@ -500,7 +500,7 @@
   .speed-grid button.miss { background: var(--rose); }
   .speed-clock { font-size: var(--xl); font-weight: bold; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .speed-clock small { display: block; font-size: var(--s); font-weight: normal; color: var(--sub); }
-  /* 타이머: 5분·10분. 수업 중 알림판을 가려 둔 동안에도 가운데에 크게 보인다(.cover-timer) */
+  /* 타이머: 1분·5분씩 더한다. 수업 중 알림판을 가려 둔 동안에도 가운데에 크게 보인다(.cover-timer) */
   .timer-num { font-size: 5.2cqw; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
   .timer-num.idle { color: var(--past); }
   .timer-num.done { color: var(--butter); }
@@ -812,8 +812,8 @@
                   <div class="play-page" data-page="timer" hidden>
                     <div class="play-stage"><p class="timer-num" id="timer-num" role="timer"></p></div>
                     <div class="play-side timer-side">
-                      <button type="button" class="small-btn" data-min="5">5분</button>
-                      <button type="button" class="small-btn" data-min="10">10분</button>
+                      <button type="button" class="small-btn" data-min="1">+1분</button>
+                      <button type="button" class="small-btn" data-min="5">+5분</button>
                       <button type="button" class="small-btn" id="timer-run">멈춤</button>
                       <button type="button" class="small-btn" id="timer-reset">처음으로</button>
                     </div>
@@ -2158,8 +2158,8 @@
     speedShow();
   });
 
-  // 타이머: 5분이나 10분을 누르면 바로 시작한다. 끝나면 짧게 세 번 울리고 "끝"이 1분 동안 남는다
-  const timer = { end: 0, left: 0, run: false, doneAt: 0, tick: 0 };
+  // 타이머: +1분·+5분을 누를 때마다 그만큼 더한다(멈춰 있지 않으면 바로 간다). 99분까지. 끝나면 짧게 세 번 울리고 "끝"이 1분 동안 남는다
+  const timer = { end: 0, left: 0, run: false, doneAt: 0, tick: 0 }, TIMER_MAX = 99 * 60000;
   let audio = null;
   const timerBusy = () => timer.run || timer.left > 0 || (timer.doneAt && Date.now() - timer.doneAt < 60000);
   const mmss = ms => { const s = Math.ceil(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
@@ -2199,8 +2199,11 @@
   }
   for (const b of document.querySelectorAll(".timer-side [data-min]")) b.addEventListener("click", () => {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) { audio = null; }
-    timer.end = Date.now() + +b.dataset.min * 60000; timer.left = 0; timer.run = true; timer.doneAt = 0;
-    timerTick(true); timerShow();
+    const add = +b.dataset.min * 60000, now = Date.now();
+    if (timer.run) timer.end = Math.min(now + TIMER_MAX, timer.end + add); // 가는 중: 끝나는 때를 늦춘다
+    else if (timer.left) timer.left = Math.min(TIMER_MAX, timer.left + add); // 멈춤: 멈춘 채로 더한다
+    else { timer.end = now + add; timer.run = true; timer.doneAt = 0; timerTick(true); } // 처음: 바로 시작
+    timerShow();
   });
   $("timer-run").addEventListener("click", () => {
     if (timer.run) { timer.left = Math.max(1000, timer.end - Date.now()); timer.run = false; timerTick(false); }
