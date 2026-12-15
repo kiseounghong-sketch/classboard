@@ -602,6 +602,17 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     l = await look(p);
     ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));
     await p.context().close();
+    // 입력 페이지에서 시기별 테마를 직접 고른 반: 날짜와 상관없이 그 테마다. 크리스마스 주간에 새해를 골라도 새해, 끈 자동도 상관없다
+    for (const [key, name, day] of [['themeXmas', 'xmas', 10], ['themeNewyear', 'newyear', 20], ['themeSprout', 'sprout', 10], ['themeBlossom', 'blossom', 10], ['themeThanks', 'thanks', 10], ['themeGrad', 'grad', 10]]) {
+      p = await open(withOn({ [key]: true, themeNight: true, themeAuto: false }), D(day));
+      l = await look(p);
+      ok(l.theme === name && p.errs.length === 0, `on.${key} on 12/${day}: ${name} (beats the base theme, the season and auto off)`, JSON.stringify([l.theme, p.errs]));
+      await fits(p, `picked ${name}`);
+      await p.context().close();
+    }
+    p = await open(withOn({ themeXmas: 'yes' }), D(10));
+    ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
+    await p.context().close();
   }
 
   // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날 테마가 켜진다
@@ -667,6 +678,13 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0 && p.errs.length === 0, `weather ${name}: stays chalk, nothing moves, no errors`, JSON.stringify([l, p.errs]));
       await p.context().close();
     }
+
+    // 입력 페이지에서 "눈 오는 날"을 고른 반: 날씨가 없어도 눈 오는 날 테마이고 눈송이가 내린다
+    p = await open(withOn({ themeSnow: true, themeAuto: false }), D(10));
+    l = await look(p);
+    ok(l.theme === 'snow' && l.flakes === 26 && l.running === 26, 'on.themeSnow without weather: the snow theme with falling flakes', JSON.stringify(l));
+    await fits(p, 'picked snow');
+    await p.context().close();
 
     // 저절로 바꾸기를 끈 반: 눈이 와도 고른 바탕 테마 그대로
     p = await open(withOn({ themeNight: true, themeAuto: false }, { weather: { kind: 'snow', now: true, at: at(10) } }), D(10));

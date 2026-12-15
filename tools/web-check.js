@@ -306,6 +306,12 @@ const overflow = (page) => page.evaluate(() => {
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
+  await A.selectOption("#theme-base", "xmas");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeXmas === true && !("themeNight" in o) && !("themeAuto" in o); }), "시기별 테마(크리스마스)를 고르면 themeXmas 만 true, 바탕 테마는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "xmas" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  await A.selectOption("#theme-base", "snow");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o); }), "눈 오는 날로 바꾸면 크리스마스(themeXmas)는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "snow" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.selectOption("#theme-base", "chalk");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return !Object.keys(o).some((k) => k.startsWith("theme")); }), "칠판·자동으로 돌리면 테마 값이 모두 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "chalk" && (await A.isChecked("#theme-auto")));
@@ -679,6 +685,10 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "jogakbo"), "조각보로 바꾸면 미리보기도 바뀐다 (themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
+    await W.selectOption("#theme-base", "blossom");
+    ok(await until(async () => (await themeOf()) === "blossom"), "시기별 테마(벚꽃)를 고르면 미리보기도 바로 벚꽃이다", await themeOf());
+    await W.selectOption("#theme-base", "night");
+    ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');
     ok(await until(async () => B.locator("#play").isVisible()) && (await B.locator("#play-title").innerText()) === "앨범", "놀이 칸을 켜면 미리보기의 앨범 자리에 놓인다");
     await B.locator("#play-next").click();

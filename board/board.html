@@ -1293,10 +1293,17 @@
   // 반에서 고른 테마. 입력 페이지는 칸 켜고 끄기(on)에 참·거짓으로 적는다(themeNight·themeWalnut·themeInk 가운데 참인 것, themeAuto 가 거짓이면 시기별 테마를 끈다):
   // 지금 깔린 앱이 on 의 참·거짓은 그대로 넘겨주기 때문이다. 앱이 theme: { base, auto } 를 주면 그것을 먼저 따른다.
   // 저장하는 이름은 처음 만든 테마(호두, 먹)의 것 그대로다: themeWalnut 이 조각보, themeInk 가 모눈종이다 (보안 규칙을 다시 고치지 않으려는 것)
+  // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
+  const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
     const base = t ? t.base : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
-    return { base: BASES.includes(base) ? base : "chalk", auto: !((t && t.auto === false) || on.themeAuto === false) };
+    const key = Object.keys(PICKS).find(k => on[k] === true), pick = t && t.pick !== undefined ? t.pick : key ? PICKS[key] : null;
+    return {
+      base: BASES.includes(base) ? base : "chalk",
+      auto: !((t && t.auto === false) || on.themeAuto === false),
+      pick: Object.values(PICKS).includes(pick) ? pick : null,
+    };
   }
   let data;
   function load() {
@@ -2370,6 +2377,7 @@
   }
   function themeNow() {
     if (state.theme) return state.theme; // 예시 화면에서 고른 것
+    if (data.theme.pick) return data.theme.pick; // 입력 페이지에서 고른 시기별 테마
     const t = nowDate(), season = data.theme.auto && SEASONS.find(s => s.on(t));
     if (season) return season.name;
     const w = weatherNow();
@@ -2414,7 +2422,8 @@
     const sky = $("snowfall"), w = weatherNow();
     // 예시에서 테마를 골라 볼 때: "눈 오는 날"은 늘 내리고, 시기별 테마는 "눈 오는 중"을 켰을 때만 내린다(바탕 테마는 눈이 오면 "눈 오는 날"이 되므로 내리지 않는다)
     const picked = state.theme === "snow" || (state.snowing && SEASONS.some(s => s.name === state.theme));
-    const fall = (state.theme ? picked : !!(w && w.kind === "snow" && w.now)) && !$("widget").hidden;
+    // 입력 페이지에서 "눈 오는 날"을 골랐으면 날씨와 상관없이 내린다
+    const fall = (state.theme ? picked : data.theme.pick === "snow" || !!(w && w.kind === "snow" && w.now)) && !$("widget").hidden;
     if (!fall) {
       if (sky.firstChild) sky.replaceChildren();
       sky.hidden = true;

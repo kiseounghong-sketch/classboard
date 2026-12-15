@@ -105,6 +105,8 @@ check "급식 하나씩 보기(중식·석식 함께 끄기)"            200 PUT
 check "앨범 사진 칸 끄기"                                200 PUT "v2/classes/$C/on/photo.json?$NS&auth=$T1" 'false'
 check "놀이 칸 켜기"                                     200 PUT "v2/classes/$C/on/play.json?$NS&auth=$T1" 'true'
 check "바탕 테마 고르기 (밤하늘)"                        200 PATCH "v2/classes/$C/on.json?$NS&auth=$T1" '{"themeNight":true,"themeWalnut":null,"themeInk":null,"themeAuto":null}'
+check "시기별 테마 고르기 (크리스마스)"                  200 PATCH "v2/classes/$C/on.json?$NS&auth=$T1" '{"themeXmas":true,"themeNight":null,"themeWalnut":null,"themeInk":null}'
+check "시기별 테마 고르기 (눈 오는 날)"                  200 PUT "v2/classes/$C/on/themeSnow.json?$NS&auth=$T1" 'true'
 check "시기별 테마 끄기"                                 200 PUT "v2/classes/$C/on/themeAuto.json?$NS&auth=$T1" 'false'
 check "테마 값이 참·거짓이 아니면 거부"                  401 PUT "v2/classes/$C/on/themeNight.json?$NS&auth=$T1" '"night"'
 check "없는 테마 이름은 거부"                            401 PUT "v2/classes/$C/on/themePink.json?$NS&auth=$T1" 'true'

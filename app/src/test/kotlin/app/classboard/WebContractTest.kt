@@ -92,13 +92,13 @@ class WebContractTest {
         assertEquals(day(4), letters.getJSONObject(0).getString("date"))
 
         val birthdays = Cloud.birthdays(prefs, today).toMap()
-        assertEquals(setOf("김철수", "이영희", "박지호", "최민수"), birthdays.keys)
+        // 입력 페이지 시험이 넣은 넷 가운데 최민수는 펼친 목록에서 지운다 (web-check.js 생일 목록)
+        assertEquals(setOf("김철수", "이영희", "박지호"), birthdays.keys)
         fun next(month: Int, dayOfMonth: Int): LocalDate = LocalDate.of(today.year, month, dayOfMonth).let { if (it >= today) it else it.plusYears(1) }
         assertEquals(next(3, 14), birthdays["김철수"])
         assertEquals(next(11, 2), birthdays["이영희"])
         assertEquals(next(5, 21), birthdays["박지호"])
-        assertEquals(next(7, 9), birthdays["최민수"])
-        assertEquals(4, d.getJSONArray("birthdays").length())
+        assertEquals(3, d.getJSONArray("birthdays").length())
 
         val zones = d.getJSONArray("zones")
         assertEquals(2, zones.length())
@@ -146,7 +146,8 @@ class WebContractTest {
         // 위젯에도 같은 것이 나온다
         val ctx: Context = RuntimeEnvironment.getApplication()
         val w = WidgetRows.build(ctx, prefs, now)
-        fun plain(c: CharSequence?): String = c.toString().replace('\u00A0', ' ') // 위젯은 한 항목 안의 빈칸을 줄이 안 바뀌는 빈칸으로 쓴다
+        // 위젯은 한 항목 안의 빈칸을 줄이 안 바뀌는 빈칸으로 쓰고, 한글 낱말 안에는 줄바꿈 막는 글자(U+2060)를 넣는다
+        fun plain(c: CharSequence?): String = c.toString().replace('\u00A0', ' ').replace("\u2060", "")
         assertTrue(plain(w[WidgetPart.NOTICE]).contains("김철수 교무실로 와 주세요"))
         assertFalse("방과후 휴강은 위젯에 없다", w.texts.values.any { plain(it).contains("영어 회화") })
         assertTrue(plain(w[WidgetPart.PERF]).contains("국어 독서 보고서 제출"))
