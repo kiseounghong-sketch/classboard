@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 설정 화면: 검정 글자, 회색 보조 글자와 선, 그리고 빨강 하나. -->
-    <color name="ink">#000000</color>
-    <color name="ink_soft">#555555</color>
-    <color name="line">#999999</color>
-    <color name="urgent">#C00000</color>
+    <!-- 설정 화면과 시간표 연결 화면: 어두운 칠판 바탕 위의 분필 흰 글자, 흐린 보조 글자와 선, 그리고 분홍 하나(잘못 넣었을 때). -->
+    <color name="ink">#F2EEE3</color>
+    <color name="ink_soft">#B3BEB5</color>
+    <color name="line">#47574F</color>
+    <color name="urgent">#F4A99E</color>
 
     <!-- 위젯과 긴급 띠: 칠판 같은 어두운 풀빛 바탕, 분필 흰색 글자, 색분필 빛깔. 알림판 화면(board/board.html 의 :root)과 같은 값 -->
     <color name="chalk_bg">#26322D</color>
     <color name="chalk_panel">#32413A</color>
+    <color name="chalk_button">#42544B</color>
+    <color name="chalk_on_butter">#2B2A1C</color>
     <color name="chalk_ink">#F2EEE3</color>
     <color name="chalk_soft">#B3BEB5</color>
     <color name="chalk_past">#7C8B83</color>

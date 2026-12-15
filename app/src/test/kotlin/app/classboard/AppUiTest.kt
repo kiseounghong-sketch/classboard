@@ -93,7 +93,7 @@ class AppUiTest {
         assertTrue(text(R.id.perf_setting).contains("등록한 수행평가가 없습니다"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_perfs).visibility)
         assertTrue(text(R.id.status).contains("아직 반이 연결되지 않았습니다"))
-        assertTrue(text(R.id.about).startsWith("교실 알림판 3.1 · 안드로이드 "))
+        assertTrue(text(R.id.about).startsWith("교실 알림판 3.2 · 안드로이드 "))
         assertTrue(text(R.id.photo_setting).contains("입력 페이지에서 올린 사진 없음"))
         assertTrue(text(R.id.photo_setting).contains("칠판에서 고른 사진 없음"))
         assertEquals(View.GONE, act.findViewById<View>(R.id.btn_photos_clear).visibility)
@@ -119,6 +119,35 @@ class AppUiTest {
         act.findViewById<Button>(R.id.btn_board).performClick()
         assertEquals(BoardActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
         assertTrue(act.isFinishing)
+    }
+
+    @Test fun settings_buttonsSitAtTheBottom_andDialogsOpenLow() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        // 큰 칠판에서 손이 닿는 맨 아래 줄: 알림판 보기, 긴급 띠 시험
+        val root = act.findViewById<ViewGroup>(R.id.settings).parent as ViewGroup
+        val bar = act.findViewById<ViewGroup>(R.id.action_bar)
+        assertEquals("아래 줄은 화면의 맨 끝", root.childCount - 1, root.indexOfChild(bar))
+        assertEquals(bar, act.findViewById<View>(R.id.btn_board).parent)
+        assertEquals(bar, act.findViewById<View>(R.id.btn_test).parent)
+        // 좁은 화면(기본 960dp)에서는 두 칸으로 접는다
+        assertEquals(View.GONE, act.findViewById<View>(R.id.col_c).visibility)
+        assertEquals(act.findViewById<View>(R.id.col_a), act.findViewById<View>(R.id.card_class).parent)
+        // 묻는 창도 아래쪽에 뜬다
+        act.findViewById<Button>(R.id.btn_meal).performClick()
+        val ask = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals(android.view.Gravity.BOTTOM, ask.window!!.attributes.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK)
+        assertTrue(ask.window!!.attributes.y > 0)
+        ask.dismiss()
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR-w1920dp-h1080dp-land-mdpi")
+    fun settings_wideBoard_usesThreeColumns() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        assertEquals(View.VISIBLE, act.findViewById<View>(R.id.col_c).visibility)
+        assertEquals(act.findViewById<View>(R.id.col_c), act.findViewById<View>(R.id.card_class).parent)
+        assertEquals(act.findViewById<View>(R.id.col_c), act.findViewById<View>(R.id.card_banner).parent)
     }
 
     @Test fun settings_saveClassCode() {

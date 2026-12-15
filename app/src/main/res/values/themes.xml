@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 앱 전체: 알림판과 같은 어두운 칠판 빛깔. 기기마다 다른 기본 테마 대신 Material 을 바탕으로 써서 빛깔이 칠판마다 같게 한다 -->
+    <style name="ClassBoard" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/chalk_bg</item>
+        <item name="android:colorBackground">@color/chalk_bg</item>
+        <item name="android:colorPrimary">@color/chalk_bg</item>
+        <item name="android:colorPrimaryDark">@color/chalk_bg</item>
+        <item name="android:colorAccent">@color/chalk_butter</item>
+        <item name="android:colorButtonNormal">@color/chalk_button</item>
+        <item name="android:colorControlNormal">@color/chalk_soft</item>
+        <item name="android:textColorPrimary">@color/chalk_ink</item>
+        <item name="android:textColorSecondary">@color/chalk_soft</item>
+        <item name="android:textColorHint">@color/chalk_past</item>
+        <item name="android:alertDialogTheme">@style/ClassBoard.Dialog</item>
+        <item name="android:datePickerDialogTheme">@style/ClassBoard.Dialog</item>
+    </style>
+
+    <!-- 고르기·등록 창 -->
+    <style name="ClassBoard.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackground">@color/chalk_panel</item>
+        <item name="android:colorAccent">@color/chalk_butter</item>
+        <item name="android:colorButtonNormal">@color/chalk_button</item>
+        <item name="android:colorControlNormal">@color/chalk_soft</item>
+        <item name="android:textColorPrimary">@color/chalk_ink</item>
+        <item name="android:textColorSecondary">@color/chalk_soft</item>
+        <item name="android:textColorHint">@color/chalk_past</item>
+    </style>
+</resources>

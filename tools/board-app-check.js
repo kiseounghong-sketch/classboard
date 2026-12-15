@@ -125,7 +125,9 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await fits(p, 'real data');
     await shot(p, 'normal');
 
-    // 버튼은 앱으로 넘어간다
+    // 버튼은 앱으로 넘어간다. 설정 버튼은 손이 닿는 맨 아래 줄에
+    const sg = await p.locator('#btn-settings').boundingBox();
+    ok(sg && sg.y + sg.height / 2 > 1080 * .93 && sg.x < 1920 * .3, 'settings button sits at the bottom left', JSON.stringify(sg));
     await p.click('#btn-settings');
     await p.click('#btn-add');
     ok(JSON.stringify(await calls(p)) === '["openSettings","addPerf"]', 'buttons call the app', JSON.stringify(await calls(p)));
@@ -247,7 +249,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.clock.runFor(60000);
     ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), '10:45 hidden by itself');
     const bb = await p.locator('#btn-show').boundingBox();
-    ok(Math.abs(bb.x + bb.width / 2 - 960) < 2 && Math.abs(bb.y + bb.height / 2 - 540) < 2, 'show button sits in the middle', JSON.stringify(bb));
+    ok(Math.abs(bb.x + bb.width / 2 - 960) < 2 && bb.y + bb.height / 2 > 1080 * .8, 'show button sits at the bottom centre (in reach)', JSON.stringify(bb));
     await shot(p, 'hidden');
     await p.click('#btn-show');
     ok(await vis(p, '#widget') && await vis(p, '#btn-hide'), 'tap shows it again');

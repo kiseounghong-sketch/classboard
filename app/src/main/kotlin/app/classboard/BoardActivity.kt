@@ -210,6 +210,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
                 message.text = ""
             }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
                 datePicker.minDate = today.atStartOfDay(SchoolZone).toInstant().toEpochMilli()
+                low()
             }.show()
         }
         val body = LinearLayout(this).apply {
@@ -222,6 +223,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         }
         val dialog = AlertDialog.Builder(this).setTitle("수행평가 등록").setView(body)
             .setPositiveButton("등록", null).setNegativeButton("취소", null).create()
+        dialog.low()
         dialog.setOnShowListener {
             // 잘못 넣었을 때 창이 닫히지 않게, 누름을 직접 받는다
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

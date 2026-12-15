@@ -201,8 +201,14 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'class');
     ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'hidden in class');
     ok(await vis(p, '#dock'), 'favourite apps stay during class');
+    // 누르는 것은 모두 아래쪽에 (칠판이 커서 위쪽은 손이 닿기 어렵다)
+    const low = async s => { const r = await p.locator(s).boundingBox(), bd = await p.locator('.board').boundingBox(); return { mid: Math.abs(r.x + r.width / 2 - (bd.x + bd.width / 2)), y: (r.y + r.height / 2 - bd.y) / bd.height }; };
+    const sb = await low('#btn-show'), dk = await p.locator('#dock').boundingBox(), sbb = await p.locator('#btn-show').boundingBox();
+    ok(sb.mid < 2 && sb.y > .8 && sbb.y + sbb.height <= dk.y, 'show button: bottom centre, just above the apps', JSON.stringify([sb, sbb, dk]));
     await p.click('#btn-show');
     ok(await vis(p, '#widget') && await vis(p, '#btn-hide') && await txt(p, '#time') === '10:50', 'shown again');
+    const hb = await low('#btn-hide');
+    ok(hb.y > .9, 'hide-again button sits in the bottom row', JSON.stringify(hb));
     await fits(p, 'class shown');
     await p.click('#btn-hide');
     ok(!(await vis(p, '#widget')), 'hidden again');
@@ -217,6 +223,8 @@ const addPerf = async (p, subj, text, inDays) => {
     await fits(p, 'clean');
     await shot('clean');
     ok(await txt(p, '#btn-swap') === '평소 화면 보기', 'swap label');
+    const swb = await p.locator('#btn-swap').boundingBox(), bdb = await p.locator('.board').boundingBox();
+    ok((swb.y + swb.height / 2 - bdb.y) / bdb.height > .9 && swb.x - bdb.x < bdb.width * .3, 'swap button sits at the bottom left', JSON.stringify([swb, bdb]));
     await p.click('#btn-swap');
     ok(await vis(p, '#view-normal') && await vis(p, '#bottom') && await txt(p, '#btn-swap') === '청소 구역 보기' && !(await vis(p, '#view-tag')), 'swap to normal');
     await p.click('#btn-swap');
@@ -805,7 +813,10 @@ const addPerf = async (p, subj, text, inDays) => {
     await sec(p, 'play', true);
     ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o....' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
     const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
-    ok(fr.y >= hd.y + hd.height - 1 && fr.y + fr.height <= al.y + al.height && fr.height > al.height * .4, `[${width}] photo sits under the play head, inside the panel`, JSON.stringify([fr, hd, al]));
+    ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
+    // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 이름과 넘기기 단추는 칸의 맨 아래
+    const ml = await box('#meal-box');
+    ok(al.y >= ml.y + ml.height - 1 && hd.y + hd.height >= al.y + al.height * .8, `[${width}] play zone sits below the meals, its head at the bottom`, JSON.stringify([ml, al, hd]));
     ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `[${width}] 방과후·생일 stay under the notices (album layout)`);
     await fits(p, 'play photo page');
 

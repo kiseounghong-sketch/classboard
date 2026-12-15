@@ -198,13 +198,19 @@
     background: var(--bg); border: 10px solid #10150f; border-radius: 14px;
     color: var(--ink);
   }
-  /* 맨 아래 줄: 왼쪽에 상태 글(평소에는 비어 있다), 가운데에 즐겨찾는 앱. 손이 닿기 쉽게 화면 아래에 둔다 */
+  /* 맨 아래 줄: 왼쪽에 누르는 것(설정, 평소 화면 보기, 다시 가리기)과 상태 글(평소에는 비어 있다), 가운데에 즐겨찾는 앱.
+     칠판이 커서 위쪽은 손이 닿기 어려우므로, 누르는 것은 모두 화면 아래쪽에 둔다 */
   .foot {
-    position: absolute; left: 3cqw; right: 3cqw; bottom: .6cqw;
-    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 2cqw;
+    position: absolute; left: 2.4cqw; right: 2.4cqw; bottom: .6cqw;
+    display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 2cqw;
   }
-  .home-label { color: var(--past); font-size: 1.2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dock { grid-column: 2; display: flex; gap: .4cqw; padding: .35cqw; background: var(--panel); border-radius: 99cqw; }
+  .foot-start { display: flex; align-items: center; gap: .8cqw; min-width: 0; }
+  .foot, .foot-start { pointer-events: none; } /* 빈 곳은 아래(가운데 "알림판 보기" 버튼)로 누르기가 지나가게 */
+  .foot-start > *, .dock { pointer-events: auto; }
+  .foot-start .small-btn { flex: none; padding: .6cqw 1.6cqw; }
+  .home-label { flex: 1 1 auto; min-width: 0; color: var(--past); font-size: 1.2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock { grid-column: 2; min-width: 0; display: flex; gap: .4cqw; padding: .35cqw; background: var(--panel); border-radius: 99cqw; }
+  .dock button { flex: 0 1 auto; min-width: 0; }
   .dock button {
     display: flex; align-items: center; gap: .7cqw; max-width: 15cqw; padding: .25cqw 1.3cqw .25cqw .25cqw;
     background: none; color: var(--ink); border: 0; border-radius: 99cqw; font-size: var(--s); line-height: 1.2;
@@ -214,6 +220,7 @@
   .dock button.drag { position: relative; z-index: 1; background: var(--panel-2); opacity: .9; }
   .dock img { width: 3cqw; height: 3cqw; flex: none; border-radius: .8cqw; }
   .dock .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .board.has-foot .widget { bottom: 4.6cqw; } /* 맨 아래 줄에 버튼이 있으면 그만큼 비워 둔다 */
   .board.has-dock .widget { bottom: 5.4cqw; }
   .board button { font: inherit; cursor: pointer; }
   .board :focus-visible { outline: .3cqw solid var(--butter); outline-offset: .2cqw; }
@@ -244,7 +251,7 @@
   .deco-foot svg { display: block; width: 100%; height: auto; }
 
   /* 머리줄: 판 없이 바탕 위에 놓는다 */
-  .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; }
+  .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; min-height: calc(var(--xl) * 1.3); } /* 시계가 없는 화면(모의고사)에서도 머리줄 높이가 시계 줄과 같게 */
   .time { font-size: var(--xl); font-weight: bold; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
   .date, .class-name { color: var(--sub); }
   .head-end { margin-left: auto; display: flex; align-items: baseline; gap: 1.4cqw; }
@@ -293,12 +300,13 @@
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
   .col-side.narrow > .side-row { grid-template-columns: auto minmax(0, 1fr); } /* 세로 사진 옆의 좁은 칸: 제목 칸을 글자 너비만큼만 */
-  /* 놀이 칸: 앨범 자리(오른쪽 위 판)에 얹는다. 머리에 이름과 넘기기, 아래에 놀이 하나. 사진이 있으면 사진이 첫 장이다.
+  /* 놀이 칸: 앨범 판에 얹는다. 놀이 칸을 켠 반은 앨범 판이 급식 아래(오른쪽 아래)로 내려간다.
+     위에 놀이 하나, 맨 아래에 이름과 넘기기. 사진이 있으면 사진이 첫 장이다.
      "크게"를 누르면 공지와 오른쪽 칸을 덮는 큰 판이 된다(.big). 입력 페이지에서 켠 반에만 보인다 */
   .cols { position: relative; }
   .play { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4cqw; padding: .6cqw 1cqw .8cqw; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
   .play.big { z-index: 2; background: var(--panel); border-radius: var(--r); padding: 1cqw 1.6cqw 1.4cqw; gap: .8cqw; }
-  .play-head { flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; }
+  .play-head { order: 2; margin-top: auto; flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; } /* 이름과 넘기기는 판 아래쪽에 (손이 닿기 쉽게) */
   .play-head .zone-title { margin: 0; --c: var(--lav); }
   .play.big .play-head .zone-title { font-size: var(--m); }
   .play-nav { margin-left: auto; display: flex; align-items: center; gap: .3cqw; }
@@ -309,7 +317,7 @@
   .play-dots i.on { background: var(--ink); }
   .play-body { flex: 1 1 0; min-height: 0; position: relative; }
   .play-page { position: absolute; inset: 0; display: flex; gap: 1cqw; align-items: stretch; }
-  .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: .5cqw; }
+  .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: .5cqw; }
   .play-side .small-btn { padding: .3cqw 1cqw; }
   .play-side .small-btn:disabled { opacity: .45; }
   .play-stage { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -463,8 +471,10 @@
   .next-tt li { display: grid; grid-template-columns: 6cqw minmax(0, 1fr); align-items: baseline; padding: .12cqw 0; }
   .next-tt .no { font-size: var(--s); color: var(--sub); }
 
-  /* 수업 중: 알림판 대신 이 버튼 하나만 남는다 */
-  .show-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  /* 수업 중: 알림판 대신 이 버튼 하나만 남는다. 손이 닿기 쉽게 아래쪽 가운데(즐겨찾는 앱 줄이 있으면 그 바로 위)에 */
+  .board .show-btn { position: absolute; left: 50%; bottom: .9cqw; transform: translateX(-50%); font-size: var(--m); padding: .8cqw 3.2cqw; }
+  .board.has-foot .show-btn { bottom: 4.6cqw; } /* 맨 아래 줄의 버튼·글과 겹치지 않게 그 바로 위에 */
+  .board.has-dock .show-btn { bottom: 6.4cqw; }
 
   /* 칠판에서 수행평가 등록 */
   .form {
@@ -564,11 +574,8 @@
         <b id="day-tag" hidden></b>
         <b id="view-tag" hidden></b>
         <span class="head-end">
-          <button class="small-btn" id="btn-hide" hidden>다시 가리기</button>
-          <button class="small-btn" id="btn-swap" hidden></button>
           <span class="ddays" id="ddays"></span>
           <span class="class-name" id="class-name"></span>
-          <button class="small-btn" id="btn-settings" hidden>설정</button>
         </span>
       </div>
 
@@ -755,15 +762,20 @@
 
     <div class="deco-foot" id="deco-foot" aria-hidden="true" hidden></div>
     <div class="foot">
-      <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
+      <span class="foot-start">
+        <button class="small-btn" id="btn-settings" hidden>설정</button>
+        <button class="small-btn" id="btn-swap" hidden></button>
+        <button class="small-btn" id="btn-hide" hidden>다시 가리기</button>
+        <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
+      </span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
     </div>
   </div>
 </div>
 
 <ul class="notes">
-  <li>수업이 시작되고 5분이 지나면 알림판이 저절로 가려지고, 수업이 끝나면 다시 보입니다. 가려진 동안에는 화면 가운데 "알림판 보기" 버튼만 남습니다.</li>
-  <li>청소가 시작되는 16:10부터 3분 동안은 청소 구역이, 그 뒤 16:30까지는 종례 화면이 저절로 뜹니다. 그동안에도 위쪽 버튼으로 평소 화면을 볼 수 있습니다.</li>
+  <li>수업이 시작되고 5분이 지나면 알림판이 저절로 가려지고, 수업이 끝나면 다시 보입니다. 가려진 동안에는 화면 아래쪽 가운데에 "알림판 보기" 버튼만 남습니다.</li>
+  <li>청소가 시작되는 16:10부터 3분 동안은 청소 구역이, 그 뒤 16:30까지는 종례 화면이 저절로 뜹니다. 그동안에도 맨 아래 왼쪽 버튼으로 평소 화면을 볼 수 있습니다.</li>
   <li>모의고사 날에는 마지막 교시가 끝날 때까지 전용 화면이 뜨고, 수업 중 가림은 쉽니다. 왼쪽에 지금 시각이 크게 나오고, 시계는 분이 바뀌는 순간에 맞춰 넘어갑니다. 교시별 시각은 입력 페이지에서 넣습니다. 이 예시의 시각은 임의로 넣은 것입니다.</li>
   <li>단축수업 날에는 입력 페이지에서 "오늘 단축수업"만 켭니다. 가림, 청소, 종례 시각이 함께 당겨지고 시간표에 시작 시각이 붙습니다. 이 예시의 단축수업은 40분 수업에 청소 15:10입니다.</li>
   <li>시간표에서 지금 교시(쉬는 시간에는 다음 교시)는 노란 칸으로 표시하고, 오늘 바뀐 수업에는 교시 옆에 "바뀜"이 붙습니다.</li>
@@ -771,7 +783,7 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
-  <li>위쪽 "놀이 칸"을 켜면 앨범 자리에 놀이 칸이 놓입니다. ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
+  <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
@@ -1048,7 +1060,7 @@
     frame.dataset.w = p.w; frame.dataset.h = p.h;
   }
 
-  // 앨범이 있으면 방과후 휴강·생일을 공지 아래로 내리고 오른쪽 위에 앨범을, 없으면 원래대로 오른쪽에 둔다.
+  // 앨범이 있으면 방과후 휴강·생일을 공지 아래로 내리고 오른쪽 위에 앨범을, 없으면 원래대로 오른쪽에 둔다 (놀이 칸을 켠 반은 앨범이 급식 아래로).
   // 세로 사진은 오른쪽 위 판에 넣으면 작아지므로, 공지와 오른쪽 칸 사이에 줄 높이만큼 세워서 따로 둔다 (방과후 휴강·생일은 오른쪽 그대로)
   const TALL = 1.1; // 높이가 너비의 이 배를 넘으면 세로 사진
   function arrange() {
@@ -1060,7 +1072,11 @@
     if (!play.big) $("play").hidden = !(album && games); // 자리를 잴 수 있게 먼저 보이게 해 둔다
     box.classList.toggle("tall", tall);
     side.classList.toggle("narrow", tall);
-    if (tall) side.before(box); else { side.prepend(box); box.style.width = ""; }
+    if (tall) side.before(box);
+    else {
+      if (games) side.append(box); else side.prepend(box); // 놀이 칸은 손이 닿기 쉽게 급식 아래에, 사진만 있으면 오른쪽 위에
+      box.style.width = "";
+    }
     if (album && !tall) $("col-main").append($("ac-box"), $("bday-box"));
     else { side.insertBefore($("ac-box"), meal); side.insertBefore($("bday-box"), meal); }
     const zones = [...side.children], shown = zones.filter(z => !z.hidden);
@@ -1113,6 +1129,7 @@
     $("class-name").textContent = data.className;
     $("class-name").hidden = !data.className;
     $("home-label").textContent = APP ? data.status : "칠판 홈 화면 (예시)";
+    $("home-label").hidden = !$("home-label").textContent;
   }
 
   // ---- 시간표: 수업 중에는 지금 교시, 쉬는 시간에는 다음 교시에 테두리를 두른다 ----
@@ -1426,6 +1443,13 @@
     widget.hidden = hide;
     btnShow.hidden = !hide;
     btnHide.hidden = !(i >= 0 && shownFor === i);
+    footState();
+  }
+  // 맨 아래 줄 왼쪽에 보이는 것이 있으면 알림판 아래를 그만큼 비워 둔다
+  function footState() {
+    const start = document.querySelector(".foot-start");
+    const any = [...start.children].some(e => !e.hidden && (e.tagName === "BUTTON" || e.textContent.trim()));
+    document.querySelector(".board").classList.toggle("has-foot", any);
   }
   btnShow.addEventListener("click", () => { shownFor = classAt(nowMin()); render(); btnHide.focus(); });
   btnHide.addEventListener("click", () => { shownFor = -1; render(); btnShow.focus(); });
@@ -1480,16 +1504,16 @@
   }
 
   // 앨범 판 안에 사진 비율 그대로 액자를 놓는다. 액자가 너무 작아지면 놓지 않고 false
-  function placePhoto(top = 0, least = 9) { // top: 판 위쪽에서 비워 둘 높이(놀이 칸의 머리), least: 액자의 가장 작은 크기
+  function placePhoto(least = 9, bottom = 0) { // least: 액자의 가장 작은 크기, bottom: 판 아래쪽에서 비워 둘 높이(놀이 칸의 이름과 넘기기)
     const frame = $("frame"), box = $("album");
     if (!box.getClientRects().length) return true; // 평소 화면이 아닐 때는 놓을 필요가 없다
     const u = document.querySelector(".board").clientWidth / 100, pad = .7 * u, room = .4 * u; // 액자 둘레, 그림자 자리
     const cs = getComputedStyle(box), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
-    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room - top;
+    const W = box.clientWidth - pl - parseFloat(cs.paddingRight) - 2 * room, H = box.clientHeight - pt - parseFloat(cs.paddingBottom) - 2 * room - bottom;
     const w = +frame.dataset.w, h = +frame.dataset.h, k = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
     const fw = w * k + 2 * pad, fh = h * k + 2 * pad;
     if (!(k > 0) || fh < least * u || fw < least * u) return false;
-    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + top + (H - fh) / 2}px` });
+    Object.assign(frame.style, { width: `${fw}px`, height: `${fh}px`, left: `${pl + room + (W - fw) / 2}px`, top: `${pt + room + (H - fh) / 2}px` });
     frame.hidden = false;
     return true;
   }
@@ -1595,14 +1619,14 @@
     if (play.page === "ask") askShow();
     if (play.page === "omok") omokShow();
   }
-  // 앨범 판에 놀이 칸이 들어갈 만한지. 들어가면 사진 장을 머리 아래에 놓아 보고(작으면 사진 장은 뺀다) true
+  // 앨범 판에 놀이 칸이 들어갈 만한지. 들어가면 사진 장을 이름·넘기기 줄 위에 놓아 보고(작으면 사진 장은 뺀다) true
   function placePlay() {
     const box = $("album"), f = $("frame");
     if (!box.getClientRects().length) return true;
     const u = document.querySelector(".board").clientWidth / 100;
     if (box.clientHeight < 10.5 * u || box.clientWidth < 26 * u) return false;
-    const head = $("play-head").getBoundingClientRect().bottom - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop);
-    play.photo = !play.big && !!f.dataset.on && !f.dataset.bad && placePhoto(Math.max(0, head), 5.5);
+    const head = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom) - $("play-head").getBoundingClientRect().top;
+    play.photo = !play.big && !!f.dataset.on && !f.dataset.bad && placePhoto(5.5, Math.max(0, head));
     return true;
   }
 

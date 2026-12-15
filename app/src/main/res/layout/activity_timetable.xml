@@ -1,44 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 컴시간 시간표 연결. 기기 기본 테마의 글상자·버튼을 그대로 쓴다. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 컴시간 시간표 연결. 빛깔은 앱 테마(어두운 칠판 빛깔). 닫기 버튼은 손이 닿기 쉽게 맨 아래 줄에 둔다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/chalk_bg"
+    android:orientation="vertical">
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingLeft="24dp"
+        android:paddingTop="16dp"
+        android:paddingRight="24dp">
 
-        <LinearLayout
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal"
-            android:paddingBottom="8dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="컴시간 시간표 연결"
-                android:textColor="@color/ink"
-                android:textSize="34sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btn_back"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="56dp"
-                android:text="닫기"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="2dp"
-            android:background="@color/ink" />
+            android:text="컴시간 시간표 연결"
+            android:textColor="@color/ink"
+            android:textSize="24sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
@@ -199,13 +186,36 @@
             android:text="컴시간알리미는 공식 연동 방법을 제공하지 않습니다. 컴시간이 페이지를 바꾸면 시간표가 나오지 않을 수 있고, 그때는 앱을 새로 받아 설치해야 합니다."
             android:textColor="@color/ink_soft"
             android:textSize="16sp" />
+    </LinearLayout>
+</ScrollView>
+
+    <!-- 맨 아래 줄 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="20dp"
+        android:paddingTop="8dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="16dp">
+
+        <Button
+            android:id="@+id/btn_back"
+            style="@style/CardButton"
+            android:minWidth="200dp"
+            android:minHeight="68dp"
+            android:text="닫기"
+            android:textSize="22sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/btn_licenses"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="56dp"
-            android:text="오픈소스 안내"
-            android:textSize="18sp" />
+            style="@style/CardButton"
+            android:text="오픈소스 안내" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>
