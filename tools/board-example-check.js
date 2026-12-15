@@ -551,7 +551,7 @@ const addPerf = async (p, subj, text, inDays) => {
     }
   }
 
-  // 새해: 방패연은 머리줄의 빈 곳에, 색동띠는 머리줄과 판 사이에, 끝동은 판마다. 글과 누름을 막지 않는다
+  // 새해: 방패연은 머리줄의 빈 곳에, 색동띠는 머리줄과 판 사이에(판 제목 위의 끝동은 없다). 글과 누름을 막지 않는다
   console.log('[new year theme]');
   {
     const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
@@ -561,7 +561,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
       return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: lum('--bg') };
     });
-    // 색동 장식이 놓인 자리: 머리줄 아래 띠(::after), 보이는 판의 끝동, 지금 교시 칸, 연
+    // 색동 장식이 놓인 자리: 머리줄 아래 띠(::after), 판의 끝동(없어야 한다), 지금 교시 칸, 연
     const saekdong = p => p.evaluate(() => {
       const head = document.querySelector('#head'), hr = head.getBoundingClientRect(), a = getComputedStyle(head, '::after');
       const u = document.querySelector('.board').clientWidth / 100;
@@ -593,7 +593,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await fits(p, 'newyear break');
       let k = await saekdong(p);
       ok(k.band.grad && k.band.top > k.headBottom - 1 && k.band.bottom <= k.top + 1, `[${width}] newyear: the 색동 band sits between the header and the boards`, JSON.stringify(k.band) + ' top ' + k.top);
-      ok(k.cuffs === k.zones && k.zones >= 5 && k.now === true, `[${width}] newyear: every board has a 끝동, the period now has its 색동`, JSON.stringify(k));
+      ok(k.cuffs === 0 && k.zones >= 5 && k.now === true, `[${width}] newyear: no 끝동 over the board titles, the period now has its 색동`, JSON.stringify(k));
       ok(!k.kite || (k.kite.l >= k.left - 1 && k.kite.r <= k.right + 1 && k.kite.b <= k.band.top + 1), `[${width}] newyear: the kite stays in the free gap of the header`, JSON.stringify(k));
       ok(width < 760 || !!k.kite, `[${width}] newyear: a wide board has room for the kite`);
       ok(await vis(p, '#deco-foot') && await p.locator('#deco-foot svg').count() === 1, `[${width}] newyear: the lucky pouch in the corner`);
@@ -601,7 +601,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await st(p, 'mock');
       await fits(p, 'newyear mock');
       k = await saekdong(p);
-      ok(await vis(p, '#view-mock') && k.cuffs === k.zones && k.band.bottom <= k.top + 1, `[${width}] newyear mock day: 색동 kept, nothing covered`, JSON.stringify(k));
+      ok(await vis(p, '#view-mock') && k.cuffs === 0 && k.band.bottom <= k.top + 1, `[${width}] newyear mock day: 색동 band kept, nothing covered`, JSON.stringify(k));
       if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-newyear-mock.png` });
       await st(p, 'mock', false);
       await sim(p, 'clean');
@@ -895,9 +895,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o....' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
     const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
     ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
-    // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 이름과 넘기기 단추는 칸의 맨 아래
+    // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 넘기기 단추는 칸의 맨 아래. 이름은 줄을 따로 차지하지 않고 왼쪽 위 빈 곳에
     const ml = await box('#meal-box');
     ok(al.y >= ml.y + ml.height - 1 && hd.y + hd.height >= al.y + al.height * .8, `[${width}] play zone sits below the meals, its head at the bottom`, JSON.stringify([ml, al, hd]));
+    const tl = await box('#play-title');
+    ok(tl.y < al.y + al.height * .25 && tl.x < al.x + al.width * .25 && tl.y + tl.height < hd.y, `[${width}] play title sits in the top-left corner, above the page buttons`, JSON.stringify([tl, al, hd]));
     ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `[${width}] 방과후·생일 stay under the notices (album layout)`);
     await fits(p, 'play photo page');
 
@@ -906,6 +908,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const cv = await box('#draw');
     ok(await title() === '낙서장' && await dots() === '.o...' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
+    ok(await p.evaluate(() => { const r = document.querySelector('#play-title').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id === 'draw'; }), `[${width}] 낙서장: the name sits over the canvas but touches go to the canvas`);
     await swipe('#draw', cv.width * .5, cv.height * .3);
     const one = await inkCount();
     ok(one > 20 && await title() === '낙서장' && !(await p.isDisabled('#draw-clear')), `[${width}] dragging on the canvas draws (and does not turn the page)`, String(one));
@@ -940,6 +943,8 @@ const addPerf = async (p, subj, text, inDays) => {
     // 오늘의 질문
     await p.click('#play-next');
     ok(await title() === '오늘의 질문' && (await txt(p, '#ask-q')).length > 5 && await txt(p, '#ask-a b') === '0' && await txt(p, '#ask-b b') === '0', `[${width}] 오늘의 질문`, await txt(p, '#ask-q'));
+    const [qt, qq] = [await box('#play-title'), await box('#ask-q')];
+    ok(qq.y >= qt.y + qt.height - 1, `[${width}] 오늘의 질문: the question starts below the name`, JSON.stringify([qt, qq]));
     await p.click('#ask-a'); await p.click('#ask-a'); await p.click('#ask-b');
     const bar = await p.evaluate(() => [...document.querySelectorAll('#ask-bar i')].map(i => i.getBoundingClientRect().width));
     ok(await txt(p, '#ask-a b') === '2' && await txt(p, '#ask-b b') === '1' && Math.abs(bar[0] / bar[1] - 2) < .1, `[${width}] taps are counted, the bar follows`, JSON.stringify(bar));

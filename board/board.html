@@ -26,7 +26,7 @@
   /* 테마: 빛깔 변수와 판의 생김새(위의 --zone, --r, --r-s)를 바꾼다. 칸의 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
      크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland)
      새해(12/26~1/3): 해맞이 새벽의 가지빛 하늘과 판. 머리줄의 빈 곳에는 방패연(아래 kite), 아래 구석에는 복주머니.
-     설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 판 제목 위의 끝동, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마 */
+     설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
   :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
@@ -180,7 +180,7 @@
       linear-gradient(180deg, rgba(242, 178, 132, 0) 60%, rgba(242, 178, 132, .07) 100%);
   }
   /* 새해의 색동: 설빔 저고리 소매의 색동을 칠판의 뼈대에 입힌다.
-     머리줄 아래에는 일곱 빛 색동띠 한 줄, 판마다 제목 위 윗단에는 다섯 빛 끝동,
+     머리줄 아래에는 일곱 빛 색동띠 한 줄,
      급식 제목 양옆 줄은 짧은 색동(오른쪽은 거꾸로 놓아 제목을 가운데 두고 마주 본다), 지금 교시 칸 왼쪽 끝에는 짙은 색동 고리 */
   :root[data-theme="newyear"] .head { position: relative; }
   :root[data-theme="newyear"] .head::after {
@@ -190,13 +190,6 @@
       var(--sd-4) 3.6cqw, var(--sd-4) 4.8cqw, var(--sd-5) 4.8cqw, var(--sd-5) 6cqw, var(--sd-6) 6cqw, var(--sd-6) 7.2cqw,
       var(--sd-7) 7.2cqw, var(--sd-7) 8.4cqw);
   }
-  :root[data-theme="newyear"] .zone {
-    background-image: linear-gradient(90deg,
-      var(--sd-1) 0, var(--sd-1) 20%, var(--sd-2) 20%, var(--sd-2) 40%, var(--sd-3) 40%, var(--sd-3) 60%,
-      var(--sd-4) 60%, var(--sd-4) 80%, var(--sd-6) 80%);
-    background-size: 4cqw .34cqw; background-repeat: no-repeat; background-position: 1.4cqw 0;
-  }
-  :root[data-theme="newyear"] .tt-box { background-position: 50% 0; }
   :root[data-theme="newyear"] .meal-title::before, :root[data-theme="newyear"] .meal-title::after {
     height: .3cqw; opacity: .85;
     background: repeating-linear-gradient(90deg,
@@ -352,9 +345,13 @@
   .cols { position: relative; }
   .play { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4cqw; padding: .6cqw 1cqw .8cqw; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
   .play.big { z-index: 2; background: var(--panel); border-radius: var(--r); padding: 1cqw 1.6cqw 1.4cqw; gap: .8cqw; }
-  .play-head { order: 2; margin-top: auto; flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; } /* 이름과 넘기기는 판 아래쪽에 (손이 닿기 쉽게) */
-  .play-head .zone-title { margin: 0; --c: var(--lav); }
-  .play.big .play-head .zone-title { font-size: var(--m); }
+  .play-head { order: 2; margin-top: auto; flex: 0 0 auto; display: flex; align-items: center; gap: .8cqw; min-height: 2.2cqw; } /* 넘기기는 판 아래쪽에 (손이 닿기 쉽게) */
+  /* 이름은 줄을 따로 차지하지 않고 판 왼쪽 위의 빈 곳에 얹는다 */
+  .play-head .zone-title { margin: 0; --c: var(--lav); position: absolute; left: 1cqw; top: .6cqw; pointer-events: none; }
+  .play.big .play-head .zone-title { font-size: var(--m); left: 1.6cqw; top: 1cqw; }
+  .play-head .zone-title { z-index: 1; } /* 낙서장 위에도 보이게(눌림은 아래 낙서장으로 간다) */
+  .play:not(.big) .ask-stage { padding-top: 2.1cqw; gap: .45cqw; } /* 질문은 이름 아래 줄부터 */
+  .play:not(.big) .ask-row button { padding: .5cqw 1cqw; }
   .play-nav { margin-left: auto; display: flex; align-items: center; gap: .3cqw; }
   .play-nav button { width: 2.4cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 99cqw; background: none; color: var(--sub); font-size: var(--m); line-height: 1; }
   .play-nav button:active { background: var(--panel-2); }
