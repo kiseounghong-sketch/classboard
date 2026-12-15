@@ -59,11 +59,6 @@
                 android:value="Classroom notice board: keeps a realtime connection to show notices and urgent banners" />
         </service>
 
-        <service
-            android:name=".NoticeWidgetService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
         <receiver
             android:name=".NoticeWidget"
             android:exported="true"

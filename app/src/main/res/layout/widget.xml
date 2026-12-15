@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  홈 화면 위젯. 칠판 빛깔 바탕 위에 구역마다 조금 밝은 판을 놓는다 (알림판 화면과 같은 빛깔).
+  홈 화면 위젯. 칠판 빛깔 바탕 위에 칸마다 조금 밝은 판을 놓는다 (알림판 화면과 같은 빛깔).
+  맨 위에 큰 시각과 날짜, 맨 아래에 즐겨찾는 앱. 그 사이(widget_body)에는 칠판 앱 설정에서 고른 칸을 고른 차례대로
+  NoticeWidget 이 넣는다: 시간표·D-day 는 한 줄 띠(widget_strip), 공지·급식·수행평가·가정통신문은 둘씩 나란히 놓는 판(widget_card).
   글꼴은 기기 글꼴이다: 위젯은 홈 화면 앱이 대신 그리는데, 안드로이드는 그때 앱에 든 글꼴(@font)을 읽지 않는다. 그래서 fontFamily 를 적지 않는다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="12dp">
 
-    <!-- 머리줄: 큰 시각, 그 옆에 날짜와 시험·방학 D-day. 글자 크기와 밑선 맞춤은 NoticeWidget 이 위젯 크기에 맞춰 정한다 -->
+    <!-- 머리줄: 큰 시각과 그 옆에 날짜. 글자 크기와 밑선 맞춤은 NoticeWidget 이 위젯 크기에 맞춰 정한다 -->
     <LinearLayout
         android:id="@+id/widget_header"
         android:layout_width="match_parent"
@@ -53,181 +56,26 @@
                 android:maxLines="1"
                 android:textColor="@color/chalk_soft"
                 android:textSize="35sp" />
-
-            <TextView
-                android:id="@+id/widget_dday"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="@color/chalk_ink"
-                android:textSize="16sp"
-                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
-
-    <!-- 오늘 시간표 한 줄 (컴시간을 연결했을 때만 보인다) -->
-    <TextView
-        android:id="@+id/widget_tt"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
-        android:background="@drawable/widget_panel"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingStart="16dp"
-        android:paddingTop="5dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="5dp"
-        android:textColor="@color/chalk_ink"
-        android:textSize="19sp"
-        android:visibility="gone" />
 
     <TextView
         android:id="@+id/widget_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingStart="6dp"
-        android:paddingBottom="6dp"
+        android:paddingBottom="2dp"
         android:textColor="@color/chalk_soft"
         android:textSize="16sp"
         android:visibility="gone" />
 
-    <!-- 가운데: 왼쪽 판에 공지, 오른쪽 판에 방과후 휴강·생일·급식. 자리가 모자라면 판마다 밀어서 본다 -->
+    <!-- 고른 칸들. 공지가 든 줄(없으면 마지막 판 줄)이 남는 높이를 다 받는다 -->
     <LinearLayout
+        android:id="@+id/widget_body"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
-
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="6"
-            android:background="@drawable/widget_panel"
-            android:paddingStart="16dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="3dp">
-
-            <ListView
-                android:id="@+id/widget_list"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:divider="@null"
-                android:dividerHeight="0dp"
-                android:listSelector="@android:color/transparent"
-                android:scrollbars="none" />
-
-            <TextView
-                android:id="@+id/widget_empty"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:paddingTop="8dp"
-                android:textColor="@color/chalk_soft"
-                android:textSize="20sp" />
-        </FrameLayout>
-
-        <!-- 두 판 사이의 틈 (오른쪽 판이 없으면 함께 없어진다) -->
-        <FrameLayout
-            android:id="@+id/widget_side_line"
-            android:layout_width="6dp"
-            android:layout_height="match_parent" />
-
-        <ListView
-            android:id="@+id/widget_side"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="5"
-            android:background="@drawable/widget_panel"
-            android:divider="@null"
-            android:dividerHeight="0dp"
-            android:listSelector="@android:color/transparent"
-            android:paddingStart="16dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="3dp"
-            android:scrollbars="none" />
-    </LinearLayout>
-
-    <!-- 맨 아래 판: 학사일정, 수행평가, 가정통신문 (있는 것만). 옆으로 이어 쓰고 자리가 모자라면 다음 줄로 넘어간다 -->
-    <LinearLayout
-        android:id="@+id/widget_bottom"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/widget_panel"
-        android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="3dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/widget_perf"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp">
-
-            <TextView
-                android:id="@+id/widget_perf_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ems="6"
-                android:maxLines="1"
-                android:text="수행평가"
-                android:textColor="@color/chalk_butter"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_perf_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:lineSpacingMultiplier="1.15"
-                android:maxLines="4"
-                android:textColor="@color/chalk_ink"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_letter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp">
-
-            <TextView
-                android:id="@+id/widget_letter_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ems="6"
-                android:maxLines="1"
-                android:text="가정통신문"
-                android:textColor="@color/chalk_sky"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_letter_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:lineSpacingMultiplier="1.15"
-                android:maxLines="4"
-                android:textColor="@color/chalk_ink"
-                android:textSize="20sp" />
-        </LinearLayout>
-    </LinearLayout>
+        android:orientation="vertical" />
 
     <!-- 맨 아래 가운데: 즐겨찾는 앱 (설정에서 고른 것만, 6개까지). 누르면 그 앱이 열린다. 손이 닿기 쉽게 맨 아래에 둔다 -->
     <LinearLayout

@@ -274,6 +274,16 @@
                         android:text="‘다른 앱 위에 표시’ 허용하기" />
 
                     <TextView
+                        android:id="@+id/widget_setting"
+                        style="@style/CardText"
+                        android:paddingTop="8dp" />
+
+                    <Button
+                        android:id="@+id/btn_widget_parts"
+                        style="@style/CardButton"
+                        android:text="위젯 칸 고르기" />
+
+                    <TextView
                         style="@style/CardText"
                         android:paddingTop="8dp"
                         android:text="위젯: 홈 화면 빈 곳을 길게 누르고 ‘위젯’에서 ‘교실 알림판’을 골라 크게 늘립니다." />

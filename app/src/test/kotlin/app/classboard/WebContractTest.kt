@@ -147,10 +147,10 @@ class WebContractTest {
         val ctx: Context = RuntimeEnvironment.getApplication()
         val w = WidgetRows.build(ctx, prefs, now)
         fun plain(c: CharSequence?): String = c.toString().replace('\u00A0', ' ') // 위젯은 한 항목 안의 빈칸을 줄이 안 바뀌는 빈칸으로 쓴다
-        assertTrue(w.notices.any { plain(it.body).contains("김철수 교무실로 와 주세요") })
-        assertTrue(w.side.any { plain(it.body).contains("영어 회화") })
-        assertTrue(plain(w.perf).contains("국어 독서 보고서 제출"))
-        assertTrue(plain(w.letter).contains("수학여행 참가 동의서"))
-        assertTrue(plain(w.dday).contains("기말고사"))
+        assertTrue(plain(w[WidgetPart.NOTICE]).contains("김철수 교무실로 와 주세요"))
+        assertFalse("방과후 휴강은 위젯에 없다", w.texts.values.any { plain(it).contains("영어 회화") })
+        assertTrue(plain(w[WidgetPart.PERF]).contains("국어 독서 보고서 제출"))
+        assertTrue(plain(w[WidgetPart.LETTER]).contains("수학여행 참가 동의서"))
+        assertTrue(plain(w[WidgetPart.DDAY]).contains("기말고사"))
     }
 }

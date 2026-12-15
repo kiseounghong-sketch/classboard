@@ -47,6 +47,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<Button>(R.id.btn_neis).setOnClickListener { fetchNeisNow() }
         findViewById<Button>(R.id.btn_perfs).setOnClickListener { choosePerfsToRemove() }
         findViewById<Button>(R.id.btn_apps).setOnClickListener { chooseApps() }
+        findViewById<Button>(R.id.btn_widget_parts).setOnClickListener { chooseWidgetParts() }
         findViewById<Button>(R.id.btn_photos).setOnClickListener { pickPhotos() }
         findViewById<Button>(R.id.btn_photos_clear).setOnClickListener {
             PhotoStore.clearLocal(prefs)
@@ -208,6 +209,73 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
     internal var appsDialog: AlertDialog? = null
 
+    // ---------------------------------------------------------------- 위젯 칸
+
+    /**
+     * 위젯에 놓을 칸을 켜고 끄고, ▲▼ 로 차례를 바꾼다. ‘저장’을 눌러야 위젯이 바뀐다.
+     * 시간표·D-day 는 한 줄 띠, 나머지는 차례대로 둘씩 나란히 놓인다(WidgetParts.rows).
+     */
+    internal fun chooseWidgetParts() {
+        val work = WidgetParts.load(prefs).toMutableList()
+        val px = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(px(24), px(4), px(24), 0)
+        }
+        fun draw() {
+            list.removeAllViews()
+            list.addView(TextView(this).apply {
+                text = "시간표와 D-day 는 가로 한 줄로, 나머지는 차례대로 둘씩 나란히 놓입니다. 그날 보일 것이 없는 칸은 저절로 빠집니다."
+                setPadding(0, 0, 0, px(8))
+            })
+            work.forEachIndexed { i, choice ->
+                val row = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+                row.addView(CheckBox(this).apply {
+                    text = choice.part.title
+                    textSize = 20f
+                    isChecked = choice.on
+                    setOnCheckedChangeListener { _, on -> work[i] = work[i].copy(on = on) }
+                }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                for ((arrow, step) in listOf("▲" to -1, "▼" to 1)) {
+                    row.addView(Button(this).apply {
+                        text = arrow
+                        isEnabled = i + step in work.indices
+                        contentDescription = "${choice.part.title} ${if (step < 0) "위로" else "아래로"}"
+                        setOnClickListener {
+                            val moved = work[i]
+                            work[i] = work[i + step]
+                            work[i + step] = moved
+                            draw()
+                        }
+                    }, android.widget.LinearLayout.LayoutParams(px(72), android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                list.addView(row)
+            }
+        }
+        draw()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("위젯에 보일 칸")
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setPositiveButton("저장") { _, _ ->
+                WidgetParts.save(prefs, work)
+                NoticeWidget.updateAll(this)
+                showState()
+            }
+            .setNeutralButton("처음대로") { _, _ ->
+                prefs.widgetParts = ""
+                NoticeWidget.updateAll(this)
+                showState()
+            }
+            .setNegativeButton("취소", null)
+            .create()
+        dialog.low()
+        dialog.show()
+        partsDialog = dialog
+    }
+
+    /** 시험에서 열린 창을 찾을 수 있게 남겨 둔다. */
+    internal var partsDialog: AlertDialog? = null
+
     // ---------------------------------------------------------------- 지금 상태 보여 주기
 
     private fun showState() {
@@ -242,6 +310,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<TextView>(R.id.apps_setting).text =
             if (apps.isEmpty()) "즐겨찾는 앱을 고르면 알림판과 위젯 맨 아래에 놓입니다 (${FavApps.MAX}개까지)."
             else "즐겨찾는 앱: ${apps.joinToString(", ")}"
+        findViewById<TextView>(R.id.widget_setting).text = "위젯에 보일 칸: ${WidgetParts.summary(WidgetParts.load(prefs))}"
 
         val cloud = PhotoStore.cloudCount(prefs)
         val local = PhotoStore.localCount(prefs)

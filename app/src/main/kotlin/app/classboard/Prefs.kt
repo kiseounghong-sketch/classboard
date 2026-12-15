@@ -58,6 +58,11 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("textScale", 1).coerceIn(0, 3)
         set(v) = sp.edit().putInt("textScale", v.coerceIn(0, 3)).apply()
 
+    /** 위젯에 놓을 칸과 차례 (WidgetParts 가 읽고 쓴다). 비어 있으면 기본 차례. */
+    var widgetParts: String
+        get() = sp.getString("widgetParts", "") ?: ""
+        set(v) = sp.edit().putString("widgetParts", v).apply()
+
     var soundOn: Boolean
         get() = sp.getBoolean("soundOn", true)
         set(v) = sp.edit().putBoolean("soundOn", v).apply()

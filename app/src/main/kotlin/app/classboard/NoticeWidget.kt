@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
@@ -18,17 +17,16 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import android.widget.RemoteViewsService
 
 /**
- * 칠판 홈 화면에 놓는 위젯(알림판 화면과 같은 칠판 빛깔. 글꼴은 기기 글꼴: 위젯에서는 앱에 든 글꼴을 쓸 수 없다): 큰 시각과 날짜(그 아래 시험·방학 D-day), 오늘 시간표 한 줄, 그 아래에 알림판에 나오는 것 전부.
- * 왼쪽에 공지, 오른쪽에 방과후 휴강·생일·급식, 맨 아래에 학사일정·수행평가·가정통신문 (자료는 WidgetRows 가 만든다).
+ * 칠판 홈 화면에 놓는 위젯(알림판 화면과 같은 칠판 빛깔. 글꼴은 기기 글꼴: 위젯에서는 앱에 든 글꼴을 쓸 수 없다).
+ * 맨 위에 큰 시각과 날짜, 맨 아래에 즐겨찾는 앱. 그 사이에 칠판 앱 설정에서 고른 칸(WidgetParts)을 고른 차례대로 놓는다:
+ * 시간표·D-day 는 한 줄 띠, 공지·급식·수행평가·가정통신문은 둘씩 나란히 놓는 판. 보일 것이 없는 칸은 빠진다.
+ * 목록(ListView)을 쓰지 않는다: 밀어서 보는 것 없이 한눈에 보이게, 판마다 들어가는 줄 수만큼만 쓰고 넘치면 끝을 줄인다.
  */
 class NoticeWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         for (id in ids) mgr.updateAppWidget(id, build(context, id))
-        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_side)
         BoardService.start(context)
     }
 
@@ -42,25 +40,13 @@ class NoticeWidget : AppWidgetProvider() {
     }
 
     companion object {
-        /** 목록을 채우는 서비스에 넘기는 줄글 크기(dp). 0 이하이면 설정의 글자 크기(sp)를 쓴다. */
-        const val EXTRA_BODY_DP = "bodyDp"
-        /** 어느 목록인지: 왼쪽 공지(PART_NOTICES) 또는 오른쪽 칸(PART_SIDE). */
-        const val EXTRA_PART = "part"
-        const val PART_NOTICES = "notices"
-        const val PART_SIDE = "side"
-
         private fun ids(ctx: Context, mgr: AppWidgetManager): IntArray =
             mgr.getAppWidgetIds(ComponentName(ctx, NoticeWidget::class.java))
 
-        /** 머리줄, 시간표 줄, 목록까지 모두 다시 그린다. */
+        /** 위젯을 모두 다시 그린다. */
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = ids(ctx, mgr)
-            for (id in ids) mgr.updateAppWidget(id, build(ctx, id))
-            if (ids.isNotEmpty()) {
-                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_side)
-            }
+            for (id in ids(ctx, mgr)) mgr.updateAppWidget(id, build(ctx, id))
         }
 
         fun refreshAll(ctx: Context) = updateAll(ctx)
@@ -74,124 +60,75 @@ class NoticeWidget : AppWidgetProvider() {
 
         /**
          * 위젯 하나를 그린다. 안드로이드 12부터는 크기별로 여러 벌을 만들어 주면 홈 화면이 지금 크기에 맞는 것을 고른다.
-         * 그래서 위젯을 크게 늘릴수록 시각과 날짜, 줄글도 따라 커진다. 그보다 옛 기기에서는 설정의 글자 크기만 따른다.
+         * 그래서 위젯을 크게 늘릴수록 시각과 날짜, 글자도 따라 커지고, 판마다 들어가는 줄 수도 그 크기에 맞춘다.
+         * 그보다 옛 기기에서는 설정의 글자 크기만 따른다.
          */
         internal fun build(ctx: Context, id: Int): RemoteViews {
             val prefs = Prefs(ctx)
-            // 즐겨찾는 앱의 아이콘은 한 번만 그려서 크기별 위젯이 함께 쓴다 (같은 그림은 한 번만 넘어간다)
+            // 칸별 글과 즐겨찾는 앱의 아이콘은 한 번만 만들어서 크기별 위젯이 함께 쓴다
+            val content = try { WidgetRows.build(ctx, prefs) } catch (_: Exception) { WidgetRows.Content.EMPTY }
             val apps = appIcons(ctx, prefs)
-            if (Build.VERSION.SDK_INT < 31) return single(ctx, prefs, id, null, apps)
-            return RemoteViews(SIZES.associateWith { single(ctx, prefs, id, it, apps) })
+            if (Build.VERSION.SDK_INT < 31) return single(ctx, prefs, null, content, apps)
+            // 홈 화면이 알려 준 지금 크기(가로·세로 놓임마다 하나)에 꼭 맞춰 그린다. 모르면 미리 정한 크기 묶음 가운데에서 홈 화면이 고른다
+            val now = try {
+                @Suppress("DEPRECATION")
+                AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id)?.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            } catch (_: Exception) { null }
+            val sizes = now.orEmpty().filter { it.width > 0f && it.height > 0f }.distinct().take(SIZES.size).ifEmpty { SIZES }
+            return RemoteViews(sizes.associateWith { single(ctx, prefs, it, content, apps) })
         }
 
         /** 즐겨찾는 앱과 그 아이콘 그림. 읽지 못하면 빈 목록. */
         internal fun appIcons(ctx: Context, prefs: Prefs): List<Pair<FavApps.Shown, Bitmap>> =
             try { FavApps.shown(ctx, prefs).map { it to FavApps.bitmap(it.icon) } } catch (_: Exception) { emptyList() }
 
-        private fun single(ctx: Context, prefs: Prefs, id: Int, size: SizeF?, apps: List<Pair<FavApps.Shown, Bitmap>>): RemoteViews {
+        private fun single(ctx: Context, prefs: Prefs, size: SizeF?, content: WidgetRows.Content, apps: List<Pair<FavApps.Shown, Bitmap>>): RemoteViews {
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
-            val bodyDp = size?.let { WidgetRows.bodyDp(it.width, prefs.textScale) }
-            fill(ctx, prefs, rv, size?.let { headerDp(it.width, it.height) }, bodyDp, apps = apps)
-
-            // 크기별로 글자 크기가 다르므로 목록을 채우는 쪽도 크기별·목록별로 따로 둔다 (주소가 다르면 따로 만들어진다)
-            for ((list, part) in listOf(R.id.widget_list to PART_NOTICES, R.id.widget_side to PART_SIDE)) {
-                val svc = Intent(ctx, NoticeWidgetService::class.java)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .putExtra(EXTRA_BODY_DP, bodyDp ?: -1f)
-                    .putExtra(EXTRA_PART, part)
-                svc.data = Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
-                rv.setRemoteAdapter(list, svc)
-                // 목록의 줄을 눌러도 알림판을 연다 (줄마다 채워 넣는 인텐트가 있어 여기서는 바꿀 수 있게 둔다)
-                rv.setPendingIntentTemplate(
-                    list,
-                    PendingIntent.getActivity(
-                        ctx, 1, Intent(ctx, BoardActivity::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                    ),
-                )
-            }
-            rv.setEmptyView(R.id.widget_list, R.id.widget_empty)
-
+            fill(ctx, prefs, rv, size, content, apps)
+            // 어디를 눌러도 알림판이 열린다 (앱 아이콘은 그 앱을 연다)
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, BoardActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            for (v in intArrayOf(R.id.widget_header, R.id.widget_tt, R.id.widget_empty, R.id.widget_bottom)) rv.setOnClickPendingIntent(v, open)
+            for (v in intArrayOf(R.id.widget_root, R.id.widget_header)) rv.setOnClickPendingIntent(v, open)
             return rv
         }
 
         /**
-         * 목록 둘을 뺀 나머지: 큰 시각과 날짜, 오늘 시간표 한 줄, 맨 아래 수행평가·가정통신문, 상태 글.
-         * headerDp 는 머리줄 시각의 글자 크기(dp), bodyDp 는 줄글 크기(dp). null 이면 설정의 글자 크기(sp)에 맞춘다.
+         * 위젯 안을 채운다. size 는 위젯 크기(dp). null 이면(크기를 모르는 옛 기기, 시험) 설정의 글자 크기(sp)에 맞추고 줄 수는 어림하지 않는다.
          * content 는 시험에서 미리 만든 것을 넘길 때 쓴다.
          */
         internal fun fill(
-            ctx: Context, prefs: Prefs, rv: RemoteViews, headerDp: Float? = null, bodyDp: Float? = null,
+            ctx: Context, prefs: Prefs, rv: RemoteViews, size: SizeF? = null,
             content: WidgetRows.Content? = null, apps: List<Pair<FavApps.Shown, Bitmap>>? = null,
         ) {
             val c = content ?: try { WidgetRows.build(ctx, prefs) } catch (_: Exception) { WidgetRows.Content.EMPTY }
             // 글자 크기는 위젯 크기를 알면 dp 로, 모르면 설정의 글자 크기(sp)로 준다
-            val unit = if (headerDp != null) TypedValue.COMPLEX_UNIT_DIP else TypedValue.COMPLEX_UNIT_SP
-            val time = headerDp ?: (Prefs.ROW_SP[prefs.textScale] * TIME_SCALE)
-            val body = (if (headerDp != null) bodyDp else null) ?: WidgetRows.fallbackSp(prefs.textScale)
+            val unit = if (size != null) TypedValue.COMPLEX_UNIT_DIP else TypedValue.COMPLEX_UNIT_SP
+            val time = size?.let { headerDp(it.width, it.height) } ?: (Prefs.ROW_SP[prefs.textScale] * TIME_SCALE)
+            val body = size?.let { WidgetRows.bodyDp(it.width, prefs.textScale) } ?: WidgetRows.fallbackSp(prefs.textScale)
+            val px = { v: Float -> TypedValue.applyDimension(unit, v, ctx.resources.displayMetrics).toInt() }
 
-            // 머리줄: 큰 시각, 그 옆에 날짜, 날짜 아래에 시험·방학 D-day (반 이름은 두지 않는다)
+            // 머리줄: 큰 시각, 그 옆에 날짜 (반 이름은 두지 않는다)
             rv.setCharSequence(R.id.widget_time, "setFormat12Hour", time12(ctx))
             rv.setCharSequence(R.id.widget_time, "setFormat24Hour", "H:mm")
             rv.setCharSequence(R.id.widget_date, "setFormat12Hour", DATE_FORMAT)
             rv.setCharSequence(R.id.widget_date, "setFormat24Hour", DATE_FORMAT)
             rv.setTextViewTextSize(R.id.widget_time, unit, time)
             rv.setTextViewTextSize(R.id.widget_date, unit, time * DATE_RATIO)
-            rv.setTextViewText(R.id.widget_dday, c.dday ?: "")
-            rv.setTextViewTextSize(R.id.widget_dday, unit, time * DDAY_RATIO)
-            rv.setViewVisibility(R.id.widget_dday, if (c.dday == null) View.GONE else View.VISIBLE)
-            // 날짜 쪽 글자 밑선을 시각의 밑선에 맞춘다: 큰 글자는 밑선 아래 여백도 커서, 그 차이만큼 밀어 올린다
-            val last = time * (if (c.dday == null) DATE_RATIO else DDAY_RATIO)
-            val lift = TypedValue.applyDimension(unit, (time - last) * DESCENT, ctx.resources.displayMetrics).toInt()
-            rv.setViewPadding(R.id.widget_head_side, 0, 0, 0, lift)
+            // 날짜의 밑선을 시각의 밑선에 맞춘다: 큰 글자는 밑선 아래 여백도 커서, 그 차이만큼 밀어 올린다
+            rv.setViewPadding(R.id.widget_head_side, 0, 0, 0, px((time - time * DATE_RATIO) * DESCENT))
 
-            // 오늘 시간표 (입력 페이지에서 이 칸을 껐으면 숨긴다)
-            val line = if (Cloud.isOn(prefs, "tt")) Timetable.todayLine(ctx, prefs) else null
-            rv.setTextViewText(R.id.widget_tt, line ?: "")
-            rv.setTextViewTextSize(R.id.widget_tt, unit, body * TT_SCALE)
-            rv.setViewVisibility(R.id.widget_tt, if (line == null) View.GONE else View.VISIBLE)
-
-            // 오른쪽 칸: 보일 것이 없으면 칸째로 접어 공지가 너비를 다 쓴다
-            val side = if (c.side.isEmpty()) View.GONE else View.VISIBLE
-            rv.setViewVisibility(R.id.widget_side, side)
-            rv.setViewVisibility(R.id.widget_side_line, side)
-
-            // 맨 아래: 수행평가, 가정통신문. 없으면 줄째로 없다
-            val bottom = listOf(
-                Bottom(R.id.widget_perf, R.id.widget_perf_label, R.id.widget_perf_text, c.perf),
-                Bottom(R.id.widget_letter, R.id.widget_letter_label, R.id.widget_letter_text, c.letter),
-            )
-            for ((row, label, text, value) in bottom) {
-                rv.setViewVisibility(row, if (value == null) View.GONE else View.VISIBLE)
-                rv.setTextViewText(text, value ?: "")
-                rv.setTextViewTextSize(text, unit, body)
-                rv.setTextViewTextSize(label, unit, body * WidgetRows.LABEL)
-            }
-            rv.setViewVisibility(R.id.widget_bottom, if (bottom.all { it.value == null }) View.GONE else View.VISIBLE)
-
-            // 공지 자리가 비었을 때: 아직 아무것도 연결하지 않은 칠판에는 안내 글을, 그 밖에는 알림판처럼 "공지가 없습니다"
-            val nothing = !prefs.configured && Timetable.selection(prefs) == null && Meals.school(prefs) == null
-            rv.setTextViewText(R.id.widget_empty, when {
-                nothing -> "아직 연결한 것이 없습니다. 위쪽 시각을 눌러 설정해 주세요."
-                prefs.configured -> "공지가 없습니다"
-                else -> ""
-            })
-            rv.setTextViewTextSize(R.id.widget_empty, unit, body)
             val status = if (prefs.configured && !prefs.connected) "인터넷 연결을 확인하는 중입니다" else ""
             rv.setTextViewText(R.id.widget_status, status)
             rv.setTextViewTextSize(R.id.widget_status, unit, body * 0.8f)
             rv.setViewVisibility(R.id.widget_status, if (status.isEmpty()) View.GONE else View.VISIBLE)
 
             // 맨 아래 가운데: 즐겨찾는 앱. 누르면 그 앱이 열린다. 고른 것이 없으면 줄째로 없다
-            val shown = (apps ?: appIcons(ctx, prefs)).take(APP_SLOTS.size)
-            rv.setViewVisibility(R.id.widget_apps, if (shown.isEmpty()) View.GONE else View.VISIBLE)
+            val shownApps = (apps ?: appIcons(ctx, prefs)).take(APP_SLOTS.size)
+            rv.setViewVisibility(R.id.widget_apps, if (shownApps.isEmpty()) View.GONE else View.VISIBLE)
             for (i in APP_SLOTS.indices) {
-                val app = shown.getOrNull(i)
+                val app = shownApps.getOrNull(i)
                 val tap = app?.let { FavApps.pendingLaunch(ctx, prefs, it.first.pkg, APP_REQUEST + i) }
                 rv.setViewVisibility(APP_SLOTS[i], if (app == null || tap == null) View.GONE else View.VISIBLE)
                 if (app == null || tap == null) continue
@@ -205,6 +142,111 @@ class NoticeWidget : AppWidgetProvider() {
                     rv.setViewLayoutHeight(APP_ICONS[i], body * APP_ICON, unit)
                 }
             }
+
+            // 가운데: 고른 칸 가운데 보일 것이 있는 것만, 고른 차례대로
+            val texts = LinkedHashMap<WidgetPart, CharSequence>()
+            val soft = ctx.getColor(R.color.chalk_soft)
+            val nothing = !prefs.configured && Timetable.selection(prefs) == null && Meals.school(prefs) == null
+            for (part in WidgetParts.shown(prefs)) {
+                val text = c[part] ?: when {
+                    // 반을 연결했는데 공지가 없으면 알림판처럼 "공지가 없습니다"
+                    part == WidgetPart.NOTICE && prefs.configured -> SpannableString("공지가 없습니다").apply {
+                        setSpan(ForegroundColorSpan(soft), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    else -> null
+                } ?: continue
+                texts[part] = text
+            }
+            // 아직 아무것도 연결하지 않은 칠판에는 안내 글
+            if (nothing && texts.isEmpty()) texts[WidgetPart.NOTICE] = "아직 연결한 것이 없습니다. 위쪽 시각을 눌러 설정해 주세요."
+
+            // 줄 수 어림 (위젯 크기를 알 때만): 위젯 높이에서 머리줄, 띠, 글에 맞춘 판 줄, 앱 줄을 빼고 남는 것을 늘어나는 줄이 쓴다.
+            // 자리가 모자라면 글에 맞춘 판의 줄 수를 4줄에서 1줄까지 줄여 보고, 그래도 모자라면 차례가 뒤인 칸부터 뺀다(공지는 빼지 않는다)
+            val inner = size?.let { it.width - 24f } ?: 0f
+            fun cardWidth(row: List<WidgetPart>, part: WidgetPart): Float {
+                if (row.size == 1) return inner - 32f
+                val wide = WidgetPart.NOTICE in row
+                val share = if (!wide) 0.5f else if (part == WidgetPart.NOTICE) 1.25f / 2.25f else 1f / 2.25f
+                return (inner - 6f) * share - 32f
+            }
+            // 글은 앱 안에서 실제로 놓아 재고(기기 글꼴), 잴 수 없으면 글자 수로 어림한다
+            val ruler = WidgetRows.Ruler(ctx.resources.displayMetrics.density)
+            fun lineH(part: WidgetPart) = ruler.line(body * WidgetRows.scale(part))
+            fun textH(part: WidgetPart, row: List<WidgetPart>) = ruler.height(texts.getValue(part), body * WidgetRows.scale(part), cardWidth(row, part))
+            // 판 이름 + 그 아래 틈(4) + 판 위아래 안쪽 여백(8+8)
+            val labelH = ruler.label(body * WidgetRows.LABEL) + 4f + 16f
+            var parts = texts.keys.toList()
+            var cap = FIT_LINES
+            var rows = WidgetParts.rows(parts)
+            var fillAt = WidgetParts.fillRow(rows)
+            var left = 0f
+            fun measure() {
+                rows = WidgetParts.rows(parts)
+                fillAt = WidgetParts.fillRow(rows)
+                left = size!!.height - 24f - (time * 1.25f + 4f)
+                if (status.isNotEmpty()) left -= body * 0.8f * 1.45f + 2f
+                if (shownApps.isNotEmpty()) left -= body * APP_ICON + 20f
+                rows.forEachIndexed { i, row ->
+                    left -= 6f
+                    when {
+                        row.first().strip -> left -= body * WidgetRows.scale(row.first()) * 1.45f + 18f
+                        i != fillAt -> left -= labelH + row.maxOf { minOf(textH(it, row), cap * lineH(it)) }
+                    }
+                }
+                if (fillAt >= 0) left -= labelH
+            }
+            /** 늘어나는 줄(공지)이 적어도 need 줄(글이 그보다 짧으면 글만큼)은 보여야 한다. */
+            fun roomy(need: Int): Boolean = if (fillAt < 0) left >= 0f else rows[fillAt].all { left >= minOf(textH(it, rows[fillAt]), need * lineH(it)) }
+            if (size != null) {
+                // 공지 세 줄을 먼저 지키고(아래 판은 두 줄까지 줄인다), 안 되면 두 줄, 한 줄
+                val tries = listOf(3 to (FIT_LINES downTo 2), 2 to (FIT_LINES downTo 1), 1 to (FIT_LINES downTo 1))
+                plan@ while (true) {
+                    for ((need, caps) in tries) for (c in caps) {
+                        cap = c
+                        measure()
+                        if (roomy(need)) break@plan
+                    }
+                    val drop = parts.lastOrNull { it != WidgetPart.NOTICE } ?: break
+                    if (parts.size <= 1) break
+                    parts = parts - drop
+                }
+            }
+
+            rv.removeAllViews(R.id.widget_body)
+            rows.forEachIndexed { i, row ->
+                if (row.first().strip) {
+                    val part = row.first()
+                    val strip = RemoteViews(ctx.packageName, R.layout.widget_strip)
+                    strip.setTextViewText(R.id.strip_text, texts.getValue(part))
+                    strip.setTextViewTextSize(R.id.strip_text, unit, body * WidgetRows.scale(part))
+                    strip.setContentDescription(R.id.strip_text, part.title)
+                    rv.addView(R.id.widget_body, strip)
+                    return@forEachIndexed
+                }
+                val fills = i == fillAt
+                val line = RemoteViews(ctx.packageName, if (fills) R.layout.widget_cards_fill else R.layout.widget_cards_fit)
+                row.forEachIndexed { j, part ->
+                    if (j > 0) line.addView(R.id.cards_row, RemoteViews(ctx.packageName, R.layout.widget_gap))
+                    val wide = part == WidgetPart.NOTICE && row.size > 1
+                    val card = RemoteViews(ctx.packageName, if (wide) R.layout.widget_card_wide else R.layout.widget_card)
+                    card.setTextViewText(R.id.card_label, part.title)
+                    card.setTextColor(R.id.card_label, ctx.getColor(part.tint))
+                    card.setTextViewTextSize(R.id.card_label, unit, body * WidgetRows.LABEL)
+                    card.setTextViewText(R.id.card_text, texts.getValue(part))
+                    card.setTextViewTextSize(R.id.card_text, unit, body * WidgetRows.scale(part))
+                    card.setContentDescription(R.id.card_root, part.title)
+                    // 들어가는 줄 수만큼만 쓰고 넘치면 끝을 "…"으로 줄인다 (크기를 모르면 글에 맞춘 판만 줄 수를 묶는다)
+                    val text = texts.getValue(part)
+                    val max = when {
+                        size == null -> if (fills) Int.MAX_VALUE else FIT_LINES
+                        fills -> ruler.maxLines(text, body * WidgetRows.scale(part), cardWidth(row, part), left)
+                        else -> ruler.maxLines(text, body * WidgetRows.scale(part), cardWidth(row, part), cap * lineH(part) + 1f)
+                    }
+                    card.setInt(R.id.card_text, "setMaxLines", max)
+                    line.addView(R.id.cards_row, card)
+                }
+                rv.addView(R.id.widget_body, line)
+            }
         }
 
         private val APP_SLOTS = intArrayOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3, R.id.widget_app4, R.id.widget_app5, R.id.widget_app6)
@@ -215,12 +257,8 @@ class NoticeWidget : AppWidgetProvider() {
         /** 앱 아이콘을 누를 때 쓰는 PendingIntent 번호의 시작 (알림판 여는 것은 0과 1). */
         private const val APP_REQUEST = 100
 
-        private data class Bottom(val row: Int, val label: Int, val text: Int, val value: CharSequence?)
-
-        /** 시간표 한 줄의 글자는 줄글의 몇 배인지. */
-        const val TT_SCALE = 1.15f
-        /** 머리줄 D-day 글자는 시각 글자의 몇 배인지. */
-        const val DDAY_RATIO = 0.26f
+        /** 글에 맞추는 판(늘어나지 않는 줄의 판)이 쓰는 줄 수의 한도. */
+        const val FIT_LINES = 4
         /** 글자 밑선 아래 여백이 글자 크기의 몇 배쯤인지 (머리줄에서 크기가 다른 글자의 밑선을 맞추는 데 쓴다). */
         private const val DESCENT = 0.2f
 
@@ -245,38 +283,5 @@ class NoticeWidget : AppWidgetProvider() {
 
         /** 위젯 크기를 알 수 없는 옛 기기에서: 머리줄 시각이 공지 한 줄 크기의 몇 배인지. */
         const val TIME_SCALE = 2.3f
-    }
-}
-
-class NoticeWidgetService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(
-        applicationContext,
-        intent.getFloatExtra(NoticeWidget.EXTRA_BODY_DP, -1f),
-        intent.getStringExtra(NoticeWidget.EXTRA_PART) ?: NoticeWidget.PART_NOTICES,
-    )
-
-    private class Factory(private val ctx: Context, private val bodyDp: Float, private val part: String) : RemoteViewsFactory {
-        private var rows: List<WidgetRow> = emptyList()
-        private var scale = 1
-
-        override fun onCreate() {}
-        override fun onDestroy() {}
-
-        override fun onDataSetChanged() {
-            val prefs = Prefs(ctx)
-            scale = prefs.textScale
-            rows = try {
-                WidgetRows.build(ctx, prefs).let { if (part == NoticeWidget.PART_SIDE) it.side else it.notices }
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }
-
-        override fun getCount(): Int = rows.size
-        override fun getViewAt(position: Int): RemoteViews? = rows.getOrNull(position)?.let { WidgetRows.remote(ctx, it, bodyDp, scale) }
-        override fun getLoadingView(): RemoteViews? = null
-        override fun getViewTypeCount(): Int = 1
-        override fun getItemId(position: Int): Long = position.toLong()
-        override fun hasStableIds(): Boolean = false
     }
 }

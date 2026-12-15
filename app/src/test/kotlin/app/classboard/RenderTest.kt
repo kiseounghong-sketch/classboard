@@ -9,9 +9,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.BaseAdapter
 import android.widget.FrameLayout
-import android.widget.ListView
 import android.widget.TextView
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -123,26 +121,12 @@ class RenderTest {
             .put("afterOff", org.json.JSONObject().put("x", org.json.JSONObject().put("date", today.toString()).put("name", "영어 회화")))
             .toString()
 
-        // 3) 홈 화면 위젯 (목록 둘은 위젯과 같은 줄 모양으로 채운다)
+        // 3) 홈 화면 위젯: 위젯 크기에 따라 글자와 줄 수가 달라진다. 작게 놓았을 때, 칠판의 절반쯤일 때, 칠판을 거의 채웠을 때
         val items = Notices.active(Notices.parse(prefs.noticesJson), now)
         val wc = WidgetRows.build(ctx, prefs, now)
-        // 위젯 크기에 따라 글자가 달라진다: 작게 놓았을 때, 칠판의 절반쯤일 때, 칠판을 거의 채웠을 때
         for ((w, h, name) in listOf(Triple(620, 360, "board-widget.png"), Triple(960, 540, "board-widget-large.png"), Triple(1800, 1000, "board-widget-full.png"))) {
-            // 홈 화면이 고르는 것과 같은 방식으로: 들어가는 것 가운데 가장 큰 벌
-            val size = NoticeWidget.SIZES.lastOrNull { it.width <= w && it.height <= h } ?: NoticeWidget.SIZES.first()
-            val bodyDp = WidgetRows.bodyDp(size.width, prefs.textScale)
             val widget = android.widget.RemoteViews(ctx.packageName, R.layout.widget)
-                .also { NoticeWidget.fill(ctx, prefs, it, NoticeWidget.headerDp(size.width, size.height), bodyDp, wc) }.apply(act, FrameLayout(act))
-            widget.findViewById<View>(R.id.widget_empty).visibility = View.GONE
-            for ((id, rows) in listOf(R.id.widget_list to wc.notices, R.id.widget_side to wc.side)) {
-                widget.findViewById<ListView>(id).adapter = object : BaseAdapter() {
-                    override fun getCount() = rows.size
-                    override fun getItem(position: Int) = rows[position]
-                    override fun getItemId(position: Int) = position.toLong()
-                    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                        WidgetRows.remote(ctx, rows[position], bodyDp, prefs.textScale).apply(ctx, parent)
-                }
-            }
+                .also { NoticeWidget.fill(ctx, prefs, it, android.util.SizeF(w.toFloat(), h.toFloat()), wc) }.apply(act, FrameLayout(act))
             save(widget, (w * dp).toInt(), (h * dp).toInt(), name)
         }
 
