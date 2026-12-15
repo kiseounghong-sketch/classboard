@@ -27,10 +27,11 @@
      크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland)
      새해(12/26~1/3): 해맞이 새벽의 가지빛 하늘과 판. 머리줄의 빈 곳에는 방패연(아래 kite), 아래 구석에는 복주머니.
      설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마.
-     졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발 */
+     졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발
+     새 학기(3/2~3/8): 이른 봄 화단. 판은 막 돋은 잎사귀 모양, 칠판 아래 가장자리에는 새싹 줄. 머리줄의 빈 곳에는 깎은 새 연필과 첫 줄(아래 pencil), 아래 구석에는 새싹 화분 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -256,6 +257,31 @@
   }
   :root[data-theme="grad"] .dock { background: transparent; box-shadow: inset 0 0 0 max(1px, .07cqw) rgba(207, 166, 90, .45); }
   :root[data-theme="grad"] :is(.tt, .mock-list) .now { border-color: #c9a443; }
+  /* 새 학기: 이른 봄 화단. 칠판 바탕은 아직 어두운 봄 흙빛 풀색이고, 왼쪽 위 창가에서 아침 햇살이 비스듬히 아주 흐리게 든다.
+     지금 교시와 D-day 는 갓 돋은 잎의 연두, 긴급은 매화 분홍 */
+  :root[data-theme="sprout"] {
+    --page: #161d18; --bg: #212b24; --panel: #2e3a31; --panel-2: #415040;
+    --ink: #f0eee2; --sub: #b9c2b0; --past: #808b7c; --line: #46523f;
+    --butter: #d5e39a; --on-butter: #1f2a12; --pink: #f0aeb0; --on-pink: #3a1a1d;
+    --sky: #a9cfe0; --mint: #b4dba2; --lav: #cdbfe6; --rose: #5a3f47; --red: #c0574e;
+    --pencil: #f2c230; --eraser: #ee8e9b; --leaf: #9fd05a; --leaf-dark: #6fae3c; --pot: #bd7350; /* 그림에만 쓰는 쨍한 빛깔 */
+    --r: 2.3cqw; --r-s: 1.1cqw; --tip: .3cqw; --tip-s: .2cqw;
+  }
+  /* 새 학기의 뼈대: 판은 막 돋은 잎사귀처럼 왼쪽 위와 오른쪽 아래만 크게 둥글고 나머지 두 귀는 뾰족하다.
+     잎의 위 가장자리에는 햇살을 받은 듯한 아주 흐린 연두 윤기 한 줄. 지금 교시 칸과 앱 줄도 같은 잎 모양이다.
+     판 사이를 조금 넓혀 바탕의 햇살과 새싹 줄이 보이게 한다. 판 안과 판 제목에는 아무것도 그리지 않는다 */
+  :root[data-theme="sprout"] .board { --gap: 1cqw; }
+  :root[data-theme="sprout"] :is(.zone, .play.big) { border-radius: var(--r) var(--tip); }
+  :root[data-theme="sprout"] .zone { box-shadow: inset 0 max(1px, .09cqw) 0 rgba(213, 227, 154, .14); }
+  :root[data-theme="sprout"] :is(.tt, .mock-list) li { border-radius: var(--r-s) var(--tip-s); }
+  :root[data-theme="sprout"] .dock { border-radius: 99cqw var(--tip); }
+  :root[data-theme="sprout"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cg fill='%23b8d77a' fill-opacity='.11'%3E%3Cpath d='M6 10V6.6C4.4 6.8 3 6 2.6 4.4C4.4 4.1 5.6 4.9 6 6.2C6.4 4.4 7.9 3.4 9.8 3.6C9.4 5.5 8 6.5 6.6 6.5V10Z'/%3E%3Cpath d='M22 10V8.2C21 8.3 20.1 7.8 19.8 6.8C21 6.6 21.8 7.1 22 8C22.3 6.9 23.2 6.3 24.4 6.4C24.1 7.6 23.3 8.2 22.5 8.2V10Z'/%3E%3Cpath d='M39 10V5.2C37 5.5 35.2 4.4 34.6 2.4C36.9 2 38.5 3.1 39 4.8C39.5 2.4 41.4 1 43.8 1.3C43.3 3.7 41.5 5 39.7 5V10Z'/%3E%3Cpath d='M53 10V7.6C51.8 7.7 50.8 7.1 50.5 6C51.9 5.8 52.7 6.4 53 7.3C53.3 6 54.4 5.3 55.8 5.4C55.5 6.8 54.5 7.6 53.5 7.6V10Z'/%3E%3C/g%3E%3C/svg%3E") left 0 bottom 0 / 15cqw 2.5cqw repeat-x,
+      linear-gradient(118deg, rgba(232, 236, 188, .085) 0, rgba(232, 236, 188, .03) 26%, rgba(232, 236, 188, 0) 44%),
+      repeating-linear-gradient(118deg, rgba(232, 236, 188, 0) 0, rgba(232, 236, 188, 0) 7cqw, rgba(232, 236, 188, .025) 7cqw, rgba(232, 236, 188, .025) 11cqw, rgba(232, 236, 188, 0) 11cqw, rgba(232, 236, 188, 0) 19cqw),
+      var(--bg);
+  }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -691,6 +717,7 @@
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
+      <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -1006,6 +1033,7 @@
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
+    { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
     { name: "newyear", on: d => (d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 3) }, // 새해: 12/26~1/3
   ];
@@ -2453,11 +2481,46 @@
     `<path d="M15.2 27.2Q11 24.4 10.6 27.4Q11 30 15.6 28.4Z M20.8 27.2Q25 24.4 25.4 27.4Q25 30 20.4 28.4Z" fill="var(--ribbon)"/>` +
     `<path d="M16.8 28.2L14.6 34.2L16 33.6L16.4 35L18 28.6Z M19.2 28.2L21.4 34.2L20 33.6L19.6 35L18 28.6Z" fill="var(--ribbon)"/>` +
     `<circle cx="18" cy="27.9" r="1.35" fill="var(--ribbon)"/></svg>`;
+  // ---- 새 학기 테마: 머리줄의 빈 곳 오른쪽에 깎은 새 연필 한 자루와, 그 연필이 막 그은 첫 줄 ----
+  // 연필: 흑연 심, 깎은 나무, 노란 몸통(위는 밝게 아래는 어둡게 세 면), 쇠 고리, 분홍 지우개. 심이 왼쪽 아래, 지우개가 오른쪽 위.
+  // 첫 줄은 심에서 왼쪽으로 흐린 손글씨 물결 한 줄. 길이의 단위는 칠판 너비의 1%
+  function pencil(from, to) {
+    const L = 6.6, w = .72, tilt = -13, n2 = v => +v.toFixed(2);
+    if (to - from < L + 3) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const tx = to - L * Math.cos(tilt * Math.PI / 180) - 1.4, ty = 3.5, h = w / 2;
+    const body = 1.02, ferr = L - .95, era = L - .42;
+    const line = Math.max(from + .5, tx - 8.5);
+    const wave = `<path d="M${n2(line)} ${n2(ty + .12)}C${n2(line + 1.1)} ${n2(ty - .5)} ${n2(line + 1.9)} ${n2(ty + .55)} ${n2(line + 3)} ${n2(ty + .05)}` +
+      `S${n2(line + 4.9)} ${n2(ty - .35)} ${n2(line + 6)} ${n2(ty + .12)}S${n2(tx - .9)} ${n2(ty + .2)} ${n2(tx)} ${n2(ty)}" fill="none" stroke="var(--sub)" stroke-opacity=".5" stroke-width=".085" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">${wave}<g transform="translate(${n2(tx)} ${ty}) rotate(${tilt})">` +
+      `<path d="M.3 ${n2(-h * .3)}L${body} ${-h}V${h}L.3 ${n2(h * .3)}Z" fill="#e8cfa2"/>` +
+      `<path d="M0 0L.34 ${n2(-h * .32)}V${n2(h * .32)}Z" fill="#3b3a36"/>` +
+      `<rect x="${body}" y="${-h}" width="${n2(ferr - body)}" height="${w}" fill="var(--pencil)"/>` +
+      `<path d="M${body} ${-h}Q${n2(body - .16)} ${n2(-h * .5)} ${body} 0Q${n2(body - .16)} ${n2(h * .5)} ${body} ${h}" fill="var(--pencil)"/>` +
+      `<rect x="${n2(body - .1)}" y="${-h}" width="${n2(ferr - body + .1)}" height="${n2(w * .3)}" fill="#fff" fill-opacity=".28"/>` +
+      `<rect x="${n2(body - .1)}" y="${n2(h - w * .26)}" width="${n2(ferr - body + .1)}" height="${n2(w * .26)}" fill="#000" fill-opacity=".16"/>` +
+      `<rect x="${n2(ferr)}" y="${-h}" width="${n2(era - ferr)}" height="${w}" fill="#cfcab9"/>` +
+      `<path d="M${n2(ferr + .17)} ${-h}V${h}M${n2(ferr + .36)} ${-h}V${h}" stroke="#958f7f" stroke-width=".05"/>` +
+      `<path d="M${n2(era)} ${-h}H${n2(L - .2)}Q${L} ${-h} ${L} ${n2(-h + .2)}V${n2(h - .2)}Q${L} ${h} ${n2(L - .2)} ${h}H${n2(era)}Z" fill="var(--eraser)"/>` +
+      `</g></svg>`;
+  }
+  // 새싹 화분: 테라코타 화분과 흙, 휘어 오른 줄기에 갓 돋은 두 잎
+  const SPROUT = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<path d="M18 27C18 22 17.4 18.4 18.6 14.6" fill="none" stroke="var(--leaf-dark)" stroke-width="1.5" stroke-linecap="round"/>` +
+    `<path d="M18.4 16.2C15.4 17.4 10.2 16.4 8.4 11.2C13 9.8 16.8 11.6 18.4 16.2Z" fill="var(--leaf-dark)"/>` +
+    `<path d="M18.6 14.8C20.2 10.2 25 7.4 30.4 8.6C29.2 14 24 16.4 18.6 14.8Z" fill="var(--leaf)"/>` +
+    `<path d="M18.9 14.6C22 12.4 25.2 10.6 28.4 9.6" fill="none" stroke="var(--leaf-dark)" stroke-width=".6" stroke-linecap="round" stroke-opacity=".8"/>` +
+    `<path d="M9.6 28.6H26.4L24.4 38.6H11.6Z" fill="var(--pot)"/>` +
+    `<path d="M9.6 28.6H26.4L25.8 31.4H10.2Z" fill="#000" fill-opacity=".14"/>` +
+    `<rect x="7.8" y="25.4" width="20.4" height="3.6" rx="1" fill="var(--pot)"/>` +
+    `<rect x="7.8" y="25.4" width="20.4" height="1.1" rx=".55" fill="#fff" fill-opacity=".18"/>` +
+    `<ellipse cx="18" cy="25.7" rx="8.6" ry="1.1" fill="#3a2a20"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
     grad: { head: diploma, foot: BOUQUET },
+    sprout: { head: pencil, foot: SPROUT },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },
