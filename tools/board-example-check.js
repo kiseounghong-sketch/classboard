@@ -4,7 +4,7 @@ const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
 // 예시 화면(board/board.html)을 브라우저 엔진으로 띄워 화면마다 동작과 글자 넘침을 확인한다.
 //   node tools/board-example-check.js [그림을 저장할 폴더]
-const FILE = 'file://' + path.join(ROOT, 'board/board.html');
+const FILE = process.env.BOARD_EXAMPLE_URL || 'file://' + path.join(ROOT, 'board/board.html');
 const out = process.argv[2] || path.join(ROOT, 'build/board-check');
 fs.mkdirSync(out, { recursive: true });
 let fails = 0;
@@ -1728,6 +1728,75 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'break'); await st(p, 'mock');
     const bad = await fit(p);
     ok(errs.length === 0 && bad.length === 0, `${name}: opens and fits`, JSON.stringify([errs, bad]));
+    await p.close();
+  }
+  // 독도 주간의 양 끝과 자정 전환, 교실에서의 가독성과 물결의 움직임.
+  {
+    const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' });
+    const at = (day, h = 10, m = 35) => new Date(2027, 9, day, h, m);
+    await p.clock.install({ time: at(18, 23, 58) });
+    await p.clock.pauseAt(at(18, 23, 59));
+    await p.goto(FILE);
+    await sim(p, 'break');
+    const theme = () => p.locator('html').getAttribute('data-theme');
+    ok(await theme() !== 'islets', '10월 18일에는 독도 주간 전');
+    await p.clock.runFor(60000);
+    const coast = p.locator('#deco-foot'), wave = coast.locator('.dokdo-ripple');
+    ok(await theme() === 'islets' && await coast.isVisible(), '19일 자정에 독도 판화가 나타남');
+    const animation = await wave.evaluate(el => {
+      const a = el.getAnimations()[0];
+      return a && [a.animationName, a.effect.getTiming().duration, a.effect.getTiming().iterations];
+    });
+    ok(animation && animation.join('/') === 'dokdo-tide/3200/1', '잔물결은 3.2초 동안 한 번 움직임');
+    await wave.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await p.clock.runFor(60000);
+    ok(await wave.evaluate(el => el.getAnimations().length === 0), '다음 분에 물결이 다시 시작되지 않음');
+    const box = await coast.boundingBox(), panel = await p.locator('#widget').boundingBox(), dock = await p.locator('#dock').boundingBox();
+    ok(box && box.y >= panel.y + panel.height && box.x >= dock.x + dock.width, '판화가 칸과 즐겨찾기 바깥에 놓임');
+    const ratios = await p.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const l = key => {
+        const c = css.getPropertyValue(key).trim().slice(1).match(/../g).map(v => parseInt(v, 16) / 255)
+          .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+      };
+      return ['--ink', '--sub', '--past'].map(k => (l(k) + .05) / (l('--panel') + .05));
+    });
+    ok(ratios[0] >= 7 && ratios.slice(1).every(v => v >= 4.5), '독도 본문과 흐린 글자의 대비', ratios.join('/'));
+    await fits(p, '독도 쉬는 시간');
+    await sim(p, 'class');
+    ok(!(await coast.isVisible()), '수업 중 가림에서 독도 판화 숨김');
+    await sim(p, 'break');
+    for (const [day, expected] of [[25, true], [26, false]]) {
+      await p.clock.setSystemTime(at(day));
+      await p.selectOption('#theme-pick', 'chalk');
+      await p.selectOption('#theme-pick', '');
+      ok((await theme() === 'islets') === expected, day + '일 독도 자동 선택');
+    }
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.selectOption('#theme-pick', 'islets');
+    ok(await wave.evaluate(el => getComputedStyle(el).animationName === 'none'), '동작 줄이기에서 잔물결 정지');
+    // 입력 페이지와 같은 틀에서 자료를 보내, 즐겨찾는 앱이 없는 칠판도 확인한다.
+    await p.clock.setSystemTime(at(21));
+    await p.evaluate(() => {
+      const frame = document.createElement('iframe');
+      frame.src = location.href.split('#')[0] + '#embed';
+      frame.width = 960; frame.height = 540;
+      document.body.appendChild(frame);
+    });
+    const frame = p.frameLocator('iframe').last();
+    await frame.locator('html.app').waitFor();
+    const send = board => p.locator('iframe').last().evaluate((f, board) => {
+      f.contentWindow.postMessage({ type: 'classboard-preview', sim: 'break', board }, location.origin === 'null' ? '*' : location.origin);
+    }, board);
+    await send({ theme: { base: 'night', auto: false } });
+    await frame.locator('html[data-theme=night]').waitFor();
+    ok(await frame.locator('.dokdo-ripple').count() === 0, '자동을 끄면 반에서 고른 바탕으로 바뀌고 독도 장식도 사라짐');
+    await send({ events: [{ name: '졸업식', date: '2027-10-24' }] });
+    await frame.locator('html[data-theme=islets] #deco-foot').waitFor();
+    const small = await frame.locator('#deco-foot').boundingBox(), widget = await frame.locator('#widget').boundingBox();
+    ok(small.y >= widget.y + widget.height - 1 && !(await frame.locator('#theme-pick').isVisible()),
+      '자료에 테마가 없으면 독도 주간이 졸업식보다 먼저이며 미리보기에서도 판화가 칸 밖에 놓임');
     await p.close();
   }
   await b.close();

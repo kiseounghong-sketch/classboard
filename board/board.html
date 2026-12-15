@@ -374,6 +374,24 @@
   @media (prefers-reduced-motion: reduce) {
     .petals i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); transform: rotate(calc(var(--at) * 9deg)); }
   }
+  /* 독도: 먼바다와 해무의 청회색, 섬의 암벽에 비친 모래빛. */
+  :root[data-theme="islets"] {
+    --page: #14252c; --bg: #192e38; --panel: #283e47; --panel-2: #324b53; --line: #49636b;
+    --ink: #e7eae2; --sub: #c0cecc; --past: #a8bab9; --sky: #a9cdd0; --mint: #afd2bf;
+    --butter: #e5cd99; --pink: #e9aba1; --rose: #4c373e; --red: #743f42;
+    --on-butter: #302d26; --on-pink: #352325; --lav: #cbbfd5;
+    --basalt: #587378; --cliff-face: #90a59f; --sea-foam: #b6cfca;
+  }
+  :root[data-theme="islets"] .deco-foot { right: 1.6cqw; bottom: .15cqw; width: 9.2cqw; }
+  :root[data-theme="islets"] .has-dock .deco-foot { bottom: .4cqw; width: 16.8cqw; }
+  /* 섬과 등대는 고정하고 물가의 포말선만 한 번 밀려왔다 돌아간다. */
+  @media (prefers-reduced-motion: no-preference) {
+    .dokdo-ripple { animation: dokdo-tide 3.2s ease-in-out; }
+  }
+  @keyframes dokdo-tide {
+    from, to { transform: translateX(0); }
+    50% { transform: translateX(.22cqw); }
+  }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -815,6 +833,7 @@
       <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="blossom">벚꽃 (4/1~4/10)</option>
       <option value="thanks">감사 (5/8~5/15)</option>
+      <option value="islets">독도 (10/19~10/25)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -1140,7 +1159,8 @@
   const BASES = ["chalk", "night", "jogakbo", "grid"];
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
-    { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
+    { name: "islets", on: d => d.getMonth() === 9 && d.getDate() >= 19 && d.getDate() <= 25 }, // 독도의 날 기념 주간
+    { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 독도 주간을 제외하면 이것이 먼저
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
     { name: "thanks", on: d => d.getMonth() === 4 && d.getDate() >= 8 && d.getDate() <= 15 }, // 감사: 5/8(어버이날)~5/15(스승의 날)
@@ -1308,7 +1328,7 @@
   // 지금 깔린 앱이 on 의 참·거짓은 그대로 넘겨주기 때문이다. 앱이 theme: { base, auto } 를 주면 그것을 먼저 따른다.
   // 저장하는 이름은 처음 만든 테마(호두, 먹)의 것 그대로다: themeWalnut 이 조각보, themeInk 가 모눈종이다 (보안 규칙을 다시 고치지 않으려는 것)
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
-  const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
+  const PICKS = { themeIslets: "islets", themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
     const base = t ? t.base : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
@@ -2555,8 +2575,9 @@
       return;
     }
     // 아래 구석 그림(전나무, 초승달): 알림판이 보이고, 즐겨찾는 앱 줄이 있어 아래가 비었고, 그 줄과 닿지 않을 때만
-    foot.hidden = !art.foot || $("widget").hidden || $("dock").hidden;
-    if (!foot.hidden) foot.hidden = $("dock").getBoundingClientRect().right > foot.getBoundingClientRect().left - foot.offsetWidth * .4;
+    // 독도는 앱 줄이 없는 칠판에서도 하단 여백 높이에 맞춰 작은 판화를 보여 준다.
+    foot.hidden = !art.foot || $("widget").hidden || ($("dock").hidden && name !== "islets");
+    if (!foot.hidden && !$("dock").hidden) foot.hidden = $("dock").getBoundingClientRect().right > foot.getBoundingClientRect().left - foot.offsetWidth * .4;
     // 머리줄 그림은 글자를 피해 그린다. 글자가 없는 가운데 빈 곳을 재서 넘긴다 (길이의 단위는 칠판 너비의 1%)
     const box = deco.getBoundingClientRect();
     if (!box.width) return; // 알림판을 가려 둔 동안에는 그대로 둔다
@@ -2853,8 +2874,25 @@
     `<path d="M3.2 12.6L18 24.2L32.8 12.6" fill="none" stroke="var(--bow-dark)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="M18 28C14.2 25.1 12.7 22.9 14 21C15.2 19.3 17.2 19.9 18 21.5C18.8 19.9 20.8 19.3 22 21C23.3 22.9 21.8 25.1 18 28Z" fill="var(--carn)"/>` +
     `</g></svg>`;
+  const DOKDO = `<svg viewBox="0 0 240 60" aria-hidden="true" focusable="false">
+      <!-- 남쪽 바다에서 본 두 섬. 서도의 높은 능선과 동도의 등대 사이로 물길을 남긴다. -->
+      <path fill="var(--basalt)" d="M12 44l8-3 5-6 9-2 5-8 7-3 8-13 5-3 4 6 6 2 4 8 5 1 7 10 7 2 4 5 9 4z
+        M120 44l9-4 7-8 8-2 6-5 9-1 7-5 11 1 8-3 5 3 8 1 4 7 8 2 4 7 9 4 5 3z"/>
+      <path fill="var(--cliff-face)" d="M26 39l10-6 5-8 6-2 9-13-7 17-5 2-6 7z
+        M59 9l3 6-1 7-5 9 2-10-3 2z M68 18l4 5 2 9-5-5z M81 33l8 3 5 5-9-2z
+        M132 39l6-6 8-2 6-5 8-1-10 6-9 3z M168 21l10 1 7-3-2 3-17 4z
+        M190 23l7 2 4 7-7-4z" opacity=".76"/>
+      <path fill="var(--sea-foam)" d="M173 19l.8-7h3.3l.8 7z M173 11h5v1.6h-5z M174 8.5h3v2h-3z"/>
+      <path fill="var(--butter)" d="M173 8.5l2.5-2 2.5 2z"/>
+      <path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6z M106 44l4-5 3 1 4 4z M225 44l3-4 4 4z"/>
+      <path class="dokdo-ripple" fill="none" stroke="var(--sea-foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65"
+        d="M3 46q14-1.7 30 0t29 0 M71 45.8l18-.5m10 .7h16 M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>
+      <path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round"
+        d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11 M38 54h13m111 .5h14"/>
+    </svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
+    islets: { foot: DOKDO },
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
     grad: { head: diploma, foot: BOUQUET },
