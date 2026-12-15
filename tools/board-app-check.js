@@ -507,6 +507,30 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok((await look(p)).theme === 'night', 'theme.auto = false: no graduation theme either');
     await p.context().close();
 
+    // 감사(5/8~5/15): 판의 톱니와 리본 끝은 길이를 앱 단위(--u)로 바꿔 넣은 화면에서도 그대로 그려져야 한다
+    for (const [day, want] of [['2027-05-07', 'chalk'], ['2027-05-10', 'thanks'], ['2027-05-16', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      const card = await p.evaluate(() => {
+        const z = document.querySelector('.zone'), c = getComputedStyle(z), u = document.querySelector('.board').clientWidth / 100;
+        const size = (c.webkitMaskSize || c.maskSize || '').split(',')[0].trim().split(' ').map(parseFloat);
+        return { image: c.webkitMaskImage || c.maskImage || '', tooth: size.map(v => +(v / u).toFixed(2)), back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+      });
+      ok(l.theme === want && (want === 'thanks') === card.image.includes('svg'), `${day}: ${want}`, JSON.stringify([l.theme, card.image.slice(0, 30)]));
+      if (want === 'thanks') {
+        ok(l.panel === '#3f3230' && l.bulbs === 2 && l.wide && l.above, '5/10: thanks, the carnation in the header', JSON.stringify(l));
+        ok(card.tooth[0] > .5 && card.tooth[0] < 1.2 && card.tooth[1] > .2 && card.tooth[1] < .6 && !/cqw/.test(card.back) && card.back.includes('repeating-linear-gradient'), '5/10: the teeth and the wrapping paper are drawn in app units', JSON.stringify(card));
+        await fits(p, 'thanks, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'thanks: with a dock the letter lies at the bottom right', JSON.stringify(l));
+        await fits(p, 'thanks with dock');
+        await shot(p, 'thanks');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
     l = await look(p);

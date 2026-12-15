@@ -861,6 +861,108 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  // 감사: 5/8(어버이날)~5/15(스승의 날)에 저절로 켜진다. 핑킹가위로 자른 카드 같은 판, 리본 모양 지금 교시, 머리줄의 카네이션, 아래 구석의 편지
+  console.log('[thanks theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), bg: lum('--bg') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect(), u = board.width / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const svg = document.querySelector('#deco svg'), g = svg && [...svg.children].map(e => e.getBoundingClientRect());
+      const pen = g && g.length ? { l: Math.min(...g.map(r => r.left)), r: Math.max(...g.map(r => r.right)), t: Math.min(...g.map(r => r.top)), b: Math.max(...g.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const mask = e => { const c = getComputedStyle(e); return { image: c.webkitMaskImage || c.maskImage || '', repeat: c.webkitMaskRepeat || c.maskRepeat || '', size: c.webkitMaskSize || c.maskSize || '' }; };
+      const z = getComputedStyle(document.querySelector('.zone-notice')), now = document.querySelector('.tt .now, .mock-list .now');
+      // 톱니가 판의 글자를 깎지 않는지: 보이는 판마다 맨 위·맨 아래 글자와 판 가장자리 사이가 톱니 높이보다 넓어야 한다
+      const tooth = parseFloat(mask(document.querySelector('.zone-notice')).size.split(',')[0].trim().split(' ')[1]) || 0;
+      let tight = null;
+      for (const zone of zones) {
+        const zr = zone.getBoundingClientRect();
+        for (const e of zone.querySelectorAll('*')) {
+          if (e.children.length || !e.textContent.trim() || e.closest('[hidden]')) continue;
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          const d = Math.min(r.top - zr.top, zr.bottom - r.bottom);
+          if (tight === null || d < tight.d) tight = { d: +d.toFixed(1), id: zone.id || zone.className, text: e.textContent.trim().slice(0, 12) };
+        }
+      }
+      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+        tl: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), mask: mask(document.querySelector('.zone-notice')), dockMask: mask(dockEl), dockR2: +(parseFloat(getComputedStyle(dockEl).borderTopLeftRadius) / u).toFixed(2),
+        tooth: +(tooth / u).toFixed(2), tight, gap: +((document.querySelector('#tt-box').getBoundingClientRect().left - document.querySelector('.zone-notice').getBoundingClientRect().right) / u).toFixed(2),
+        nowBg: now && getComputedStyle(now).backgroundColor, nowClip: now && getComputedStyle(now).clipPath,
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    // 날짜: 5/7 은 아니고 5/8~5/15 만
+    for (const [m, d, want] of [[4, 7, 'chalk'], [4, 8, 'thanks'], [4, 12, 'thanks'], [4, 15, 'thanks'], [4, 16, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === want && (want === 'thanks') === k.foot && (want === 'thanks') === k.mask.image.includes('svg'), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), k.foot, k.mask.image.slice(0, 30)]));
+      ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p), plain = await parts(p);
+      await p.selectOption('#theme-pick', 'thanks');
+      const c = await contrast(p);
+      ok(await theme(p) === 'thanks' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#3f3230', `[${width}] picked thanks`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] thanks: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] thanks: nothing moves`);
+      await fits(p, 'thanks break');
+      let k = await parts(p);
+      ok(k.tl < .5 && k.mask.image.split('url(').length === 3 && k.mask.image.includes('linear-gradient') && k.mask.repeat.includes('round'), `[${width}] thanks: panels are cards cut with pinking shears (square corners, toothed top and bottom)`, JSON.stringify([k.tl, k.mask]));
+      ok(k.tooth > .2 && k.tooth < .6 && k.tight && k.tight.d > k.tooth * width / 100 * .9, `[${width}] thanks: the teeth stay clear of the text in every panel`, JSON.stringify([k.tooth, k.tight]));
+      ok(k.dockMask.image.includes('svg') && k.dockR2 < .5 && k.gap > plain.gap, `[${width}] thanks: the dock is the same card, wider gaps between panels`, JSON.stringify([k.dockMask.image.slice(0, 30), k.dockR2, k.gap, plain.gap]));
+      ok(k.nowBg === 'rgb(240, 223, 186)' && /polygon/.test(k.nowClip), `[${width}] thanks: the period now is an ivory ribbon with notched ends`, JSON.stringify([k.nowBg, k.nowClip]));
+      ok(k.back.includes('repeating-linear-gradient'), `[${width}] thanks: striped wrapping paper on the board`, k.back.slice(0, 80));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] thanks: the carnation stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.pen, `[${width}] thanks: a wide board has room for the carnation`);
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] thanks: the letter in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-thanks.png` });
+      // 큰 놀이 판도 같은 카드
+      await sec(p, 'play', true);
+      await p.click('#play-next'); await p.click('#play-size');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'), c = e && getComputedStyle(e); return e ? (c.webkitMaskImage || c.maskImage || '') : null; });
+      ok(big !== null && big.includes('svg'), `[${width}] thanks: the big play board is the same card`, String(big).slice(0, 40));
+      await fits(p, 'thanks play big');
+      await p.click('#play-size');
+      await sec(p, 'play', false);
+      await st(p, 'mock');
+      await fits(p, 'thanks mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] thanks mock day: carnation kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `thanks ${s}`); }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] thanks class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] thanks: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.mask.image === 'none' && k.dockMask.image === 'none' && k.nowClip === 'none' && k.gap === plain.gap, `[${width}] back to chalk: no teeth, ribbon, carnation or letter left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] thanks: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

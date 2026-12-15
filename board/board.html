@@ -29,10 +29,12 @@
      설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마.
      졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발
      새 학기(3/2~3/8): 이른 봄 화단. 판은 막 돋은 잎사귀 모양, 칠판 아래 가장자리에는 새싹 줄. 머리줄의 빈 곳에는 깎은 새 연필과 첫 줄(아래 pencil), 아래 구석에는 새싹 화분
-     벚꽃(4/1~4/10): 밤 벚꽃길. 판은 꽃등처럼 둘레가 연분홍으로 은은히 비치고, 꽃잎이 판 뒤로 천천히 흩날린다(아래 renderPetals). 머리줄의 빈 곳에는 위에서 늘어진 벚나무 가지(아래 branch) */
+     벚꽃(4/1~4/10): 밤 벚꽃길. 판은 꽃등처럼 둘레가 연분홍으로 은은히 비치고, 꽃잎이 판 뒤로 천천히 흩날린다(아래 renderPetals). 머리줄의 빈 곳에는 위에서 늘어진 벚나무 가지(아래 branch)
+     감사(5/8~5/15, 어버이날~스승의 날): 손으로 만든 감사 카드. 판은 핑킹가위로 자른 카드처럼 위아래가 카네이션 꽃잎 끝 같은 잔 톱니이고, 지금 교시는 코사지의 상아빛 리본.
+     머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -303,6 +305,44 @@
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 10'%3E%3Cdefs%3E%3Cpath id='p' d='M5 12C3.2 11.2 1 8.6.8 5.4C.6 2.6 2.2.8 4 1.1L5 1.9L6 1.1C7.8.8 9.4 2.6 9.2 5.4C9 8.6 6.8 11.2 5 12Z'/%3E%3C/defs%3E%3Cg fill='%23f7d9df' fill-opacity='.13'%3E%3Cuse href='%23p' transform='translate(6 7.2) rotate(20) scale(0.46) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(22.5 7.8) rotate(-50) scale(0.36) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(36 7) rotate(110) scale(0.5) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(49 8.2) rotate(200) scale(0.34) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(61 7.4) rotate(-15) scale(0.42) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(73 7.9) rotate(70) scale(0.38) translate(-5 -6)'/%3E%3C/g%3E%3C/svg%3E") left 0 bottom 0 / 20cqw 2.5cqw repeat-x,
       linear-gradient(180deg, rgba(243, 196, 206, .07) 0, rgba(243, 196, 206, 0) 32%),
       linear-gradient(0deg, rgba(243, 196, 206, .05) 0, rgba(243, 196, 206, 0) 12%),
+      var(--bg);
+  }
+  /* 감사(5/8~5/15): 어버이날과 스승의 날에 가슴에 다는 카네이션, 그리고 손으로 만든 감사 카드.
+     칠판 바탕은 가라앉은 장밋빛 갈색 포장지(아주 흐린 빗금 무늬), 판은 그 위에 놓인 카드.
+     지금 교시와 D-day 는 코사지 리본의 상아빛, 긴급은 카네이션 다홍. 카네이션의 쨍한 빨강과 풀빛은 그림에만 쓴다 */
+  :root[data-theme="thanks"] {
+    --page: #181211; --bg: #2d2322; --panel: #3f3230; --panel-2: #584641;
+    --ink: #f4ece3; --sub: #cfc0b9; --past: #96847f; --line: #58453f;
+    --butter: #f0dfba; --on-butter: #33271c; --pink: #f39a90; --on-pink: #3d1614;
+    --sky: #a9c9e0; --mint: #b9d8a9; --lav: #d1c1e6; --rose: #663840; --red: #c9505a;
+    --carn: #e2475a; --carn-deep: #b22f45; --carn-light: #f4848f; --stem: #6fa568; --stem-dark: #4c8250; --bow: #f3e4c0; --bow-dark: #d6bf8e; /* 그림에만 쓰는 쨍한 빛깔: 카네이션, 줄기와 잎, 리본 */
+    --r: .15cqw; --r-s: .15cqw;
+    --pk: .84cqw; --pk-h: .38cqw; --notch: .6cqw; /* 톱니 하나의 너비와 높이, 리본 끝을 파낸 깊이 */
+  }
+  /* 감사의 뼈대: 판은 핑킹가위로 자른 카드. 위아래 가장자리가 카네이션 꽃잎 끝처럼 잔 톱니이고 모서리는 반듯하다(핑킹가위는 패랭이꽃·카네이션의 꽃잎 끝에서 이름을 얻었다).
+     톱니는 판을 실제로 오려 낸 것이라(mask) 바탕 무늬가 그대로 비친다. 톱니 수는 판 너비에 맞춰 딱 떨어지게 고른다(round).
+     mask 를 모르는 화면에서는 반듯한 네모 판으로 보인다. 큰 놀이 판과 앱 줄도 같은 카드다. 판 안과 판 제목에는 아무것도 그리지 않는다 */
+  :root[data-theme="thanks"] .board { --gap: 1cqw; }
+  :root[data-theme="thanks"] :is(.zone, .play.big, .dock) {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5' preserveAspectRatio='none'%3E%3Cpath d='M0 5L5 0L10 5Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5' preserveAspectRatio='none'%3E%3Cpath d='M0 0L5 5L10 0Z'/%3E%3C/svg%3E"), linear-gradient(#000, #000);
+    -webkit-mask-position: left top, left bottom, center;
+    -webkit-mask-size: var(--pk) var(--pk-h), var(--pk) var(--pk-h), 100% calc(100% - var(--pk-h) * 2 + 2px);
+    -webkit-mask-repeat: round no-repeat, round no-repeat, no-repeat;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5' preserveAspectRatio='none'%3E%3Cpath d='M0 5L5 0L10 5Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5' preserveAspectRatio='none'%3E%3Cpath d='M0 0L5 5L10 0Z'/%3E%3C/svg%3E"), linear-gradient(#000, #000);
+    mask-position: left top, left bottom, center;
+    mask-size: var(--pk) var(--pk-h), var(--pk) var(--pk-h), 100% calc(100% - var(--pk-h) * 2 + 2px);
+    mask-repeat: round no-repeat, round no-repeat, no-repeat;
+  }
+  :root[data-theme="thanks"] .dock { border-radius: var(--r); padding: .5cqw .45cqw; }
+  /* 지금 교시: 코사지에 다는 리본 띠. 양 끝을 제비꼬리처럼 파낸다. 글자는 가운데에 있어 파낸 곳에 닿지 않는다 */
+  :root[data-theme="thanks"] :is(.tt, .mock-list) .now {
+    -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - var(--notch)) 50%, 100% 100%, 0 100%, var(--notch) 50%);
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--notch)) 50%, 100% 100%, 0 100%, var(--notch) 50%);
+  }
+  :root[data-theme="thanks"] .board::before {
+    background:
+      linear-gradient(180deg, rgba(244, 214, 198, .06) 0, rgba(244, 214, 198, 0) 34%),
+      repeating-linear-gradient(135deg, rgba(244, 222, 208, .028) 0, rgba(244, 222, 208, .028) .55cqw, rgba(244, 222, 208, 0) .55cqw, rgba(244, 222, 208, 0) 1.65cqw),
       var(--bg);
   }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
@@ -771,6 +811,7 @@
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
       <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="blossom">벚꽃 (4/1~4/10)</option>
+      <option value="thanks">감사 (5/8~5/15)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -1049,7 +1090,7 @@
   <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
-  <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -1089,6 +1130,7 @@
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
+    { name: "thanks", on: d => d.getMonth() === 4 && d.getDate() >= 8 && d.getDate() <= 15 }, // 감사: 5/8(어버이날)~5/15(스승의 날)
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
     { name: "newyear", on: d => (d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 3) }, // 새해: 12/26~1/3
   ];
@@ -2616,6 +2658,36 @@
       flower(at(.2), .7, 10) + flower(at(.55), .8, -14) + flower(twigEnd, .66, 30) + flower(at(.8), .7, 4) + flower(at(1), .76, -22) +
       bud(at(.33), 20) + bud([twig[0] - .5, twig[1] + .7], -30) + `</svg>`;
   }
+  // ---- 감사 테마: 머리줄의 빈 곳 오른쪽에 리본을 묶은 카네이션 한 송이(가슴에 다는 코사지) ----
+  // 꽃은 오른쪽 위를 보고 비스듬히 누워 있다. 꽃잎은 끝이 잔 톱니인 부채 세 겹(짙은 빨강, 빨강, 밝은 빨강), 그 아래 풀빛 꽃받침과 줄기, 가는 잎 둘,
+  // 줄기에는 상아빛 리본 매듭(고리 둘, 제비꼬리 끝 둘). 길이의 단위는 칠판 너비의 1%
+  function corsage(from, to) {
+    const n2 = v => +v.toFixed(2);
+    if (to - from < 9.5) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const tx = to - 2.6, ty = 2.5, c = .2;
+    // 부채꼴 꽃잎 한 겹: 꽃받침 위(0, c)에서 펼쳐지고, 바깥 끝은 길고 짧은 반지름이 번갈아 나와 톱니가 된다
+    const fan = (R, spread, n, fill) => `<path d="M0 ${c + .2}` + Array.from({ length: n + 1 }, (_, k) => {
+      const a = (-spread + 2 * spread * k / n) * Math.PI / 180, r = k % 2 ? R * .86 : R;
+      return `L${n2(r * Math.sin(a))} ${n2(c - r * Math.cos(a))}`;
+    }).join("") + `Z" fill="${fill}"/>`;
+    const tail = (x, len, lean) => `<path d="M${n2(-.09 * x)} 0L${n2(lean * x)} ${len}L${n2((lean - .2) * x)} ${n2(len - .14)}L${n2((lean - .36) * x)} ${n2(len + .08)}L${n2(.1 * x)} .12Z" fill="var(--bow)"/>`;
+    const loop = x => `<path d="M0 0C${n2(-.42 * x)} -.56 ${n2(-1.02 * x)} -.46 ${n2(-.98 * x)} -.04C${n2(-1.0 * x)} .36 ${n2(-.46 * x)} .42 0 0Z" fill="var(--bow)"/>` +
+      `<path d="M${n2(-.14 * x)} -.02C${n2(-.42 * x)} -.3 ${n2(-.78 * x)} -.26 ${n2(-.76 * x)} -.03C${n2(-.74 * x)} .16 ${n2(-.42 * x)} .2 ${n2(-.14 * x)} -.02Z" fill="var(--bow-dark)" fill-opacity=".75"/>`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><g transform="translate(${n2(tx)} ${ty}) rotate(70) scale(1.2)">` +
+      `<path d="M0 1Q.2 2.3 .1 3.7" fill="none" stroke="var(--stem-dark)" stroke-width=".17" stroke-linecap="round"/>` +
+      `<path d="M.08 2.15Q-.6 2 -1 1.3Q-.32 1.5 .08 2.15Z" fill="var(--stem)"/><path d="M.14 2.6Q.78 2.42 1.08 1.72Q.42 1.94 .14 2.6Z" fill="var(--stem)"/>` +
+      fan(1.5, 110, 16, "var(--carn-deep)") + fan(1.24, 82, 12, "var(--carn)") + fan(.86, 50, 8, "var(--carn-light)") +
+      `<path d="M-.32 ${c + .02}L-.21 ${n2(c - .16)}L-.1 ${c + .02}L0 ${n2(c - .16)}L.1 ${c + .02}L.21 ${n2(c - .16)}L.32 ${c + .02}L.2 1.02Q0 1.16 -.2 1.02Z" fill="var(--stem)"/>` +
+      `<g transform="translate(.13 2.85)">${tail(1, 1.15, .62)}${tail(-1, .98, .56)}${loop(1)}${loop(-1)}<circle r=".17" fill="var(--bow-dark)"/></g>` +
+      `</g></svg>`;
+  }
+  // 감사 편지: 상아빛 봉투를 빨간 하트로 봉했다. 조금 기울여 놓는다
+  const LETTER = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg"><g transform="rotate(-8 18 22)">` +
+    `<rect x="3" y="11.5" width="30" height="20.5" rx="1.6" fill="var(--bow)"/>` +
+    `<path d="M4 31.2L13.6 22M32 31.2L22.4 22" fill="none" stroke="var(--bow-dark)" stroke-width=".9" stroke-linecap="round"/>` +
+    `<path d="M3.2 12.6L18 24.2L32.8 12.6" fill="none" stroke="var(--bow-dark)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M18 28C14.2 25.1 12.7 22.9 14 21C15.2 19.3 17.2 19.9 18 21.5C18.8 19.9 20.8 19.3 22 21C23.3 22.9 21.8 25.1 18 28Z" fill="var(--carn)"/>` +
+    `</g></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
@@ -2623,6 +2695,7 @@
     grad: { head: diploma, foot: BOUQUET },
     sprout: { head: pencil, foot: SPROUT },
     blossom: { head: branch },
+    thanks: { head: corsage, foot: LETTER },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },
