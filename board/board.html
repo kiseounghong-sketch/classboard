@@ -28,10 +28,11 @@
      새해(12/26~1/3): 해맞이 새벽의 가지빛 하늘과 판. 머리줄의 빈 곳에는 방패연(아래 kite), 아래 구석에는 복주머니.
      설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마.
      졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발
-     새 학기(3/2~3/8): 이른 봄 화단. 판은 막 돋은 잎사귀 모양, 칠판 아래 가장자리에는 새싹 줄. 머리줄의 빈 곳에는 깎은 새 연필과 첫 줄(아래 pencil), 아래 구석에는 새싹 화분 */
+     새 학기(3/2~3/8): 이른 봄 화단. 판은 막 돋은 잎사귀 모양, 칠판 아래 가장자리에는 새싹 줄. 머리줄의 빈 곳에는 깎은 새 연필과 첫 줄(아래 pencil), 아래 구석에는 새싹 화분
+     벚꽃(4/1~4/10): 밤 벚꽃길. 판은 꽃등처럼 둘레가 연분홍으로 은은히 비치고, 꽃잎이 판 뒤로 천천히 흩날린다(아래 renderPetals). 머리줄의 빈 곳에는 위에서 늘어진 벚나무 가지(아래 branch) */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -281,6 +282,57 @@
       linear-gradient(118deg, rgba(232, 236, 188, .085) 0, rgba(232, 236, 188, .03) 26%, rgba(232, 236, 188, 0) 44%),
       repeating-linear-gradient(118deg, rgba(232, 236, 188, 0) 0, rgba(232, 236, 188, 0) 7cqw, rgba(232, 236, 188, .025) 7cqw, rgba(232, 236, 188, .025) 11cqw, rgba(232, 236, 188, 0) 11cqw, rgba(232, 236, 188, 0) 19cqw),
       var(--bg);
+  }
+  /* 벚꽃: 밤 벚꽃길. 칠판 바탕은 짙은 자줏빛 봄밤, 위쪽에는 꽃그늘 같은 연분홍 빛이 아주 흐리게 내려오고, 아래 가장자리에는 떨어진 꽃잎이 깔린다.
+     지금 교시와 D-day 는 연분홍 꽃잎 빛, 긴급은 그보다 짙은 다홍 분홍 */
+  :root[data-theme="blossom"] {
+    --page: #161115; --bg: #241c22; --panel: #33282f; --panel-2: #4a3b44;
+    --ink: #f4ede9; --sub: #c9bcc0; --past: #8e7f86; --line: #4d3d46;
+    --butter: #f3cfd6; --on-butter: #3a1c27; --pink: #f7a28f; --on-pink: #3d1a12;
+    --sky: #a9c8e6; --mint: #b2d9c0; --lav: #cfc0ea; --rose: #5e3b4c; --red: #c2565a;
+    --petal: #f7d9df; --petal-deep: #e98fa4; --bark: #6a4c55; /* 그림에만 쓰는 빛깔: 꽃잎, 꽃술과 봉오리, 가지 */
+    --r: 2cqw; --r-s: 1.3cqw;
+  }
+  /* 벚꽃의 뼈대: 판은 밤 벚꽃길의 꽃등. 모서리가 넉넉히 둥글고, 둘레에 연분홍 빛이 한 줄 비치며 바깥으로 아주 흐리게 번진다.
+     판 위쪽 안에는 꽃그늘 같은 연분홍 빛이 살짝 고인다. 판 사이를 조금 넓혀 꽃잎이 흩날리는 바탕이 보이게 한다. 판 제목에는 장식을 두지 않는다 */
+  :root[data-theme="blossom"] .board { --gap: 1cqw; }
+  :root[data-theme="blossom"] .zone { box-shadow: 0 0 0 max(1px, .07cqw) rgba(243, 196, 206, .22), 0 0 1.3cqw rgba(243, 176, 194, .07), inset 0 1.4cqw 1.6cqw -1.2cqw rgba(243, 196, 206, .08); }
+  :root[data-theme="blossom"] .dock { box-shadow: 0 0 0 max(1px, .07cqw) rgba(243, 196, 206, .24), 0 0 1.1cqw rgba(243, 176, 194, .07); }
+  :root[data-theme="blossom"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 10'%3E%3Cdefs%3E%3Cpath id='p' d='M5 12C3.2 11.2 1 8.6.8 5.4C.6 2.6 2.2.8 4 1.1L5 1.9L6 1.1C7.8.8 9.4 2.6 9.2 5.4C9 8.6 6.8 11.2 5 12Z'/%3E%3C/defs%3E%3Cg fill='%23f7d9df' fill-opacity='.13'%3E%3Cuse href='%23p' transform='translate(6 7.2) rotate(20) scale(0.46) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(22.5 7.8) rotate(-50) scale(0.36) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(36 7) rotate(110) scale(0.5) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(49 8.2) rotate(200) scale(0.34) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(61 7.4) rotate(-15) scale(0.42) translate(-5 -6)'/%3E%3Cuse href='%23p' transform='translate(73 7.9) rotate(70) scale(0.38) translate(-5 -6)'/%3E%3C/g%3E%3C/svg%3E") left 0 bottom 0 / 20cqw 2.5cqw repeat-x,
+      linear-gradient(180deg, rgba(243, 196, 206, .07) 0, rgba(243, 196, 206, 0) 32%),
+      linear-gradient(0deg, rgba(243, 196, 206, .05) 0, rgba(243, 196, 206, 0) 12%),
+      var(--bg);
+  }
+  /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
+     판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
+  .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .petals i {
+    position: absolute; top: -1.5cqw; left: calc(var(--x) * 1%); width: calc(var(--d) * 1cqw); height: calc(var(--d) * 1.2cqw);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 12C3.2 11.2 1 8.6.8 5.4C.6 2.6 2.2.8 4 1.1L5 1.9L6 1.1C7.8.8 9.4 2.6 9.2 5.4C9 8.6 6.8 11.2 5 12Z' fill='%23f7d9df'/%3E%3Cpath d='M5 12C4 11 3.8 9.6 5 8.6C6.2 9.6 6 11 5 12Z' fill='%23e98fa4' fill-opacity='.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    opacity: 0; will-change: transform, opacity;
+    animation: petal-a calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite;
+  }
+  .petals i:nth-child(2n) { animation-name: petal-b; }
+  @keyframes petal-a {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    12% { opacity: var(--o); }
+    35% { transform: translate3d(2.4cqw, calc(var(--fall) * .35), 0) rotate(80deg); }
+    65% { transform: translate3d(1.2cqw, calc(var(--fall) * .65), 0) rotate(170deg); }
+    92% { opacity: var(--o); }
+    100% { transform: translate3d(3.6cqw, var(--fall), 0) rotate(260deg); opacity: 0; }
+  }
+  @keyframes petal-b {
+    0% { transform: translate3d(0, 0, 0) rotate(40deg); opacity: 0; }
+    12% { opacity: var(--o); }
+    40% { transform: translate3d(1.4cqw, calc(var(--fall) * .4), 0) rotate(-30deg); }
+    75% { transform: translate3d(3cqw, calc(var(--fall) * .75), 0) rotate(-120deg); }
+    92% { opacity: var(--o); }
+    100% { transform: translate3d(2.6cqw, var(--fall), 0) rotate(-170deg); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .petals i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); transform: rotate(calc(var(--at) * 9deg)); }
   }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
@@ -718,6 +770,7 @@
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
       <option value="sprout">새 학기 (3/2~3/8)</option>
+      <option value="blossom">벚꽃 (4/1~4/10)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -742,6 +795,7 @@
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
     <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
+    <div class="petals" id="petals" aria-hidden="true" hidden></div>
     <div class="widget" id="widget">
       <div class="deco" id="deco" aria-hidden="true"></div>
       <div class="head" id="head">
@@ -1034,6 +1088,7 @@
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
+    { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
     { name: "newyear", on: d => (d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 3) }, // 새해: 12/26~1/3
   ];
@@ -1769,6 +1824,7 @@
     timerShow(); // 가려 둔 화면의 타이머도
     renderDeco();
     renderSnow();
+    renderPetals();
   }
   // ---- 놀이 칸: 낙서장, 뽑기, 오늘의 질문, 오목. 앨범 자리에 놓이고 그 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
@@ -2338,6 +2394,31 @@
       sky.append(f);
     }
   }
+  // ---- 꽃잎: 벚꽃 테마인 동안에만 만든다. 수업 중 가려 둔 동안에는 없다. 눈송이처럼 자리와 빠르기는 늘 같은 순서로 정한다 ----
+  const PETALS = 14;
+  function renderPetals() {
+    const sky = $("petals"), fall = themeNow() === "blossom" && !$("widget").hidden;
+    if (!fall) {
+      if (sky.firstChild) sky.replaceChildren();
+      sky.hidden = true;
+      return;
+    }
+    sky.hidden = false;
+    sky.style.setProperty("--fall", `${Math.round(sky.clientHeight * 1.06)}px`);
+    if (sky.firstChild) return;
+    let seed = 20270401;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < PETALS; i++) {
+      const f = document.createElement("i"), t = 30 + rnd() * 16;
+      f.style.setProperty("--x", ((i - 1.5 + rnd() * .8) * 100 / PETALS).toFixed(1)); // 바람에 오른쪽으로 밀리므로 조금 왼쪽에서 시작한다
+      f.style.setProperty("--y", (rnd() * 96).toFixed(1));
+      f.style.setProperty("--d", (.55 + rnd() * .35).toFixed(2));
+      f.style.setProperty("--o", (.45 + rnd() * .35).toFixed(2));
+      f.style.setProperty("--t", t.toFixed(1));
+      f.style.setProperty("--at", (-rnd() * t).toFixed(1));
+      sky.append(f);
+    }
+  }
   // 눈사람: 양동이 모자, 목도리, 나뭇가지 팔
   const SNOWMAN = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
     `<g stroke="var(--past)" stroke-width="1.1" stroke-linecap="round"><path d="M9 25L3.4 19.6M5.6 21.7L3.2 22.6"/><path d="M27 25L32.6 19.6M30.4 21.7L32.8 22.6"/></g>` +
@@ -2515,12 +2596,33 @@
     `<rect x="7.8" y="25.4" width="20.4" height="3.6" rx="1" fill="var(--pot)"/>` +
     `<rect x="7.8" y="25.4" width="20.4" height="1.1" rx=".55" fill="#fff" fill-opacity=".18"/>` +
     `<ellipse cx="18" cy="25.7" rx="8.6" ry="1.1" fill="#3a2a20"/></svg>`;
+  // ---- 벚꽃 테마: 머리줄의 빈 곳 오른쪽에 위에서 늘어진 벚나무 가지 하나 ----
+  // 가지는 칠판 위 가장자리에서 들어와 왼쪽 아래로 휘고, 잔가지 하나. 다섯 잎 꽃 다섯 송이와 봉오리 둘. 길이의 단위는 칠판 너비의 1%
+  function branch(from, to) {
+    const W = 10, n2 = v => +v.toFixed(2);
+    if (to - from < W * .6 + 2) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const x0 = to - .8, x3 = Math.max(from + .8, to - W);
+    const P = [[x0, -.3], [to - 2.6, 1.7], [x3 + (x0 - x3) * .45, 1.3], [x3, 2.9]];
+    const at = t => [0, 1].map(k => (1 - t) ** 3 * P[0][k] + 3 * (1 - t) ** 2 * t * P[1][k] + 3 * (1 - t) * t * t * P[2][k] + t ** 3 * P[3][k]);
+    const twig = at(.42), twigEnd = [twig[0] + .2, twig[1] + 1.6];
+    const flower = ([x, y], r, a) => `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${a})">` +
+      [0, 72, 144, 216, 288].map(d => `<ellipse cy="${n2(-r * .55)}" rx="${n2(r * .42)}" ry="${n2(r * .56)}" transform="rotate(${d})" fill="var(--petal)"/>`).join("") +
+      `<circle r="${n2(r * .24)}" fill="var(--petal-deep)"/></g>`;
+    const bud = ([x, y], a) => `<ellipse cx="${n2(x)}" cy="${n2(y)}" rx=".16" ry=".24" transform="rotate(${a} ${n2(x)} ${n2(y)})" fill="var(--petal-deep)"/>`;
+    const p = P.map(q => q.map(n2));
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">` +
+      `<path d="M${p[0]}C${p[1]} ${p[2]} ${p[3]}" fill="none" stroke="var(--bark)" stroke-width=".2" stroke-linecap="round"/>` +
+      `<path d="M${n2(twig[0])} ${n2(twig[1])}Q${n2(twig[0] - .3)} ${n2(twig[1] + .9)} ${n2(twigEnd[0])} ${n2(twigEnd[1])}" fill="none" stroke="var(--bark)" stroke-width=".12" stroke-linecap="round"/>` +
+      flower(at(.2), .7, 10) + flower(at(.55), .8, -14) + flower(twigEnd, .66, 30) + flower(at(.8), .7, 4) + flower(at(1), .76, -22) +
+      bud(at(.33), 20) + bud([twig[0] - .5, twig[1] + .7], -30) + `</svg>`;
+  }
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
     grad: { head: diploma, foot: BOUQUET },
     sprout: { head: pencil, foot: SPROUT },
+    blossom: { head: branch },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },

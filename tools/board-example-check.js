@@ -781,6 +781,86 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  // 벚꽃: 4/1~4/10 에 저절로 켜진다. 꽃등 같은 판, 연분홍 지금 교시, 머리줄의 벚나무 가지, 판 뒤로 천천히 흩날리는 꽃잎
+  console.log('[cherry blossom theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), dday: r('--butter', '--panel'), bg: lum('--bg') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const svg = document.querySelector('#deco svg'), g = svg && [...svg.children].map(e => e.getBoundingClientRect());
+      const br = g && g.length ? { l: Math.min(...g.map(r => r.left)), r: Math.max(...g.map(r => r.right)), b: Math.max(...g.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const sky = document.querySelector('#petals'), widget = document.querySelector('#widget');
+      const now = document.querySelector('.tt .now'), z = getComputedStyle(document.querySelector('.zone-notice'));
+      return { left, right, top, br, petals: sky.hidden ? 0 : sky.children.length, moving: document.getAnimations().length,
+        behind: !!(sky.compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(sky).zIndex === 'auto' && getComputedStyle(widget).zIndex === 'auto',
+        inBoard: (() => { const r = sky.getBoundingClientRect(); return getComputedStyle(sky).overflow === 'hidden' && r.left >= board.left - 1 && r.right <= board.right + 1 && r.top >= board.top - 1 && r.bottom <= board.bottom + 1; })(), // 바깥에서 들어오는 꽃잎은 칠판 가장자리에서 잘린다
+        foot: !document.querySelector('#deco-foot').hidden, nowBg: now && getComputedStyle(now).backgroundColor, shadow: z.boxShadow,
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    for (const [m, d, want] of [[2, 31, 'chalk'], [3, 1, 'blossom'], [3, 10, 'blossom'], [3, 11, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === want && (want === 'blossom' ? k.petals === 14 && !!k.br : k.petals === 0 && k.moving === 0), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), k.petals, k.moving]));
+      ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      await p.selectOption('#theme-pick', 'blossom');
+      const c = await contrast(p);
+      ok(await theme(p) === 'blossom' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#33282f', `[${width}] picked blossom`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.dday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] blossom: text contrast`, JSON.stringify([c, base]));
+      await fits(p, 'blossom break');
+      let k = await parts(p);
+      ok(k.petals === 14 && k.moving === 14 && k.behind && k.inBoard, `[${width}] blossom: 14 petals drift behind the panels`, JSON.stringify(k));
+      ok(k.nowBg === 'rgb(243, 207, 214)' && k.shadow.includes('rgba(243, 196, 206') && k.back.includes('svg') && !k.foot, `[${width}] blossom: lantern-lit panels, pink period now, fallen petals on the ground`, JSON.stringify(k));
+      ok(!k.br || (k.br.l >= k.left - 1 && k.br.r <= k.right + 1 && k.br.b <= k.top + 1), `[${width}] blossom: the branch stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.br, `[${width}] blossom: a wide board has room for the branch`);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-blossom.png` });
+      await st(p, 'mock');
+      await fits(p, 'blossom mock');
+      k = await parts(p);
+      ok(!k.br || k.br.b <= k.top + 1, `[${width}] blossom mock day: branch kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `blossom ${s}`); }
+      await sim(p, 'class');
+      k = await parts(p);
+      ok(!(await vis(p, '#widget')) && k.petals === 0 && k.moving === 0 && !(await vis(p, '#deco')) && await vis(p, '#btn-show'), `[${width}] blossom class time: petals and branch hidden with the board, nothing moves`, JSON.stringify(k));
+      await p.click('#btn-show');
+      k = await parts(p);
+      ok(await vis(p, '#deco') && k.petals === 14, `[${width}] blossom: back with the board`, JSON.stringify(k));
+      await sim(p, 'break');
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      k = await parts(p);
+      ok(k.petals === 14 && k.moving === 0, `[${width}] blossom: still petals when the device asks for less motion`, JSON.stringify(k));
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && k.petals === 0 && k.moving === 0 && !k.br, `[${width}] back to chalk: no petals or branch left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] blossom: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
