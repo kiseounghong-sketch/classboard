@@ -30,7 +30,7 @@
      졸업(졸업식 7일 전~당일): 졸업장 케이스의 와인빛 가죽과 금박 테두리. 머리줄의 빈 곳에는 리본 묶은 졸업장(아래 diploma), 아래 구석에는 프리지아 꽃다발 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -165,7 +165,25 @@
     --ink: #f1efe7; --sub: #b4c1bc; --past: #7b8b86; --line: #3d5048;
     --butter: #f1d48c; --on-butter: #2b2716; --pink: #f2a69c; --on-pink: #3a1b19;
     --sky: #a9cfe0; --mint: #a6d4b1; --lav: #cdbfe6; --rose: #5a3b43; --red: #b84f56;
+    --berry: #7e2930; /* 지금 교시 칸: 짙은 크랜베리(글자와 8:1) */
+    --r: 1.7cqw; --r-s: 1.1cqw;
   }
+  /* 크리스마스의 뼈대: 칠판 바탕은 짙은 타탄 체크 포장지(초록·남색 띠와 가는 붉은 줄을 아주 흐리게 겹친다).
+     판은 그 위에 놓인 선물 상자처럼 모서리가 둥글고 바닥에 그림자가 진다. 판 사이를 넓혀 포장지가 보이게 하고,
+     지금 교시는 크랜베리 빛 칸에 흰 글자. 판 제목에는 장식을 두지 않는다 */
+  :root[data-theme="xmas"] .board { --gap: 1.05cqw; }
+  :root[data-theme="xmas"] .board::before {
+    background:
+      repeating-linear-gradient(90deg, transparent 0, transparent 3.1cqw, rgba(176, 58, 64, .26) 3.1cqw, rgba(176, 58, 64, .26) 3.24cqw, transparent 3.24cqw, transparent 6.4cqw),
+      repeating-linear-gradient(0deg, transparent 0, transparent 3.1cqw, rgba(176, 58, 64, .2) 3.1cqw, rgba(176, 58, 64, .2) 3.24cqw, transparent 3.24cqw, transparent 6.4cqw),
+      repeating-linear-gradient(90deg, rgba(40, 84, 64, .28) 0, rgba(40, 84, 64, .28) 1.6cqw, transparent 1.6cqw, transparent 3.2cqw),
+      repeating-linear-gradient(0deg, rgba(20, 30, 52, .42) 0, rgba(20, 30, 52, .42) 1.6cqw, transparent 1.6cqw, transparent 3.2cqw),
+      var(--bg);
+  }
+  :root[data-theme="xmas"] .zone { box-shadow: 0 .35cqw .9cqw rgba(0, 0, 0, .42), inset 0 max(1px, .08cqw) 0 rgba(255, 255, 255, .06); }
+  :root[data-theme="xmas"] .dock { box-shadow: 0 .3cqw .8cqw rgba(0, 0, 0, .4); }
+  :root[data-theme="xmas"] :is(.tt, .mock-list) .now { background: var(--berry); border-color: var(--berry); }
+  :root[data-theme="xmas"] .tt .now :is(.no, .sub, .chg, .at), :root[data-theme="xmas"] .mock-list .now > * { color: var(--ink); }
   /* 새해: 해 뜨기 직전 새벽의 가지빛 하늘. 판도 같은 빛이고, 지금 교시와 D-day 는 막 떠오르는 햇빛 같은 금빛이다.
      칠판 아래 가장자리에는 먼 산 능선 두 겹과 아래로 갈수록 밝아지는 새벽빛을 아주 흐리게 깐다(판 사이와 아래 줄에서만 보인다) */
   :root[data-theme="newyear"] {
@@ -174,7 +192,15 @@
     --butter: #f2d08a; --on-butter: #2b2414; --pink: #f2a99d; --on-pink: #3b1c18;
     --sky: #aac6e6; --mint: #aad4bf; --lav: #cdbfe9; --rose: #5e3f50; --red: #bd5651;
     --sd-1: #e2483d; --sd-2: #f4c22b; --sd-3: #23a06f; --sd-4: #3b74d4; --sd-5: #9150c0; --sd-6: #f06d97; --sd-7: #f6f0e6; /* 색동: 글자가 아닌 장식에만 쓰는 쨍한 빛깔 */
+    --page: #110c0a; --bg: #1e1612; /* 칠판 바탕은 짙은 나무(문살) */
+    --wood: #4b382c; --wood-dark: #140e0b;
+    --r: .2cqw; --r-s: .2cqw;
   }
+  /* 새해의 뼈대: 한옥 창호. 판은 새벽빛이 비치는 창호지(가지빛, 위쪽이 아주 조금 밝다), 판 사이와 바탕은 나무 문살이다.
+     판마다 밝은 나무 테 한 줄과 어두운 홈 한 줄을 둘러 문살이 두 겹으로 보이게 하고, 모서리는 반듯하게 */
+  :root[data-theme="newyear"] .board { --gap: 1cqw; }
+  :root[data-theme="newyear"] .zone { box-shadow: 0 0 0 .22cqw var(--wood), 0 0 0 .32cqw var(--wood-dark), inset 0 1.4cqw 1.6cqw -1.2cqw rgba(242, 190, 140, .09); }
+  :root[data-theme="newyear"] .dock { box-shadow: 0 0 0 .18cqw var(--wood); }
   :root[data-theme="newyear"] .board::before {
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12' preserveAspectRatio='none'%3E%3Cpath fill='%23f4dcc8' fill-opacity='.05' d='M0 12V7.4C10 6 18 4.3 28 5.2C38 6.1 44 3.5 56 3.9C68 4.3 74 6.8 86 6.2C98 5.6 106 2.8 120 3.6C132 4.3 140 6.3 160 5.6V12Z'/%3E%3Cpath fill='%23090710' fill-opacity='.38' d='M0 12V9.5C14 8.1 24 9.7 38 8.7C52 7.7 60 6.3 74 7.4C88 8.5 96 9.5 110 8.4C124 7.3 136 6.9 160 8.5V12Z'/%3E%3C/svg%3E") left bottom / 100% 6.5cqw no-repeat,
@@ -218,6 +244,18 @@
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") left .5cqw top .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") right .5cqw top .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") left .5cqw bottom .5cqw / .9cqw no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L10 5L5 10L0 5Z' fill='%23cfa65a' fill-opacity='.75'/%3E%3Cpath d='M5 2.7L7.3 5L5 7.3L2.7 5Z' fill='%231f1418'/%3E%3C/svg%3E") right .5cqw bottom .5cqw / .9cqw no-repeat;
   }
   :root[data-theme="grad"] .deco-foot { bottom: 1.1cqw; } /* 꽃다발 끝이 금박 테두리에 닿지 않게 */
+  /* 졸업의 뼈대: 판은 상장 용지처럼 모서리가 반듯에 가깝고, 가장자리 조금 안쪽에 가는 금줄 한 줄을 두른다.
+     머리줄 아래에는 상장 머리처럼 가운데가 짙고 끝으로 갈수록 흐려지는 금줄 한 줄. 앱 줄은 금줄 테만 남긴다 */
+  :root[data-theme="grad"] { --r: .45cqw; --r-s: .35cqw; --gold: rgba(207, 166, 90, .42); }
+  :root[data-theme="grad"] .board { --gap: .95cqw; }
+  :root[data-theme="grad"] .zone { box-shadow: inset 0 0 0 .32cqw var(--zone), inset 0 0 0 calc(.32cqw + max(1px, .06cqw)) var(--gold); }
+  :root[data-theme="grad"] .head { position: relative; }
+  :root[data-theme="grad"] .head::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -.5cqw; height: max(1px, .07cqw); pointer-events: none;
+    background: linear-gradient(90deg, rgba(207, 166, 90, 0), rgba(207, 166, 90, .6) 18%, rgba(207, 166, 90, .6) 82%, rgba(207, 166, 90, 0));
+  }
+  :root[data-theme="grad"] .dock { background: transparent; box-shadow: inset 0 0 0 max(1px, .07cqw) rgba(207, 166, 90, .45); }
+  :root[data-theme="grad"] :is(.tt, .mock-list) .now { border-color: #c9a443; }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -421,6 +459,56 @@
   #omok { display: block; touch-action: none; }
   .omok-turn { font-size: var(--s); text-align: center; white-space: nowrap; }
   .play.big .omok-turn { font-size: var(--m); }
+  /* 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 한 문제. 누르면 정답 */
+  .quiz-stage { flex-direction: column; gap: .4cqw; text-align: center; }
+  /* 작은 판: 갈래 이름은 놀이 이름과 같은 줄에, "정답 보기"는 넘기기 줄의 왼쪽 빈 곳에, 덧붙이는 말은 큰 판에서만 */
+  .play:not(.big) .quiz-stage { padding-top: 1.9cqw; justify-content: flex-start; }
+  .play:not(.big) .quiz-kind { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  .play:not(.big) .quiz-q { font-size: var(--s); line-height: 1.3; }
+  .play:not(.big) .quiz-a { font-size: var(--m); line-height: 1.15; }
+  .play:not(.big) .quiz-a small { display: none; }
+  .play:not(.big) #quiz-show { position: absolute; left: 0; bottom: -2.6cqw; }
+  .quiz-kind { font-size: 1.2cqw; color: var(--on-butter); background: var(--butter); border-radius: 99cqw; padding: .05cqw .8cqw; }
+  .quiz-q { font-weight: bold; line-height: 1.35; }
+  .quiz-a { font-weight: bold; color: var(--butter); }
+  .quiz-a small { display: block; font-weight: normal; font-size: var(--s); color: var(--sub); }
+  .play.big .quiz-stage { gap: 1.4cqw; }
+  .play.big .quiz-kind { font-size: var(--s); padding: .2cqw 1.4cqw; }
+  .play.big .quiz-q { font-size: var(--l); }
+  .play.big .quiz-a { font-size: var(--xl); }
+  .play.big .quiz-a small { font-size: var(--m); margin-top: .5cqw; }
+  /* 순발력: 불 켜지면 누르기, 1~25 차례로 누르기. 하기 시작하면 큰 판이 된다 */
+  .speed-stage { flex-direction: column; }
+  .speed-menu { align-self: stretch; flex: 1 1 0; min-height: 0; display: flex; gap: .8cqw; }
+  .play:not(.big) .speed-menu { margin-top: 2.1cqw; }
+  .speed-menu button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; border: 0; border-radius: 1cqw; background: var(--panel-2); color: var(--ink); font-weight: bold; }
+  .speed-menu button:active { background: var(--line); }
+  .speed-menu small { font-size: 1.2cqw; font-weight: normal; color: var(--sub); white-space: nowrap; }
+  .speed-menu small b { color: var(--butter); }
+  .play.big .speed-stage { margin-top: 3.2cqw; } /* 놀이 이름 아래부터 */
+  .play.big .speed-menu { gap: 2cqw; }
+  .play.big .speed-menu button { font-size: var(--l); gap: 1cqw; }
+  .play.big .speed-menu small { font-size: var(--m); }
+  .speed-light { position: absolute; inset: 0; border: 0; border-radius: 1.2cqw; background: var(--bg); color: var(--sub); font-size: var(--xl); font-weight: bold; touch-action: none; }
+  .speed-light.go { background: var(--butter); color: var(--on-butter); font-size: var(--xxl); }
+  .speed-light.early { background: var(--rose); color: var(--ink); }
+  .speed-light.done { color: var(--ink); font-size: var(--xxl); }
+  .speed-light small { display: block; font-size: var(--m); font-weight: normal; color: var(--sub); margin-top: 1cqw; }
+  .speed-grid { position: absolute; inset: 0; margin: auto; aspect-ratio: 1; height: 100%; max-width: 100%; display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); gap: .5cqw; }
+  .speed-grid button { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: .8cqw; background: var(--panel-2); color: var(--ink); font-size: var(--xl); font-weight: bold; touch-action: manipulation; }
+  .speed-grid button.hit { background: transparent; color: var(--past); }
+  .speed-grid button.miss { background: var(--rose); }
+  .speed-clock { font-size: var(--xl); font-weight: bold; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .speed-clock small { display: block; font-size: var(--s); font-weight: normal; color: var(--sub); }
+  /* 타이머: 5분·10분. 수업 중 알림판을 가려 둔 동안에도 가운데에 크게 보인다(.cover-timer) */
+  .timer-num { font-size: 5.2cqw; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
+  .timer-num.idle { color: var(--past); }
+  .timer-num.done { color: var(--butter); }
+  .timer-side { display: grid; grid-template-columns: 1fr 1fr; align-content: end; }
+  .play.big .timer-num { font-size: 18cqw; }
+  .play.big .timer-side { min-width: 22cqw; }
+  .board .cover-timer { position: absolute; left: 0; right: 0; top: 34%; transform: translateY(-50%); margin: 0; text-align: center; font-size: 14cqw; font-weight: bold; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .board .cover-timer.done { color: var(--butter); }
   /* 급식: 가운데 정렬. 제목 양옆에 가는 분필 줄을 긋고, 중식·석식은 알약 모양 이름표 아래에 메뉴를 쓴다 */
   .meal { display: flex; flex-direction: column; text-align: center; }
   .meal-title { display: flex; align-items: center; gap: 1cqw; margin: 0 0 .5cqw; font-size: 1.71cqw; line-height: 1.3; font-weight: bold; color: var(--mint); white-space: nowrap; }
@@ -698,6 +786,38 @@
                       <button type="button" class="small-btn" id="omok-reset">다시</button>
                     </div>
                   </div>
+                  <div class="play-page" data-page="quiz" hidden>
+                    <div class="play-stage quiz-stage">
+                      <p class="quiz-kind" id="quiz-kind"></p>
+                      <p class="quiz-q" id="quiz-q"></p>
+                      <p class="quiz-a" id="quiz-a" aria-live="polite" hidden></p>
+                      <button type="button" class="small-btn" id="quiz-show">정답 보기</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="speed" hidden>
+                    <div class="play-stage speed-stage" id="speed-stage">
+                      <div class="speed-menu" id="speed-menu">
+                        <button type="button" id="speed-react"><span>불 켜지면 누르기</span><small id="speed-react-rec"></small></button>
+                        <button type="button" id="speed-order"><span>1~25 차례로 누르기</span><small id="speed-order-rec"></small></button>
+                      </div>
+                      <button type="button" class="speed-light" id="speed-light" hidden></button>
+                      <div class="speed-grid" id="speed-grid" hidden></div>
+                    </div>
+                    <div class="play-side" id="speed-side" hidden>
+                      <p class="speed-clock" id="speed-clock" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="speed-again">다시</button>
+                      <button type="button" class="small-btn" id="speed-back">그만</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="timer" hidden>
+                    <div class="play-stage"><p class="timer-num" id="timer-num" role="timer"></p></div>
+                    <div class="play-side timer-side">
+                      <button type="button" class="small-btn" data-min="5">5분</button>
+                      <button type="button" class="small-btn" data-min="10">10분</button>
+                      <button type="button" class="small-btn" id="timer-run">멈춤</button>
+                      <button type="button" class="small-btn" id="timer-reset">처음으로</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -798,6 +918,7 @@
       </div>
     </div>
 
+    <p class="cover-timer" id="cover-timer" role="timer" hidden></p>
     <button class="small-btn show-btn" id="btn-show" hidden>알림판 보기</button>
 
     <form class="form" id="form" hidden novalidate>
@@ -1617,6 +1738,7 @@
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
     syncPlay();
+    timerShow(); // 가려 둔 화면의 타이머도
     renderDeco();
     renderSnow();
   }
@@ -1624,7 +1746,7 @@
   // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
   // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
   const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
-  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"]];
+  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["quiz", "오늘의 퀴즈"], ["speed", "순발력"], ["timer", "타이머"]];
   const CHALKS = ["--ink", "--butter", "--pink", "--sky"];
   // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
   const ASKS = [
@@ -1639,8 +1761,8 @@
     ["겨울 간식은 무엇인가요?", "호빵", "군고구마"], ["하루가 더 생긴다면?", "푹 자기", "놀러 가기"], ["노래방에서 나는?", "먼저 부르기", "듣는 쪽"],
     ["급식에 한 번 더 나왔으면 하는 것은?", "돈가스", "떡볶이"], ["책은 어떻게 읽나요?", "종이책", "전자책"], ["눈이 오면 하고 싶은 것은?", "눈싸움", "눈사람"],
   ];
-  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, rolling: 0, shown: null, stones: [], won: null };
-  let playSaved = { date: "", n: 30, ink: [], picked: [], votes: [0, 0] };
+  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, rolling: 0, shown: null, stones: [], won: null, quiz: "" };
+  let playSaved = { date: "", n: 30, ink: [], picked: [], votes: [0, 0], best: {} };
   function playSave() { try { if (tallyStore) tallyStore.setItem(PLAY_KEY, JSON.stringify(playSaved)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
   function playLoad() {
     const date = dayKey(at(0));
@@ -1652,7 +1774,8 @@
     playSaved = { date, n,
       ink: same && Array.isArray(s.ink) ? s.ink.filter(k => k && Array.isArray(k.p)).slice(-INK_MAX) : [],
       picked: same && Array.isArray(s.picked) ? s.picked.filter(v => v >= 1 && v <= n) : [],
-      votes: same && Array.isArray(s.votes) ? [Math.max(0, +s.votes[0] || 0), Math.max(0, +s.votes[1] || 0)] : [0, 0] };
+      votes: same && Array.isArray(s.votes) ? [Math.max(0, +s.votes[0] || 0), Math.max(0, +s.votes[1] || 0)] : [0, 0],
+      best: same && s.best && typeof s.best === "object" ? cleanBest(s.best) : {} }; // 순발력의 오늘 최고 기록
     play.shown = null;
     if (ok && !same) playSave(); // 지난날 것은 지운다
   }
@@ -1682,7 +1805,7 @@
     const idle = Date.now() - play.touched > PLAY_IDLE;
     if (idle && play.big) playSize(false);
     play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]));
-    if (!play.pages.includes(play.page) || (idle && play.photo)) play.page = play.pages[0];
+    if (!play.pages.includes(play.page) || (idle && play.photo && !timerBusy())) play.page = play.pages[0];
     $("frame").hidden = play.page !== "photo";
     $("play-title").textContent = play.page === "photo" ? "앨범" : GAMES.find(g => g[0] === play.page)[1];
     $("play-dots").replaceChildren(...play.pages.map(p => el("i", p === play.page ? "on" : null)));
@@ -1694,6 +1817,9 @@
     if (play.page === "pick") pickShow();
     if (play.page === "ask") askShow();
     if (play.page === "omok") omokShow();
+    if (play.page === "quiz") quizShow();
+    if (play.page === "speed") speedShow();
+    if (play.page === "timer") timerShow();
   }
   // 앨범 판에 놀이 칸이 들어갈 만한지. 들어가면 사진 장을 이름·넘기기 줄 위에 놓아 보고(작으면 사진 장은 뺀다) true
   function placePlay() {
@@ -1858,6 +1984,230 @@
   }
   $("omok-undo").addEventListener("click", () => { play.stones.pop(); play.won = null; omokShow(); });
   $("omok-reset").addEventListener("click", () => { play.stones = []; play.won = null; omokShow(); });
+
+  // 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 하나. [묻는 말, 정답, 덧붙이는 말]
+  const QUIZ = {
+    "사자성어": [
+      ["고생 끝에 즐거움이 온다는 뜻의 사자성어는?", "고진감래(苦盡甘來)", "쓴 것이 다하면 단 것이 온다"],
+      ["묻는 말에 엉뚱한 대답을 한다는 뜻의 사자성어는?", "동문서답(東問西答)", "동쪽을 물으니 서쪽을 답한다"],
+      ["한 가지 일로 두 가지 이득을 본다는 뜻의 사자성어는?", "일석이조(一石二鳥)", "돌 하나로 새 두 마리를 잡는다"],
+      ["꾸준히 하면 산도 옮긴다는 뜻의 사자성어는?", "우공이산(愚公移山)", "우공이 산을 옮기다"],
+      ["큰 인물은 늦게 이루어진다는 뜻의 사자성어는?", "대기만성(大器晩成)", "큰 그릇은 늦게 만들어진다"],
+      ["처지를 바꾸어 생각해 본다는 뜻의 사자성어는?", "역지사지(易地思之)", ""],
+      ["미리 준비하면 걱정할 것이 없다는 뜻의 사자성어는?", "유비무환(有備無患)", ""],
+      ["굳게 먹은 마음이 사흘을 못 간다는 뜻의 사자성어는?", "작심삼일(作心三日)", ""],
+      ["좋은 일에 좋은 일이 더해진다는 뜻의 사자성어는?", "금상첨화(錦上添花)", "비단 위에 꽃을 더한다"],
+      ["어려운 일에 어려운 일이 겹친다는 뜻의 사자성어는?", "설상가상(雪上加霜)", "눈 위에 서리가 덮인다"],
+      ["어릴 때부터 함께 놀며 자란 친구를 뜻하는 사자성어는?", "죽마고우(竹馬故友)", "대나무 말을 타고 놀던 옛 친구"],
+      ["제자가 스승보다 나아진다는 뜻의 사자성어는?", "청출어람(靑出於藍)", "쪽에서 뽑은 푸른 물감이 쪽보다 푸르다"],
+      ["남의 하찮은 말과 행동도 나를 닦는 데 도움이 된다는 뜻의 사자성어는?", "타산지석(他山之石)", "다른 산의 돌"],
+      ["옛것을 익혀 새것을 안다는 뜻의 사자성어는?", "온고지신(溫故知新)", ""],
+      ["지나친 것은 모자란 것과 같다는 뜻의 사자성어는?", "과유불급(過猶不及)", ""],
+      ["모든 일은 결국 바른길로 돌아간다는 뜻의 사자성어는?", "사필귀정(事必歸正)", ""],
+      ["많을수록 더 좋다는 뜻의 사자성어는?", "다다익선(多多益善)", ""],
+      ["나쁜 일이 오히려 좋은 일이 된다는 뜻의 사자성어는?", "전화위복(轉禍爲福)", "재앙이 바뀌어 복이 된다"],
+      ["자기가 한 일의 결과를 자기가 받는다는 뜻의 사자성어는?", "자업자득(自業自得)", ""],
+      ["말하지 않아도 마음이 통한다는 뜻의 사자성어는?", "이심전심(以心傳心)", "마음에서 마음으로 전한다"],
+      ["아무 상관 없는 일이 겹쳐 의심을 받는다는 뜻의 사자성어는?", "오비이락(烏飛梨落)", "까마귀 날자 배 떨어진다"],
+    ],
+    "영단어": [
+      ["sustainable 의 뜻은?", "지속 가능한", "sustainable energy 지속 가능한 에너지"],
+      ["curious 의 뜻은?", "호기심이 많은, 궁금한", ""],
+      ["diverse 의 뜻은?", "다양한", ""],
+      ["essential 의 뜻은?", "꼭 필요한, 필수적인", ""],
+      ["ancient 의 뜻은?", "고대의, 아주 오래된", ""],
+      ["confident 의 뜻은?", "자신감 있는, 확신하는", ""],
+      ["reduce 의 뜻은?", "줄이다", "reduce waste 쓰레기를 줄이다"],
+      ["improve 의 뜻은?", "나아지다, 개선하다", ""],
+      ["ordinary 의 뜻은?", "평범한, 보통의", ""],
+      ["accurate 의 뜻은?", "정확한", ""],
+      ["evidence 의 뜻은?", "증거", ""],
+      ["generous 의 뜻은?", "너그러운, 후한", ""],
+      ["opportunity 의 뜻은?", "기회", ""],
+      ["available 의 뜻은?", "이용할 수 있는, 시간이 되는", ""],
+      ["benefit 의 뜻은?", "이익, 혜택", ""],
+      ["survive 의 뜻은?", "살아남다", ""],
+      ["honest 의 뜻은?", "정직한", ""],
+      ["responsible 의 뜻은?", "책임이 있는, 책임감 있는", ""],
+      ["temperature 의 뜻은?", "온도, 체온", ""],
+      ["communicate 의 뜻은?", "의사소통하다, 전하다", ""],
+      ["environment 의 뜻은?", "환경", ""],
+    ],
+    "상식": [
+      ["훈민정음을 만든 임금은?", "세종대왕", "1443년에 만들고 1446년에 펴냈다"],
+      ["태양계에서 가장 큰 행성은?", "목성", ""],
+      ["1기압에서 물이 끓는 온도는?", "섭씨 100도", ""],
+      ["남한에서 가장 높은 산은?", "한라산", "높이 약 1,947m"],
+      ["빛의 삼원색은?", "빨강, 초록, 파랑", ""],
+      ["지구에서 가장 넓은 바다는?", "태평양", ""],
+      ["사람의 심장은 몇 개의 방으로 나뉠까?", "4개", "심방 둘, 심실 둘"],
+      ["우리나라 국회의원의 임기는?", "4년", ""],
+      ["우리나라 대통령의 임기는?", "5년", "다시 할 수 없다(단임)"],
+      ["1년 중 낮이 가장 긴 절기는?", "하지", ""],
+      ["1년 중 밤이 가장 긴 절기는?", "동지", ""],
+      ["물의 화학식은?", "H₂O", "수소 둘, 산소 하나"],
+      ["헌법 제1조 1항은 '대한민국은 ○○○○이다.' 빈칸은?", "민주공화국", ""],
+      ["무지개의 일곱 빛깔을 차례로 말하면?", "빨주노초파남보", ""],
+      ["어른의 뼈는 대략 몇 개일까?", "약 206개", ""],
+      ["올림픽 오륜기의 고리는 몇 개일까?", "5개", ""],
+      ["공기 중에서 소리는 1초에 약 몇 m 갈까?", "약 340m", "기온에 따라 조금 다르다"],
+      ["식물이 광합성을 할 때 빨아들이는 기체는?", "이산화 탄소", ""],
+      ["나라의 권력을 셋으로 나누는 삼권 분립의 세 권력은?", "입법권, 행정권, 사법권", "국회, 정부, 법원"],
+      ["지구가 스스로 한 바퀴 도는 데 걸리는 시간은?", "약 하루(24시간)", "자전"],
+      ["우리나라 4대 명절이 아닌 것은? 설날, 단오, 추석, 광복절", "광복절", "광복절은 국경일"],
+    ],
+  };
+  const QUIZ_KINDS = Object.keys(QUIZ);
+  const dayNo = () => { const t = at(0); return Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400000); };
+  function quizToday() {
+    const d = dayNo(), kind = QUIZ_KINDS[d % QUIZ_KINDS.length], list = QUIZ[kind];
+    return [kind].concat(list[Math.floor(d / QUIZ_KINDS.length) % list.length]);
+  }
+  function quizShow() {
+    const [kind, q, a, note] = quizToday(), open = play.quiz === dayKey(at(0));
+    $("quiz-kind").textContent = kind;
+    $("quiz-q").textContent = q;
+    $("quiz-a").replaceChildren(a, ...(note ? [el("small", null, note)] : []));
+    $("quiz-a").hidden = !open;
+    $("quiz-show").hidden = open;
+  }
+  $("quiz-show").addEventListener("click", () => { play.quiz = dayKey(at(0)); quizShow(); });
+
+  // 순발력: 불 켜지면 누르기(반응 시간), 1~25 차례로 누르기(걸린 시간). 오늘 최고는 그날만, 우리 반 최고는 이 칠판에 계속 남는다
+  const RECORD_KEY = "classboard.records", REACT_MIN = 100; // 0.1초보다 빠르면 미리 누른 것으로 본다
+  const cleanBest = o => { const r = {}; for (const k of ["react", "order"]) if (+o[k] > 0) r[k] = Math.round(+o[k]); return r; };
+  let records = {};
+  try { records = cleanBest(JSON.parse(tallyStore && tallyStore.getItem(RECORD_KEY)) || {}); } catch (e) { records = {}; }
+  const speed = { mode: "", phase: "", t0: 0, wait: 0, next: 1, ms: 0, tick: 0, nums: [] };
+  const secs = (ms, k) => `${(ms / 1000).toFixed(k === "react" ? 3 : 2)}초`;
+  function speedRecord(k, ms) {
+    playLoad();
+    const best = playSaved.best, mark = !records[k] || ms < records[k] ? "우리 반 최고 기록!" : !best[k] || ms < best[k] ? "오늘 최고 기록!" : "";
+    if (!best[k] || ms < best[k]) { best[k] = ms; playSave(); }
+    if (!records[k] || ms < records[k]) { records[k] = ms; try { if (tallyStore) tallyStore.setItem(RECORD_KEY, JSON.stringify(records)); } catch (e) { /* 화면에만 남는다 */ } }
+    return mark;
+  }
+  function speedStop() { clearTimeout(speed.wait); clearInterval(speed.tick); speed.wait = speed.tick = 0; }
+  function speedShow() {
+    playLoad();
+    const menu = !speed.mode;
+    $("speed-menu").hidden = !menu;
+    $("speed-side").hidden = menu;
+    $("speed-light").hidden = speed.mode !== "react";
+    $("speed-grid").hidden = speed.mode !== "order";
+    for (const k of ["react", "order"]) {
+      const b = playSaved.best[k], r = records[k];
+      $(`speed-${k}-rec`).replaceChildren(...(r ? ["오늘 ", el("b", null, b ? secs(b, k) : "–"), " · 우리 반 ", el("b", null, secs(r, k))] : ["아직 기록이 없어요"]));
+    }
+    if (speed.mode === "react") {
+      const l = $("speed-light");
+      l.className = "speed-light " + speed.phase;
+      const say = { wait: ["불이 켜지면 누르세요"], go: ["지금!"], early: ["너무 빨랐어요", "누르면 다시"], done: [secs(speed.ms, "react"), speed.mark || "누르면 다시"] }[speed.phase] || [""];
+      l.replaceChildren(say[0], ...(say[1] ? [el("small", null, say[1])] : []));
+    }
+    if (speed.mode === "order") {
+      const ms = speed.phase === "done" ? speed.ms : performance.now() - speed.t0;
+      $("speed-clock").replaceChildren(secs(ms, "order"), el("small", null, speed.phase === "done" ? speed.mark || "끝!" : `다음 ${speed.next}`));
+    } else $("speed-clock").replaceChildren();
+  }
+  function speedReact() {
+    speedStop();
+    speed.mode = "react"; speed.phase = "wait"; speed.mark = "";
+    speed.wait = setTimeout(() => { speed.phase = "go"; speed.t0 = performance.now(); speed.wait = 0; speedShow(); }, 1500 + Math.random() * 3000);
+    speedShow();
+  }
+  function speedOrder() {
+    speedStop();
+    const nums = Array.from({ length: 25 }, (_, i) => i + 1);
+    for (let i = nums.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [nums[i], nums[j]] = [nums[j], nums[i]]; }
+    speed.mode = "order"; speed.phase = "run"; speed.next = 1; speed.mark = ""; speed.t0 = performance.now();
+    $("speed-grid").replaceChildren(...nums.map(n => { const b = el("button", null, String(n)); b.type = "button"; b.dataset.n = n; return b; }));
+    speed.tick = setInterval(() => {
+      if (Date.now() - play.touched > PLAY_IDLE) { speedStop(); speed.mode = ""; } // 하다 말고 떠났으면 그만둔다
+      if (play.page === "speed" && !$("play").hidden) speedShow();
+    }, 100);
+    speedShow();
+  }
+  function speedStart(mode) {
+    play.touched = Date.now();
+    if (!play.big) { playSize(true); render(); }
+    if (mode === "react") speedReact(); else speedOrder();
+  }
+  $("speed-react").addEventListener("click", () => speedStart("react"));
+  $("speed-order").addEventListener("click", () => speedStart("order"));
+  $("speed-again").addEventListener("click", () => speedStart(speed.mode));
+  $("speed-back").addEventListener("click", () => { speedStop(); speed.mode = ""; speedShow(); });
+  $("speed-light").addEventListener("pointerdown", e => {
+    e.preventDefault();
+    play.touched = Date.now();
+    if (speed.phase === "wait") { speedStop(); speed.phase = "early"; }
+    else if (speed.phase === "go") {
+      const ms = Math.round(performance.now() - speed.t0);
+      if (ms < REACT_MIN) speed.phase = "early";
+      else { speed.phase = "done"; speed.ms = ms; speed.mark = speedRecord("react", ms); }
+    } else { speedReact(); return; }
+    speedShow();
+  });
+  $("speed-grid").addEventListener("pointerdown", e => {
+    const b = e.target.closest("button");
+    if (!b || speed.phase !== "run") return;
+    play.touched = Date.now();
+    if (+b.dataset.n !== speed.next) { b.classList.add("miss"); setTimeout(() => b.classList.remove("miss"), 300); return; }
+    b.classList.add("hit");
+    if (++speed.next > 25) { speed.ms = Math.round(performance.now() - speed.t0); speed.phase = "done"; speedStop(); speed.mark = speedRecord("order", speed.ms); }
+    speedShow();
+  });
+
+  // 타이머: 5분이나 10분을 누르면 바로 시작한다. 끝나면 짧게 세 번 울리고 "끝"이 1분 동안 남는다
+  const timer = { end: 0, left: 0, run: false, doneAt: 0, tick: 0 };
+  let audio = null;
+  const timerBusy = () => timer.run || timer.left > 0 || (timer.doneAt && Date.now() - timer.doneAt < 60000);
+  const mmss = ms => { const s = Math.ceil(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+  function beep() {
+    try {
+      if (!audio) return;
+      const t0 = audio.currentTime;
+      for (let i = 0; i < 3; i++) {
+        const o = audio.createOscillator(), g = audio.createGain(), t = t0 + i * .4;
+        o.frequency.value = 880; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .02); g.gain.linearRampToValueAtTime(0, t + .28);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + .3);
+      }
+    } catch (e) { /* 소리가 안 나도 화면에는 보인다 */ }
+  }
+  function timerShow() {
+    const left = timer.run ? Math.max(0, timer.end - Date.now()) : timer.left;
+    if (timer.run && left <= 0) {
+      timer.run = false; timer.left = 0; timer.doneAt = Date.now(); clearInterval(timer.tick); timer.tick = 0; beep();
+      setTimeout(timerShow, 60050); // 1분 뒤 "끝"을 지운다
+    }
+    const done = !timer.run && !timer.left && timer.doneAt && Date.now() - timer.doneAt < 60000;
+    const text = done ? "끝" : mmss(left);
+    const n = $("timer-num");
+    n.textContent = text;
+    n.className = "timer-num" + (done ? " done" : !timer.run && !timer.left ? " idle" : "");
+    $("timer-run").textContent = timer.run ? "멈춤" : "계속";
+    $("timer-run").disabled = !timer.run && !timer.left;
+    $("timer-reset").disabled = !timerBusy();
+    // 알림판을 가려 둔 동안(수업 중)에도 가운데에 크게
+    const c = $("cover-timer"), cover = !$("btn-show").hidden && data.on.play === true && timerBusy();
+    c.hidden = !cover;
+    if (cover) { c.textContent = text; c.classList.toggle("done", !!done); }
+  }
+  function timerTick(on) {
+    clearInterval(timer.tick);
+    timer.tick = on ? setInterval(timerShow, 250) : 0;
+  }
+  for (const b of document.querySelectorAll(".timer-side [data-min]")) b.addEventListener("click", () => {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) { audio = null; }
+    timer.end = Date.now() + +b.dataset.min * 60000; timer.left = 0; timer.run = true; timer.doneAt = 0;
+    timerTick(true); timerShow();
+  });
+  $("timer-run").addEventListener("click", () => {
+    if (timer.run) { timer.left = Math.max(1000, timer.end - Date.now()); timer.run = false; timerTick(false); }
+    else if (timer.left) { timer.end = Date.now() + timer.left; timer.left = 0; timer.run = true; timerTick(true); }
+    timerShow();
+  });
+  $("timer-reset").addEventListener("click", () => { timer.run = false; timer.left = 0; timer.doneAt = 0; timerTick(false); timerShow(); });
 
   // 넘기기: 머리의 ‹ › 를 누르거나 칸 안에서 옆으로 민다(낙서장의 그림 칸에서는 미는 것이 그리기다)
   $("play-prev").addEventListener("click", () => playGo(-1));

@@ -703,6 +703,45 @@ const addPerf = async (p, subj, text, inDays) => {
     }
   }
 
+  // 시기별 테마의 뼈대: 빛깔만이 아니라 판의 모서리, 판 둘레, 판 사이, 칠판 바탕이 테마마다 다르다
+  console.log('[season theme structure]');
+  {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    const shape = () => p.evaluate(() => {
+      const z = getComputedStyle(document.querySelector('.zone-notice')), u = document.querySelector('.board').clientWidth / 100;
+      const now = document.querySelector('.tt .now'), head = getComputedStyle(document.querySelector('#head'), '::after');
+      const a = document.querySelector('.zone-notice').getBoundingClientRect(), c = document.querySelector('#tt-box').getBoundingClientRect();
+      return { r: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), shadow: z.boxShadow, gap: +((c.left - a.right) / u).toFixed(2),
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage, nowBg: now && getComputedStyle(now).backgroundColor,
+        nowInk: now && getComputedStyle(now.querySelector('.sub')).color, ink: getComputedStyle(document.querySelector('.board')).color, rule: head.content !== 'none' && head.content !== 'normal' };
+    });
+    await p.selectOption('#theme-pick', 'chalk');
+    const chalk = await shape();
+    ok(chalk.shadow === 'none' && chalk.r === 1.3, 'chalk: plain rounded panels', JSON.stringify(chalk));
+    await p.selectOption('#theme-pick', 'xmas');
+    let k = await shape();
+    ok(k.r === 1.7 && k.shadow.includes('rgba(0, 0, 0') && k.back.includes('repeating-linear-gradient') && k.gap > chalk.gap, 'xmas: gift-box panels on tartan paper, wider gaps', JSON.stringify(k));
+    ok(k.nowBg === 'rgb(126, 41, 48)' && k.nowInk === k.ink, 'xmas: the period now is cranberry with white text', JSON.stringify(k));
+    await fits(p, 'xmas structure');
+    await p.selectOption('#theme-pick', 'newyear');
+    k = await shape();
+    ok(k.r === .2 && k.shadow.includes('rgb(75, 56, 44)') && k.gap > chalk.gap, 'newyear: square paper panes with wooden muntins', JSON.stringify(k));
+    await fits(p, 'newyear structure');
+    await p.selectOption('#theme-pick', 'grad');
+    k = await shape();
+    ok(k.r === .45 && k.shadow.includes('inset') && k.shadow.includes('rgba(207, 166, 90') && k.rule, 'grad: certificate panels with a gold line, a gold rule under the header', JSON.stringify(k));
+    await fits(p, 'grad structure');
+    await p.selectOption('#theme-pick', 'chalk');
+    k = await shape();
+    ok(k.shadow === 'none' && k.r === 1.3 && k.gap === chalk.gap && !k.rule, 'back to chalk: nothing left behind', JSON.stringify(k));
+    ok(errs.length === 0, 'season structure: no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+
   // 바탕 테마 넷: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림
   console.log('[base themes]');
   {
@@ -965,7 +1004,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const far = (await box('.board')).width * .1;
     ok(!(await vis(p, '#play')) && await vis(p, '#frame'), `[${width}] off by default: only the photo`);
     await sec(p, 'play', true);
-    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o....' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
+    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o.......' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
     const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
     ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
     // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 넘기기 단추는 칸의 맨 아래. 이름은 줄을 따로 차지하지 않고 왼쪽 위 빈 곳에
@@ -979,7 +1018,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 낙서장
     await p.click('#play-next');
     const cv = await box('#draw');
-    ok(await title() === '낙서장' && await dots() === '.o...' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
+    ok(await title() === '낙서장' && await dots() === '.o......' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
     ok(await p.evaluate(() => { const r = document.querySelector('#play-title').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id === 'draw'; }), `[${width}] 낙서장: the name sits over the canvas but touches go to the canvas`);
     await swipe('#draw', cv.width * .5, cv.height * .3);
@@ -1030,11 +1069,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] …and does not press that button`, await txt(p, '#ask-a b'));
     // 오목: 작은 판을 누르면 커진다
     await swipe('.ask-q', -far);
-    ok(await title() === '오목' && await dots() === '....o' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
+    ok(await title() === '오목' && await dots() === '....o...' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
     await fits(p, 'play omok small');
     await p.click('#omok');
     const cols = await box('#view-normal .cols'), big = await box('#play');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o'
+    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o...'
       && await p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length) === 0, `[${width}] tapping the small board makes it big (no stone yet), photo page left out`, JSON.stringify([big, cols, await dots()]));
     const place = async (x, y) => { const r = await box('#omok'), c = r.width / 14; await p.mouse.click(r.x + x * c, r.y + y * c); };
     const stones = () => p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length);
@@ -1070,7 +1109,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#draw-clear');
     ok(await inkCount() === 0, `[${width}] 지우기`);
     await p.click('#play-size');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o...' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
+    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o......' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
     await fits(p, 'play small again');
 
     // 다른 화면으로 바뀌면: 큰 판은 접히고, 알림판과 함께 가려진다
@@ -1087,15 +1126,15 @@ const addPerf = async (p, subj, text, inDays) => {
 
     // 사진이 없어도 그 자리에 선다. 세로 사진은 세우지 않고 첫 장에 넣는다. 테마가 바뀌어도 들어간다
     await st(p, 'nophoto');
-    ok(await vis(p, '#play') && await dots() === 'o...' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
+    ok(await vis(p, '#play') && await dots() === 'o......' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
     await fits(p, 'play without photo');
     await st(p, 'nophoto', false); await st(p, 'tallphoto');
     await p.waitForTimeout(150);
-    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 5, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
+    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 8, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
     await fits(p, 'play with a portrait photo');
     await st(p, 'tallphoto', false);
     await sec(p, 'photo', false);
-    ok(await vis(p, '#play') && (await dots()).length === 4, `[${width}] photo section off: games only`);
+    ok(await vis(p, '#play') && (await dots()).length === 7, `[${width}] photo section off: games only`);
     await sec(p, 'photo', true);
     await p.selectOption('#theme-pick', 'xmas');
     await fits(p, 'play in xmas');
@@ -1133,6 +1172,109 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#play-next'); await p.click('#play-next'); await p.click('#play-next');
     ok(await txt(p, '#ask-b b') === '0' && await txt(p, '#ask-q') !== q1, 'next day: a new question, counts start over', await txt(p, '#ask-q'));
     ok(errs.length === 0, 'play clock: no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+
+  // 놀이 칸의 오늘의 퀴즈, 순발력, 타이머 (시각을 마음대로 돌리려고 따로 연다)
+  console.log('[play: quiz, speed, timer]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 15, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await sec(p, 'play', true);
+    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    for (let i = 0; i < 9 && await title() !== '오늘의 퀴즈'; i++) await p.click('#play-next');
+    // 오늘의 퀴즈
+    const kind = await txt(p, '#quiz-kind');
+    ok(await title() === '오늘의 퀴즈' && ['사자성어', '영단어', '상식'].includes(kind) && (await txt(p, '#quiz-q')).length > 4 && !(await vis(p, '#quiz-a')) && await vis(p, '#quiz-show'), `[${width}] 오늘의 퀴즈: a question, the answer hidden`, kind);
+    await fits(p, 'quiz small');
+    const [qs, nav] = [await p.locator('#quiz-show').boundingBox(), await p.locator('.play-nav').boundingBox()];
+    ok(qs.x + qs.width < nav.x && Math.abs((qs.y + qs.height / 2) - (nav.y + nav.height / 2)) < nav.height, `[${width}] 정답 보기 sits in the free left end of the page row`, JSON.stringify([qs, nav]));
+    await p.click('#quiz-show');
+    ok(await vis(p, '#quiz-a') && !(await vis(p, '#quiz-show')) && (await txt(p, '#quiz-a')).length > 1, `[${width}] 정답 보기 shows the answer`, await txt(p, '#quiz-a'));
+    await fits(p, 'quiz small, answer shown');
+    await p.click('#play-size');
+    ok(await big() && await vis(p, '#quiz-a'), `[${width}] big quiz keeps the answer open`);
+    await fits(p, 'quiz big');
+    await p.click('#play-size');
+    // 순발력: 불 켜지면 누르기
+    await p.click('#play-next');
+    ok(await title() === '순발력' && await vis(p, '#speed-menu') && await txt(p, '#speed-react-rec') === '아직 기록이 없어요', `[${width}] 순발력: two games, no records yet`);
+    await fits(p, 'speed small');
+    await p.click('#speed-react');
+    const light = () => txt(p, '#speed-light'), tap = s => p.locator(s).dispatchEvent('pointerdown');
+    ok(await big() && await vis(p, '#speed-light') && (await light()).startsWith('불이 켜지면'), `[${width}] starting makes the panel big, waiting for the light`, await light());
+    await tap('#speed-light');
+    ok((await light()).startsWith('너무 빨랐어요'), `[${width}] pressing before the light is too early`, await light());
+    await tap('#speed-light');
+    await p.clock.runFor(5000);
+    ok(await light() === '지금!' && await p.evaluate(() => document.querySelector('#speed-light').classList.contains('go')), `[${width}] the light comes on`, await light());
+    await fits(p, 'speed light on');
+    await p.clock.runFor(400);
+    await tap('#speed-light');
+    const r1 = await light();
+    ok(/^\d\.\d{3}초 우리 반 최고 기록!$/.test(r1), `[${width}] reaction time and a class record`, r1);
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-speed.png` });
+    // 1~25
+    await p.click('#speed-back');
+    ok(/^오늘 \d\.\d{3}초 · 우리 반 \d\.\d{3}초$/.test(await txt(p, '#speed-react-rec')), `[${width}] the menu shows today's and the class's best`, await txt(p, '#speed-react-rec'));
+    await p.click('#speed-order');
+    ok(await p.locator('#speed-grid button').count() === 25 && await vis(p, '#speed-side'), `[${width}] 1~25: a 5×5 grid`);
+    await tap('#speed-grid button[data-n="2"]');
+    ok(await p.evaluate(() => document.querySelector('#speed-grid button[data-n="2"]').classList.contains('miss')) && (await txt(p, '#speed-clock')).endsWith('다음 1'), `[${width}] a wrong number is refused`);
+    for (let n = 1; n <= 25; n++) { await p.clock.runFor(300); await tap(`#speed-grid button[data-n="${n}"]`); }
+    const r2 = await txt(p, '#speed-clock');
+    ok(/^\d+\.\d{2}초 우리 반 최고 기록!$/.test(r2) && await p.locator('#speed-grid button.hit').count() === 25, `[${width}] all 25 in order: time and a class record`, r2);
+    const g = await p.locator('#speed-grid').boundingBox();
+    ok(Math.abs(g.width - g.height) < 2 && g.height > (await p.locator('.board').boundingBox()).width * .2, `[${width}] the grid is square and big`, JSON.stringify(g));
+    await fits(p, 'speed 1~25');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-order.png` });
+    await p.click('#speed-back');
+    await p.click('#play-size');
+    // 타이머
+    await p.click('#play-next');
+    const num = () => txt(p, '#timer-num');
+    ok(await title() === '타이머' && await num() === '00:00' && await p.isDisabled('#timer-run') && await p.isDisabled('#timer-reset'), `[${width}] 타이머: nothing running`);
+    await fits(p, 'timer small');
+    await p.click('.timer-side [data-min="5"]');
+    ok(await num() === '05:00' && await txt(p, '#timer-run') === '멈춤', `[${width}] 5분 starts at once`, await num());
+    await p.clock.runFor(61000);
+    ok(await num() === '03:59', `[${width}] it counts down`, await num());
+    await p.click('#timer-run');
+    await p.clock.runFor(10000);
+    ok(await num() === '03:59' && await txt(p, '#timer-run') === '계속', `[${width}] 멈춤 holds it`, await num());
+    await p.click('#timer-run');
+    await p.clock.runFor(1000);
+    ok(await num() === '03:58', `[${width}] 계속 goes on`, await num());
+    // 수업 중 가려 둔 화면에도 크게. 끝나면 "끝"
+    await sim(p, 'class');
+    await p.clock.runFor(300);
+    ok(await vis(p, '#cover-timer') && await txt(p, '#cover-timer') === '03:58' && !(await vis(p, '#play')), `[${width}] class time: the timer shows big on the covered board`, await txt(p, '#cover-timer'));
+    const ct = await p.locator('#cover-timer').boundingBox(), sb = await p.locator('#btn-show').boundingBox();
+    ok(ct.y + ct.height < sb.y, `[${width}] the big timer sits above 알림판 보기`, JSON.stringify([ct, sb]));
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-cover-timer.png` });
+    await p.clock.runFor(4 * 60000);
+    ok(await txt(p, '#cover-timer') === '끝', `[${width}] time is up`, await txt(p, '#cover-timer'));
+    await sim(p, 'break');
+    ok(await title() === '타이머' && await num() === '끝', `[${width}] back to the board: the timer page says 끝`, await title());
+    await p.clock.runFor(61000);
+    ok(await num() === '00:00' && !(await vis(p, '#cover-timer')), `[${width}] a minute later it is cleared`, await num());
+    // 타이머가 가는 동안에는 3분이 지나도 앨범으로 돌아가지 않는다
+    await p.click('.timer-side [data-min="10"]');
+    await p.clock.runFor(4 * 60000);
+    ok(await title() === '타이머' && await num() === '06:00', `[${width}] a running timer keeps its page past the idle time`, await title() + ' ' + await num());
+    await p.click('#timer-reset');
+    await p.clock.runFor(4 * 60000);
+    ok(await title() === '앨범', `[${width}] once stopped, the panel goes back to the photo`, await title());
+    // 기록은 이 칠판에 남는다
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await sec(p, 'play', true);
+    for (let i = 0; i < 9 && await title() !== '순발력'; i++) await p.click('#play-next');
+    ok(/우리 반 \d+\.\d{2}초$/.test(await txt(p, '#speed-order-rec')), `[${width}] records are kept after reopening`, await txt(p, '#speed-order-rec'));
+    ok(errs.length === 0, `[${width}] quiz, speed, timer: no page errors`, JSON.stringify(errs));
     await p.close();
   }
 
