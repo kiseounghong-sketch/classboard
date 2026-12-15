@@ -21,15 +21,16 @@ import kotlin.math.ceil
 
 /**
  * 위젯에 놓을 수 있는 칸. 수업 중에 학생이 봐도 괜찮은 것만 둔다(방과후 휴강, 생일, 놀이는 알림판에만 있다).
- * strip 은 가로 한 줄을 다 쓰는 띠(시간표, D-day), 아니면 판(둘씩 나란히 놓인다). tint 는 판 이름의 빛깔.
+ * strip 은 가로 한 줄을 다 쓰는 띠(시간표), 아니면 판(둘씩 나란히 놓인다). head 는 따로 칸을 만들지 않고 머리줄의 시각·날짜 옆 빈자리에 놓는 것(D-day).
+ * tint 는 판 이름의 빛깔.
  */
-enum class WidgetPart(val key: String, val title: String, val strip: Boolean, val tint: Int) {
+enum class WidgetPart(val key: String, val title: String, val strip: Boolean, val tint: Int, val head: Boolean = false) {
     TT("tt", "시간표", true, R.color.chalk_soft),
     NOTICE("notice", "공지", false, R.color.chalk_lav),
     MEAL("meal", "급식", false, R.color.chalk_mint),
     PERF("perf", "수행평가", false, R.color.chalk_butter),
     LETTER("letter", "가정통신문", false, R.color.chalk_sky),
-    DDAY("dday", "D-day", true, R.color.chalk_pink);
+    DDAY("dday", "D-day", false, R.color.chalk_pink, head = true);
 
     companion object {
         fun of(key: String): WidgetPart? = values().firstOrNull { it.key == key }
@@ -66,9 +67,10 @@ object WidgetParts {
 
     /**
      * 보일 칸을 줄로 묶는다: 띠는 혼자 한 줄, 판은 차례대로 둘씩 나란히(다음 것이 띠이거나 끝이면 혼자 한 줄).
-     * 예: 시간표 / 공지·급식 / 수행평가·가정통신문 / D-day
+     * 머리줄에 놓는 것(D-day)은 줄을 만들지 않는다. 예: 시간표 / 공지·급식 / 수행평가·가정통신문
      */
-    fun rows(parts: List<WidgetPart>): List<List<WidgetPart>> {
+    fun rows(all: List<WidgetPart>): List<List<WidgetPart>> {
+        val parts = all.filter { !it.head }
         val out = ArrayList<List<WidgetPart>>()
         var i = 0
         while (i < parts.size) {
@@ -96,9 +98,20 @@ object WidgetParts {
  */
 object WidgetRows {
     /** 칸별 글. 없는 칸은 빠져 있다. */
-    class Content(val texts: Map<WidgetPart, CharSequence>) {
+    /** texts: 칸마다 글. ddays: 머리줄에 놓을 D-day 를 하나씩(가까운 것부터). 자리에 들어가는 만큼만 앞에서부터 놓는다. */
+    class Content(val texts: Map<WidgetPart, CharSequence>, val ddays: List<CharSequence> = emptyList()) {
         operator fun get(part: WidgetPart): CharSequence? = texts[part]
         companion object { val EMPTY = Content(emptyMap()) }
+    }
+
+    /** 머리줄의 D-day 사이 빈칸. */
+    const val DDAY_SEP = "      "
+
+    fun joinDdays(items: List<CharSequence>): CharSequence = SpannableStringBuilder().apply {
+        for (t in items) {
+            if (isNotEmpty()) append(DDAY_SEP)
+            append(t)
+        }
     }
 
     private const val NBSP = '\u00A0'
@@ -206,17 +219,14 @@ object WidgetRows {
             if (letters.isNotEmpty()) out[WidgetPart.LETTER] = dated(letters)
         }
 
-        // 시험·방학 D-day: 이름은 흐리게, D-숫자는 굵고 노랗게
+        // 시험·방학 D-day: 이름은 흐리게, D-숫자는 굵고 노랗게. 머리줄의 시각·날짜 옆에 놓는다
+        val ddays = ArrayList<CharSequence>()
         if (shown("dday")) {
             val ahead = list(d.optJSONArray("events")).mapNotNull { e -> date(e.optString("date"))?.takeIf { it >= today }?.let { e.optString("name") to it } }
-            if (ahead.isNotEmpty()) out[WidgetPart.DDAY] = SpannableStringBuilder().apply {
-                for ((name, day) in ahead) {
-                    if (isNotEmpty()) append("       ")
-                    paint(name.replace(' ', NBSP), soft).append(NBSP).append(NBSP).paint(dday(day, today), butter, bold = true)
-                }
-            }
+            for ((name, day) in ahead) ddays += SpannableStringBuilder().paint(name.replace(' ', NBSP), soft).append(NBSP).paint(dday(day, today), butter, bold = true)
+            if (ddays.isNotEmpty()) out[WidgetPart.DDAY] = joinDdays(ddays)
         }
-        return Content(out)
+        return Content(out, ddays)
     }
 
     /** 위젯 크기를 알 때: 위젯 너비(dp)와 설정의 글자 크기에 맞춘 줄글 크기(dp). 두 판이 나란히 놓이므로 너비의 2%쯤. */
@@ -318,6 +328,13 @@ object WidgetRows {
         /** 글 전체의 높이. */
         fun height(text: CharSequence, size: Float, width: Float): Float =
             layout(text, size, width)?.let { it.height / density } ?: WidgetRows.height(text, size, width)
+
+        /** 한 줄로 놓았을 때의 너비. */
+        fun width(text: CharSequence, size: Float, bold: Boolean = false): Float {
+            val p = paint(size, bold)
+            if (p.fontSpacing <= 0f) return text.sumOf { c -> if (c == WJ) 0.0 else if (c.code >= 0x2E80) 1.0 else 0.56 }.toFloat() * size
+            return Layout.getDesiredWidth(text, p) / density
+        }
 
         /** 한 줄의 높이. */
         fun line(size: Float): Float = layout("가", size, 1000f)?.let { it.height / density } ?: (size * LINE)

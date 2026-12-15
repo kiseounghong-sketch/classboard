@@ -597,11 +597,11 @@ class AppUiTest {
         assertEquals("급식, 공지, 수행평가, 가정통신문, D-day", WidgetParts.summary(WidgetParts.load(prefs)))
         assertEquals(listOf(WidgetPart.MEAL, WidgetPart.NOTICE, WidgetPart.PERF, WidgetPart.LETTER, WidgetPart.DDAY), WidgetParts.shown(prefs))
 
-        // 띠는 혼자 한 줄, 판은 둘씩 (다음이 띠이거나 끝이면 혼자)
+        // 띠는 혼자 한 줄, 판은 둘씩 (다음이 띠이거나 끝이면 혼자). D-day 는 머리줄에 놓으므로 줄을 만들지 않는다
         val p = WidgetPart.values().associateBy { it.key }
         fun rows(vararg k: String) = WidgetParts.rows(k.map { p.getValue(it) }).map { r -> r.joinToString("+") { it.key } }
-        assertEquals(listOf("tt", "notice+meal", "perf+letter", "dday"), rows("tt", "notice", "meal", "perf", "letter", "dday"))
-        assertEquals(listOf("notice", "tt", "meal+perf", "dday", "letter"), rows("notice", "tt", "meal", "perf", "dday", "letter"))
+        assertEquals(listOf("tt", "notice+meal", "perf+letter"), rows("tt", "notice", "meal", "perf", "letter", "dday"))
+        assertEquals(listOf("notice", "tt", "meal+perf", "letter"), rows("notice", "tt", "meal", "perf", "dday", "letter"))
         assertEquals(emptyList<String>(), rows())
         // 남는 높이는 공지가 든 줄이, 공지가 없으면 마지막 판 줄이 받는다. 띠뿐이면 없다
         assertEquals(1, WidgetParts.fillRow(WidgetParts.rows(listOf(WidgetPart.TT, WidgetPart.MEAL, WidgetPart.NOTICE, WidgetPart.DDAY))))
@@ -641,16 +641,19 @@ class AppUiTest {
         val today = LocalDate.now(SchoolZone)
         widgetSample(today, now)
 
-        // 기본 차례: 공지·급식 / 수행평가·가정통신문 / D-day (시간표는 연결하지 않아서 빠진다)
+        // 기본 차례: 공지·급식 / 수행평가·가정통신문 (시간표는 연결하지 않아서 빠진다). D-day 는 칸 없이 날짜 옆에
         var v = widgetView()
-        assertEquals(listOf(listOf("공지", "급식"), listOf("수행평가", "가정통신문"), listOf("D-day")), widgetParts(v))
+        assertEquals(listOf(listOf("공지", "급식"), listOf("수행평가", "가정통신문")), widgetParts(v))
         assertEquals("긴급 철수 교무실로\n\n체육복 챙기기\n\n수행평가 제출  ${Notices.dday("2999-01-01", now)}", widgetText(v, "공지")!!.plain())
         val urgent = widgetText(v, "공지")!!.text as android.text.Spanned
         assertEquals("“긴급”은 분홍 분필 빛깔", ctx.getColor(R.color.chalk_pink), urgent.getSpans(0, 2, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
         assertEquals("중식  혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스\n\n석식  흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", widgetText(v, "급식")!!.plain())
         assertEquals("D-2  국어 독서 보고서  ${Schedule.md(today.plusDays(2))}\nD-4  수학 단원 평가  ${Schedule.md(today.plusDays(4))}", widgetText(v, "수행평가")!!.plain())
         assertEquals("D-1  체험학습 동의서  ${Schedule.md(today.plusDays(1))}", widgetText(v, "가정통신문")!!.plain())
-        assertEquals("겨울방학  D-20", widgetText(v, "D-day")!!.plain())
+        val dday = v.findViewById<TextView>(R.id.widget_dday)
+        assertTrue(v.shown(R.id.widget_dday))
+        assertEquals("겨울방학 D-20", dday.plain())
+        assertEquals("D-day 는 날짜와 같은 머리줄에 있다", v.findViewById<View>(R.id.widget_head_side), dday.parent)
         // 수업 중에 보기에 맞지 않는 방과후 휴강, 생일은 위젯에 없다
         assertFalse(texts(v).any { it.contains("영어 회화") || it.contains("김민지") || it.contains("방과후") || it.contains("생일") })
         assertFalse(v.shown(R.id.widget_status))
@@ -679,15 +682,19 @@ class AppUiTest {
         // 넉넉하면 줄 수를 묶지 않고, 판이 작으면 들어가는 줄 수만큼만 쓰고 끝을 줄인다
         assertEquals(Int.MAX_VALUE, widgetText(v, "공지")!!.maxLines)
         assertTrue("글에 맞춘 판은 넷째 줄까지 다 들어가면 줄이지 않는다", widgetText(v, "수행평가")!!.maxLines >= NoticeWidget.FIT_LINES)
-        v = widgetView(android.util.SizeF(620f, 330f))
+        v = widgetView(android.util.SizeF(560f, 260f))
         assertTrue("작은 위젯: ${widgetText(v, "공지")!!.maxLines}줄", widgetText(v, "공지")!!.maxLines in 1..4)
         assertEquals(android.text.TextUtils.TruncateAt.END, widgetText(v, "공지")!!.ellipsize)
 
         // 칠판 앱 설정에서 고른 차례: D-day 를 맨 위로, 급식은 끄고, 공지는 수행평가 뒤로
         WidgetParts.save(prefs, listOf("dday", "perf", "notice", "-meal", "letter", "tt").map { WidgetParts.Choice(WidgetPart.of(it.removePrefix("-"))!!, !it.startsWith("-")) })
         v = widgetView()
-        assertEquals(listOf(listOf("D-day"), listOf("수행평가", "공지"), listOf("가정통신문")), widgetParts(v))
-        assertEquals("공지가 든 줄이 남는 높이를 받는다", 1f, (v.findViewById<ViewGroup>(R.id.widget_body).getChildAt(1).layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        assertEquals(listOf(listOf("수행평가", "공지"), listOf("가정통신문")), widgetParts(v))
+        assertEquals("공지가 든 줄이 남는 높이를 받는다", 1f, (v.findViewById<ViewGroup>(R.id.widget_body).getChildAt(0).layoutParams as android.widget.LinearLayout.LayoutParams).weight)
+        assertTrue(v.shown(R.id.widget_dday))
+        // D-day 를 끄면 날짜 옆도 빈다
+        WidgetParts.save(prefs, listOf("perf", "notice", "letter", "-dday").map { WidgetParts.Choice(WidgetPart.of(it.removePrefix("-"))!!, !it.startsWith("-")) })
+        assertFalse(widgetView().shown(R.id.widget_dday))
         prefs.widgetParts = ""
 
         // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 (하나만 보일 때는 앞에 이름이 없다)
@@ -776,6 +783,12 @@ class AppUiTest {
         v.layout(0, 0, v.measuredWidth, v.measuredHeight)
         val body = v.findViewById<ViewGroup>(R.id.widget_body)
         assertTrue("${w}x$h: 칸들이 위젯 안에 있다 (${body.bottom} > ${v.height})", body.bottom <= v.height)
+        // 날짜 옆 D-day: 놓은 것은 잘리지 않고 다 보인다 (들어가지 않는 것은 아예 놓지 않는다)
+        val dday = v.findViewById<TextView>(R.id.widget_dday)
+        if (dday.visibility == View.VISIBLE) {
+            assertTrue("${w}x$h: D-day 가 날짜 옆에 들어간다 (${dday.text})", dday.layout.getEllipsisCount(0) == 0 && dday.lineCount == 1)
+            assertTrue("${w}x$h: D-day 가 머리줄 안에 있다", dday.right <= (dday.parent as View).width)
+        }
         for ((title, text) in widgetLayout(v).flatten()) {
             val card = text.parent as? ViewGroup ?: continue
             if (card.id != R.id.card_root) continue
@@ -834,19 +847,20 @@ class AppUiTest {
         fun all(g: View): List<View> = if (g is ViewGroup) listOf(g) + (0 until g.childCount).flatMap { all(g.getChildAt(it)) } else listOf(g)
         fun boxes() = all(root()).filterIsInstance<CheckBox>()
         fun button(desc: String) = all(root()).filterIsInstance<Button>().single { it.contentDescription == desc }
-        assertEquals(listOf("시간표", "공지", "급식", "수행평가", "가정통신문", "D-day"), boxes().map { it.text.toString() })
+        assertEquals(listOf("시간표", "공지", "급식", "수행평가", "가정통신문", "D-day (날짜 옆)"), boxes().map { it.text.toString() })
         assertFalse("맨 위 칸은 더 올릴 수 없다", button("시간표 위로").isEnabled)
-        assertFalse(button("D-day 아래로").isEnabled)
-        // D-day 를 두 번 올리고, 급식을 끈다
-        button("D-day 위로").performClick()
-        button("D-day 위로").performClick()
+        assertFalse("날짜 옆에 놓는 D-day 아래로는 못 내린다", button("가정통신문 아래로").isEnabled)
+        assertTrue("D-day 는 차례가 없어 ▲▼ 가 없다", all(root()).filterIsInstance<Button>().none { it.contentDescription?.startsWith("D-day") == true })
+        // 가정통신문을 두 번 올리고, 급식을 끈다
+        button("가정통신문 위로").performClick()
+        button("가정통신문 위로").performClick()
         idle()
         boxes().single { it.text == "급식" }.performClick()
-        assertEquals(listOf("시간표", "공지", "급식", "D-day", "수행평가", "가정통신문"), boxes().map { it.text.toString() })
+        assertEquals(listOf("시간표", "공지", "가정통신문", "급식", "수행평가", "D-day (날짜 옆)"), boxes().map { it.text.toString() })
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
         idle()
-        assertEquals("tt,notice,-meal,dday,perf,letter", prefs.widgetParts)
-        assertEquals("위젯에 보일 칸: 시간표, 공지, D-day, 수행평가, 가정통신문", state.text.toString())
+        assertEquals("tt,notice,letter,-meal,perf,dday", prefs.widgetParts)
+        assertEquals("위젯에 보일 칸: 시간표, 공지, 가정통신문, 수행평가, D-day", state.text.toString())
 
         // 취소하면 그대로, 처음대로를 누르면 기본 차례
         act.findViewById<Button>(R.id.btn_widget_parts).performClick()
@@ -854,7 +868,7 @@ class AppUiTest {
         boxes().forEach { if (it.isChecked) it.performClick() }
         act.partsDialog!!.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
         idle()
-        assertEquals("tt,notice,-meal,dday,perf,letter", prefs.widgetParts)
+        assertEquals("tt,notice,letter,-meal,perf,dday", prefs.widgetParts)
         act.findViewById<Button>(R.id.btn_widget_parts).performClick()
         idle()
         act.partsDialog!!.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick()

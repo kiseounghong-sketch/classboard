@@ -2,7 +2,8 @@
 <!--
   홈 화면 위젯. 칠판 빛깔 바탕 위에 칸마다 조금 밝은 판을 놓는다 (알림판 화면과 같은 빛깔).
   맨 위에 큰 시각과 날짜, 맨 아래에 즐겨찾는 앱. 그 사이(widget_body)에는 칠판 앱 설정에서 고른 칸을 고른 차례대로
-  NoticeWidget 이 넣는다: 시간표·D-day 는 한 줄 띠(widget_strip), 공지·급식·수행평가·가정통신문은 둘씩 나란히 놓는 판(widget_card).
+  NoticeWidget 이 넣는다: 시간표는 한 줄 띠(widget_strip), 공지·급식·수행평가·가정통신문은 둘씩 나란히 놓는 판(widget_card).
+  D-day 는 칸을 따로 만들지 않고 머리줄의 날짜 옆 빈자리(widget_dday)에 들어가는 만큼만 놓는다.
   글꼴은 기기 글꼴이다: 위젯은 홈 화면 앱이 대신 그리는데, 안드로이드는 그때 앱에 든 글꼴(@font)을 읽지 않는다. 그래서 fontFamily 를 적지 않는다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -13,7 +14,7 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <!-- 머리줄: 큰 시각과 그 옆에 날짜. 글자 크기와 밑선 맞춤은 NoticeWidget 이 위젯 크기에 맞춰 정한다 -->
+    <!-- 머리줄: 큰 시각과 그 옆에 날짜, 날짜 옆에 D-day. 글자 크기와 밑선 맞춤은 NoticeWidget 이 위젯 크기에 맞춰 정한다 -->
     <LinearLayout
         android:id="@+id/widget_header"
         android:layout_width="match_parent"
@@ -43,19 +44,31 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="18dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="horizontal">
 
             <TextClock
                 android:id="@+id/widget_date"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
                 android:format12Hour="M월 d일 EEEE"
                 android:format24Hour="M월 d일 EEEE"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/chalk_soft"
                 android:textSize="35sp" />
+
+            <TextView
+                android:id="@+id/widget_dday"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/chalk_soft"
+                android:textSize="28sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

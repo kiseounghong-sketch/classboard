@@ -216,7 +216,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
      * 시간표·D-day 는 한 줄 띠, 나머지는 차례대로 둘씩 나란히 놓인다(WidgetParts.rows).
      */
     internal fun chooseWidgetParts() {
-        val work = WidgetParts.load(prefs).toMutableList()
+        // 날짜 옆에 놓는 것(D-day)은 차례가 없으므로 맨 아래에 두고 ▲▼ 없이 켜고 끄기만 한다
+        val work = WidgetParts.load(prefs).sortedBy { it.part.head }.toMutableList()
         val px = { v: Int -> (v * resources.displayMetrics.density).toInt() }
         val list = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -225,21 +226,21 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         fun draw() {
             list.removeAllViews()
             list.addView(TextView(this).apply {
-                text = "시간표와 D-day 는 가로 한 줄로, 나머지는 차례대로 둘씩 나란히 놓입니다. 그날 보일 것이 없는 칸은 저절로 빠집니다."
+                text = "시간표는 가로 한 줄로, 나머지는 차례대로 둘씩 나란히 놓입니다. D-day 는 칸을 따로 만들지 않고 날짜 옆 빈자리에 들어가는 만큼 놓입니다. 그날 보일 것이 없는 칸은 저절로 빠집니다."
                 setPadding(0, 0, 0, px(8))
             })
             work.forEachIndexed { i, choice ->
                 val row = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
                 row.addView(CheckBox(this).apply {
-                    text = choice.part.title
+                    text = if (choice.part.head) "${choice.part.title} (날짜 옆)" else choice.part.title
                     textSize = 20f
                     isChecked = choice.on
                     setOnCheckedChangeListener { _, on -> work[i] = work[i].copy(on = on) }
                 }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                for ((arrow, step) in listOf("▲" to -1, "▼" to 1)) {
+                if (!choice.part.head) for ((arrow, step) in listOf("▲" to -1, "▼" to 1)) {
                     row.addView(Button(this).apply {
                         text = arrow
-                        isEnabled = i + step in work.indices
+                        isEnabled = i + step in work.indices && !work[i + step].part.head
                         contentDescription = "${choice.part.title} ${if (step < 0) "위로" else "아래로"}"
                         setOnClickListener {
                             val moved = work[i]

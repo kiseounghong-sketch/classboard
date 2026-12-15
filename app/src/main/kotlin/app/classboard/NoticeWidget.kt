@@ -119,6 +119,23 @@ class NoticeWidget : AppWidgetProvider() {
             // 날짜의 밑선을 시각의 밑선에 맞춘다: 큰 글자는 밑선 아래 여백도 커서, 그 차이만큼 밀어 올린다
             rv.setViewPadding(R.id.widget_head_side, 0, 0, 0, px((time - time * DATE_RATIO) * DESCENT))
 
+            // 글은 앱 안에서 실제로 놓아 재고(기기 글꼴), 잴 수 없으면 글자 수로 어림한다
+            val ruler = WidgetRows.Ruler(ctx.resources.displayMetrics.density)
+
+            // 날짜 옆 빈자리에 D-day: 칸을 따로 만들지 않고, 들어가는 만큼만 가까운 것부터 놓는다
+            // (위젯 크기를 모르면 다 놓고 넘치면 끝을 줄인다). 가장 넓은 시각·날짜("오후 12:59", "12월 31일 수요일")로 자리를 잰다
+            val ddaySize = time * DATE_RATIO * DDAY_RATIO
+            val ddays = if (WidgetPart.DDAY in WidgetParts.shown(prefs)) c.ddays else emptyList()
+            val fitted = if (size == null) ddays else {
+                val room = size.width - 24f - 12f - ruler.width(timeSample(), time, bold = true) - 18f - ruler.width(DATE_SAMPLE, time * DATE_RATIO) - 24f
+                var n = 0
+                while (n < ddays.size && ruler.width(WidgetRows.joinDdays(ddays.take(n + 1)), ddaySize) <= room) n++
+                ddays.take(n)
+            }
+            rv.setTextViewText(R.id.widget_dday, WidgetRows.joinDdays(fitted))
+            rv.setTextViewTextSize(R.id.widget_dday, unit, ddaySize)
+            rv.setViewVisibility(R.id.widget_dday, if (fitted.isEmpty()) View.GONE else View.VISIBLE)
+
             val status = if (prefs.configured && !prefs.connected) "인터넷 연결을 확인하는 중입니다" else ""
             rv.setTextViewText(R.id.widget_status, status)
             rv.setTextViewTextSize(R.id.widget_status, unit, body * 0.8f)
@@ -148,6 +165,7 @@ class NoticeWidget : AppWidgetProvider() {
             val soft = ctx.getColor(R.color.chalk_soft)
             val nothing = !prefs.configured && Timetable.selection(prefs) == null && Meals.school(prefs) == null
             for (part in WidgetParts.shown(prefs)) {
+                if (part.head) continue // D-day 는 위 머리줄에
                 val text = c[part] ?: when {
                     // 반을 연결했는데 공지가 없으면 알림판처럼 "공지가 없습니다"
                     part == WidgetPart.NOTICE && prefs.configured -> SpannableString("공지가 없습니다").apply {
@@ -169,8 +187,6 @@ class NoticeWidget : AppWidgetProvider() {
                 val share = if (!wide) 0.5f else if (part == WidgetPart.NOTICE) 1.25f / 2.25f else 1f / 2.25f
                 return (inner - 6f) * share - 32f
             }
-            // 글은 앱 안에서 실제로 놓아 재고(기기 글꼴), 잴 수 없으면 글자 수로 어림한다
-            val ruler = WidgetRows.Ruler(ctx.resources.displayMetrics.density)
             fun lineH(part: WidgetPart) = ruler.line(body * WidgetRows.scale(part))
             fun textH(part: WidgetPart, row: List<WidgetPart>) = ruler.height(texts.getValue(part), body * WidgetRows.scale(part), cardWidth(row, part))
             // 판 이름 + 그 아래 틈(4) + 판 위아래 안쪽 여백(8+8)
@@ -276,6 +292,14 @@ class NoticeWidget : AppWidgetProvider() {
         internal val SIZES: List<SizeF> = generateSequence(220f) { it * 1.155f }.take(16).map { SizeF(it, it / 2f) }.toList()
 
         private const val DATE_FORMAT = "M월 d일 EEEE"
+        /** 자리를 잴 때 쓰는 가장 넓은 날짜. */
+        private const val DATE_SAMPLE = "12월 31일 수요일"
+        /** 자리를 잴 때 쓰는 가장 넓은 시각 (오전·오후는 작게, time12 와 같은 모양). */
+        private fun timeSample(): CharSequence = SpannableString("오후 12:59").apply {
+            setSpan(RelativeSizeSpan(0.45f), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        /** 머리줄 D-day 글자는 날짜 글자의 몇 배인지. */
+        const val DDAY_RATIO = 0.85f
         /** 머리줄 한 줄(시각 + 날짜)의 너비가 시각 글자 크기의 몇 배쯤인지. */
         private const val HEADER_EMS = 7.6f
         /** 날짜 글자는 시각 글자의 몇 배인지. */
