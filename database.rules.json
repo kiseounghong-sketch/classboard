@@ -84,6 +84,9 @@
               "all": {
                 ".validate": "newData.isBoolean()"
               },
+              "to": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+              },
               "$other": {
                 ".validate": false
               }

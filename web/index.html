@@ -90,9 +90,8 @@
         <div id="to-row" hidden>
           <select id="to">
             <option value="one">이 반만</option>
-            <option value="all">모든 반</option>
           </select>
-          <div class="note" id="to-note" hidden>같은 공지가 모든 반 칠판에 한꺼번에 뜹니다. 내리거나 지울 때도 모든 반에서 함께 처리됩니다.</div>
+          <div class="note" id="to-note" hidden></div>
         </div>
 
         <span></span>
@@ -213,10 +212,13 @@
         <textarea id="bday-lines" rows="5" placeholder="한 줄에 한 명씩 적습니다.&#10;김철수 3/14&#10;이영희 2009.11.02" aria-label="이름과 생일 여러 줄"></textarea>
         <p class="send"><button type="button" id="btn-bday-bulk">한꺼번에 추가</button> <span id="bday-bulk-msg" role="status"></span></p>
       </details>
-      <table id="tbl-bday" class="list">
-        <thead><tr><th>생일</th><th>이름</th><th><span class="sr">관리</span></th></tr></thead>
-        <tbody id="list-bday"></tbody>
-      </table>
+      <details id="bday-list" class="fold">
+        <summary id="bday-toggle">넣은 생일 보기</summary>
+        <table id="tbl-bday" class="list">
+          <thead><tr><th>생일</th><th>이름</th><th><span class="sr">관리</span></th></tr></thead>
+          <tbody id="list-bday"></tbody>
+        </table>
+      </details>
       <p class="note">생일 일주일 전부터 칠판에 이름이 보입니다.</p>
 
       <h2 id="h-zones">청소 구역</h2>

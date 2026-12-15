@@ -80,6 +80,8 @@ check "날짜 형식이 아닌 마감일은 거부"                   401 PUT "v
 check "너무 긴 긴급 띠 시간은 거부"                      401 PUT "v2/classes/$C/notices/n3.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"bannerSec":99999}'
 check "모든 반에 보낸 공지 표시는 참·거짓만"             200 PUT "v2/classes/$C/notices/n4.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true}'
 check "모든 반 표시가 참·거짓이 아니면 거부"             401 PUT "v2/classes/$C/notices/n5.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":"yes"}'
+check "학년 묶음 공지에는 받는 반 이름을 적는다"        200 PUT "v2/classes/$C/notices/n6.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true,"to":"1·2학년"}'
+check "받는 반 이름이 너무 길면 거부"                    401 PUT "v2/classes/$C/notices/n7.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true,"to":"가나다라마바사아자차카타파하가나다라마바사"}'
 check "공지 내리기(내리는 때만 고치기)"                  200 PATCH "v2/classes/$C/notices/n2.json?$NS&auth=$T1" '{"expireAt":5}'
 check "수행평가 쓰기"                                    200 PUT "v2/classes/$C/perfs/p1.json?$NS&auth=$T1" '{"subject":"국어","text":"독서 보고서","date":"2026-12-24"}'
 check "내용 없는 수행평가도 됨"                          200 PUT "v2/classes/$C/perfs/p2.json?$NS&auth=$T1" '{"subject":"국어","date":"2026-12-24"}'

@@ -239,6 +239,14 @@ const overflow = (page) => page.evaluate(() => {
   ok(mds["이영희"] === "11-02" && mds["박지호"] === "05-21" && mds["최민수"] === "07-09", "여러 줄 붙여넣기: 여러 날짜 꼴을 읽고, 이미 있는 사람은 다시 넣지 않는다", mds);
   ok((await A.inputValue("#bday-lines")) === "이름만 있는 줄" && (await text(A, "#bday-bulk-msg")).includes("3명"), "읽지 못한 줄은 남겨 두고 알려 준다", await text(A, "#bday-bulk-msg"));
   ok(!JSON.stringify(c.birthdays).includes("2009"), "태어난 해는 저장하지 않는다");
+  // 넣은 생일 목록은 접혀 있고, 펼치기 단추로 연다
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "넣은 생일 보기 (4명)") && !(await A.isVisible("#tbl-bday")), "넣은 생일은 접혀 있고 몇 명인지만 보인다", await text(A, "#bday-toggle"));
+  await A.click("#bday-toggle");
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "접기") && await A.isVisible("#tbl-bday") && (await A.locator("#list-bday tr").count()) === 4, "펼치면 목록이 나오고 단추는 접기가 된다");
+  await A.click('#list-bday tr:has-text("최민수") button:has-text("지우기")');
+  ok(await until(async () => values((await cls()).birthdays).length === 3) && await until(async () => (await A.locator("#list-bday tr").count()) === 3) && await A.isVisible("#tbl-bday"), "펼친 채로 지울 수 있고, 지운 뒤에도 펼쳐 둔다");
+  await A.click("#bday-toggle");
+  ok(await until(async () => (await text(A, "#bday-toggle")) === "넣은 생일 보기 (3명)") && !(await A.isVisible("#tbl-bday")), "다시 접는다", await text(A, "#bday-toggle"));
 
   await A.fill("#zones", "교실 쓸기: 1~5번\n\n  복도: 6~10번  \n"); await A.click("#btn-zones");
   ok(await until(async () => (await cls()).zones === "교실 쓸기: 1~5번\n복도: 6~10번"), "청소 구역: 빈 줄을 빼고 저장한다", (await cls()).zones);
@@ -424,6 +432,45 @@ const overflow = (page) => page.evaluate(() => {
     "이미 지운 반은 건드리지 않고 남은 반에서 내린다");
   await A.click('#list-past tr.notice:has-text("한 반에서 먼저 지운 공지") button:has-text("지우기")');
   await until(async () => !(await both("한 반에서 먼저 지운 공지"))[1]);
+
+  // 학년 묶음으로 보내기: 반 이름 앞의 숫자로 학년을 읽는다
+  await db("PATCH", "v2", { "index/grade-0002": "2학년 1반", "classes/grade-0002/name": "2학년 1반" });
+  await wake(A); await until(async () => (await A.locator("#class-select option").count()) === 3);
+  const opt = async (v) => [await text(A, `#to option[value="${v}"]`), await A.locator(`#to option[value="${v}"]`).isDisabled()];
+  ok(await until(async () => (await opt("g12"))[0] === "1·2학년만 (3개 반)") && (await opt("g1"))[0] === "1학년만 (2개 반)" && (await opt("g2"))[0] === "2학년만 (1개 반)"
+    && JSON.stringify(await opt("g3")) === '["3학년만 (0개 반)",true]' && (await opt("g23"))[0] === "2·3학년만 (1개 반)" && (await opt("g13"))[0] === "1·3학년만 (2개 반)" && (await opt("all"))[0] === "모든 반 (3개)",
+    "받는 반에 학년 묶음이 생기고, 반이 없는 학년은 고를 수 없다", JSON.stringify(await Promise.all(["g1", "g2", "g3", "g12", "g23", "g13", "all"].map(opt))));
+  const in3 = (t) => Promise.all([code, code2, "grade-0002"].map(async (c) => find((await db("GET", `v2/classes/${c}/notices`)) || {}, (n) => n.text === t)));
+  await A.selectOption("#to", "g23");
+  ok((await text(A, "#btn-send")) === "2·3학년에 보내기" && (await text(A, "#to-note")).includes("2·3학년 1개 반"), "학년 묶음을 고르면 단추와 설명이 바뀐다", await text(A, "#to-note"));
+  await A.fill("#text", "2학년 강당으로"); await A.click("#btn-send");
+  ok(await until(async () => (await text(A, "#msg")) === "2·3학년(1개 반)에 보냈습니다."), "학년 묶음에 보냈다고 알려 준다", await text(A, "#msg"));
+  let g = await until(async () => { const r = await in3("2학년 강당으로"); return r[2] ? r : null; });
+  ok(g && !g[0] && !g[1] && g[2][1].all === true && g[2][1].to === "2·3학년", "보고 있는 반이 묶음에 없으면 그 묶음의 반에만 간다", g);
+  // 예전 보안 규칙(받는 반 이름을 모름)이면 이름 없이 다시 보낸다
+  const oldRules = (route) => { const r = route.request(); return r.method() === "PATCH" && (r.postData() || "").includes('"to"') ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue(); };
+  await A.route(/\/v2\.json/, oldRules);
+  await A.selectOption("#to", "g13"); await A.fill("#text", "예전 규칙에서 보낸 공지"); await A.click("#btn-send");
+  ok(await until(async () => (await text(A, "#msg")) === "1·3학년(2개 반)에 보냈습니다."), "예전 보안 규칙이어도 학년 묶음에 보내진다", await text(A, "#msg"));
+  await A.unroute(/\/v2\.json/, oldRules);
+  g = await until(async () => { const r = await in3("예전 규칙에서 보낸 공지"); return r[0] && r[1] ? r : null; });
+  ok(g && !g[2] && g[0][1].all === true && !("to" in g[0][1]) && !(await A.isVisible("#top-error")), "그때는 받는 반 이름 없이 들어간다", g);
+  await A.click('tr.notice:has-text("예전 규칙에서") button:has-text("내리기")');
+  await A.click('#list-past tr.notice:has-text("예전 규칙에서") button:has-text("지우기")');
+  await until(async () => (await in3("예전 규칙에서 보낸 공지")).every((x) => !x));
+  await A.selectOption("#to", "g12"); await A.fill("#text", "1·2학년 자습 안내"); await A.click("#btn-send");
+  g = await until(async () => { const r = await in3("1·2학년 자습 안내"); return r.every(Boolean) ? r : null; });
+  ok(g && g[0][0] === g[2][0] && g.every((x) => x[1].to === "1·2학년" && x[1].all === true), "1·2학년 묶음: 세 반에 같은 번호로 들어간다", g);
+  ok(await until(async () => (await text(A, "#list-active")).includes("1·2학년 1·2학년 자습 안내")), "목록에 받는 학년이 보인다");
+  await A.click('tr.notice:has-text("자습 안내") button:has-text("내리기")');
+  ok(await until(async () => (await text(A, "#msg")) === "1·2학년에서 내렸습니다.") && await until(async () => (await in3("1·2학년 자습 안내")).every((x) => x && Math.abs(x[1].expireAt - Date.now()) < 5000)), "학년 묶음 공지를 내리면 그 반들에서 함께 내린다");
+  await A.click('#list-past tr.notice:has-text("자습 안내") button:has-text("다시 쓰기")');
+  ok((await A.inputValue("#to")) === "g12", "다시 쓰기는 받는 학년도 그대로 둔다");
+  await A.fill("#text", ""); await A.selectOption("#to", "one");
+  await A.click('#list-past tr.notice:has-text("자습 안내") button:has-text("지우기")');
+  ok(await until(async () => (await in3("1·2학년 자습 안내")).every((x) => !x)), "학년 묶음 공지를 지우면 그 반들에서 함께 지워진다");
+  await db("PATCH", "v2", { "index/grade-0002": null, "classes/grade-0002": null });
+  await wake(A); await until(async () => (await A.locator("#class-select option").count()) === 2);
 
   await A.selectOption("#class-select", code); await A.click("#tabbtn-admin");
 
