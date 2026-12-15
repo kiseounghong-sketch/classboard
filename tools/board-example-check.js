@@ -470,23 +470,25 @@ const addPerf = async (p, subj, text, inDays) => {
       const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
       return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink') };
     });
-    const CHALK = '#32413a', XMAS = '#24342f';
-    for (const [y, m, d, want] of [[2026, 11, 17, 'chalk'], [2026, 11, 18, 'xmas'], [2026, 11, 25, 'xmas'], [2026, 11, 26, 'chalk'], [2027, 0, 20, 'chalk']]) {
+    const CHALK = '#32413a', XMAS = '#24342f', NEWYEAR = '#2c2536';
+    const PANEL = { chalk: CHALK, xmas: XMAS, newyear: NEWYEAR };
+    // 장식이 맞는지: 크리스마스는 전구 스무 개 넘게와 전나무, 새해는 방패연 하나와 복주머니, 칠판은 아무것도 없다
+    const hung = (want, l) => want === 'xmas' ? l.bulbs > 20 && l.tree : want === 'newyear' ? l.bulbs === 1 && l.tree : l.bulbs === 0 && !l.tree;
+    for (const [y, m, d, want] of [[2026, 11, 17, 'chalk'], [2026, 11, 18, 'xmas'], [2026, 11, 25, 'xmas'], [2026, 11, 26, 'newyear'], [2026, 11, 31, 'newyear'], [2027, 0, 1, 'newyear'], [2027, 0, 3, 'newyear'], [2027, 0, 4, 'chalk'], [2027, 0, 20, 'chalk']]) {
       const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e)));
       await p.clock.install({ time: new Date(y, m, d, 10, 35, 0) });
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await sim(p, 'break');
       const l = await look(p);
-      ok(await theme(p) === want && l.panel === (want === 'xmas' ? XMAS : CHALK) && (want === 'xmas' ? l.bulbs > 20 && l.tree : l.bulbs === 0 && !l.tree),
-        `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), l]));
-      if (want === 'xmas') {
-        await fits(p, `${m + 1}/${d} xmas`);
+      ok(await theme(p) === want && l.panel === PANEL[want] && hung(want, l), `${m + 1}/${d}: ${want}`, JSON.stringify([await theme(p), l]));
+      if (want !== 'chalk') {
+        await fits(p, `${m + 1}/${d} ${want}`);
         await p.selectOption('#theme-pick', 'chalk');
         const c = await look(p);
         ok(await theme(p) === 'chalk' && c.panel === CHALK && c.bulbs === 0 && !c.tree, `${m + 1}/${d}: picking 칠판 turns the season theme off`, JSON.stringify(c));
         await p.selectOption('#theme-pick', '');
-        ok(await theme(p) === 'xmas', `${m + 1}/${d}: 자동 follows the date again`);
+        ok(await theme(p) === want, `${m + 1}/${d}: 자동 follows the date again`);
       }
       ok(errs.length === 0, `${m + 1}/${d}: no page errors`, JSON.stringify(errs));
       await p.close();
@@ -545,6 +547,85 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.selectOption('#theme-pick', 'chalk');
       ok(await theme(p) === 'chalk' && (await look(p)).bulbs === 0 && (await look(p)).panel === CHALK, `[${width}] back to chalk`);
       ok(errs.length === 0, `[${width}] themes: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
+
+  // 새해: 방패연은 머리줄의 빈 곳에, 색동띠는 머리줄과 판 사이에, 끝동은 판마다. 글과 누름을 막지 않는다
+  console.log('[new year theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bg: lum('--bg') };
+    });
+    // 색동 장식이 놓인 자리: 머리줄 아래 띠(::after), 보이는 판의 끝동, 지금 교시 칸, 연
+    const saekdong = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), hr = head.getBoundingClientRect(), a = getComputedStyle(head, '::after');
+      const u = document.querySelector('.board').clientWidth / 100;
+      const band = { top: hr.bottom - parseFloat(a.bottom) - parseFloat(a.height), bottom: hr.bottom - parseFloat(a.bottom), grad: a.backgroundImage.startsWith('repeating-linear-gradient') };
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && getComputedStyle(z).display !== 'none' && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const cuffs = zones.filter(z => getComputedStyle(z).backgroundImage.startsWith('linear-gradient')).length;
+      const now = document.querySelector('.tt .now');
+      const kite = document.querySelector('#deco svg g');
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const k = kite && kite.getBoundingClientRect();
+      return { band, top, u, zones: zones.length, cuffs, now: now ? getComputedStyle(now).backgroundImage.startsWith('linear-gradient') : null,
+        kite: k ? { l: k.left, r: k.right, b: k.bottom } : null, left, right, headBottom: hr.bottom };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      await p.selectOption('#theme-pick', 'newyear');
+      const c = await contrast(p);
+      ok(await theme(p) === 'newyear' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2c2536', `[${width}] picked newyear`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] newyear: text contrast`, JSON.stringify([c, base]));
+      ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] newyear: nothing moves`);
+      await fits(p, 'newyear break');
+      let k = await saekdong(p);
+      ok(k.band.grad && k.band.top > k.headBottom - 1 && k.band.bottom <= k.top + 1, `[${width}] newyear: the 색동 band sits between the header and the boards`, JSON.stringify(k.band) + ' top ' + k.top);
+      ok(k.cuffs === k.zones && k.zones >= 5 && k.now === true, `[${width}] newyear: every board has a 끝동, the period now has its 색동`, JSON.stringify(k));
+      ok(!k.kite || (k.kite.l >= k.left - 1 && k.kite.r <= k.right + 1 && k.kite.b <= k.band.top + 1), `[${width}] newyear: the kite stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || !!k.kite, `[${width}] newyear: a wide board has room for the kite`);
+      ok(await vis(p, '#deco-foot') && await p.locator('#deco-foot svg').count() === 1, `[${width}] newyear: the lucky pouch in the corner`);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-newyear.png` });
+      await st(p, 'mock');
+      await fits(p, 'newyear mock');
+      k = await saekdong(p);
+      ok(await vis(p, '#view-mock') && k.cuffs === k.zones && k.band.bottom <= k.top + 1, `[${width}] newyear mock day: 색동 kept, nothing covered`, JSON.stringify(k));
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-newyear-mock.png` });
+      await st(p, 'mock', false);
+      await sim(p, 'clean');
+      await fits(p, 'newyear clean');
+      await sim(p, 'closing');
+      await fits(p, 'newyear closing');
+      k = await saekdong(p);
+      ok(k.band.bottom <= k.top + 1 && (!k.kite || (k.kite.l >= k.left - 1 && k.kite.r <= k.right + 1)), `[${width}] newyear closing: band and kite moved with the header`, JSON.stringify(k));
+      await p.click('#btn-swap');
+      ok(await vis(p, '#view-normal'), `[${width}] newyear: a bottom button still works`);
+      await p.click('#btn-swap');
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] newyear class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] newyear: shown again with the board`);
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
+      ok(await vis(p, '#banner') && over, `[${width}] newyear: the urgent banner covers the kite`);
+      await p.click('#btn-close');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await saekdong(p);
+      ok(await theme(p) === 'chalk' && !k.band.grad && k.cuffs === 0 && k.now === false && !k.kite, `[${width}] back to chalk: no 색동 left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] newyear: no page errors`, JSON.stringify(errs));
       await p.close();
     }
   }

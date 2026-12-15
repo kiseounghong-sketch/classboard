@@ -24,10 +24,12 @@
     --zone: var(--panel); --r: 1.3cqw; --r-s: 1cqw;
   }
   /* 테마: 빛깔 변수와 판의 생김새(위의 --zone, --r, --r-s)를 바꾼다. 칸의 배치와 글자 크기는 그대로다. <html data-theme> 로 고르고, 없으면 위의 칠판이다.
-     크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland) */
+     크리스마스(12/18~12/25): 겨울 밤하늘 바탕에 전나무 빛 판. 머리줄 위에는 전구 줄을 건다(아래 garland)
+     새해(12/26~1/3): 해맞이 새벽의 가지빛 하늘과 판. 머리줄의 빈 곳에는 방패연(아래 kite), 아래 구석에는 복주머니.
+     설빔의 색동을 뼈대에 입힌다: 머리줄 아래 색동띠, 판 제목 위의 끝동, 급식 제목 줄, 지금 교시 칸 왼쪽 끝, 연의 치마 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -163,6 +165,50 @@
     --butter: #f1d48c; --on-butter: #2b2716; --pink: #f2a69c; --on-pink: #3a1b19;
     --sky: #a9cfe0; --mint: #a6d4b1; --lav: #cdbfe6; --rose: #5a3b43; --red: #b84f56;
   }
+  /* 새해: 해 뜨기 직전 새벽의 가지빛 하늘. 판도 같은 빛이고, 지금 교시와 D-day 는 막 떠오르는 햇빛 같은 금빛이다.
+     칠판 아래 가장자리에는 먼 산 능선 두 겹과 아래로 갈수록 밝아지는 새벽빛을 아주 흐리게 깐다(판 사이와 아래 줄에서만 보인다) */
+  :root[data-theme="newyear"] {
+    --page: #141019; --bg: #1f1a29; --panel: #2c2536; --panel-2: #42384f;
+    --ink: #f4eee6; --sub: #c2b8c8; --past: #877d90; --line: #4a4058;
+    --butter: #f2d08a; --on-butter: #2b2414; --pink: #f2a99d; --on-pink: #3b1c18;
+    --sky: #aac6e6; --mint: #aad4bf; --lav: #cdbfe9; --rose: #5e3f50; --red: #bd5651;
+    --sd-1: #e2483d; --sd-2: #f4c22b; --sd-3: #23a06f; --sd-4: #3b74d4; --sd-5: #9150c0; --sd-6: #f06d97; --sd-7: #f6f0e6; /* 색동: 글자가 아닌 장식에만 쓰는 쨍한 빛깔 */
+  }
+  :root[data-theme="newyear"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12' preserveAspectRatio='none'%3E%3Cpath fill='%23f4dcc8' fill-opacity='.05' d='M0 12V7.4C10 6 18 4.3 28 5.2C38 6.1 44 3.5 56 3.9C68 4.3 74 6.8 86 6.2C98 5.6 106 2.8 120 3.6C132 4.3 140 6.3 160 5.6V12Z'/%3E%3Cpath fill='%23090710' fill-opacity='.38' d='M0 12V9.5C14 8.1 24 9.7 38 8.7C52 7.7 60 6.3 74 7.4C88 8.5 96 9.5 110 8.4C124 7.3 136 6.9 160 8.5V12Z'/%3E%3C/svg%3E") left bottom / 100% 6.5cqw no-repeat,
+      linear-gradient(180deg, rgba(242, 178, 132, 0) 60%, rgba(242, 178, 132, .07) 100%);
+  }
+  /* 새해의 색동: 설빔 저고리 소매의 색동을 칠판의 뼈대에 입힌다.
+     머리줄 아래에는 일곱 빛 색동띠 한 줄, 판마다 제목 위 윗단에는 다섯 빛 끝동,
+     급식 제목 양옆 줄은 짧은 색동(오른쪽은 거꾸로 놓아 제목을 가운데 두고 마주 본다), 지금 교시 칸 왼쪽 끝에는 짙은 색동 고리 */
+  :root[data-theme="newyear"] .head { position: relative; }
+  :root[data-theme="newyear"] .head::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -.64cqw; height: .48cqw; border-radius: .24cqw; opacity: .92; pointer-events: none;
+    background: repeating-linear-gradient(90deg,
+      var(--sd-1) 0, var(--sd-1) 1.2cqw, var(--sd-2) 1.2cqw, var(--sd-2) 2.4cqw, var(--sd-3) 2.4cqw, var(--sd-3) 3.6cqw,
+      var(--sd-4) 3.6cqw, var(--sd-4) 4.8cqw, var(--sd-5) 4.8cqw, var(--sd-5) 6cqw, var(--sd-6) 6cqw, var(--sd-6) 7.2cqw,
+      var(--sd-7) 7.2cqw, var(--sd-7) 8.4cqw);
+  }
+  :root[data-theme="newyear"] .zone {
+    background-image: linear-gradient(90deg,
+      var(--sd-1) 0, var(--sd-1) 20%, var(--sd-2) 20%, var(--sd-2) 40%, var(--sd-3) 40%, var(--sd-3) 60%,
+      var(--sd-4) 60%, var(--sd-4) 80%, var(--sd-6) 80%);
+    background-size: 4cqw .34cqw; background-repeat: no-repeat; background-position: 1.4cqw 0;
+  }
+  :root[data-theme="newyear"] .tt-box { background-position: 50% 0; }
+  :root[data-theme="newyear"] .meal-title::before, :root[data-theme="newyear"] .meal-title::after {
+    height: .3cqw; opacity: .85;
+    background: repeating-linear-gradient(90deg,
+      var(--sd-1) 0, var(--sd-1) .7cqw, var(--sd-2) .7cqw, var(--sd-2) 1.4cqw, var(--sd-3) 1.4cqw, var(--sd-3) 2.1cqw,
+      var(--sd-4) 2.1cqw, var(--sd-4) 2.8cqw, var(--sd-5) 2.8cqw, var(--sd-5) 3.5cqw, var(--sd-6) 3.5cqw, var(--sd-6) 4.2cqw,
+      var(--sd-7) 4.2cqw, var(--sd-7) 4.9cqw);
+  }
+  :root[data-theme="newyear"] .meal-title::after { transform: scaleX(-1); }
+  :root[data-theme="newyear"] :is(.tt, .mock-list) .now {
+    background-image: linear-gradient(180deg, var(--sd-1) 0, var(--sd-1) 25%, var(--sd-3) 25%, var(--sd-3) 50%, var(--sd-4) 50%, var(--sd-4) 75%, var(--sd-5) 75%);
+    background-size: .5cqw 100%; background-repeat: no-repeat; background-position: 0 0;
+  }
   body {
     margin: 0 auto; max-width: 110rem; padding: 20px 16px 32px;
     font: 16px/1.6 "Round", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -246,7 +292,7 @@
   /* 테마 장식: 알림판 맨 위에 얹는 그림 한 겹(칠판 너비 전체). 자리를 차지하지 않고 눌리지도 않는다 */
   .deco { position: absolute; left: -1.6cqw; right: -1.6cqw; top: -1.2cqw; pointer-events: none; }
   .deco svg { display: block; width: 100%; height: auto; overflow: visible; }
-  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무, 밤하늘: 초승달, 눈 오는 날: 눈사람). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
+  /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무, 새해: 복주머니, 밤하늘: 초승달, 눈 오는 날: 눈사람). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
   .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; pointer-events: none; }
   .deco-foot svg { display: block; width: 100%; height: auto; }
 
@@ -542,6 +588,7 @@
       <option value="jogakbo">조각보</option>
       <option value="grid">모눈종이</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
+      <option value="newyear">새해 (12/26~1/3)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
     </select>
   </label>
@@ -786,7 +833,7 @@
   <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
-  <li>12월 18일부터 25일까지는 크리스마스 테마로 저절로 바뀝니다. 빛깔만 겨울 밤 빛으로 바뀌고 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
@@ -824,6 +871,7 @@
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "xmas", on: d => d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 25 }, // 크리스마스: 12/18~12/25
+    { name: "newyear", on: d => (d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 3) }, // 새해: 12/26~1/3
   ];
   const APP = !!window.ClassBoard;
   const DAY = 86400000;
@@ -1962,9 +2010,40 @@
       `<path d="${trail}" stroke="var(--sub)" stroke-opacity=".6" stroke-width=".07" stroke-dasharray=".32 .3"/>` +
       `<g transform="translate(${n2(px)} ${py}) rotate(-17)" stroke="var(--ink)" stroke-opacity=".85" stroke-width=".08"><path d="M1.35 0L-1.2 -.85L-.55 0L-1.2 .85Z" fill="var(--bg)"/><path d="M1.35 0L-.55 0L-.75 .75"/></g></svg>`;
   }
+  // ---- 새해 테마: 머리줄의 빈 곳 오른쪽에 방패연 하나, 연줄은 빈 곳 왼쪽 아래로 늘어진다 ----
+  // 방패연: 한지(--ink), 가운데 방구멍, 위의 붉은 꼭지, 아래 색동 치마, 살대. 길이의 단위는 칠판 너비의 1%
+  function kite(from, to) {
+    const W = 2.5, H = 3.3, n2 = v => +v.toFixed(2);
+    if (to - from < W + 2) return ""; // 빈 곳이 좁으면 그리지 않는다
+    const cx = to - W / 2 - 1.4, cy = 2.45, tilt = -9;
+    const hw = W / 2, hh = H / 2, hole = .5;
+    const body = `<g transform="translate(${n2(cx)} ${cy}) rotate(${tilt})">` +
+      `<rect x="${-hw}" y="${-hh}" width="${W}" height="${H}" rx=".14" fill="var(--ink)" fill-opacity=".9"/>` +
+      `<path d="M${-hw} ${n2(hh - .72)}H${hw}V${n2(hh - .14)}Q${hw} ${hh} ${n2(hw - .14)} ${hh}H${n2(-hw + .14)}Q${-hw} ${hh} ${-hw} ${n2(hh - .14)}Z" fill="var(--sd-4)"/>` +
+      ["var(--sd-1)", "var(--sd-2)", "var(--sd-3)"].map((c, k) => `<rect x="${-hw}" y="${n2(hh - .72 + k * .18)}" width="${W}" height=".18" fill="${c}"/>`).join("") + // 치마도 색동
+      `<path d="M0 ${-hh}V${n2(-.1 - hole)}M0 ${n2(-.1 + hole)}V${hh}M${-hw} ${-hh}L${n2(-hole * .72)} ${n2(-.1 - hole * .72)}M${hw} ${-hh}L${n2(hole * .72)} ${n2(-.1 - hole * .72)}` +
+      `M${-hw} ${n2(-hh + .32)}H${hw}" stroke="var(--past)" stroke-width=".06" fill="none"/>` +
+      `<circle cy="-.1" r="${hole}" fill="var(--bg)"/><circle cy="${n2(-hh + .78)}" r=".3" fill="var(--sd-1)"/></g>`;
+    // 연줄: 연의 아래 가운데에서 빈 곳 왼쪽 아래로 처지며 내려간다. 빈 곳이 좁으면 짧게
+    const t = tilt * Math.PI / 180, sx = cx - Math.sin(t) * hh, sy = cy + Math.cos(t) * hh; // 연의 아래 가운데(돌린 뒤)
+    const ex = Math.max(from + 1, cx - 9), ey = 4.6;
+    const line = `<path d="M${n2(sx)} ${n2(sy)}C${n2(sx - .4)} ${n2(sy + .9)} ${n2(ex + (sx - ex) * .45)} ${n2(ey + .1)} ${n2(ex)} ${ey}" fill="none" stroke="var(--sub)" stroke-opacity=".55" stroke-width=".06" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">${line}${body}</svg>`;
+  }
+  // 복주머니: 다홍 주머니, 주름 잡힌 입구, 금빛 끈과 매듭, 몸에는 금빛 꽃 무늬 하나
+  const POUCH = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<path d="M12.2 15.2L9 6.8Q12.4 9 14.6 6.2Q18 8.8 21.4 6.2Q23.6 9 27 6.8L23.8 15.2Z" fill="var(--sd-1)"/>` +
+    `<path d="M12.2 15.2L9 6.8Q12.4 9 14.6 6.2Q18 8.8 21.4 6.2Q23.6 9 27 6.8L23.8 15.2Z" fill="#000" fill-opacity=".2"/>` +
+    `<path d="M11.4 16.4C5.6 21.2 5.2 37.6 18 37.8C30.8 37.6 30.4 21.2 24.6 16.4Z" fill="var(--sd-1)"/>` +
+    `<g fill="var(--sd-2)"><circle cx="18" cy="27.4" r="1.15"/><circle cx="18" cy="24.9" r="1.2"/><circle cx="20.4" cy="26.6" r="1.2"/><circle cx="19.5" cy="29.4" r="1.2"/><circle cx="16.5" cy="29.4" r="1.2"/><circle cx="15.6" cy="26.6" r="1.2"/></g>` +
+    `<circle cx="18" cy="27.4" r=".85" fill="var(--sd-1)"/>` +
+    `<rect x="10.4" y="14.2" width="15.2" height="2.6" rx="1.3" fill="var(--sd-2)"/>` +
+    `<path d="M18 16.6L15.2 22.6M18 16.6L20.8 22.6" stroke="var(--sd-2)" stroke-width="1.1" stroke-linecap="round"/>` +
+    `<circle cx="18" cy="15.5" r="1.6" fill="var(--sd-2)"/><circle cx="15" cy="23.2" r=".95" fill="var(--sd-2)"/><circle cx="21" cy="23.2" r=".95" fill="var(--sd-2)"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
+    newyear: { head: kite, foot: POUCH },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },

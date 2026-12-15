@@ -458,7 +458,15 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.clock.setFixedTime(new Date('2026-12-26T10:35:00+09:00'));
     await p.evaluate(() => window.boardUpdate());
     l = await look(p);
-    ok(l.theme === 'chalk' && l.bulbs === 0 && !l.tree && l.panel === '#32413a', '12/26: back to chalk on the next redraw', JSON.stringify(l));
+    ok(l.theme === 'newyear' && l.panel === '#2c2536' && l.bulbs === 1 && l.tree && l.wide && l.above, '12/26: new year on the next redraw, the kite in the header and the pouch at the bottom right', JSON.stringify(l));
+    const band = await p.evaluate(() => getComputedStyle(document.querySelector('#head'), '::after').backgroundImage);
+    ok(band.startsWith('repeating-linear-gradient') && !/cqw/.test(band), '12/26: the 색동 band is drawn in app units', band.slice(0, 80));
+    await fits(p, 'new year with dock');
+    await shot(p, 'newyear');
+    await p.clock.setFixedTime(new Date('2027-01-04T10:35:00+09:00'));
+    await p.evaluate(() => window.boardUpdate());
+    l = await look(p);
+    ok(l.theme === 'chalk' && l.bulbs === 0 && !l.tree && l.panel === '#32413a', '1/4: back to chalk on the next redraw', JSON.stringify(l));
     ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'themes: no page errors', JSON.stringify([p.errs, await calls(p)]));
     await p.context().close();
 
