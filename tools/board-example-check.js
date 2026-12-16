@@ -1323,20 +1323,49 @@ const addPerf = async (p, subj, text, inDays) => {
     // 뽑기
     await swipe('#play-head', -far);
     ok(await title() === '뽑기' && await txt(p, '#pick-num') === '?' && await txt(p, '#pick-n') === '30' && await p.isDisabled('#pick-reset'), `[${width}] swipe left on the head → 뽑기`, await title());
+    // 뽑기를 누르면 돌고(멈추기), 멈추기를 누르면 느려지다 두근두근 떨린 뒤 뽑힌 번호가 나온다. 돌 때 보인 숫자를 모두 모아 둔다
+    await p.evaluate(() => {
+      window.__seen = [];
+      new MutationObserver(() => window.__seen.push(document.querySelector('#pick-num').textContent)).observe(document.querySelector('#pick-num'), { childList: true, characterData: true, subtree: true });
+    });
+    const pickDone = () => p.waitForFunction(() => !document.querySelector('#pick-stage').classList.contains('rolling'), null, { timeout: 8000 });
+    const t1 = Date.now();
     await p.click('#pick-go');
-    await p.waitForFunction(() => !document.querySelector('#pick-go').disabled);
+    await p.waitForTimeout(250);
+    ok(await p.evaluate(() => document.querySelector('#pick-stage').classList.contains('rolling')) && await txt(p, '#pick-go') === '멈추기' && !(await p.isDisabled('#pick-go')) &&
+      await p.isDisabled('#pick-reset') && await p.isDisabled('#pick-less') && await p.isDisabled('#pick-more'), `[${width}] 뽑기: spinning, the button turns into 멈추기 and the others wait`, await txt(p, '#pick-go'));
+    await p.click('#pick-go');
+    ok(await p.isDisabled('#pick-go') && await txt(p, '#pick-go') === '뽑기', `[${width}] 멈추기: slowing down, the button waits`);
+    await p.waitForFunction(() => document.querySelector('#pick-stage').classList.contains('hold'), null, { timeout: 5000 });
+    const tease = +(await txt(p, '#pick-num'));
+    await pickDone();
+    const took1 = Date.now() - t1;
     const n1 = +(await txt(p, '#pick-num'));
-    ok(n1 >= 1 && n1 <= 30 && await txt(p, '#pick-list') === `뽑은 번호 ${n1}`, `[${width}] a number is drawn`, await txt(p, '#pick-list'));
+    ok(n1 >= 1 && n1 <= 30 && await txt(p, '#pick-list') === `뽑은 번호 ${n1}` && await txt(p, '#pick-list b') === String(n1) && await txt(p, '#pick-go') === '뽑기',
+      `[${width}] a number is drawn and shown in yellow in the list`, await txt(p, '#pick-list'));
+    ok(tease !== n1 && tease >= 1 && tease <= 30, `[${width}] it trembles on another number before landing`, `${tease} → ${n1}`);
+    ok(took1 > 1800 && took1 < 3800, `[${width}] stopped early: about two and a half seconds`, String(took1));
+    ok(await p.evaluate(() => document.querySelector('#pick-num').classList.contains('hit')), `[${width}] the drawn number pops`);
+    await p.evaluate(() => { window.__seen = []; });
+    const t2 = Date.now();
     await p.click('#pick-go');
-    await p.waitForFunction(() => !document.querySelector('#pick-go').disabled);
+    await pickDone();
+    const took2 = Date.now() - t2;
     const n2 = +(await txt(p, '#pick-num'));
-    ok(n2 >= 1 && n2 <= 30 && n2 !== n1 && await txt(p, '#pick-list') === `뽑은 번호 ${n1}, ${n2}`, `[${width}] the next one is different`, await txt(p, '#pick-list'));
+    const seen = await p.evaluate(() => window.__seen.map(Number));
+    ok(n2 >= 1 && n2 <= 30 && n2 !== n1 && await txt(p, '#pick-list') === `뽑은 번호 ${n1}, ${n2}` && await txt(p, '#pick-list b') === String(n2), `[${width}] the next one is different`, await txt(p, '#pick-list'));
+    ok(took2 > 3200 && took2 < 5000, `[${width}] left alone it stops by itself in under four seconds`, String(took2));
+    ok(seen.length > 25 && !seen.includes(n1) && seen.every(v => v >= 1 && v <= 30) && seen.every((v, i) => !i || v !== seen[i - 1]),
+      `[${width}] while it spins it only shows numbers not drawn yet, never the same twice in a row`, JSON.stringify(seen.slice(0, 40)));
     await fits(p, 'play pick');
     await p.click('#pick-reset');
     ok(await txt(p, '#pick-num') === '?' && await txt(p, '#pick-list') === '', `[${width}] 처음부터`);
     await p.evaluate(() => { for (let i = 0; i < 40; i++) document.querySelector('#pick-less').click(); });
     ok(await txt(p, '#pick-n') === '2' && await p.isDisabled('#pick-less'), `[${width}] class size goes down to 2`);
-    for (let i = 0; i < 2; i++) { await p.click('#pick-go'); await p.waitForFunction(() => !document.querySelector('#pick-reset').disabled); }
+    await p.click('#pick-go'); await pickDone();
+    ok(await p.isDisabled('#pick-go') === false && await txt(p, '#pick-list b') !== '', `[${width}] two left: one is drawn`);
+    await p.click('#pick-go');
+    ok(!(await p.evaluate(() => document.querySelector('#pick-stage').classList.contains('rolling'))), `[${width}] the last one comes out at once`);
     ok(await txt(p, '#pick-list') === '모두 뽑았습니다' && await p.isDisabled('#pick-go'), `[${width}] all drawn`, await txt(p, '#pick-list'));
     await p.evaluate(() => { for (let i = 0; i < 28; i++) document.querySelector('#pick-more').click(); });
     ok(await txt(p, '#pick-n') === '30' && !(await p.isDisabled('#pick-go')), `[${width}] class size back to 30`);

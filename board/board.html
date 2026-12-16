@@ -582,7 +582,28 @@
   .play.big .draw-side .play-colors button { width: 2.7cqw; height: 2.7cqw; }
   .play.big .draw-acts .small-btn { padding: .6cqw 0; }
   /* 뽑기 */
-  .pick-num { font-size: 6cqw; font-weight: bold; line-height: 1; color: var(--butter); }
+  .pick-num { position: relative; font-size: 6cqw; font-weight: bold; line-height: 1; color: var(--butter); }
+  /* 돌아가는 동안: 숫자가 위에서 툭툭 내려오며 바뀐다(흰 글씨). 두근두근(hold): 멈출 듯 떨린다. 뽑힌 번호(hit): 노랗게 튀어나오고
+     둘레로 고리와 불꽃이 한 번 퍼진다. 고리·불꽃은 숫자의 ::after, ::before 라 따로 그릴 것이 없다 */
+  .pick-stage.rolling .pick-num { color: var(--ink); }
+  .pick-num.tick { animation: pick-tick .12s ease-out; }
+  .pick-stage.hold .pick-num { color: var(--ink); animation: pick-shake .08s linear infinite alternate; }
+  .pick-num.hit { animation: pick-hit .6s cubic-bezier(.2, 1.8, .45, 1); }
+  .pick-num::before, .pick-num::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%; opacity: 0; pointer-events: none; }
+  .pick-num::after { width: 1.3em; height: 1.3em; margin: -.65em 0 0 -.65em; box-sizing: border-box; border: .05em solid var(--butter); }
+  .pick-num::before { width: .09em; height: .09em; margin: -.045em 0 0 -.045em;
+    box-shadow: 0 -.85em var(--pink), .6em -.6em var(--sky), .85em 0 var(--mint), .6em .6em var(--butter), 0 .85em var(--pink), -.6em .6em var(--sky), -.85em 0 var(--mint), -.6em -.6em var(--butter); }
+  .pick-num.hit::after { animation: pick-ring .75s ease-out; }
+  .pick-num.hit::before { animation: pick-spark .8s ease-out; }
+  @keyframes pick-tick { from { transform: translateY(-25%); opacity: .3; } }
+  @keyframes pick-shake { from { transform: translateX(-2.5%) rotate(-2deg) scale(1.06); } to { transform: translateX(2.5%) rotate(2deg) scale(1.06); } }
+  @keyframes pick-hit { from { transform: scale(.3); } }
+  @keyframes pick-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+  @keyframes pick-spark { from { transform: scale(.3); opacity: 1; } 60% { opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pick-num, .pick-num::before, .pick-num::after, .pick-stage.hold .pick-num { animation: none !important; }
+  }
+  .pick-list b { color: var(--butter); }
   .pick-stage { flex-direction: column; gap: .3cqw; text-align: center; }
   .pick-list { font-size: var(--s); color: var(--sub); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pick-range { display: flex; align-items: center; justify-content: center; gap: .4cqw; font-size: var(--s); color: var(--sub); white-space: nowrap; }
@@ -1003,7 +1024,7 @@
                     </div>
                   </div>
                   <div class="play-page" data-page="pick" hidden>
-                    <div class="play-stage pick-stage">
+                    <div class="play-stage pick-stage" id="pick-stage">
                       <p class="pick-num" id="pick-num" aria-live="polite"></p>
                       <p class="pick-list" id="pick-list"></p>
                     </div>
@@ -2329,7 +2350,7 @@
     ["겨울 간식은 무엇인가요?", "호빵", "군고구마"], ["하루가 더 생긴다면?", "푹 자기", "놀러 가기"], ["노래방에서 나는?", "먼저 부르기", "듣는 쪽"],
     ["급식에 한 번 더 나왔으면 하는 것은?", "돈가스", "떡볶이"], ["책은 어떻게 읽나요?", "종이책", "전자책"], ["눈이 오면 하고 싶은 것은?", "눈싸움", "눈사람"],
   ];
-  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, rolling: 0, shown: null, stones: [], won: null, quiz: "", tool: "chalk", w: 1, mirror: false };
+  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, shown: null, stones: [], won: null, quiz: "", tool: "chalk", w: 1, mirror: false };
   let playSaved = { date: "", n: 30, ink: [], paper: 0, picked: [], votes: [0, 0], best: {} };
   function playSave() { try { if (tallyStore) tallyStore.setItem(PLAY_KEY, JSON.stringify(playSaved)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
   function playLoad() {
@@ -2565,29 +2586,88 @@
     $("draw-undo").addEventListener("click", () => { playLoad(); live.clear(); playSaved.ink.pop(); playSave(); play.touched = Date.now(); drawInk(); });
   }
 
-  // 뽑기: 1번부터 반 인원까지에서 하나씩. 뽑은 번호는 다시 나오지 않는다
+  // 뽑기: 1번부터 반 인원까지에서 하나씩. 뽑은 번호는 다시 나오지 않는다.
+  // 누르면 남은 번호가 빠르게 돌다가(이때 "멈추기"를 누르면 바로, 안 누르면 1.5초 뒤) 점점 느려지고, 마지막에 엉뚱한 번호에서
+  // 멈출 듯 떨리다가(두근두근) 뽑힌 번호로 넘어가며 튀어나온다. 뽑힐 번호는 누를 때 이미 정해 둔다(멈추는 때와 상관없이 고르다)
+  const pick = { left: [], final: 0, phase: "", started: 0, timer: 0 };
+  const PICK_SPIN = 55, PICK_AUTO = 1500, PICK_SLOW = [75, 100, 130, 170, 220, 290, 380], PICK_HOLD = 800;
   function pickShow() {
-    const done = playSaved.picked, last = done[done.length - 1];
-    $("pick-num").textContent = play.shown != null ? play.shown : last != null ? last : "?";
+    const done = playSaved.picked, last = done[done.length - 1], roll = !!pick.phase;
+    const num = String(play.shown != null ? play.shown : last != null ? last : "?");
+    if ($("pick-num").textContent !== num) $("pick-num").textContent = num; // 같은 번호를 다시 쓰지 않는다(돌 때 55ms마다 불린다)
     $("pick-n").textContent = playSaved.n;
-    $("pick-list").textContent = !done.length ? "" : done.length >= playSaved.n ? "모두 뽑았습니다" : `뽑은 번호 ${done.join(", ")}`;
-    $("pick-go").disabled = !!play.rolling || done.length >= playSaved.n;
-    $("pick-reset").disabled = !!play.rolling || !done.length;
-    $("pick-less").disabled = playSaved.n <= 2; $("pick-more").disabled = playSaved.n >= 60;
+    const list = $("pick-list");
+    list.textContent = !done.length ? "" : done.length >= playSaved.n ? "모두 뽑았습니다" : `뽑은 번호 ${done.slice(0, -1).map(v => v + ", ").join("")}`;
+    if (done.length && done.length < playSaved.n) list.append(roll ? String(last) : el("b", "", String(last))); // 방금 뽑은 번호만 노랗게
+    $("pick-stage").classList.toggle("rolling", roll);
+    $("pick-go").textContent = pick.phase === "spin" ? "멈추기" : "뽑기";
+    $("pick-go").disabled = (roll && pick.phase !== "spin") || done.length >= playSaved.n;
+    $("pick-reset").disabled = roll || !done.length;
+    $("pick-less").disabled = roll || playSaved.n <= 2; $("pick-more").disabled = roll || playSaved.n >= 60;
+  }
+  function pickAnim(name) { // 같은 움직임을 처음부터 다시
+    const n = $("pick-num");
+    n.classList.remove("tick", "hit"); void n.offsetWidth; n.classList.add(name);
+  }
+  // 남은 번호 가운데 방금 보인 것과 다른 것. hide 를 주면 그것도 피한다(두근두근 할 번호가 뽑힐 번호면 김이 샌다)
+  function pickAny(hide) {
+    const c = pick.left.filter(v => v !== play.shown && v !== hide);
+    const from = c.length ? c : pick.left.filter(v => v !== hide).length ? pick.left.filter(v => v !== hide) : pick.left;
+    return from[Math.floor(Math.random() * from.length)];
+  }
+  function pickTick(n, sound) { play.shown = n; pickShow(); pickAnim("tick"); pickSound(sound); }
+  function pickSpin() {
+    if (Date.now() - pick.started >= PICK_AUTO) return pickSlow(0);
+    pickTick(pickAny(), "tick");
+    pick.timer = setTimeout(pickSpin, PICK_SPIN);
+  }
+  function pickSlow(i) {
+    pick.phase = "slow";
+    if (i >= PICK_SLOW.length) return pickHold();
+    pickTick(pickAny(i === PICK_SLOW.length - 1 ? pick.final : 0), "tick");
+    pick.timer = setTimeout(() => pickSlow(i + 1), PICK_SLOW[i]);
+  }
+  function pickHold() {
+    pick.phase = "hold";
+    $("pick-stage").classList.add("hold");
+    pickShow(); pickSound("beat");
+    pick.timer = setTimeout(pickHit, PICK_HOLD);
+  }
+  function pickHit() {
+    clearTimeout(pick.timer);
+    pick.phase = ""; play.shown = null;
+    $("pick-stage").classList.remove("hold");
+    playSaved.picked.push(pick.final); playSave();
+    pickShow(); pickAnim("hit"); pickSound("hit");
+  }
+  // 소리: 돌 때 똑딱, 떨 때 쿵쿵, 뽑히면 띠리링. 타이머와 같은 소리 장치를 쓴다(누를 때 깨운다)
+  function pickSound(kind) {
+    try {
+      if (!audio) return;
+      const t0 = audio.currentTime;
+      const note = (f, at, len, vol, type) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = t0 + at;
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + len);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + len + .02);
+      };
+      if (kind === "tick") note(1500, 0, .03, .04, "triangle");
+      else if (kind === "beat") { note(70, 0, .16, .5, "sine"); note(62, .3, .16, .4, "sine"); note(70, .55, .16, .5, "sine"); }
+      else if (kind === "hit") [784, 988, 1175, 1568].forEach((f, i) => note(f, i * .07, .45, .12, "triangle"));
+    } catch (e) { /* 소리가 안 나도 화면에는 보인다 */ }
   }
   $("pick-go").addEventListener("click", () => {
     playLoad();
-    const left = [];
-    for (let v = 1; v <= playSaved.n; v++) if (!playSaved.picked.includes(v)) left.push(v);
-    if (play.rolling || !left.length) return;
-    const any = () => left[Math.floor(Math.random() * left.length)], final = any();
-    let k = 0;
-    const step = () => { // 숫자가 몇 번 바뀌다가 멈춘다
-      if (++k < 8 && left.length > 1) { play.shown = any(); play.rolling = setTimeout(step, 70); }
-      else { play.rolling = 0; play.shown = null; playSaved.picked.push(final); playSave(); }
-      pickShow();
-    };
-    step();
+    if (pick.phase === "spin") { clearTimeout(pick.timer); return pickSlow(0); } // 멈추기
+    if (pick.phase) return;
+    audioWake();
+    pick.left = [];
+    for (let v = 1; v <= playSaved.n; v++) if (!playSaved.picked.includes(v)) pick.left.push(v);
+    if (!pick.left.length) return;
+    pick.final = pick.left[Math.floor(Math.random() * pick.left.length)];
+    if (pick.left.length === 1) return pickHit(); // 하나 남았으면 바로
+    pick.phase = "spin"; pick.started = Date.now();
+    pickSpin();
   });
   $("pick-reset").addEventListener("click", () => { playLoad(); playSaved.picked = []; playSave(); pickShow(); });
   for (const [id, d] of [["pick-less", -1], ["pick-more", 1]]) $(id).addEventListener("click", () => {
@@ -3506,8 +3586,12 @@
     clearInterval(timer.tick);
     timer.tick = on ? setInterval(timerShow, 250) : 0;
   }
-  for (const b of document.querySelectorAll(".timer-side [data-min]")) b.addEventListener("click", () => {
+  // 소리 장치는 누를 때 깨운다(브라우저는 사람이 누르기 전에는 소리를 막는다). 타이머와 뽑기가 같이 쓴다
+  function audioWake() {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) { audio = null; }
+  }
+  for (const b of document.querySelectorAll(".timer-side [data-min]")) b.addEventListener("click", () => {
+    audioWake();
     const add = +b.dataset.min * 60000, now = Date.now();
     if (timer.run) timer.end = Math.min(now + TIMER_MAX, timer.end + add); // 가는 중: 끝나는 때를 늦춘다
     else if (timer.left) timer.left = Math.min(TIMER_MAX, timer.left + add); // 멈춤: 멈춘 채로 더한다
