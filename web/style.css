@@ -10,7 +10,7 @@
   --ink: #f2eee3; --sub: #b3beb5;
   --butter: #f2d88f; --on-butter: #2b2a1c; --pink: #f4a99e; --sky: #a9d0e0;
 }
-html { background: var(--bg); }
+html { background: var(--bg); scrollbar-gutter: stable; } /* 항목마다 길이가 달라도 스크롤 막대 때문에 옆으로 밀리지 않게 */
 body {
   margin: 0 auto; max-width: 46rem; padding: 14px 14px 84px;
   color: var(--ink);
@@ -26,10 +26,6 @@ summary { cursor: pointer; }
 /* 접어 두는 목록(생일): 단추처럼 보이는 펼치기 */
 details.fold > summary { display: inline-flex; align-items: center; min-height: 2.5rem; margin: .8rem 0 .3rem; padding: 0 1.1rem; background: var(--btn); border-radius: 99rem; font-weight: normal; list-style: none; }
 details.fold > summary::-webkit-details-marker { display: none; }
-.more { margin-top: 2rem; border-bottom: 1px solid var(--line); }
-.more details { border-top: 1px solid var(--line); }
-.more summary { margin: .7rem 0; }
-.more details > :last-child { margin-bottom: 1rem; }
 p { margin: .5rem 0; }
 p:empty { display: none; }
 code { font: inherit; color: var(--sky); word-break: break-all; }
@@ -67,6 +63,24 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 }
 .tabs button[aria-selected="true"] { color: var(--ink); font-weight: bold; border-bottom-color: var(--butter); }
 
+/* 탭 안의 항목 고르기. 좁은 화면에서는 탭 아래에 한 줄로 놓고 넘치면 옆으로 민다. 아주 넓은 화면에서는 왼쪽에 세로로 세운다(맨 아래 @media) */
+.tabnote { margin: .8rem 0 0; }
+.subnav { position: relative; display: flex; align-items: center; gap: .4rem; margin: .8rem 0 0; overflow-x: auto; scrollbar-width: none; }
+.subnav::-webkit-scrollbar { display: none; }
+/* 줄 밖에 항목이 더 있으면 그쪽 끝을 흐리게 한다 (app.js 가 back, more 를 붙인다) */
+.subnav { --fade-l: 0rem; --fade-r: 0rem; --fade: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.subnav.back { --fade-l: 2.4rem; }
+.subnav.more { --fade-r: 2.4rem; }
+.subnav .grp { display: flex; align-items: center; gap: .4rem; }
+.subnav .grp + .grp { margin-left: .25rem; padding-left: .65rem; border-left: 1px solid var(--line); }
+.subnav .grp > span { display: none; } /* 묶음 이름은 세로로 세울 때만 보인다 */
+.subnav button { flex: none; min-height: 2.5rem; padding: 0 .95rem; background: none; border: 1px solid var(--line); color: var(--sub); white-space: nowrap; outline-offset: -3px; }
+.subnav button[aria-current] { background: var(--btn); border-color: var(--btn); color: var(--ink); }
+.subnav .n { margin-left: .2rem; font-size: .85rem; color: var(--butter); }
+.subnav .n:empty { display: none; }
+.item > h2:first-child { margin-top: 1.2rem; font-size: 1.15rem; }
+.item > h2:first-child + .note { margin-top: -.2rem; }
+
 .line { display: flex; gap: .4rem; margin: .5rem 0; }
 .line input, .line select { flex: 1; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .5rem 0; }
@@ -77,6 +91,8 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 .form .line { margin: 0; }
 .send { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: .8rem; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem 1rem; margin: .6rem 0; }
+.checks.wide { grid-template-columns: 1fr; } /* 글이 긴 체크: 한 줄에 하나씩 */
+.checks label { min-height: 1.9rem; }
 .sub { margin: .2rem 0 .8rem; padding: .1rem 0 .1rem 1rem; border-left: 3px solid var(--line); }
 .sub .note { margin: .3rem 0; }
 .sub .checks { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); margin: .4rem 0; }
@@ -88,7 +104,7 @@ th { background: var(--panel); color: var(--sub); white-space: nowrap; }
 .list { width: 100%; margin: .6rem 0; }
 .list td { vertical-align: middle; }
 .list td.text { white-space: pre-wrap; }
-.list td.when { white-space: nowrap; }
+.list td.when, .list td[data-label="칠판"] { white-space: nowrap; }
 .list td:last-child { width: 1%; white-space: nowrap; }
 .list .past td.text { color: var(--sub); }
 .list .soon { font-weight: bold; }
@@ -113,6 +129,20 @@ th { background: var(--panel); color: var(--sub); white-space: nowrap; }
   body.side { margin: 0; padding-left: 24px; }
   .preview-open, #btn-preview-close { display: none; }
   .preview, .preview.open { display: block; position: fixed; inset: 14px 24px auto calc(46rem + 48px); max-width: 60rem; padding: 0; background: none; overflow: visible; }
+}
+/* 아주 넓은 화면: 항목을 왼쪽에 세로로 세운다. 입력 칸은 남는 너비를 쓰고(미리보기에는 27rem 이상을 남긴다) 미리보기는 그 오른쪽 */
+@media (min-width: 80rem) {
+  body.side { --main: clamp(47rem, 100vw - 31.5rem, 57.5rem); max-width: none; width: var(--main); }
+  body.side .preview { left: calc(var(--main) + 48px); }
+  .place { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0 1.5rem; align-items: start; margin-top: 1rem; }
+  .subnav { position: sticky; top: 14px; flex-direction: column; align-items: stretch; gap: .15rem; margin: 0; max-height: calc(100vh - 28px); overflow: hidden auto; }
+  .subnav, .subnav.back, .subnav.more { -webkit-mask-image: none; mask-image: none; }
+  .subnav .grp { flex-direction: column; align-items: stretch; gap: .15rem; }
+  .subnav .grp + .grp { margin: .7rem 0 0; padding: 0; border: 0; }
+  .subnav .grp > span { display: block; padding: 0 .8rem .2rem calc(.8rem + 3px); font-size: .8rem; color: var(--sub); }
+  .subnav button { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%; padding: 0 .8rem; border: 0; border-left: 3px solid transparent; border-radius: .4rem; text-align: left; }
+  .subnav button[aria-current] { background: var(--panel); border-left-color: var(--butter); }
+  .item > h2:first-child { margin-top: .35rem; }
 }
 
 @media (max-width: 34rem) {

@@ -88,7 +88,8 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await p.locator('#tt li.now').count() === 1 && (await txt(p, '#tt li.now')).includes('영어'), 'next period marked');
     ok(await p.locator('#tt li.past').count() === 2, 'two past periods');
     ok(!/감독|사감|날씨|미세먼지|시험 기간|시험 시간표|있습니다|그 밖에 \d+개|낼 것/.test(await body()), 'removed things are gone');
-    ok(/^기말고사 D-\d+ 겨울방학 D-20$/.test(await txt(p, '#ddays')), 'ddays', await txt(p, '#ddays'));
+    // (오늘 날짜로 여는 화면이라, 두 주 안에 기념일이 있으면 그 D-day 하나가 날짜 차례로 끼어든다)
+    ok(/^(\S.* D-(\d+|DAY) )?기말고사 D-\d+ (\S.* D-\d+ )?겨울방학 D-20$/.test(await txt(p, '#ddays')), 'ddays', await txt(p, '#ddays'));
     ok(await p.locator('#rows li').count() === 4, '4 notices');
     ok(await txt(p, '#ac-box .zone-title') === '방과후 휴강' && await txt(p, '#ac-text') === '영어 회화' && !(await vis(p, '#ac-keep')), 'afterschool: cancelled only', await txt(p, '#ac-box'));
     // 즐겨찾는 앱: 알림판 아래 가운데, 알림판과 겹치지 않는다
@@ -136,7 +137,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2, 'all perf and letters shown');
     const bord = await p.evaluate(() => [...document.querySelectorAll('#tt li')].map(li => { const c = getComputedStyle(li); return [li.classList.contains('now'), c.borderTopColor, parseFloat(c.borderTopWidth), c.backgroundColor]; }));
     ok(bord.filter(b => b[0]).length === 1 && bord.filter(b => b[0]).every(b => b[3] !== 'rgba(0, 0, 0, 0)' && b[1] === b[3] && b[2] >= 2) && bord.filter(b => !b[0]).every(b => b[1] === 'rgba(0, 0, 0, 0)' && b[3] === 'rgba(0, 0, 0, 0)' && b[2] >= 2), 'current period is a filled cell, others keep a transparent border', JSON.stringify(bord));
-    ok((await p.evaluate(() => [...document.fonts].map(f => f.status))).join() === 'loaded,loaded', 'both weights of the bundled font are loaded');
+    ok((await p.evaluate(() => [...document.fonts].map(f => `${f.family.replace(/"/g, '')} ${f.weight} ${f.status}`))).join() === 'Round 400 loaded,Round 700 loaded,Gothic 400 loaded', 'the bundled fonts are loaded (round in two weights, and the notice gothic)');
+    // 공지 줄글만 나눔고딕, "긴급"과 D-day 와 다른 판은 둥근 글꼴 그대로
+    const fam = s => p.evaluate(s => getComputedStyle(document.querySelector(s)).fontFamily.split(',')[0].replace(/"/g, '').trim(), s);
+    ok(await fam('#rows li') === 'Gothic' && await fam('#rows .urgent') === 'Round' && await fam('#rows .dday') === 'Round' && await fam('#lunch') === 'Round' && await fam('#time') === 'Round', 'notices are set in the calmer gothic, everything else stays round', JSON.stringify([await fam('#rows li'), await fam('#rows .urgent'), await fam('#lunch')]));
+    ok(await p.evaluate(async () => { const t = document.querySelector('#rows li').lastChild.textContent || '가'; return document.fonts.check('3cqw Gothic', t); }), 'the gothic covers the notice text');
     const lefts = await p.evaluate(() => [...document.querySelectorAll('#tt .sub')].map(e => Math.round(e.getBoundingClientRect().left)));
     ok(new Set(lefts).size === 1, 'border does not shift the subject line', JSON.stringify(lefts));
     // 시간표: 오른쪽 끝에 세로로, 공지 판 위끝부터 맨 아래 판 아래끝까지
@@ -302,6 +307,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await shot('mock');
     ok(await p.locator('.tally-cell').count() === 3 && (await p.locator('.tally-cell .zone-title').allInnerTexts()).join() === '재적,응시,결시', 'mock: 재적, 응시, 결시 boxes');
     ok(await p.locator('.tally-clear:visible').count() === 0, 'mock: nothing written yet');
+    await p.locator('.tally-cell[data-key=present] canvas').scrollIntoViewIfNeeded(); // 좁은 화면에서는 위쪽 조작 줄이 길어져 칸이 화면 아래로 밀린다
     const cv = await p.locator('.tally-cell[data-key=present] canvas').boundingBox();
     await p.mouse.move(cv.x + cv.width * .3, cv.y + cv.height * .4); await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(cv.x + cv.width * (.3 + i * .04), cv.y + cv.height * (.4 + i * .04));
@@ -1288,6 +1294,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await swipe('#draw', -cv.width * .3, -cv.height * .3);
     const hues = await p.evaluate(() => { const c = document.querySelector('#draw'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s.size; });
     ok(await inkCount() > one && hues >= 2, `[${width}] second stroke in another colour`, String(hues));
+    ok(await p.locator('#draw-colors button:visible').count() === 4 && !(await vis(p, '#draw-tools')) && !(await vis(p, '#draw-widths')) && !(await vis(p, '#draw-undo')) && await vis(p, '#draw-clear'), `[${width}] small 낙서장: four chalks and 지우기 only`);
     await fits(p, 'play draw');
 
     // 뽑기
@@ -1432,9 +1439,79 @@ const addPerf = async (p, subj, text, inDays) => {
     const bc = await box('#draw');
     ok(await title() === '낙서장' && Math.abs(bc.width / bc.height - 3) < .05 && bc.width > cv.width * 1.8 && await inkCount() > one, `[${width}] big 낙서장 keeps the drawing`, JSON.stringify(bc));
     await fits(p, 'play draw big');
-    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-draw.png` });
+    // 큰 낙서장의 도구: 펜 다섯, 지우개·도형 셋·거울, 도장 다섯 / 굵기 넷과 바탕 / 빛깔 열 / 무르기·지우기
+    {
+      const tool = t => p.click(`#draw-tools button[data-t=${t}]`), pressed = s => p.getAttribute(s, 'aria-pressed');
+      const drag = async pts => { const r = await box('#draw'); await p.mouse.move(r.x + r.width * pts[0][0], r.y + r.height * pts[0][1]); await p.mouse.down(); for (const [x, y] of pts.slice(1)) await p.mouse.move(r.x + r.width * x, r.y + r.height * y, { steps: 6 }); await p.mouse.up(); };
+      // 칸의 (x, y) 둘레에 그려진 것이 있는지 (비율 자리)
+      const inked = (x, y) => p.evaluate(([x, y]) => { const c = document.querySelector('#draw'), g = c.getContext('2d'), r = Math.max(2, Math.round(c.width * .004)); const d = g.getImageData(Math.round(x * c.width) - r, Math.round(y * c.height) - r, 2 * r + 1, 2 * r + 1).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; }, [x, y]);
+      const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('classboard.play')));
+      ok(await p.locator('#draw-tools button:visible').count() === 15 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10 && await vis(p, '#draw-undo'), `[${width}] big 낙서장 opens the toolbox`);
+      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-widths button[data-w="1"]') === 'true' && await pressed('#draw-tools button[data-t=mirror]') === 'false', `[${width}] starts with the chalk at the usual width`);
+      ok(await p.evaluate(() => [...document.querySelectorAll('#draw-tools button, #draw-widths button, #draw-colors button')].every(b => (b.getAttribute('aria-label') || '').length > 1)), `[${width}] every tool has a name for screen readers`);
+      const side = await box('.draw-side'), dr = await box('#draw'), hd2 = await box('#play-head');
+      ok(side.x >= dr.x + dr.width && side.y + side.height <= hd2.y + 1 && (await box('.draw-acts')).y > (await box('#draw-tools')).y, `[${width}] tools stand beside the canvas, the buttons at the bottom`, JSON.stringify([side, dr]));
+      await p.click('#draw-clear');
+      // 펜 종류마다 그려진다
+      for (const [i, t] of ['chalk', 'mark', 'rain', 'neon', 'dash'].entries()) {
+        const before = await inkCount();
+        await tool(t); await drag([[.05, .12 + i * .17], [.3, .12 + i * .17]]);
+        ok(await pressed(`#draw-tools button[data-t=${t}]`) === 'true' && await inkCount() > before + 20 && await inked(.18, .12 + i * .17) === (t !== 'dash' || await inked(.18, .12 + i * .17)), `[${width}] pen ${t} draws`);
+      }
+      const kinds = (await saved()).ink.map(k => k.t || 'chalk').join();
+      ok(kinds === 'chalk,mark,rain,neon,dash', `[${width}] strokes remember their pen`, kinds);
+      // 굵기
+      await tool('chalk');
+      await p.click('#draw-widths button[data-w="0"]'); await drag([[.36, .1], [.36, .3]]); const thin = await inkCount();
+      await p.click('#draw-undo'); const base = await inkCount();
+      await p.click('#draw-widths button[data-w="3"]'); await drag([[.36, .1], [.36, .3]]); const thick = await inkCount();
+      ok(thick - base > (thin - base) * 3 && (await saved()).ink.slice(-1)[0].w === 3, `[${width}] thicker pen leaves more ink, 무르기 takes the last stroke back`, JSON.stringify([base, thin, thick]));
+      await p.click('#draw-widths button[data-w="1"]');
+      // 도형: 네모는 테두리만, 직선은 두 점 사이
+      await tool('rect'); await drag([[.42, .1], [.5, .22], [.56, .5]]);
+      ok(await inked(.49, .1) && await inked(.42, .3) && await inked(.56, .3) && await inked(.49, .5) && !(await inked(.49, .3)), `[${width}] 네모 is an outline from the first point to the last`);
+      await tool('line'); await drag([[.42, .6], [.5, .9], [.56, .6]]);
+      ok(await inked(.49, .6) && !(await inked(.5, .9)), `[${width}] 직선 runs straight between the ends`);
+      await tool('oval'); await drag([[.6, .1], [.7, .5]]);
+      ok(await inked(.65, .1) && await inked(.6, .3) && !(await inked(.65, .3)) && !(await inked(.6, .1)), `[${width}] 동그라미 is an outline inside its box`);
+      // 도장: 누른 자리에 하나, 굵기를 키우면 도장도 커진다
+      const b0 = await inkCount();
+      await tool('heart'); await p.mouse.click(dr.x + dr.width * .78, dr.y + dr.height * .25);
+      const b1 = await inkCount();
+      await p.click('#draw-widths button[data-w="3"]'); await tool('star'); await p.mouse.click(dr.x + dr.width * .9, dr.y + dr.height * .3);
+      const b2 = await inkCount();
+      ok(b1 > b0 && await inked(.78, .25) && b2 - b1 > (b1 - b0) * 2 && await inked(.9, .3), `[${width}] stamps land where tapped, bigger at a bigger width`, JSON.stringify([b0, b1, b2]));
+      for (const t of ['flower', 'smile', 'spark']) { await tool(t); await p.mouse.click(dr.x + dr.width * .8, dr.y + dr.height * .75); }
+      await p.click('#draw-widths button[data-w="1"]');
+      // 거울: 왼쪽에 그으면 오른쪽에도
+      await tool('chalk'); await tool('mirror');
+      ok(await pressed('#draw-tools button[data-t=mirror]') === 'true' && await pressed('#draw-tools button[data-t=chalk]') === 'true' && await p.evaluate(() => document.querySelector('#draw').classList.contains('axis')), `[${width}] 거울 is a switch beside the pens, with a centre line`);
+      ok(!(await inked(.955, .75)), `[${width}] (nothing at the mirrored spot yet)`);
+      await drag([[.045, .7], [.045, .8]]);
+      ok(await inked(.045, .75) && await inked(.955, .75) && (await saved()).ink.slice(-1)[0].m === 1, `[${width}] a mirrored stroke shows on both sides`);
+      await tool('mirror');
+      // 지우개: 지나간 자리가 비고, 빛깔을 고르면 분필로 돌아온다
+      await tool('erase'); await drag([[.045, .6], [.045, .9]]);
+      ok(!(await inked(.045, .75)) && await inked(.955, .75), `[${width}] 지우개 clears what it passes over (only this side: the mirror is off)`);
+      await p.click('#draw-colors button:nth-child(7)');
+      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-colors button:nth-child(7)') === 'true', `[${width}] picking a colour puts the eraser down`);
+      // 바탕: 민무늬 → 줄 → 모눈 → 민무늬. 그림이 아니라 칸의 바탕이라 지우기와 상관없다
+      const paper = () => p.evaluate(() => [document.querySelector('#draw').className, document.querySelector('#draw-widths button:nth-child(5)').getAttribute('aria-label'), getComputedStyle(document.querySelector('#draw')).backgroundImage.includes('gradient')].join('|'));
+      const p0 = await paper(); await p.click('#draw-widths button:nth-child(5)');
+      const p1 = await paper(); await p.click('#draw-widths button:nth-child(5)');
+      const p2 = await paper();
+      ok(p0 === '|바탕: 민무늬|false' && p1 === 'lines|바탕: 줄|true' && p2 === 'grid|바탕: 모눈|true' && (await saved()).paper === 2, `[${width}] 바탕 turns from plain to lines to a grid`, JSON.stringify([p0, p1, p2]));
+      await fits(p, 'play draw big, full toolbox');
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-draw.png` });
+      await p.click('#draw-widths button:nth-child(5)');
+      ok(await paper() === '|바탕: 민무늬|false', `[${width}] …and back to plain`);
+      // 작게 하면 도구는 분필로 돌아간다 (작은 판에는 도구가 없다)
+      await tool('erase'); await tool('mirror'); await p.click('#draw-widths button[data-w="3"]');
+      await p.click('#play-size'); await p.click('#play-size');
+      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-tools button[data-t=mirror]') === 'false' && await pressed('#draw-widths button[data-w="1"]') === 'true', `[${width}] shrinking puts the chalk back`);
+    }
     await p.click('#draw-clear');
-    ok(await inkCount() === 0, `[${width}] 지우기`);
+    ok(await inkCount() === 0 && await p.isDisabled('#draw-undo'), `[${width}] 지우기`);
     await p.click('#play-size');
     ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o............' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
     await fits(p, 'play small again');
@@ -2071,6 +2148,22 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.clock.runFor(17 * 60000);
     ok(await vis(p, '#view-normal') && await txt(p, '#time') === '17:00', 'mock day 17:00 normal');
     ok(errs.length === 0, 'no page errors', JSON.stringify(errs));
+    await p.close();
+  }
+  // 기념일 D-day: 두 주 안으로 다가온 가장 가까운 하나가 머리줄의 학교 D-day 사이에 날짜 차례로 끼어든다 (음력 명절도 센다)
+  console.log('[anniversary d-days]');
+  for (const [y, m, d, want, first] of [[2026, 11, 10, null], [2026, 11, 11, '크리스마스 D-14', false], [2026, 11, 25, '크리스마스 D-DAY', true], [2026, 11, 26, '새해 첫날 D-6'], [2027, 0, 1, '새해 첫날 D-DAY', true],
+    [2027, 0, 23, null], [2027, 0, 24, '설날 D-14'], [2027, 1, 7, '설날 D-DAY', true], [2027, 1, 20, '삼일절 D-9'], [2027, 4, 1, '어린이날 D-4'], [2027, 4, 6, '어버이날 D-2', true], [2027, 4, 9, '부처님 오신 날 D-4'],
+    [2027, 4, 14, '스승의 날 D-1', true], [2027, 5, 1, '현충일 D-5'], [2027, 6, 10, '제헌절 D-7'], [2027, 7, 3, '광복절 D-12'], [2027, 8, 10, '추석 D-5'], [2027, 9, 1, '개천절 D-2', true], [2027, 9, 5, '한글날 D-4'], [2027, 9, 20, '독도의 날 D-5']]) {
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(y, m, d, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    const got = await p.locator('#ddays .anniv').count() ? await txt(p, '#ddays .anniv') : null, all = await txt(p, '#ddays');
+    ok(got === want && await p.locator('#ddays > span').count() === (want ? 3 : 2) && errs.length === 0, `${y}-${m + 1}-${d}: ${want || 'no anniversary within two weeks'}`, all);
+    if (first !== undefined) ok((first ? all.startsWith(want) : !all.startsWith(want)) && /겨울방학 D-20$/.test(all), `${y}-${m + 1}-${d}: sorted by date among the school D-days`, all);
+    if (want) await fits(p, `anniversary ${want}`);
+    if (m === 11 && d === 25) { await sec(p, 'dday', false); ok(!(await vis(p, '#ddays')), 'the D-day switch turns the anniversary off too'); }
     await p.close();
   }
   // 금요일과 주말에도 오류 없이 열리는지

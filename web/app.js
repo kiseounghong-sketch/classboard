@@ -40,15 +40,19 @@ const DEFAULT_MOCK = {
   ],
   clean: "16:40", closingEnd: "17:00",
 };
+// ‘우리 반 > 보일 칸’에 나오는 칸
 const ON_KEYS = [
-  ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
+  ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
-  ["play", "놀이 칸 (켜면 아래에서 보일 놀이를 고릅니다)"],
-  ["playhide", "수업 시간에는 놀이 숨기기 (뽑기와 타이머는 남김)"],
+];
+// ‘우리 반 > 미니 게임’에 나오는 것. 저장하는 이름(play, playhide, g…)은 처음 만든 때의 것 그대로다
+const PLAY_KEYS = [
+  ["play", "칠판에 미니 게임 칸 보이기"],
+  ["playhide", "수업 시간에는 미니 게임 숨기기 (뽑기와 타이머는 남김)"],
 ];
 const OFF_BY_DEFAULT = new Set(["play", "playhide"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
-// 놀이 칸에 보일 놀이: 뺀 것만 false 로 적는다(적혀 있지 않으면 보인다). 차례와 이름은 칠판 화면(board.html)의 GAMES 와 같다
+// 미니 게임 칸에 보일 것: 뺀 것만 false 로 적는다(적혀 있지 않으면 보인다). 차례와 이름은 칠판 화면(board.html)의 GAMES 와 같다
 const GAME_KEYS = [
   ["gDraw", "낙서장"], ["gPick", "뽑기"], ["gAsk", "오늘의 질문"], ["gOmok", "오목"], ["gChess", "체스"], ["gDots", "땅따먹기"], ["gQuiz", "오늘의 퀴즈"],
   ["gBall", "숫자 야구"], ["gSpeed", "순발력"], ["gCircle", "원 그리기"], ["gBlocks", "블록 쌓기"], ["gMerge", "숫자 합치기"], ["gTimer", "타이머"],
@@ -65,6 +69,14 @@ const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
 const TABS = ["notice", "plan", "class", "school", "admin"];
+// 탭 안의 항목. 한 번에 하나만 보인다. 이름은 index.html 의 sub-탭-항목(단추), item-탭-항목(내용)과 주소 뒤의 #탭/항목에 쓴다
+const SUBS = {
+  notice: ["send", "sent"],
+  plan: ["perf", "letter"],
+  class: ["bday", "zones", "photo", "show", "games", "theme", "info"],
+  school: ["day", "after", "dday", "bells", "mock"],
+  admin: ["classes", "password", "device"],
+};
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -152,7 +164,7 @@ const VIEWS = ["view-loading", "view-error", "view-password", "view-newclass", "
 function show(view) {
   for (const v of VIEWS) $(v).hidden = v !== view;
   document.body.classList.toggle("side", view === "view-main"); // 넓은 화면에서 오른쪽에 미리보기 자리를 낸다
-  if (view === "view-main") renderPreview();
+  if (view === "view-main") { renderPreview(); showChip(state.tab); }
 }
 
 // 이 기기에 남겨 두는 것(다시 열 때 비밀번호를 또 묻지 않게).
@@ -363,6 +375,11 @@ const api = DEMO ? demoApi : restApi;
 
 const state = {
   tab: "notice",
+  sub: (() => { // 탭마다 마지막에 본 항목
+    let saved = {};
+    try { saved = JSON.parse(store.get("sub") || "{}") || {}; } catch (e) { /* 처음 항목으로 */ }
+    return Object.fromEntries(TABS.map((t) => [t, SUBS[t].includes(saved[t]) ? saved[t] : SUBS[t][0]]));
+  })(),
   classes: {},     // { 반 코드: 반 이름 }
   code: null,      // 지금 보고 있는 반
   cls: {},         // 그 반의 자료
@@ -609,7 +626,9 @@ async function enter() {
     entered = true;
     if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
     await loadClass();
-    selectTab(TABS.includes(store.get("tab")) ? store.get("tab") : "notice");
+    // 주소 뒤에 적힌 곳(#탭/항목)이 있으면 거기를, 없으면 마지막에 보던 곳을 연다
+    const place = readPlace();
+    selectTab(place ? place.tab : TABS.includes(store.get("tab")) ? store.get("tab") : "notice", place && place.item, { replace: true });
     renderAll();
     show("view-main");
   } catch (e) {
@@ -631,6 +650,7 @@ function renderAll() {
   renderSchool();
   renderAdmin();
   renderPreview();
+  tidyChips(state.tab);
 }
 
 // ------------------------------------------------------------------ 칠판 미리보기
@@ -729,16 +749,70 @@ function openPreview(open) {
   if (open) { renderPreview(); $("btn-preview-close").focus(); } else $("btn-preview").focus();
 }
 
-function selectTab(tab) {
+// ---- 탭과 그 안의 항목
+// 주소 뒤에 "#탭/항목"을 적어 둔다: 새로 고쳐도 그 자리가 열리고, 뒤로 가기와 즐겨찾기가 된다
+
+function readPlace() {
+  const m = /^#([a-z]+)(?:\/([a-z]+))?$/.exec(location.hash || "");
+  if (!m || !TABS.includes(m[1])) return null;
+  return { tab: m[1], item: SUBS[m[1]].includes(m[2]) ? m[2] : null };
+}
+function writePlace(replace) {
+  const want = `#${state.tab}/${state.sub[state.tab]}`;
+  if (location.hash === want) return;
+  // 주소를 바꾸지 못하는 곳(가두어 둔 틀 안의 예시 화면)에서는 화면만 바꾼다
+  try { if (replace) history.replaceState(history.state, "", want); else location.hash = want; } catch (e) { /* 그대로 둔다 */ }
+}
+const subNav = (tab) => $(`tab-${tab}`).querySelector(".subnav");
+/** 가로로 놓인 항목 줄이 넘칠 때, 더 있는 쪽 끝을 흐리게 하는 표시를 켜고 끈다 */
+function fadeChips(tab) {
+  const nav = subNav(tab);
+  nav.classList.toggle("back", nav.scrollLeft > 8);
+  nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8);
+}
+/** 고른 항목 단추가 줄 밖에 있으면 줄만 옆으로 밀어 보이게 한다 (페이지는 움직이지 않는다) */
+function showChip(tab) {
+  const nav = subNav(tab), btn = $(`sub-${tab}-${state.sub[tab]}`);
+  if (nav.scrollWidth > nav.clientWidth + 1) {
+    const left = btn.offsetLeft, right = left + btn.offsetWidth, pad = 28;
+    if (left - pad < nav.scrollLeft) nav.scrollLeft = Math.max(0, left - pad);
+    else if (right + pad > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right + pad - nav.clientWidth;
+  }
+  nav.dataset.w = nav.scrollWidth;
+  fadeChips(tab);
+}
+/** 다시 그린 뒤: 개수가 붙어 줄 길이가 달라졌으면 고른 단추를 다시 보이게 하고, 그대로면 손으로 밀어 둔 자리를 건드리지 않는다 */
+function tidyChips(tab) {
+  const nav = subNav(tab);
+  if (nav.dataset.w !== String(nav.scrollWidth)) showChip(tab); else fadeChips(tab);
+}
+
+/** 탭을 연다. item 을 주면 그 항목을, 안 주면 그 탭에서 마지막에 보던 항목을 보여 준다. */
+function selectTab(tab, item, opt = {}) {
   if (state.moved) { state.moved = ""; say("top-error", ""); }
   state.tab = tab;
   store.set("tab", tab);
+  if (item && SUBS[tab].includes(item) && state.sub[tab] !== item) {
+    state.sub[tab] = item;
+    store.set("sub", JSON.stringify(state.sub));
+  }
   for (const t of TABS) {
     $(`tab-${t}`).hidden = t !== tab;
     $(`tabbtn-${t}`).setAttribute("aria-selected", String(t === tab));
   }
+  showItem(tab);
+  showChip(tab);
+  writePlace(opt.replace === true);
   if (tab === "admin" && entered) loadAllPresence().then(renderAdmin).catch(() => {});
-  if (tab === "class" && entered) renderPhotos(); // 사진은 이 탭을 처음 열 때 읽는다
+  if (tab === "class" && state.sub.class === "photo" && entered) renderPhotos(); // 사진은 앨범 사진 항목을 처음 열 때 읽는다
+}
+/** 그 탭에서 고른 항목 하나만 보이게 한다 */
+function showItem(tab) {
+  for (const it of SUBS[tab]) {
+    const on = it === state.sub[tab], btn = $(`sub-${tab}-${it}`);
+    $(`item-${tab}-${it}`).hidden = !on;
+    if (on) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
+  }
 }
 
 const isOn = (p) => Boolean(p && p.seen) && serverNow() - p.seen < BOARD_ON_MS;
@@ -762,6 +836,12 @@ function fillTable(name, rows) {
   $(`tbl-${name}`).hidden = rows.length === 0;
   const count = $(`n-${name}`);
   if (count) count.textContent = rows.length ? `(${rows.length}건)` : "";
+  navCount(name, rows.length);
+}
+/** 항목 단추 옆의 작은 개수 (없으면 비운다) */
+function navCount(name, n) {
+  const c = $(`c-${name}`);
+  if (c) c.textContent = n ? String(n) : "";
 }
 const removeButton = (label, onclick) => el("button", { type: "button", text: "지우기", "aria-label": `${label} 지우기`, onclick });
 /** 날짜가 붙은 목록의 첫 칸: "12/14(월) D-3". 사흘 안이면 굵게 */
@@ -782,6 +862,7 @@ function renderNotices() {
   const past = all.filter((n) => !live(n)).sort((a, b) => b.expireAt - a.expireAt).slice(0, 20);
 
   $("n-active").textContent = active.length ? `(${active.length}건)` : "";
+  navCount("active", active.length);
   $("empty-active").hidden = active.length > 0;
   $("tbl-active").hidden = active.length === 0;
   $("list-active").replaceChildren(...active.map((n) => noticeRow(n, "active")));
@@ -875,11 +956,13 @@ function renderClass() {
   renderPhotos();
 
   const on = state.cls.on || {};
-  $("on-list").replaceChildren(...ON_KEYS.map(([key, label]) => el("label", {},
-    el("input", { type: "checkbox", "data-on": key, checked: OFF_BY_DEFAULT.has(key) ? on[key] === true : on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+  const boxes = (keys) => keys.map(([key, label]) => el("label", {},
+    el("input", { type: "checkbox", "data-on": key, checked: OFF_BY_DEFAULT.has(key) ? on[key] === true : on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`));
+  $("on-list").replaceChildren(...boxes(ON_KEYS));
+  $("play-list").replaceChildren(...boxes(PLAY_KEYS));
   $("game-box").hidden = on.play !== true;
-  $("game-list").replaceChildren(...GAME_KEYS.map(([key, label]) => el("label", {},
-    el("input", { type: "checkbox", "data-on": key, checked: on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+  $("game-list").replaceChildren(...boxes(GAME_KEYS));
+  $("c-games").textContent = on.play === true ? "켜짐" : "";
   if (document.activeElement !== $("theme-base")) $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
   $("theme-auto").checked = on.themeAuto !== false;
 
@@ -894,11 +977,12 @@ function photoEntries() {
 function renderPhotos() {
   const list = photoEntries();
   const have = state.photos && state.photos.code === state.code ? state.photos.map : null;
-  if (!have && state.tab === "class" && !state.photosLoading) { // 처음 열 때 한 번 읽는다
+  if (!have && state.tab === "class" && state.sub.class === "photo" && !state.photosLoading) { // 앨범 사진 항목을 처음 열 때 한 번 읽는다
     state.photosLoading = true;
     loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPhotos(); renderPreview(); });
   }
   $("n-photo").textContent = list.length ? `(${list.length}/${PHOTO_MAX}장)` : "";
+  navCount("photo", list.length);
   $("btn-photo").disabled = list.length >= PHOTO_MAX || state.photoBusy;
   $("photo-list").replaceChildren(...list.map((p, i) => el("figure", {},
     el("img", { src: (have && have[p.id]) || "", alt: `앨범 사진 ${i + 1}` }),
@@ -1219,12 +1303,12 @@ async function copiesOf(n) {
   const has = await Promise.all(Object.keys(state.classes).map(async (c) => (c === state.code || (await api.get(`v2/classes/${c}/notices/${n.id}/showAt`)) != null ? c : null)));
   return has.filter(Boolean);
 }
-const takeDown = (n) => saveThen("msg", async () => {
+const takeDown = (n) => saveThen("sent-msg", async () => {
   const at = Math.round(serverNow()), patch = {};
   for (const c of await copiesOf(n)) patch[`classes/${c}/notices/${n.id}/expireAt`] = at;
   await api.patch("v2", patch);
 }, loadClass, n.all ? `${n.to || "모든 반"}에서 내렸습니다.` : undefined);
-const deleteNotice = (n) => saveThen("msg", async () => {
+const deleteNotice = (n) => saveThen("sent-msg", async () => {
   const patch = {};
   for (const c of await copiesOf(n)) { patch[`classes/${c}/notices/${n.id}`] = null; patch[`acks/${c}/${n.id}`] = null; }
   await api.patch("v2", patch);
@@ -1244,6 +1328,7 @@ function reuse(n) {
   const want = Object.keys(state.classes).length > 1 ? toValueOf(n) : "one";
   $("to").value = $("to").querySelector(`option[value="${want}"]:not(:disabled)`) ? want : "one";
   syncForm();
+  selectTab("notice", "send");
   $("text").focus();
   window.scrollTo(0, 0);
 }
@@ -1290,7 +1375,8 @@ async function addBirthdays() {
 async function setOn(key, on) {
   // 켠 것은 지우고, 끈 것만 false 로 적어 둔다. 기본이 꺼짐인 칸은 거꾸로 켠 것만 true 로 적는다
   const off = OFF_BY_DEFAULT.has(key);
-  const ok = await saveThen("on-msg", () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
+  const msg = ON_KEYS.some(([k]) => k === key) ? "on-msg" : "game-msg"; // 누른 항목 안에서 알린다
+  const ok = await saveThen(msg, () => (on === !off ? api.del(`v2/classes/${state.code}/on/${key}`) : api.put(`v2/classes/${state.code}/on/${key}`, on)), loadClass, "저장했습니다.");
   // 저장되지 않았으면 체크도 되돌린다. 칠판에 보이는 것과 다르게 체크된 채로 두지 않는다
   if (!ok) { const box = document.querySelector(`input[data-on="${key}"]`); if (box) box.checked = !on; }
 }
@@ -1383,12 +1469,30 @@ function bindUi() {
     const name = $("first-class-name").value.trim();
     if (!name || !(await createClass(name, "first-msg", true))) return;
     $("first-class-name").value = "";
-    selectTab("class");
+    selectTab("class", "info", { replace: true }); // 칠판에 넣을 반 코드가 있는 곳
     renderAll();
     show("view-main");
   });
 
-  for (const t of TABS) $(`tabbtn-${t}`).addEventListener("click", () => selectTab(t));
+  for (const t of TABS) { showItem(t); $(`tabbtn-${t}`).addEventListener("click", () => selectTab(t)); } // 탭마다 지난번에 보던 항목을 펴 둔다
+  for (const btn of document.querySelectorAll("[data-sub]")) {
+    btn.addEventListener("click", () => {
+      const [tab, item] = btn.dataset.sub.split("/");
+      selectTab(tab, item);
+      // 긴 항목을 내려 보다가 바꿨으면 새 항목의 처음이 보이게 올린다
+      const top = $(`tab-${tab}`).querySelector(".place").getBoundingClientRect().top;
+      if (top < 0) window.scrollBy(0, top - 8);
+    });
+  }
+  for (const t of TABS) subNav(t).addEventListener("scroll", () => fadeChips(t), { passive: true });
+  window.addEventListener("resize", () => showChip(state.tab));
+  window.addEventListener("hashchange", () => { // 뒤로·앞으로 가기, 주소를 직접 고친 때
+    const place = readPlace();
+    if (!entered || $("view-main").hidden) return;
+    if (!place) return writePlace(true); // 없는 곳이면 보던 곳의 주소로 되돌린다
+    if (place.tab === state.tab && (place.item || state.sub[place.tab]) === state.sub[place.tab]) return writePlace(true);
+    selectTab(place.tab, place.item, { replace: true });
+  });
 
   // 칠판 미리보기
   $("btn-preview").addEventListener("click", () => openPreview(true));
@@ -1483,12 +1587,12 @@ function bindUi() {
     const date = $("day-date").value, mode = $("day-mode").value;
     const problem = futureDate("day-date");
     if (problem) return say("day-msg", problem, true);
-    if (mode === "mock" && !((state.school.bells || {}).mock || {}).items) {
-      $("sec-mock").open = true;
-      return say("day-msg", "아래의 모의고사 시간표를 먼저 저장해 주세요.", true);
-    }
+    const noMock = mode === "mock" && !((state.school.bells || {}).mock || {}).items;
+    $("btn-goto-mock").hidden = !noMock;
+    if (noMock) return say("day-msg", "모의고사 시간표를 먼저 저장해 주세요.", true);
     await saveThen("day-msg", () => api.put("v2/school/day", { date, mode }), loadSchool, "정했습니다. 모든 반 칠판에 적용됩니다.");
   });
+  $("btn-goto-mock").addEventListener("click", () => { $("btn-goto-mock").hidden = true; say("day-msg", ""); selectTab("school", "mock"); });
   on("btn-day-clear", () => saveThen("day-msg", () => api.del("v2/school/day"), loadSchool, "평소 일과로 되돌렸습니다."));
   // 방과후: "강좌 하나만"은 휴강인 강좌 이름을, "전체 휴강"은 그래도 하는 강좌(없으면 비움)를 받는다
   const afterAll = () => $("after-kind").value === "all";

@@ -98,7 +98,7 @@ object WidgetParts {
  */
 object WidgetRows {
     /** 칸별 글. 없는 칸은 빠져 있다. */
-    /** texts: 칸마다 글. ddays: 머리줄에 놓을 D-day 를 하나씩(가까운 것부터). 자리에 들어가는 만큼만 앞에서부터 놓는다. */
+    /** texts: 칸마다 글. ddays: 머리줄에 놓을 D-day 를 하나씩(학교 D-day 를 가까운 것부터, 그 뒤에 기념일 하나). 자리에 들어가는 만큼만 앞에서부터 놓는다. */
     class Content(val texts: Map<WidgetPart, CharSequence>, val ddays: List<CharSequence> = emptyList()) {
         operator fun get(part: WidgetPart): CharSequence? = texts[part]
         companion object { val EMPTY = Content(emptyMap()) }
@@ -220,10 +220,12 @@ object WidgetRows {
         }
 
         // 시험·방학 D-day: 이름은 흐리게, D-숫자는 굵고 노랗게. 머리줄의 시각·날짜 옆에 놓는다
+        // 두 주 안으로 다가온 기념일 하나를 맨 뒤에 붙인다(자리가 모자라면 뒤에서부터 빠지므로 기념일이 먼저 빠진다)
         val ddays = ArrayList<CharSequence>()
         if (shown("dday")) {
             val ahead = list(d.optJSONArray("events")).mapNotNull { e -> date(e.optString("date"))?.takeIf { it >= today }?.let { e.optString("name") to it } }
-            for ((name, day) in ahead) ddays += SpannableStringBuilder().paint(name.replace(' ', NBSP), soft).append(NBSP).paint(dday(day, today), butter, bold = true)
+            val all = ahead + listOfNotNull(Anniversaries.near(today, ahead)?.let { it.name to it.date })
+            for ((name, day) in all) ddays += SpannableStringBuilder().paint(name.replace(' ', NBSP), soft).append(NBSP).paint(dday(day, today), butter, bold = true)
             if (ddays.isNotEmpty()) out[WidgetPart.DDAY] = joinDdays(ddays)
         }
         return Content(out, ddays)

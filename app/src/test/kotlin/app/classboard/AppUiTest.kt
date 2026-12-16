@@ -652,7 +652,9 @@ class AppUiTest {
         assertEquals("D-1  체험학습 동의서  ${Schedule.md(today.plusDays(1))}", widgetText(v, "가정통신문")!!.plain())
         val dday = v.findViewById<TextView>(R.id.widget_dday)
         assertTrue(v.shown(R.id.widget_dday))
-        assertEquals("겨울방학 D-20", dday.plain())
+        // 두 주 안에 기념일이 있는 날에 돌리면 그 D-day 하나가 학교 D-day 뒤에 붙는다
+        val near = Anniversaries.near(today)?.let { "${it.name} ${if (it.date == today) "D-DAY" else "D-${java.time.temporal.ChronoUnit.DAYS.between(today, it.date)}"}" }
+        assertEquals(listOfNotNull("겨울방학 D-20", near).joinToString(WidgetRows.DDAY_SEP), dday.plain())
         assertEquals("D-day 는 날짜와 같은 머리줄에 있다", v.findViewById<View>(R.id.widget_head_side), dday.parent)
         // 수업 중에 보기에 맞지 않는 방과후 휴강, 생일은 위젯에 없다
         assertFalse(texts(v).any { it.contains("영어 회화") || it.contains("김민지") || it.contains("방과후") || it.contains("생일") })

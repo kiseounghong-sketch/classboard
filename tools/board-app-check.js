@@ -620,6 +620,19 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const db = await p.locator('#draw').boundingBox();
     await p.mouse.move(db.x + 40, db.y + 40); await p.mouse.down(); await p.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 4 }); await p.mouse.up();
     ok(await txt(p, '#play-title') === '낙서장' && Math.abs(db.width / db.height - 3) < .05 && !(await p.isDisabled('#draw-clear')), 'drawing works on the big 낙서장', JSON.stringify(db));
+    // 큰 낙서장의 도구가 앱 화면에서도 다 보이고(판 안에 들어가고) 쓰인다
+    ok(await p.locator('#draw-tools button:visible').count() === 15 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10, 'the toolbox opens on the big 낙서장');
+    await p.click('#draw-tools button[data-t=flower]'); await p.click('#draw-widths button[data-w="3"]'); await p.click('#draw-colors button:nth-child(8)');
+    await p.mouse.click(db.x + db.width * .7, db.y + db.height * .5);
+    await p.click('#draw-tools button[data-t=neon]'); await p.click('#draw-tools button[data-t=mirror]');
+    await p.mouse.move(db.x + db.width * .1, db.y + db.height * .7); await p.mouse.down(); await p.mouse.move(db.x + db.width * .3, db.y + db.height * .4, { steps: 5 }); await p.mouse.up();
+    await p.click('#draw-widths button:nth-child(5)'); await p.click('#draw-widths button:nth-child(5)');
+    const kept = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('classboard.play')); return [s.ink.length, s.ink[1].t, s.ink[1].w, s.ink[1].c, s.ink[2].t, s.ink[2].m, s.paper, document.querySelector('#draw').className]; });
+    ok(JSON.stringify(kept) === JSON.stringify([3, 'flower', 3, 7, 'neon', 1, 2, 'grid axis']), 'stamp, pen kind, width, colour, mirror and paper are kept', JSON.stringify(kept));
+    await fits(p, 'big 낙서장 with its tools in the app page');
+    await shot(p, 'play-draw');
+    await p.click('#draw-undo');
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.play')).ink.length) === 2, '무르기 takes back the last stroke');
     await p.evaluate(() => window.boardUpdate());
     ok(!(await p.isDisabled('#draw-clear')) && await txt(p, '#play-title') === '낙서장', 'a redraw keeps the page and the drawing');
     ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'play: no page errors', JSON.stringify([p.errs, await calls(p)]));
@@ -768,16 +781,68 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- 기념일 D-day: 앱이 준 학교 D-day 사이에 끼어든다
+  {
+    console.log('[anniversary d-days with app data]');
+    const day = (d, t = '10:35') => `${d}T${t}:00+09:00`;
+    let p = await open(real, day('2026-12-11'));
+    ok(await txt(p, '#ddays') === '2학기 2차 지필평가 D-3 크리스마스 D-14 겨울방학 D-19', 'Christmas joins two weeks ahead, in date order', await txt(p, '#ddays'));
+    await fits(p, 'three d-days in the header');
+    await p.context().close();
+    p = await open(real, day('2026-12-25'));
+    ok(await txt(p, '#ddays') === '크리스마스 D-DAY 겨울방학 D-5', 'on the day it reads D-DAY and comes first', await txt(p, '#ddays'));
+    await p.context().close();
+    // 선생님이 같은 날을 다른 이름으로 이미 넣었으면 겹치지 않는다
+    p = await open({ ...real, events: [{ name: '성탄절', date: '2026-12-25' }, { name: '겨울방학', date: '2026-12-30' }] }, day('2026-12-16'));
+    ok(await txt(p, '#ddays') === '성탄절 D-9 겨울방학 D-14' && await p.locator('#ddays .anniv').count() === 0, 'a school D-day for the same day (성탄절) is not repeated', await txt(p, '#ddays'));
+    await p.context().close();
+    // D-day 를 끈 반에는 기념일도 없다
+    p = await open({ ...real, on: { ...real.on, dday: false } }, day('2026-12-16'));
+    ok(!(await vis(p, '#ddays')), 'D-day off: no anniversary either');
+    await p.context().close();
+    // 머리줄이 넘치면 기념일부터 빠진다 (학교 D-day 는 그대로)
+    const long = [{ name: '2학기 2차 지필평가 및 수행평가 마감 주간', date: '2026-12-21' }, { name: '겨울방학식 및 학년말 생활기록부 점검', date: '2026-12-30' }];
+    p = await open({ ...real, events: long }, day('2026-12-16'));
+    const head = await p.evaluate(() => {
+      const h = document.querySelector('.head'), a = document.querySelector('#ddays .anniv'), hidden = a.hidden, now = h.scrollWidth;
+      a.hidden = false; const withIt = h.scrollWidth; a.hidden = hidden;
+      return { room: h.clientWidth, now, withIt, hidden, shown: [...document.querySelectorAll('#ddays > span')].filter(e => !e.hidden).map(e => e.textContent).join(' / ') };
+    });
+    ok(head.withIt > head.room + 1 && head.hidden && head.now <= head.room + 1 && head.shown === `${long[0].name} D-5 / ${long[1].name} D-14`, 'when the header is full the anniversary gives way first, the school D-days stay', JSON.stringify(head));
+    await fits(p, 'long d-days, anniversary dropped');
+    await p.context().close();
+    // 음력 달력을 모르는 기기: 양력 기념일만 센다 (오류 없이)
+    p = await open(real, day('2027-02-01'));
+    ok((await txt(p, '#ddays')).includes('설날 D-6'), 'lunar new year counts down (Korean lunar calendar)', await txt(p, '#ddays'));
+    await p.context().close();
+    const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+    p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e)));
+    await p.clock.install({ time: new Date(day('2027-02-01')) });
+    await p.addInitScript(d => { const F = Intl.DateTimeFormat; Intl.DateTimeFormat = function (l, o) { if (String(l).includes('dangi')) throw new RangeError('no dangi'); return new F(l, o); }; Intl.DateTimeFormat.prototype = F.prototype;
+      window.ClassBoard = { apps: () => '[]', launch() {}, data: () => JSON.stringify(d), addPerf() {}, openSettings() {}, pageError() {} }; }, real);
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    ok(!(await txt(p, '#ddays')).includes('설날') && p.errs.length === 0 && await vis(p, '#rows'), 'a device without the lunar calendar shows the page without lunar days', JSON.stringify([await txt(p, '#ddays'), p.errs]));
+    await ctx.close();
+  }
+
   // ---------------------------------------------------------------- 넣은 파일 자체
   {
     const html = fs.readFileSync(FILE.replace('file://', ''), 'utf8');
     ok(!/cqw/.test(html), 'no container units left in the packaged file');
-    for (const w of ['R', 'B']) {
-      const font = path.join(path.dirname(FILE.replace('file://', '')), `fonts/NanumSquareRound${w}.woff2`);
-      ok(fs.existsSync(font) && fs.readFileSync(font).subarray(0, 4).toString() === 'wOF2', `the packaged page has its font (${w}), copied without being altered`);
+    for (const name of ['NanumSquareRoundR', 'NanumSquareRoundB', 'NanumGothicR']) {
+      const font = path.join(path.dirname(FILE.replace('file://', '')), `fonts/${name}.woff2`), src = path.join(ROOT, `board/fonts/${name}.woff2`);
+      ok(fs.existsSync(font) && fs.readFileSync(font).subarray(0, 4).toString() === 'wOF2' && fs.readFileSync(font).equals(fs.readFileSync(src)), `the packaged page has its font (${name}), copied without being altered`);
     }
-    // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다)
-    ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '')), 'the packaged file loads nothing from the network');
+    // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다.
+    //  공지 글꼴의 둘째 주소는 이 글꼴이 들어 있지 않은 예전 앱이 받아 쓰는 길이다: 글꼴이 든 이 앱에서는 첫 주소에서 끝나 쓰이지 않는다)
+    const FONT_BACKUP = 'https://classboard-82f65.web.app/fonts/NanumGothicR.woff2';
+    ok(html.split(FONT_BACKUP).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '')), 'the packaged file names no network address but the notice font’s backup');
+    const p = await open(real, T('10:35'));
+    const asked = []; p.on('request', r => asked.push(r.url()));
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    ok((await p.evaluate(() => [...document.fonts].map(f => `${f.family.replace(/"/g, '')} ${f.status}`))).join() === 'Round loaded,Round loaded,Gothic loaded' && asked.every(u => !/^https?:/.test(u) || u.startsWith('https://classboard.local/')), 'the packaged page loads all three fonts from its own files, nothing from the network', JSON.stringify(asked.filter(u => /^https?:/.test(u))));
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('#rows li')).fontFamily.startsWith('Gothic')), 'notices use the gothic in the app page');
+    await p.context().close();
   }
 
   await b.close();

@@ -58,12 +58,19 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 ================================================================
 
-■ 글꼴: 나눔스퀘어라운드 (알림판 화면, 긴급 띠)
+■ 글꼴: 나눔스퀘어라운드 (알림판 화면, 긴급 띠), 나눔고딕 (알림판 화면의 공지 글)
 네이버가 만들어 배포하는 글꼴이며 SIL Open Font License 1.1 을 따릅니다. 글꼴의 글자와 내용은 고치지 않았습니다(알림판 화면용 파일은 압축 형식만 WOFF2 로 바꿨습니다).
 
 ----------------------------------------------------------------
 NanumSquareRound (나눔스퀘어라운드)
 Copyright ⓒ 2017 NAVER Corporation. All rights reserved. Font designed by Sandoll Communications Inc.
+https://hangeul.naver.com/font
+
+NanumGothic (나눔고딕)
+Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
+with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver
+NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
+NanumBrush, NanumPen, Naver NanumPen.
 https://hangeul.naver.com/font
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

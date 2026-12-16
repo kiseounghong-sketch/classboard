@@ -149,6 +149,30 @@ class ScheduleTest {
         assertEquals("12/25(금)", Schedule.whenText(Schedule.Span(d("2026-12-25"), d("2026-12-25"), "성탄절", true)))
     }
 
+    @Test fun anniversaries_theNearestOneWithinTwoWeeks() {
+        fun near(today: String, vararg taken: Pair<String, String>) = Anniversaries.near(d(today), taken.map { it.first to d(it.second) })?.let { "${it.name} ${it.date}" }
+        assertNull("보름 앞은 아직", near("2026-12-10"))
+        assertEquals("크리스마스 2026-12-25", near("2026-12-11"))
+        assertEquals("크리스마스 2026-12-25", near("2026-12-25"))
+        assertEquals("해를 넘겨서도 센다", "새해 첫날 2027-01-01", near("2026-12-26"))
+        assertNull(near("2027-01-23"))
+        assertEquals("음력 명절은 날짜표로", "설날 2027-02-07", near("2027-01-24"))
+        assertEquals("부처님 오신 날 2027-05-13", near("2027-05-09"))
+        assertEquals("스승의 날 2027-05-15", near("2027-05-14"))
+        assertEquals("추석 2027-09-15", near("2027-09-10"))
+        assertEquals("광복절 2027-08-15", near("2027-08-03"))
+        assertEquals("독도의 날 2027-10-25", near("2027-10-20"))
+        assertEquals("음력이 양력과 하루 어긋나는 해", "설날 2028-01-27", near("2028-01-20"))
+        // 선생님이 같은 날을 이미 D-day 로 넣었으면(다른 이름이어도) 겹쳐 보이지 않게 그다음 기념일로 넘어간다
+        assertNull(near("2026-12-16", "성탄절" to "2026-12-25"))
+        assertNull(near("2026-12-16", "크리스마스 행사" to "2026-12-25"))
+        assertEquals("새해 첫날 2027-01-01", near("2026-12-20", "성탄절" to "2026-12-25"))
+        assertEquals("날만 같고 이름이 다르면 그대로", "크리스마스 2026-12-25", near("2026-12-20", "겨울방학식" to "2026-12-25"))
+        assertEquals("부처님 오신 날 2027-05-13", near("2027-05-07", "어버이날" to "2027-05-08"))
+        assertEquals("같은 날이면 양력 기념일 먼저, 가까운 것부터", listOf("어린이날", "어버이날", "부처님 오신 날", "스승의 날"), Anniversaries.within(d("2027-05-03")).map { it.name })
+        assertEquals("날짜표가 끝난 뒤에는 양력 기념일만", listOf("새해 첫날"), Anniversaries.within(d("2046-01-01")).map { it.name })
+    }
+
     @Test fun ddays_areTheNextExamAndTheNextVacation() {
         Schedule.save(prefs, Schedule.Stored(d("2026-12-10"), d("2027-02-28"), WINTER))
         fun ddays(today: String) = Schedule.ddays(Schedule.upcoming(prefs, d(today), 1), d(today)).map { "${it.first} ${it.second}" }
