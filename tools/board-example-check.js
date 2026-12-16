@@ -410,7 +410,8 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(!(await vis(p, '#ac-box')) && await vis(p, '#bday-box'), 'no afterschool cancellations → panel gone');
     await st(p, 'noac', false);
     await st(p, 'acall');
-    ok(await txt(p, '#ac-text') === '오늘은 모두 휴강입니다' && await txt(p, '#ac-keep') === '하는 강좌 수학 심화', 'all cancelled, lists what still runs', await txt(p, '#ac-box'));
+    ok(await txt(p, '#ac-text') === '오늘은 수학 심화만 수업합니다' && await txt(p, '#ac-keep') === '다른 강좌는 모두 휴강입니다', 'all cancelled, what still runs comes first', await txt(p, '#ac-box'));
+    ok(!(await txt(p, '#ac-text')).includes('모두 휴강') && await p.$eval('#ac-text .ac-run', e => getComputedStyle(e).color) !== await p.$eval('#ac-text', e => getComputedStyle(e).color), 'the running course stands out; the headline does not say all are cancelled');
     await fits(p, 'afterschool all cancelled');
     await shot('ac-all');
     await st(p, 'acall', false);

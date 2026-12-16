@@ -738,7 +738,7 @@
   .col-side.tight .meal-list { gap: .35cqw; }
   .col-side.tight .meal-item p { margin-top: .1cqw; }
   .col-side.tight .meal.one .meal-item p { font-size: 1.71cqw; }
-  .col-side.small #ac-text, .col-side.small .ac-keep { font-size: var(--s); }
+  .col-side.small #ac-text { font-size: var(--s); }
   .col-side.small .meal-item p, .col-side.small .meal.one .meal-item p, .col-side.small .meal-title { font-size: 1.35cqw; }
   .col-side.small .meal-tag { font-size: 1.13cqw; }
 
@@ -771,10 +771,11 @@
   }
   .rows .dday { font-weight: bold; margin-left: 1cqw; white-space: nowrap; color: var(--butter); }
 
-  /* 방과후: 휴강인 강좌 이름. 전체 휴강인 날에는 "오늘은 모두 휴강입니다" 아래에 그래도 하는 강좌를 적는다 */
+  /* 방과후: 휴강인 강좌 이름. 전체 휴강인 날에는 "오늘은 모두 휴강입니다".
+     그날도 하는 강좌가 있으면 "모두 휴강"을 앞세우지 않는다(다 쉬는 줄 안다): 하는 강좌를 먼저 민트색으로 적고, 나머지가 휴강임은 아래에 작게 */
   #ac-text.all { font-weight: bold; }
-  .ac-keep { margin-top: .3cqw; }
-  .ac-keep-label { font-size: var(--s); color: var(--sub); }
+  .ac-run { color: var(--mint); }
+  .ac-keep { margin-top: .3cqw; font-size: var(--s); color: var(--sub); }
 
   /* 생일: 일주일 전부터 보이고, 당일에는 판 전체가 분홍빛이 된다. 색 바탕은 이 판 하나뿐이다 */
   .zone-bday.today { background: var(--rose); --c: var(--pink); }
@@ -1129,7 +1130,7 @@
               <h2 class="zone-title">방과후 휴강</h2>
               <div>
                 <p id="ac-text"></p>
-                <p class="ac-keep" id="ac-keep"><span class="ac-keep-label">하는 강좌</span> <span id="ac-keep-names"></span></p>
+                <p class="ac-keep" id="ac-keep">다른 강좌는 모두 휴강입니다</p>
               </div>
             </section>
             <section class="zone side-row zone-bday" id="bday-box">
@@ -1296,7 +1297,7 @@
   <li>공지에 인터넷 주소(설문 링크 등)를 넣으면 주소 글자 대신 QR코드가 그려집니다(위쪽 "QR 공지"). QR코드나 아래 줄의 "QR 크게"를 누르면 교실 뒤에서도 찍을 수 있게 크게 보이고, 5분 뒤 저절로 닫힙니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
-  <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나오고, 그날도 하는 강좌가 있으면 그 아래에 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
+  <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나옵니다. 그날도 하는 강좌가 있으면 "오늘은 ○○만 수업합니다"가 먼저 나오고, 다른 강좌가 휴강임은 그 아래에 작게 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
   <li>위쪽 "중식·석식 함께"를 끄면 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 보입니다. 입력 페이지에서 반마다 정합니다.</li>
   <li>급식은 나이스에서 저절로 받아 옵니다. 나이스 학사일정에서는 가장 가까운 시험과 방학을 골라, 입력 페이지에서 넣은 일정과 함께 위쪽 D-day로 두 개까지 보여 줍니다. 크리스마스·광복절·설날 같은 기념일은 두 주 안으로 다가오면 가장 가까운 하나가 그 옆에 함께 나옵니다.</li>
   <li>공지, 시간표, 급식, D-day, 방과후, 청소 구역, 학생 이름은 모두 예시입니다.</li>
@@ -2076,15 +2077,17 @@
   }
 
 
-  // ---- 방과후: 휴강인 강좌만. 휴강이 없으면 칸째 숨긴다. 전체 휴강인 날은 한 줄로 알리고, 그래도 하는 강좌를 그 아래에 ----
+  // ---- 방과후: 휴강인 강좌만. 휴강이 없으면 칸째 숨긴다. 전체 휴강인 날은 한 줄로 알린다.
+  //      그날도 하는 강좌가 있으면 "모두 휴강"으로 시작하지 않고 하는 강좌부터 적는다 ----
   function renderAfterschool() {
-    const a = data.after, all = !!(a && a.all);
+    const a = data.after, all = !!(a && a.all), keep = all ? a.keep || [] : [];
     $("ac-box").hidden = !data.on.ac || !a || (!all && !a.off.length);
     if ($("ac-box").hidden) return;
-    $("ac-text").textContent = all ? "오늘은 모두 휴강입니다" : a.off.join(", ");
-    $("ac-text").classList.toggle("all", all);
-    $("ac-keep").hidden = !all || !a.keep.length;
-    $("ac-keep-names").textContent = a.keep.join(", ");
+    const t = $("ac-text");
+    t.textContent = keep.length ? "" : all ? "오늘은 모두 휴강입니다" : a.off.join(", ");
+    if (keep.length) t.append("오늘은 ", el("span", "ac-run", keep.join(", ")), "만 수업합니다");
+    t.classList.toggle("all", all);
+    $("ac-keep").hidden = !keep.length;
   }
 
   // ---- 생일: 일주일 전부터 보인다. 당일은 분홍빛 판, 그 전에는 D-day. 없으면 칸째 숨긴다 ----
