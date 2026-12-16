@@ -580,6 +580,64 @@
   /* 체스: 나무 빛깔 판(어느 테마에서나 같다). 말은 글꼴의 체스 기호로 그리고, 폰만 그림으로 그린다(폰 기호는 칠판에서 그림 문자로 뜰 수 있다) */
   #chess { display: block; touch-action: none; --chess-light: #cbb895; --chess-dark: #8a6e52; }
   #chess text { font-family: "Noto Sans Symbols 2", "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
+  /* 땅따먹기, 숫자 합치기: 판은 그림(svg), 블록 쌓기는 캔버스. 작은 판은 누르면 커지기만 한다 */
+  #dots, #merge, #blocks { display: block; touch-action: none; }
+  #blocks { border-radius: .5cqw; }
+  .dots-score { display: flex; flex-wrap: wrap; justify-content: center; gap: .3cqw .9cqw; font-size: var(--s); font-weight: bold; font-variant-numeric: tabular-nums; }
+  .dots-score span { display: inline-flex; align-items: center; gap: .35cqw; }
+  .dots-score i { width: 1cqw; height: 1cqw; border-radius: 50%; background: var(--c); }
+  .dots-score .now i { box-shadow: 0 0 0 .18cqw var(--panel), 0 0 0 .36cqw var(--ink); }
+  .play:not(.big) :is(#dots-people, #dots-undo, #dots-reset) { display: none; }
+  .play.big .dots-score { font-size: var(--m); gap: .6cqw 1.4cqw; }
+  .play.big .dots-score i { width: 1.6cqw; height: 1.6cqw; }
+  /* 숫자 야구: 가운데에 세 칸, 그 아래에 남은 기회와 지난 답. 큰 판 오른쪽에 숫자 단추 */
+  .ball-stage { flex-direction: column; gap: .5cqw; }
+  .play:not(.big) .ball-stage { padding-top: 2cqw; justify-content: flex-start; }
+  .ball-slots { display: flex; gap: .5cqw; }
+  .ball-slots span { width: 3cqw; height: 3.6cqw; display: grid; place-items: center; border-radius: .6cqw; background: var(--panel-2); font-size: var(--l); font-weight: bold; }
+  .ball-slots.won span { background: var(--butter); color: var(--on-butter); }
+  .ball-slots.lost span { background: var(--rose); }
+  .ball-say { font-size: var(--s); color: var(--sub); white-space: nowrap; }
+  .ball-log { display: grid; grid-template-columns: repeat(2, auto); gap: .2cqw 2.6cqw; font-size: var(--s); white-space: nowrap; }
+  .ball-log b { letter-spacing: .12em; margin-right: .7cqw; font-variant-numeric: tabular-nums; }
+  .ball-log .hit { color: var(--butter); }
+  .play:not(.big) .ball-log { grid-template-columns: auto; }
+  .play:not(.big) .ball-log li:not(:last-child) { display: none; }
+  .play:not(.big) .ball-side { display: none; }
+  .ball-side { justify-content: center; }
+  .ball-pad, .blocks-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5cqw; }
+  .ball-pad button, .blocks-pad button { min-width: 0; padding: .5cqw 0; border: 0; border-radius: .7cqw; background: var(--panel-2); color: var(--ink); font-size: var(--m); font-weight: bold; touch-action: manipulation; }
+  .ball-pad button:active, .blocks-pad button:active { background: var(--line); }
+  .ball-pad button:disabled { opacity: .35; }
+  .ball-pad [data-act="ok"] { grid-column: span 2; background: var(--butter); color: var(--on-butter); }
+  .play.big .ball-stage { gap: 1.2cqw; }
+  .play.big .ball-slots { gap: 1cqw; }
+  .play.big .ball-slots span { width: 6.4cqw; height: 7.4cqw; font-size: var(--xxl); border-radius: 1cqw; }
+  .play.big .ball-say { font-size: var(--m); }
+  .play.big .ball-log { font-size: var(--m); }
+  .play.big .ball-side { min-width: 21cqw; }
+  .play.big .ball-pad button { font-size: var(--l); padding: .7cqw 0; }
+  .play.big .ball-pad [data-act] { font-size: var(--m); }
+  /* 블록 쌓기: 가운데에 세로 판, 오른쪽에 다음 블록·점수·단추. 작은 판에는 판과 점수만 */
+  .blocks-side { align-items: center; }
+  .blocks-score { display: grid; grid-template-columns: auto auto; gap: 0 .8cqw; align-items: baseline; font-size: var(--s); color: var(--sub); font-variant-numeric: tabular-nums; }
+  .blocks-score b { color: var(--ink); text-align: right; }
+  .blocks-say { font-size: var(--m); font-weight: bold; color: var(--butter); text-align: center; white-space: nowrap; }
+  .blocks-say small { display: block; font-size: var(--s); }
+  .blocks-top { display: flex; align-items: center; gap: 1.2cqw; }
+  .blocks-pad { align-self: stretch; }
+  .blocks-pad [data-act="drop"] { grid-column: span 2; }
+  .blocks-run { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: .5cqw; }
+  .play:not(.big) :is(#blocks-next, .blocks-pad, .blocks-run, .blocks-say, .blocks-best) { display: none; }
+  .play.big .blocks-side { min-width: 19cqw; gap: .8cqw; }
+  .play.big .blocks-score { font-size: var(--m); }
+  .play.big .blocks-pad button { font-size: var(--m); padding: .9cqw 0; }
+  .play.big .blocks-run .small-btn { padding: .5cqw .4cqw; }
+  /* 숫자 합치기 */
+  .merge-score { display: grid; grid-template-columns: auto auto; gap: 0 .8cqw; align-items: baseline; font-size: var(--s); color: var(--sub); font-variant-numeric: tabular-nums; }
+  .merge-score b { color: var(--ink); text-align: right; }
+  .play:not(.big) :is(#merge-reset, .merge-best, #merge-say) { display: none; }
+  .play.big .merge-score { font-size: var(--m); }
   /* 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 한 문제. 누르면 정답 */
   .quiz-stage { flex-direction: column; gap: .4cqw; text-align: center; }
   /* 작은 판: 갈래 이름은 놀이 이름과 같은 줄에, "정답 보기"는 넘기기 줄의 왼쪽 빈 곳에, 덧붙이는 말은 큰 판에서만 */
@@ -920,12 +978,33 @@
                       <button type="button" class="small-btn" id="chess-reset">다시</button>
                     </div>
                   </div>
+                  <div class="play-page" data-page="dots" hidden>
+                    <div class="play-stage" id="dots-stage"><svg id="dots" role="img" aria-label="땅따먹기 판"></svg></div>
+                    <div class="play-side">
+                      <p class="dots-score" id="dots-score"></p>
+                      <p class="omok-turn" id="dots-turn" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="dots-people"></button>
+                      <button type="button" class="small-btn" id="dots-undo">무르기</button>
+                      <button type="button" class="small-btn" id="dots-reset">다시</button>
+                    </div>
+                  </div>
                   <div class="play-page" data-page="quiz" hidden>
                     <div class="play-stage quiz-stage">
                       <p class="quiz-kind" id="quiz-kind"></p>
                       <p class="quiz-q" id="quiz-q"></p>
                       <p class="quiz-a" id="quiz-a" aria-live="polite" hidden></p>
                       <button type="button" class="small-btn" id="quiz-show">정답 보기</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="ball" hidden>
+                    <div class="play-stage ball-stage" id="ball-stage">
+                      <p class="ball-slots" id="ball-slots"></p>
+                      <p class="ball-say" id="ball-say" aria-live="polite"></p>
+                      <ol class="ball-log" id="ball-log"></ol>
+                    </div>
+                    <div class="play-side ball-side">
+                      <div class="ball-pad" id="ball-pad"></div>
+                      <button type="button" class="small-btn" id="ball-new">새 문제</button>
                     </div>
                   </div>
                   <div class="play-page" data-page="speed" hidden>
@@ -941,6 +1020,32 @@
                       <p class="speed-clock" id="speed-clock" aria-live="polite"></p>
                       <button type="button" class="small-btn" id="speed-again">다시</button>
                       <button type="button" class="small-btn" id="speed-back">그만</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="blocks" hidden>
+                    <div class="play-stage" id="blocks-stage"><canvas id="blocks" role="img" aria-label="블록 쌓기 판"></canvas></div>
+                    <div class="play-side blocks-side">
+                      <div class="blocks-top"><canvas id="blocks-next" aria-label="다음 블록"></canvas><p class="blocks-score" id="blocks-score"></p></div>
+                      <p class="blocks-say" id="blocks-say" aria-live="polite"></p>
+                      <div class="blocks-pad" id="blocks-pad">
+                        <button type="button" data-act="left" aria-label="왼쪽">◀</button>
+                        <button type="button" data-act="turn">돌리기</button>
+                        <button type="button" data-act="right" aria-label="오른쪽">▶</button>
+                        <button type="button" data-act="down" aria-label="아래">▼</button>
+                        <button type="button" data-act="drop">바로 내리기</button>
+                      </div>
+                      <div class="blocks-run">
+                        <button type="button" class="small-btn" id="blocks-run">시작</button>
+                        <button type="button" class="small-btn" id="blocks-reset">다시</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="merge" hidden>
+                    <div class="play-stage" id="merge-stage"><svg id="merge" role="img" aria-label="숫자 합치기 판"></svg></div>
+                    <div class="play-side">
+                      <p class="merge-score" id="merge-score"></p>
+                      <p class="blocks-say" id="merge-say" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="merge-reset">다시</button>
                     </div>
                   </div>
                   <div class="play-page" data-page="timer" hidden>
@@ -1894,7 +1999,8 @@
   // 입력 페이지에서 켠 반에만 보인다(on.play). 사진이 있으면 사진이 첫 장이고, 3분 동안 건드리지 않으면 사진으로 돌아간다.
   // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
   const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
-  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["chess", "체스"], ["quiz", "오늘의 퀴즈"], ["speed", "순발력"], ["timer", "타이머"]];
+  const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["chess", "체스"], ["dots", "땅따먹기"], ["quiz", "오늘의 퀴즈"], ["ball", "숫자 야구"], ["speed", "순발력"],
+    ["blocks", "블록 쌓기"], ["merge", "숫자 합치기"], ["timer", "타이머"]];
   const TOOLS = ["pick", "timer"]; // 수업 도구: 수업 시간에 놀이를 숨겨도(on.playhide) 남는다
   // 지금이 수업 시간인지 (교시 시작부터 끝까지. 모의고사 날과 수업이 없는 날은 아니다)
   const lessonNow = () => { const now = nowMin(); return data.day !== "mock" && schoolDay() && periods().some(p => now >= p.start && now < p.end); };
@@ -1949,6 +2055,7 @@
     if (!shown) {
       if (play.big) playSize(false);
       node.hidden = true;
+      blkGuard();
       return;
     }
     node.hidden = false;
@@ -1970,6 +2077,11 @@
     if (play.page === "ask") askShow();
     if (play.page === "omok") omokShow();
     if (play.page === "chess") chessShow();
+    if (play.page === "dots") dotsShow();
+    if (play.page === "ball") ballShow();
+    if (play.page === "blocks") blkShow();
+    if (play.page === "merge") mergeShow();
+    blkGuard(); // 블록 쌓기는 큰 판에서 보일 때만 움직인다
     if (play.page === "quiz") quizShow();
     if (play.page === "speed") speedShow();
     if (play.page === "timer") timerShow();
@@ -2272,6 +2384,134 @@
   }
   $("chess-undo").addEventListener("click", () => { if (play.chessPast.length) play.chess = play.chessPast.pop(); play.chessSel = -1; chessShow(); });
   $("chess-reset").addEventListener("click", () => { play.chess = chessNew(); play.chessPast = []; play.chessSel = -1; chessShow(); });
+  // 작은 판을 누르면 커지기만 한다
+  function playBig() { if (!play.big) { playSize(true); syncPlay(); } }
+
+  // 땅따먹기: 2~4명이 돌아가며 이웃한 두 점 사이에 선을 긋는다. 네모를 닫은 사람이 그 칸을 갖고 한 번 더 긋는다.
+  // 칸이 다 차면 가장 많이 가진 사람이 이긴다. 오목처럼 화면을 다시 열면 새 판이다
+  const DOTS_W = 6, DOTS_H = 4, DOTS_PAD = .4;
+  const DOTS_SIDE = [["--butter", "노랑"], ["--pink", "분홍"], ["--sky", "하늘"], ["--mint", "초록"]];
+  const dots = { people: 2, h: [], v: [], box: [], turn: 0, past: [] };
+  function dotsNew() {
+    dots.h = Array((DOTS_H + 1) * DOTS_W).fill(0); // 가로 선: 줄 r(0~4), 칸 c(0~5). 값은 그은 사람 번호 + 1
+    dots.v = Array(DOTS_H * (DOTS_W + 1)).fill(0); // 세로 선: 줄 r(0~3), 칸 c(0~6)
+    dots.box = Array(DOTS_H * DOTS_W).fill(-1); // 칸의 임자 (-1 은 아직 없음)
+    dots.turn = 0; dots.past = [];
+  }
+  dotsNew();
+  const dotsClosed = (r, c) => dots.h[r * DOTS_W + c] && dots.h[(r + 1) * DOTS_W + c] && dots.v[r * (DOTS_W + 1) + c] && dots.v[r * (DOTS_W + 1) + c + 1];
+  const dotsOver = () => dots.box.every(b => b >= 0);
+  // 선 하나에 붙은 칸들 [줄, 칸]
+  function dotsNear(kind, i) {
+    if (kind === "h") { const r = Math.floor(i / DOTS_W), c = i % DOTS_W; return [[r - 1, c], [r, c]].filter(([y]) => y >= 0 && y < DOTS_H); }
+    const r = Math.floor(i / (DOTS_W + 1)), c = i % (DOTS_W + 1);
+    return [[r, c - 1], [r, c]].filter(([, x]) => x >= 0 && x < DOTS_W);
+  }
+  function dotsPlace(kind, i) {
+    if (dots[kind][i] || dotsOver()) return;
+    const who = dots.turn, won = [];
+    dots[kind][i] = who + 1;
+    for (const [r, c] of dotsNear(kind, i)) if (dots.box[r * DOTS_W + c] < 0 && dotsClosed(r, c)) { dots.box[r * DOTS_W + c] = who; won.push(r * DOTS_W + c); }
+    dots.past.push({ kind, i, won, who });
+    if (!won.length) dots.turn = (who + 1) % dots.people;
+  }
+  function dotsShow() {
+    const svg = $("dots"), stage = $("dots-stage"), W = DOTS_W + 2 * DOTS_PAD, H = DOTS_H + 2 * DOTS_PAD;
+    const k = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+    if (!(k > 0)) return;
+    svg.style.width = `${Math.floor(k * W)}px`; svg.style.height = `${Math.floor(k * H)}px`;
+    svg.setAttribute("viewBox", `${-DOTS_PAD} ${-DOTS_PAD} ${W} ${H}`);
+    const last = dots.past[dots.past.length - 1], lines = [];
+    for (let i = 0; i < dots.h.length; i++) { const r = Math.floor(i / DOTS_W), c = i % DOTS_W; lines.push(["h", i, c, r, c + 1, r]); }
+    for (let i = 0; i < dots.v.length; i++) { const r = Math.floor(i / (DOTS_W + 1)), c = i % (DOTS_W + 1); lines.push(["v", i, c, r, c, r + 1]); }
+    const seg = ([, , x1, y1, x2, y2], paint) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${paint} stroke-linecap="round"/>`;
+    let g = "";
+    dots.box.forEach((b, i) => { if (b >= 0) g += `<rect class="dots-box" x="${i % DOTS_W + .1}" y="${Math.floor(i / DOTS_W) + .1}" width=".8" height=".8" rx=".1" fill="var(${DOTS_SIDE[b][0]})" opacity=".85"/>`; });
+    for (const l of lines) if (!dots[l[0]][l[1]]) g += seg(l, `stroke="var(--line)" stroke-width=".05"`); // 그을 수 있는 자리
+    for (const l of lines) if (dots[l[0]][l[1]]) {
+      const isLast = last && last.kind === l[0] && last.i === l[1];
+      g += seg(l, isLast ? `class="dots-line last" stroke="var(${DOTS_SIDE[last.who][0]})" stroke-width=".14"` : `class="dots-line" stroke="var(--ink)" stroke-width=".09"`);
+    }
+    for (let r = 0; r <= DOTS_H; r++) for (let c = 0; c <= DOTS_W; c++) g += `<circle cx="${c}" cy="${r}" r=".1" fill="var(--ink)"/>`;
+    svg.innerHTML = g;
+    const count = DOTS_SIDE.slice(0, dots.people).map((_, p) => dots.box.filter(b => b === p).length), over = dotsOver();
+    $("dots-score").replaceChildren(...count.map((n, p) => {
+      const s = el("span", p === dots.turn && !over ? "now" : null), dot = el("i");
+      dot.style.setProperty("--c", `var(${DOTS_SIDE[p][0]})`);
+      s.append(dot, String(n));
+      return s;
+    }));
+    const top = Math.max(...count), winners = count.flatMap((n, p) => n === top ? [DOTS_SIDE[p][1]] : []);
+    $("dots-turn").textContent = over ? (winners.length > 1 ? "비김" : `${winners[0]} 승`) : `${DOTS_SIDE[dots.turn][1]} 차례`;
+    $("dots-people").textContent = `${dots.people}명`;
+    $("dots-people").disabled = dots.past.length > 0 && !over; // 하는 중에는 사람 수를 못 바꾼다
+    $("dots-undo").disabled = $("dots-reset").disabled = !dots.past.length;
+  }
+  function dotsTap(e) {
+    if (!play.big) { playBig(); return; }
+    if (dotsOver()) return;
+    const r = $("dots").getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * (DOTS_W + 2 * DOTS_PAD) - DOTS_PAD, y = (e.clientY - r.top) / r.height * (DOTS_H + 2 * DOTS_PAD) - DOTS_PAD;
+    const hr = Math.round(y), hc = Math.floor(x), vc = Math.round(x), vr = Math.floor(y), near = [];
+    if (hr >= 0 && hr <= DOTS_H && hc >= 0 && hc < DOTS_W) near.push(["h", hr * DOTS_W + hc, Math.abs(y - hr)]);
+    if (vc >= 0 && vc <= DOTS_W && vr >= 0 && vr < DOTS_H) near.push(["v", vr * (DOTS_W + 1) + vc, Math.abs(x - vc)]);
+    const pick = near.filter(([kind, i, d]) => !dots[kind][i] && d < .4).sort((a, b) => a[2] - b[2])[0]; // 가장 가까운 빈 자리
+    if (!pick) return;
+    dotsPlace(pick[0], pick[1]);
+    dotsShow();
+  }
+  $("dots-undo").addEventListener("click", () => {
+    const m = dots.past.pop();
+    if (!m) return;
+    dots[m.kind][m.i] = 0;
+    for (const b of m.won) dots.box[b] = -1;
+    dots.turn = m.who;
+    dotsShow();
+  });
+  $("dots-reset").addEventListener("click", () => { dotsNew(); dotsShow(); });
+  $("dots-people").addEventListener("click", () => { dots.people = dots.people >= DOTS_SIDE.length ? 2 : dots.people + 1; dotsNew(); dotsShow(); });
+
+  // 숫자 야구: 칠판이 숨긴 세 자리 수(1~9, 같은 숫자 없음)를 열 번 안에 맞힌다.
+  // 숫자와 자리가 다 맞으면 스트라이크, 숫자만 맞으면 볼, 하나도 없으면 아웃
+  const BALL_TRIES = 10;
+  const ball = { secret: "", input: "", log: [] };
+  function ballNew() {
+    const d = [..."123456789"];
+    ball.secret = "";
+    for (let i = 0; i < 3; i++) ball.secret += d.splice(Math.floor(Math.random() * d.length), 1)[0];
+    ball.input = ""; ball.log = [];
+  }
+  ballNew();
+  function ballJudge(g) {
+    let s = 0, b = 0;
+    [...g].forEach((ch, i) => { if (ball.secret[i] === ch) s++; else if (ball.secret.includes(ch)) b++; });
+    return [s, b];
+  }
+  const ballWord = ([s, b]) => s === 3 ? "정답" : s + b ? [s ? `${s}스트라이크` : "", b ? `${b}볼` : ""].filter(Boolean).join(" ") : "아웃";
+  const ballWon = () => ball.log.some(([, r]) => r[0] === 3);
+  const ballDone = () => ballWon() || ball.log.length >= BALL_TRIES;
+  $("ball-pad").replaceChildren(...[..."123456789"].map(d => { const b = el("button", null, d); b.type = "button"; b.dataset.d = d; return b; }),
+    ...[["del", "지우기"], ["ok", "확인"]].map(([a, t]) => { const b = el("button", null, t); b.type = "button"; b.dataset.act = a; return b; }));
+  function ballShow() {
+    const won = ballWon(), done = ballDone(), show = done ? ball.secret : ball.input;
+    $("ball-slots").className = "ball-slots" + (won ? " won" : done ? " lost" : "");
+    $("ball-slots").replaceChildren(...[0, 1, 2].map(i => el("span", null, show[i] || "")));
+    $("ball-say").textContent = won ? `정답! ${ball.log.length}번 만에` : done ? "기회를 다 썼어요" : `남은 기회 ${BALL_TRIES - ball.log.length}`;
+    $("ball-log").replaceChildren(...ball.log.map(([g, r]) => { const li = el("li"); li.append(el("b", null, g), el("span", r[0] === 3 ? "hit" : null, ballWord(r))); return li; }));
+    for (const b of $("ball-pad").children) {
+      b.disabled = done || (b.dataset.d ? ball.input.length >= 3 || ball.input.includes(b.dataset.d) : b.dataset.act === "del" ? !ball.input : ball.input.length < 3);
+    }
+  }
+  $("ball-pad").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled || ballDone()) return;
+    play.touched = Date.now();
+    if (b.dataset.d) ball.input += b.dataset.d;
+    else if (b.dataset.act === "del") ball.input = ball.input.slice(0, -1);
+    else { ball.log.push([ball.input, ballJudge(ball.input)]); ball.input = ""; }
+    ballShow();
+  });
+  $("ball-new").addEventListener("click", () => { ballNew(); ballShow(); });
 
   // 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 하나. [묻는 말, 정답, 덧붙이는 말]
   const QUIZ = {
@@ -2363,7 +2603,7 @@
 
   // 순발력: 불 켜지면 누르기(반응 시간), 1~25 차례로 누르기(걸린 시간). 오늘 최고는 그날만, 우리 반 최고는 이 칠판에 계속 남는다
   const RECORD_KEY = "classboard.records", REACT_MIN = 100; // 0.1초보다 빠르면 미리 누른 것으로 본다
-  const cleanBest = o => { const r = {}; for (const k of ["react", "order"]) if (+o[k] > 0) r[k] = Math.round(+o[k]); return r; };
+  const cleanBest = o => { const r = {}; for (const k of ["react", "order", "blocks", "merge"]) if (+o[k] > 0) r[k] = Math.round(+o[k]); return r; };
   let records = {};
   try { records = cleanBest(JSON.parse(tallyStore && tallyStore.getItem(RECORD_KEY)) || {}); } catch (e) { records = {}; }
   const speed = { mode: "", phase: "", t0: 0, wait: 0, next: 1, ms: 0, tick: 0, nums: [] };
@@ -2375,6 +2615,16 @@
     if (!records[k] || ms < records[k]) { records[k] = ms; try { if (tallyStore) tallyStore.setItem(RECORD_KEY, JSON.stringify(records)); } catch (e) { /* 화면에만 남는다 */ } }
     return mark;
   }
+  // 점수 놀이(블록 쌓기, 숫자 합치기)의 기록: 클수록 좋다
+  function scoreRecord(k, v) {
+    if (!(v > 0)) return "";
+    playLoad();
+    const best = playSaved.best, mark = !records[k] || v > records[k] ? "우리 반 최고 기록!" : !best[k] || v > best[k] ? "오늘 최고 기록!" : "";
+    if (!best[k] || v > best[k]) { best[k] = v; playSave(); }
+    if (!records[k] || v > records[k]) { records[k] = v; try { if (tallyStore) tallyStore.setItem(RECORD_KEY, JSON.stringify(records)); } catch (e) { /* 화면에만 남는다 */ } }
+    return mark;
+  }
+  const num = v => Number(v || 0).toLocaleString("ko-KR");
   function speedStop() { clearTimeout(speed.wait); clearInterval(speed.tick); speed.wait = speed.tick = 0; }
   function speedShow() {
     playLoad();
@@ -2446,6 +2696,263 @@
     speedShow();
   });
 
+  // 블록 쌓기: 떨어지는 네 칸짜리 블록을 옮기고 돌려서 가로줄을 채우면 그 줄이 사라진다. 판 위까지 쌓이면 끝.
+  // 큰 판에서만 움직이고, 판을 접거나 다른 장으로 넘기거나 알림판이 가려지면 멈춘다. 기록은 순발력처럼 남는다
+  const BW = 10, BH = 20;
+  const BLK_SHAPES = { I: [[0, 1], [1, 1], [2, 1], [3, 1]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[1, 0], [0, 1], [1, 1], [2, 1]],
+    S: [[1, 0], [2, 0], [0, 1], [1, 1]], Z: [[0, 0], [1, 0], [1, 1], [2, 1]], J: [[0, 0], [0, 1], [1, 1], [2, 1]], L: [[2, 0], [0, 1], [1, 1], [2, 1]] };
+  const BLK_BOX = { I: 4, O: 2 }; // 돌릴 때 기준이 되는 상자의 크기 (나머지는 3)
+  const BLK_COLOR = { I: "--lav", O: "--mint", T: "--butter", S: "--pink", Z: "--sky", J: "#e3b48c", L: "#b8c896" }; // 테마의 분필 빛깔에 둘을 더했다
+  const blk = { grid: [], cur: null, next: "", bag: [], score: 0, lines: 0, run: false, over: false, wait: 0, mark: "" };
+  function blkBag() {
+    if (!blk.bag.length) {
+      const b = Object.keys(BLK_SHAPES);
+      for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+      blk.bag = b; // 일곱 가지가 한 번씩 섞여 나온다
+    }
+    return blk.bag.shift();
+  }
+  function blkNew() {
+    clearTimeout(blk.wait);
+    Object.assign(blk, { grid: Array(BW * BH).fill(""), cur: null, bag: [], score: 0, lines: 0, run: false, over: false, wait: 0, mark: "" });
+    blk.next = blkBag();
+  }
+  blkNew();
+  const blkFits = (cells, x, y) => cells.every(([cx, cy]) => {
+    const gx = x + cx, gy = y + cy;
+    return gx >= 0 && gx < BW && gy < BH && (gy < 0 || !blk.grid[gy * BW + gx]);
+  });
+  const blkLevel = () => 1 + Math.floor(blk.lines / 10);
+  function blkEnd() { blk.run = false; blk.over = true; clearTimeout(blk.wait); blk.wait = 0; blk.mark = scoreRecord("blocks", blk.score); }
+  function blkSpawn() {
+    const k = blk.next;
+    blk.next = blkBag();
+    blk.cur = { k, cells: BLK_SHAPES[k].map(c => c.slice()), x: k === "O" ? 4 : 3, y: 0 };
+    if (!blkFits(blk.cur.cells, blk.cur.x, blk.cur.y)) blkEnd();
+  }
+  function blkLock() {
+    const { k, cells, x, y } = blk.cur;
+    for (const [cx, cy] of cells) if (y + cy >= 0) blk.grid[(y + cy) * BW + x + cx] = k;
+    let n = 0;
+    for (let r = BH - 1; r >= 0; r--) {
+      if (blk.grid.slice(r * BW, (r + 1) * BW).every(Boolean)) { blk.grid.splice(r * BW, BW); blk.grid.unshift(...Array(BW).fill("")); n++; r++; }
+    }
+    if (n) { blk.score += [0, 100, 300, 500, 800][n] * blkLevel(); blk.lines += n; }
+    blkSpawn();
+  }
+  function blkMove(dx, dy) {
+    const c = blk.cur;
+    if (!c || !blkFits(c.cells, c.x + dx, c.y + dy)) return false;
+    c.x += dx; c.y += dy;
+    return true;
+  }
+  function blkTurn() {
+    const c = blk.cur, n = BLK_BOX[c.k] || 3, cells = c.cells.map(([x, y]) => [n - 1 - y, x]);
+    for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1]]) { // 벽이나 블록에 걸리면 옆(또는 위)으로 비켜서 돌린다
+      if (blkFits(cells, c.x + dx, c.y + dy)) { c.cells = cells; c.x += dx; c.y += dy; return; }
+    }
+  }
+  function blkPlan() { clearTimeout(blk.wait); blk.wait = blk.run ? setTimeout(blkTick, Math.max(90, 800 - (blkLevel() - 1) * 65)) : 0; }
+  function blkTick() {
+    blk.wait = 0;
+    if (!blkGuard() || !blk.run) return;
+    if (!blkMove(0, 1)) blkLock();
+    blkPlan();
+    blkShow();
+  }
+  // 큰 판에 보이는 동안만 움직인다. 아니면 멈춘다(멈춘 자리에서 "계속")
+  function blkGuard() {
+    const ok = play.page === "blocks" && play.big && !$("play").hidden && $("btn-show").hidden && !document.hidden;
+    if (!ok && blk.run) { blk.run = false; clearTimeout(blk.wait); blk.wait = 0; }
+    return ok;
+  }
+  function blkAct(a) {
+    if (!blk.run || !blk.cur) return;
+    play.touched = Date.now();
+    if (a === "left") blkMove(-1, 0);
+    else if (a === "right") blkMove(1, 0);
+    else if (a === "turn") blkTurn();
+    else if (a === "down") { if (blkMove(0, 1)) blk.score += 1; }
+    else if (a === "drop") { let n = 0; while (blkMove(0, 1)) n++; blk.score += 2 * n; blkLock(); blkPlan(); }
+    blkShow();
+  }
+  function blkGo() {
+    play.touched = Date.now();
+    playBig();
+    if (blk.over || !blk.cur) { blkNew(); blkSpawn(); }
+    blk.run = true;
+    if (!blkGuard()) return blkShow();
+    blkPlan();
+    blkShow();
+  }
+  function blkPaint(c, cells, size, fill) {
+    const g = c.getContext("2d");
+    g.fillStyle = fill;
+    for (const [x, y] of cells) g.fillRect(x * size + size * .06, y * size + size * .06, size * .88, size * .88);
+  }
+  function blkShow() {
+    const c = $("blocks"), stage = $("blocks-stage"), dpr = window.devicePixelRatio || 1;
+    const cell = Math.floor(Math.min(stage.clientWidth / BW, stage.clientHeight / BH));
+    if (cell > 0) {
+      c.style.width = `${cell * BW}px`; c.style.height = `${cell * BH}px`;
+      const w = Math.round(cell * BW * dpr), h = Math.round(cell * BH * dpr);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext("2d"), cs = getComputedStyle(c), col = v => v.startsWith("--") ? cs.getPropertyValue(v).trim() : v, s = c.width / BW;
+      g.globalAlpha = 1; g.fillStyle = col("--bg"); g.fillRect(0, 0, c.width, c.height);
+      const empty = [], solid = {};
+      blk.grid.forEach((k, i) => (k ? (solid[k] = solid[k] || []) : empty).push([i % BW, Math.floor(i / BW)]));
+      g.globalAlpha = .5; blkPaint(c, empty, s, col("--panel"));
+      g.globalAlpha = 1;
+      for (const k in solid) blkPaint(c, solid[k], s, col(BLK_COLOR[k]));
+      if (blk.cur && !blk.over) {
+        const { k, cells, x, y } = blk.cur;
+        let gy = y;
+        while (blkFits(cells, x, gy + 1)) gy++;
+        g.globalAlpha = .45; g.strokeStyle = col(BLK_COLOR[k]); g.lineWidth = Math.max(1, s * .08);
+        for (const [cx, cy] of cells) if (gy + cy >= 0) g.strokeRect((x + cx) * s + s * .16, (gy + cy) * s + s * .16, s * .68, s * .68); // 떨어질 자리
+        g.globalAlpha = 1;
+        blkPaint(c, cells.map(([cx, cy]) => [x + cx, y + cy]).filter(([, yy]) => yy >= 0), s, col(BLK_COLOR[k]));
+      }
+      // 다음 블록
+      const n = $("blocks-next"), ns = Math.round(cell * .9), shape = BLK_SHAPES[blk.next] || [];
+      n.style.width = `${ns * 4}px`; n.style.height = `${ns * 2}px`;
+      n.width = Math.round(ns * 4 * dpr); n.height = Math.round(ns * 2 * dpr);
+      const xs = shape.map(p => p[0]), ys = shape.map(p => p[1]), q = n.width / 4;
+      const ox = (4 - (Math.max(...xs) - Math.min(...xs) + 1)) / 2 - Math.min(...xs), oy = (2 - (Math.max(...ys) - Math.min(...ys) + 1)) / 2 - Math.min(...ys);
+      if (shape.length) blkPaint(n, shape.map(([x, y]) => [x + ox, y + oy]), q, col(BLK_COLOR[blk.next]));
+    }
+    $("blocks-score").replaceChildren(el("span", null, "점수"), el("b", null, num(blk.score)), el("span", "blocks-best", "줄"), el("b", "blocks-best", num(blk.lines)),
+      el("span", "blocks-best", "최고"), el("b", "blocks-best", num(records.blocks)));
+    $("blocks-say").replaceChildren(...(blk.over ? ["끝", ...(blk.mark ? [el("small", null, blk.mark)] : [])] : blk.cur && !blk.run ? ["멈춤"] : []));
+    $("blocks-run").textContent = blk.run ? "멈춤" : blk.over ? "새 판" : blk.cur ? "계속" : "시작";
+    $("blocks-reset").disabled = !blk.cur || blk.over;
+    for (const b of $("blocks-pad").children) b.disabled = !blk.run;
+  }
+  $("blocks-run").addEventListener("click", () => {
+    if (blk.run) { blk.run = false; clearTimeout(blk.wait); blk.wait = 0; blkShow(); }
+    else blkGo();
+  });
+  $("blocks-reset").addEventListener("click", () => { blkNew(); blkShow(); });
+  {
+    // 단추: 누르면 바로, 누르고 있으면 되풀이(옮기기와 내리기)
+    const pad = $("blocks-pad");
+    let again = 0;
+    const stop = () => { clearTimeout(again); again = 0; };
+    pad.addEventListener("pointerdown", e => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      e.preventDefault();
+      stop();
+      const a = b.dataset.act;
+      blkAct(a);
+      if (["left", "right", "down"].includes(a)) again = setTimeout(function more() { blkAct(a); again = blk.run ? setTimeout(more, 60) : 0; }, 200);
+    });
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) pad.addEventListener(t, stop);
+    // 판: 누르면 돌리기, 옆으로 끌면 옮기기, 아래로 끌면 내리기. 멈춰 있으면 누를 때 다시 간다
+    const c = $("blocks");
+    let t = null;
+    c.addEventListener("pointerdown", e => {
+      if (!play.big) return; // 작은 판은 놀이 칸이 받아서 크게 만든다
+      e.preventDefault();
+      if (!blk.run) { if (!blk.over) blkGo(); return; }
+      t = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: 0, my: 0 };
+      try { c.setPointerCapture(e.pointerId); } catch (err) { /* 없어도 된다 */ }
+    });
+    c.addEventListener("pointermove", e => {
+      if (!t || t.id !== e.pointerId || !blk.run) return;
+      const s = c.getBoundingClientRect().width / BW, nx = Math.trunc((e.clientX - t.x) / s), ny = Math.trunc((e.clientY - t.y) / s);
+      while (t.mx < nx) { blkAct("right"); t.mx++; }
+      while (t.mx > nx) { blkAct("left"); t.mx--; }
+      while (t.my < ny) { blkAct("down"); t.my++; }
+    });
+    c.addEventListener("pointerup", e => {
+      if (!t || t.id !== e.pointerId) return;
+      const still = !t.mx && !t.my;
+      t = null;
+      if (still) blkAct("turn");
+    });
+    c.addEventListener("pointercancel", () => { t = null; });
+  }
+
+  // 숫자 합치기: 4×4 판을 밀면 숫자가 그쪽으로 모이고, 같은 수가 부딪히면 하나로 합쳐진다. 밀 때마다 2(가끔 4)가 하나 생긴다.
+  // 더 밀 곳이 없으면 끝. 큰 판에서 판을 밀어서 한다(키보드 화살표도). 기록은 순발력처럼 남는다
+  const MERGE_FILL = ["--panel", "--panel-2", "--sub", "--sky", "--mint", "--lav", "--pink", "--butter"]; // 빈칸, 2, 4, 8 … 128
+  const merge = { cells: [], score: 0, over: false, mark: "" };
+  function mergeAdd() {
+    const free = merge.cells.flatMap((v, i) => v ? [] : [i]);
+    if (free.length) merge.cells[free[Math.floor(Math.random() * free.length)]] = Math.random() < .9 ? 2 : 4;
+  }
+  function mergeNew() { merge.cells = Array(16).fill(0); merge.score = 0; merge.over = false; merge.mark = ""; mergeAdd(); mergeAdd(); }
+  mergeNew();
+  const mergeStuck = () => merge.cells.every((v, i) => v && (i % 4 === 3 || v !== merge.cells[i + 1]) && (i >= 12 || v !== merge.cells[i + 4]));
+  function mergeMove(dir) { // 0 왼쪽, 1 오른쪽, 2 위, 3 아래
+    if (merge.over) return false;
+    play.touched = Date.now();
+    let moved = false;
+    for (let j = 0; j < 4; j++) {
+      const idx = [0, 1, 2, 3].map(k => dir < 2 ? j * 4 + k : k * 4 + j);
+      if (dir === 1 || dir === 3) idx.reverse();
+      const vals = idx.map(i => merge.cells[i]).filter(Boolean), out = [];
+      for (let k = 0; k < vals.length; k++) {
+        if (vals[k] === vals[k + 1]) { out.push(vals[k] * 2); merge.score += vals[k] * 2; k++; } else out.push(vals[k]);
+      }
+      while (out.length < 4) out.push(0);
+      idx.forEach((i, k) => { if (merge.cells[i] !== out[k]) moved = true; merge.cells[i] = out[k]; });
+    }
+    if (!moved) return false;
+    mergeAdd();
+    if (mergeStuck()) { merge.over = true; merge.mark = scoreRecord("merge", merge.score); }
+    mergeShow();
+    return true;
+  }
+  function mergeShow() {
+    const svg = $("merge"), stage = $("merge-stage"), side = Math.floor(Math.min(stage.clientWidth, stage.clientHeight));
+    if (side > 0) svg.style.width = svg.style.height = `${side}px`;
+    svg.setAttribute("viewBox", "0 0 4 4");
+    let g = `<rect width="4" height="4" rx=".2" fill="var(--bg)"/>`;
+    merge.cells.forEach((v, i) => {
+      const x = i % 4, y = Math.floor(i / 4), k = v ? Math.round(Math.log2(v)) : 0;
+      const fill = MERGE_FILL[k <= 7 ? k : 3 + (k - 8) % 5], ring = k >= 8 ? ` stroke="var(--ink)" stroke-width=".05"` : ""; // 256부터는 빛깔이 다시 돌고 흰 테를 두른다
+      g += `<rect x="${x + .07}" y="${y + .07}" width=".86" height=".86" rx=".12" fill="var(${fill})"${ring}${v ? "" : ` opacity=".7"`}/>`;
+      if (v) {
+        const fs = [0, .46, .46, .38, .3, .24, .2][Math.min(String(v).length, 6)];
+        g += `<text x="${x + .5}" y="${y + .52}" font-size="${fs}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${k <= 1 ? "var(--ink)" : "#24211c"}">${v}</text>`;
+      }
+    });
+    svg.innerHTML = g;
+    $("merge-score").replaceChildren(el("span", null, "점수"), el("b", null, num(merge.score)), el("span", "merge-best", "최고"), el("b", "merge-best", num(records.merge)));
+    $("merge-say").replaceChildren(...(merge.over ? ["끝", ...(merge.mark ? [el("small", null, merge.mark)] : [])] : []));
+  }
+  $("merge-reset").addEventListener("click", () => { mergeNew(); mergeShow(); });
+  window.boardPlay = { dots, ball, blk, merge }; // 검사에서 판을 꾸며 보려고 밖에서도 보이게 둔다(읽고 고치기만, 아무 데도 보내지 않는다)
+  {
+    const m = $("merge");
+    let t = null;
+    m.addEventListener("pointerdown", e => {
+      if (!play.big) return; // 작은 판은 놀이 칸이 받아서 크게 만든다
+      e.preventDefault();
+      t = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      try { m.setPointerCapture(e.pointerId); } catch (err) { /* 없어도 된다 */ }
+    });
+    m.addEventListener("pointerup", e => {
+      if (!t || t.id !== e.pointerId) return;
+      const dx = e.clientX - t.x, dy = e.clientY - t.y;
+      t = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < m.getBoundingClientRect().width * .06) return;
+      mergeMove(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 1) : (dy < 0 ? 2 : 3));
+    });
+    m.addEventListener("pointercancel", () => { t = null; });
+  }
+  // 키보드(입력 페이지의 미리 보기 등): 화살표로 블록 쌓기와 숫자 합치기를 한다
+  document.addEventListener("keydown", e => {
+    if (!play.big || $("play").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
+    const a = { ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down", ArrowUp: "turn", " ": "drop" }[e.key];
+    const d = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3 }[e.key];
+    if (play.page === "blocks" && a && blk.run) { e.preventDefault(); blkAct(a); }
+    else if (play.page === "merge" && d !== undefined) { e.preventDefault(); mergeMove(d); }
+  });
+  document.addEventListener("visibilitychange", () => { if (!blkGuard() && play.page === "blocks") blkShow(); });
+
   // 타이머: +1분·+5분을 누를 때마다 그만큼 더한다(멈춰 있지 않으면 바로 간다). 99분까지. 끝나면 짧게 세 번 울리고 "끝"이 1분 동안 남는다
   const timer = { end: 0, left: 0, run: false, doneAt: 0, tick: 0 }, TIMER_MAX = 99 * 60000;
   let audio = null;
@@ -2512,15 +3019,16 @@
     node.addEventListener("pointerdown", e => {
       swiped = false;
       play.touched = Date.now();
-      const game = e.target.closest("#omok, #chess"); // 판을 누른 것은 두는 것으로 본다(밀면 넘기기)
-      from = e.button > 0 || e.target.closest("#draw") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: game ? game.id : "" };
+      const game = e.target.closest("#omok, #chess, #dots, #ball-stage, #blocks, #merge"); // 판을 누른 것은 두는 것으로 본다(밀면 넘기기)
+      const own = e.target.closest("#draw, .blocks-pad") || (play.big && e.target.closest("#blocks, #merge")); // 그 놀이가 손짓을 스스로 받는다
+      from = e.button > 0 || own ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: game ? game.id : "" };
     });
     node.addEventListener("pointerup", e => {
       if (!from || from.id !== e.pointerId) return;
       const dx = e.clientX - from.x, dy = e.clientY - from.y, far = document.querySelector(".board").clientWidth * .04, f = from;
       from = null;
       if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
-      else if (f.board && Math.hypot(dx, dy) < far / 2) (f.board === "chess" ? chessTap : omokTap)(e);
+      else if (f.board && Math.hypot(dx, dy) < far / 2) ({ omok: omokTap, chess: chessTap, dots: dotsTap }[f.board] || playBig)(e);
     });
     node.addEventListener("pointercancel", () => { from = null; });
   }

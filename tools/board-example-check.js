@@ -1263,7 +1263,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const far = (await box('.board')).width * .1;
     ok(!(await vis(p, '#play')) && await vis(p, '#frame'), `[${width}] off by default: only the photo`);
     await sec(p, 'play', true);
-    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o........' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
+    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o............' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
     const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
     ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
     // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 넘기기 단추는 칸의 맨 아래. 이름은 줄을 따로 차지하지 않고 왼쪽 위 빈 곳에
@@ -1277,7 +1277,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 낙서장
     await p.click('#play-next');
     const cv = await box('#draw');
-    ok(await title() === '낙서장' && await dots() === '.o.......' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
+    ok(await title() === '낙서장' && await dots() === '.o...........' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
     ok(await p.evaluate(() => { const r = document.querySelector('#play-title').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id === 'draw'; }), `[${width}] 낙서장: the name sits over the canvas but touches go to the canvas`);
     await swipe('#draw', cv.width * .5, cv.height * .3);
@@ -1328,11 +1328,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] …and does not press that button`, await txt(p, '#ask-a b'));
     // 오목: 작은 판을 누르면 커진다
     await swipe('.ask-q', -far);
-    ok(await title() === '오목' && await dots() === '....o....' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
+    ok(await title() === '오목' && await dots() === '....o........' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
     await fits(p, 'play omok small');
     await p.click('#omok');
     const cols = await box('#view-normal .cols'), big = await box('#play');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o....'
+    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o........'
       && await p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length) === 0, `[${width}] tapping the small board makes it big (no stone yet), photo page left out`, JSON.stringify([big, cols, await dots()]));
     const place = async (x, y) => { const r = await box('#omok'), c = r.width / 14; await p.mouse.click(r.x + x * c, r.y + y * c); };
     const stones = () => p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length);
@@ -1358,7 +1358,7 @@ const addPerf = async (p, subj, text, inDays) => {
 
     // 체스: 오목 다음 장. 말을 누르면 갈 칸에 점, 그 칸을 누르면 옮긴다
     await p.click('#play-next');
-    ok(await title() === '체스' && await dots() === '....o...' && await txt(p, '#chess-turn') === '백 차례' && await p.isDisabled('#chess-undo') && await p.isDisabled('#chess-reset'), `[${width}] 체스 comes after 오목`, await title() + ' ' + await dots());
+    ok(await title() === '체스' && await dots() === '....o.......' && await txt(p, '#chess-turn') === '백 차례' && await p.isDisabled('#chess-undo') && await p.isDisabled('#chess-reset'), `[${width}] 체스 comes after 오목`, await title() + ' ' + await dots());
     const cboard = () => p.evaluate(() => {
       const g = { '\u265a': 'k', '\u265b': 'q', '\u265c': 'r', '\u265d': 'b', '\u265e': 'n' }, out = Array(64).fill('.');
       for (const t of document.querySelectorAll('#chess text')) { const i = Math.floor(+t.getAttribute('y')) * 8 + Math.floor(+t.getAttribute('x')), l = g[t.textContent]; out[i] = t.getAttribute('fill') === '#f6f1e4' ? l.toUpperCase() : l; }
@@ -1436,7 +1436,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#draw-clear');
     ok(await inkCount() === 0, `[${width}] 지우기`);
     await p.click('#play-size');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o.......' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
+    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o...........' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
     await fits(p, 'play small again');
 
     // 다른 화면으로 바뀌면: 큰 판은 접히고, 알림판과 함께 가려진다
@@ -1453,15 +1453,15 @@ const addPerf = async (p, subj, text, inDays) => {
 
     // 사진이 없어도 그 자리에 선다. 세로 사진은 세우지 않고 첫 장에 넣는다. 테마가 바뀌어도 들어간다
     await st(p, 'nophoto');
-    ok(await vis(p, '#play') && await dots() === 'o.......' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
+    ok(await vis(p, '#play') && await dots() === 'o...........' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
     await fits(p, 'play without photo');
     await st(p, 'nophoto', false); await st(p, 'tallphoto');
     await p.waitForTimeout(150);
-    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 9, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
+    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 13, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
     await fits(p, 'play with a portrait photo');
     await st(p, 'tallphoto', false);
     await sec(p, 'photo', false);
-    ok(await vis(p, '#play') && (await dots()).length === 8, `[${width}] photo section off: games only`);
+    ok(await vis(p, '#play') && (await dots()).length === 12, `[${width}] photo section off: games only`);
     await sec(p, 'photo', true);
     await p.selectOption('#theme-pick', 'xmas');
     await fits(p, 'play in xmas');
@@ -1509,11 +1509,11 @@ const addPerf = async (p, subj, text, inDays) => {
     // 지금 장부터 한 바퀴 넘기며 이름을 모은다. 첫 장(앨범이 있으면 앨범)부터 읽은 차례로 돌려 놓는다
     const names = async () => {
       const out = [];
-      for (let i = 0; i < 12; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
+      for (let i = 0; i < 16; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
       const first = out.includes('앨범') ? '앨범' : out.includes('낙서장') ? '낙서장' : '뽑기', k = Math.max(0, out.indexOf(first));
       return out.slice(k).concat(out.slice(0, k)).join(',');
     };
-    const ALL = '앨범,낙서장,뽑기,오늘의 질문,오목,체스,오늘의 퀴즈,순발력,타이머';
+    const ALL = '앨범,낙서장,뽑기,오늘의 질문,오목,체스,땅따먹기,오늘의 퀴즈,숫자 야구,순발력,블록 쌓기,숫자 합치기,타이머';
     await sim(p, 'break'); await sec(p, 'play', true);
     ok(!(await p.isChecked('input[data-sec=playhide]')), 'playhide is off by default');
     await sim(p, 'class'); await p.click('#btn-show');
@@ -1548,7 +1548,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'break');
     await sec(p, 'play', true);
     const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
-    for (let i = 0; i < 9 && await title() !== '오늘의 퀴즈'; i++) await p.click('#play-next');
+    for (let i = 0; i < 14 && await title() !== '오늘의 퀴즈'; i++) await p.click('#play-next');
     // 오늘의 퀴즈
     const kind = await txt(p, '#quiz-kind');
     ok(await title() === '오늘의 퀴즈' && ['사자성어', '영단어', '상식'].includes(kind) && (await txt(p, '#quiz-q')).length > 4 && !(await vis(p, '#quiz-a')) && await vis(p, '#quiz-show'), `[${width}] 오늘의 퀴즈: a question, the answer hidden`, kind);
@@ -1562,8 +1562,8 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await big() && await vis(p, '#quiz-a'), `[${width}] big quiz keeps the answer open`);
     await fits(p, 'quiz big');
     await p.click('#play-size');
-    // 순발력: 불 켜지면 누르기
-    await p.click('#play-next');
+    // 순발력: 불 켜지면 누르기 (숫자 야구 다음)
+    for (let i = 0; i < 14 && await title() !== '순발력'; i++) await p.click('#play-next');
     ok(await title() === '순발력' && await vis(p, '#speed-menu') && await txt(p, '#speed-react-rec') === '아직 기록이 없어요', `[${width}] 순발력: two games, no records yet`);
     await fits(p, 'speed small');
     await p.click('#speed-react');
@@ -1596,8 +1596,8 @@ const addPerf = async (p, subj, text, inDays) => {
     if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-order.png` });
     await p.click('#speed-back');
     await p.click('#play-size');
-    // 타이머
-    await p.click('#play-next');
+    // 타이머 (맨 끝 장)
+    for (let i = 0; i < 14 && await title() !== '타이머'; i++) await p.click('#play-next');
     const num = () => txt(p, '#timer-num');
     ok(await title() === '타이머' && await num() === '00:00' && await p.isDisabled('#timer-run') && await p.isDisabled('#timer-reset'), `[${width}] 타이머: nothing running`);
     await fits(p, 'timer small');
@@ -1646,9 +1646,228 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
     await sec(p, 'play', true);
-    for (let i = 0; i < 9 && await title() !== '순발력'; i++) await p.click('#play-next');
+    for (let i = 0; i < 14 && await title() !== '순발력'; i++) await p.click('#play-next');
     ok(/우리 반 \d+\.\d{2}초$/.test(await txt(p, '#speed-order-rec')), `[${width}] records are kept after reopening`, await txt(p, '#speed-order-rec'));
     ok(errs.length === 0, `[${width}] quiz, speed, timer: no page errors`, JSON.stringify(errs));
+    await p.close();
+  }
+
+  // 놀이 칸의 땅따먹기, 숫자 야구, 블록 쌓기, 숫자 합치기. 우연(Math.random)은 정해 두거나 판을 직접 꾸며서 확인한다
+  console.log('[play: dots, baseball, blocks, merge]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 15, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await p.evaluate(() => localStorage.removeItem('classboard.records'));
+    await sim(p, 'break');
+    await sec(p, 'play', true);
+    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    const go = async t => { for (let i = 0; i < 14 && await title() !== t; i++) await p.click('#play-next'); return title(); };
+    const box = s => p.locator(s).boundingBox();
+    const fixRandom = () => p.evaluate(() => { window.realRandom = window.realRandom || Math.random; Math.random = () => 0; });
+    const realRandom = () => p.evaluate(() => { if (window.realRandom) Math.random = window.realRandom; });
+    const G = f => p.evaluate(f);
+
+    // 땅따먹기: 체스 다음 장
+    ok(await go('땅따먹기') === '땅따먹기' && !(await big()) && await txt(p, '#dots-turn') === '노랑 차례', `[${width}] 땅따먹기: small, 노랑 first`, await txt(p, '#dots-turn'));
+    await fits(p, 'dots small');
+    await p.click('#play-prev');
+    ok(await title() === '체스', `[${width}] 땅따먹기 comes after 체스`);
+    await p.click('#play-next');
+    await p.click('#dots');
+    const lines = () => p.locator('#dots .dots-line').count(), boxes = () => p.locator('#dots .dots-box').count();
+    const score = () => G(() => [...document.querySelectorAll('#dots-score span')].map(s => s.textContent).join(','));
+    ok(await big() && await lines() === 0, `[${width}] 땅따먹기: tapping the small board only makes it big`);
+    const db = await box('#dots'), dst = await box('#dots-stage');
+    const at = (x, y) => p.mouse.click(db.x + (x + .4) / 6.8 * db.width, db.y + (y + .4) / 4.8 * db.height);
+    ok(Math.abs(db.width / db.height - 6.8 / 4.8) < .02 && (Math.abs(db.width - dst.width) < 2 || Math.abs(db.height - dst.height) < 2), `[${width}] 땅따먹기: the board fills the stage`, JSON.stringify([db, dst]));
+    await fits(p, 'dots big');
+    await at(.5, 0);
+    ok(await lines() === 1 && await txt(p, '#dots-turn') === '분홍 차례' && await p.isDisabled('#dots-people'), `[${width}] 땅따먹기: a line, then 분홍; the number of players is locked`);
+    await at(.5, .03); await at(.5, .5);
+    ok(await lines() === 1 && await txt(p, '#dots-turn') === '분홍 차례', `[${width}] 땅따먹기: a drawn line and the middle of a square draw nothing`);
+    await at(0, .5); await at(1, .5); await at(.45, 1);
+    ok(await boxes() === 1 && await txt(p, '#dots-turn') === '분홍 차례' && await score() === '0,1', `[${width}] 땅따먹기: closing a square takes it and draws again`, await score());
+    await p.click('#dots-undo');
+    ok(await boxes() === 0 && await lines() === 3 && await txt(p, '#dots-turn') === '분홍 차례' && await score() === '0,0', `[${width}] 땅따먹기: 무르기 takes back the line and the square`);
+    await p.click('#dots-reset');
+    ok(await lines() === 0 && !(await p.isDisabled('#dots-people')) && await p.isDisabled('#dots-undo'), `[${width}] 땅따먹기: 다시`);
+    await p.click('#dots-people');
+    ok(await txt(p, '#dots-people') === '3명' && await score() === '0,0,0', `[${width}] 땅따먹기: 3명`);
+    for (let r = 0; r <= 4; r++) for (let c = 0; c < 6; c++) await at(c + .5, r);
+    for (let r = 0; r < 4; r++) for (let c = 0; c <= 6; c++) await at(c, r + .5);
+    const final = (await score()).split(',').map(Number);
+    ok(await boxes() === 24 && final.reduce((a, v) => a + v, 0) === 24 && /^(노랑|분홍|하늘) 승$|^비김$/.test(await txt(p, '#dots-turn')) && !(await p.isDisabled('#dots-people')), `[${width}] 땅따먹기: the full board ends the game`, await txt(p, '#dots-turn') + ' ' + final);
+    await fits(p, 'dots done');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-dots.png` });
+    await p.click('#dots-people'); await p.click('#dots-people');
+    ok(await txt(p, '#dots-people') === '2명' && await lines() === 0, `[${width}] 땅따먹기: 4명 → 2명, each a new board`);
+
+    // 숫자 야구: 오늘의 퀴즈 다음 장
+    ok(await go('숫자 야구') === '숫자 야구', `[${width}] 숫자 야구 page`);
+    await p.click('#play-prev');
+    ok(await title() === '오늘의 퀴즈', `[${width}] 숫자 야구 comes after 오늘의 퀴즈`);
+    await p.click('#play-next'); await p.click('#play-size');
+    const slots = () => G(() => [...document.querySelectorAll('#ball-slots span')].map(s => s.textContent || '_').join(''));
+    ok(!(await big()) && !(await vis(p, '#ball-pad')) && await txt(p, '#ball-say') === '남은 기회 10', `[${width}] 숫자 야구 small: three slots, no keypad`);
+    await fits(p, 'ball small');
+    await p.click('#ball-say');
+    ok(await big() && await vis(p, '#ball-pad'), `[${width}] 숫자 야구: tapping the small one makes it big with the keypad`);
+    await fixRandom(); await p.click('#ball-new'); await realRandom(); // 숨긴 수는 123
+    const key = d => p.click(`#ball-pad [data-d="${d}"]`), okBtn = '#ball-pad [data-act="ok"]', delBtn = '#ball-pad [data-act="del"]';
+    const guess = async g => { for (const d of g) await key(d); await p.click(okBtn); };
+    const lastLog = () => G(() => { const li = document.querySelector('#ball-log li:last-child'); return li ? li.textContent : ''; });
+    ok(await p.isDisabled(okBtn) && await p.isDisabled(delBtn), `[${width}] 숫자 야구: nothing typed, 확인 and 지우기 are off`);
+    await key('4');
+    ok(await p.isDisabled('#ball-pad [data-d="4"]') && await slots() === '4__', `[${width}] 숫자 야구: a digit is used once`);
+    await p.click(delBtn);
+    ok(await slots() === '___', `[${width}] 숫자 야구: 지우기`);
+    await guess('456');
+    ok(await lastLog() === '456아웃' && await txt(p, '#ball-say') === '남은 기회 9', `[${width}] 숫자 야구: 아웃`, await lastLog());
+    await guess('132');
+    ok(await lastLog() === '1321스트라이크 2볼', `[${width}] 숫자 야구: 1스트라이크 2볼`, await lastLog());
+    await guess('312');
+    ok(await lastLog() === '3123볼', `[${width}] 숫자 야구: 3볼`, await lastLog());
+    await guess('123');
+    ok(await txt(p, '#ball-say') === '정답! 4번 만에' && await slots() === '123' && await G(() => document.querySelector('#ball-slots').classList.contains('won'))
+      && await p.isDisabled('#ball-pad [data-d="9"]'), `[${width}] 숫자 야구: 정답 in four`, await txt(p, '#ball-say'));
+    await fits(p, 'ball big');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-ball.png` });
+    await fixRandom(); await p.click('#ball-new'); await realRandom();
+    for (let i = 0; i < 10; i++) await guess('789');
+    ok(await txt(p, '#ball-say') === '기회를 다 썼어요' && await slots() === '123' && await G(() => document.querySelector('#ball-slots').classList.contains('lost')) && await p.isDisabled('#ball-pad [data-d="1"]'),
+      `[${width}] 숫자 야구: ten misses show the number`);
+    await fits(p, 'ball lost');
+
+    // 블록 쌓기: 순발력 다음 장
+    ok(await go('블록 쌓기') === '블록 쌓기' && await big(), `[${width}] 블록 쌓기 page (still big)`);
+    await p.click('#play-prev');
+    ok(await title() === '순발력', `[${width}] 블록 쌓기 comes after 순발력`);
+    await p.click('#play-next');
+    await p.clock.pauseAt(await p.evaluate(() => Date.now() + 500)); // 여기부터 시간은 runFor 로만 간다
+    const B = () => G(() => { const b = window.boardPlay.blk; return { run: b.run, over: b.over, k: b.cur && b.cur.k, x: b.cur && b.cur.x, y: b.cur && b.cur.y, next: b.next, score: b.score, lines: b.lines }; });
+    ok(await txt(p, '#blocks-run') === '시작' && await p.isDisabled('#blocks-pad [data-act="left"]') && await p.isDisabled('#blocks-reset'), `[${width}] 블록 쌓기: waiting to start, keys off`);
+    await fixRandom(); await p.click('#blocks-run'); await realRandom(); // 차례: O, T, S, Z, J, L, I
+    let k = await B();
+    ok(k.run && k.k === 'O' && k.next === 'T' && k.x === 4 && k.y === 0 && await txt(p, '#blocks-run') === '멈춤' && !(await p.isDisabled('#blocks-pad [data-act="left"]')), `[${width}] 블록 쌓기: starts with a block at the top`, JSON.stringify(k));
+    await p.clock.runFor(2500);
+    k = await B();
+    ok(k.y === 3, `[${width}] 블록 쌓기: the block falls a row every 0.8 s`, JSON.stringify(k));
+    await p.click('#blocks-pad [data-act="left"]');
+    ok((await B()).x === 3, `[${width}] 블록 쌓기: ◀ moves left`);
+    const lb = await box('#blocks-pad [data-act="left"]');
+    await p.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await p.mouse.down();
+    await p.clock.runFor(450); await p.mouse.up();
+    k = await B();
+    ok(k.x === 0, `[${width}] 블록 쌓기: holding ◀ keeps moving to the wall`, JSON.stringify(k));
+    await p.click('#blocks-pad [data-act="drop"]');
+    k = await B();
+    ok(k.k === 'T' && k.y === 0 && k.score === 2 * 15 && await G(() => { const g = window.boardPlay.blk.grid; return g[180] === 'O' && g[181] === 'O' && g[190] === 'O' && g[191] === 'O'; }), `[${width}] 블록 쌓기: 바로 내리기 lands it in the corner (2 points a row)`, JSON.stringify(k));
+    const cells = () => G(() => JSON.stringify(window.boardPlay.blk.cur.cells));
+    const c0 = await cells();
+    await p.click('#blocks-pad [data-act="turn"]');
+    const c1 = await cells();
+    ok(c1 !== c0, `[${width}] 블록 쌓기: 돌리기 turns the block`);
+    const cb = await box('#blocks');
+    await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    ok(await cells() !== c1 && (await B()).run, `[${width}] 블록 쌓기: tapping the board turns it too`);
+    const x0 = (await B()).x;
+    await p.keyboard.press('ArrowRight');
+    ok((await B()).x === x0 + 1, `[${width}] 블록 쌓기: arrow keys move it`);
+    // 한 줄을 꾸며 두고 I 를 떨어뜨리면 그 줄이 사라진다
+    await G(() => { const b = window.boardPlay.blk; b.grid = Array(200).fill(''); for (let c = 0; c < 10; c++) if (c < 3 || c > 6) b.grid[190 + c] = 'L'; b.grid[180] = 'J'; b.cur = { k: 'I', cells: [[0, 1], [1, 1], [2, 1], [3, 1]], x: 3, y: 0 }; });
+    const s0 = (await B()).score;
+    await p.click('#blocks-pad [data-act="drop"]');
+    k = await B();
+    ok(k.lines === 1 && k.score === s0 + 100 + 2 * 18 && await G(() => { const g = window.boardPlay.blk.grid; return g[190] === 'J' && g.filter(Boolean).length === 1; }), `[${width}] 블록 쌓기: a full row clears and what is above comes down`, JSON.stringify(k));
+    await fits(p, 'blocks big');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-blocks.png` });
+    // 멈추는 때: 다른 장으로 넘길 때, 작게 할 때, 수업이 시작될 때
+    await p.click('#play-next');
+    ok(await title() === '숫자 합치기' && !(await B()).run, `[${width}] 블록 쌓기: turning the page pauses it`);
+    await p.click('#play-prev');
+    ok(await txt(p, '#blocks-run') === '계속' && await txt(p, '#blocks-say') === '멈춤' && await p.isDisabled('#blocks-pad [data-act="left"]'), `[${width}] 블록 쌓기: back to the page, paused`);
+    const y0 = (await B()).y;
+    await p.clock.runFor(2000);
+    ok((await B()).y === y0, `[${width}] 블록 쌓기: a paused block does not fall`);
+    await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    ok((await B()).run && await txt(p, '#blocks-run') === '멈춤', `[${width}] 블록 쌓기: tapping the board goes on`);
+    await p.click('#play-size');
+    ok(!(await big()) && !(await B()).run && !(await vis(p, '#blocks-pad')), `[${width}] 블록 쌓기: small panel pauses it, no keys`);
+    await fits(p, 'blocks small');
+    await p.click('#blocks');
+    ok(await big() && !(await B()).run, `[${width}] 블록 쌓기: tapping the small board only makes it big`);
+    await p.click('#blocks-run');
+    await sim(p, 'class');
+    ok(!(await B()).run, `[${width}] 블록 쌓기: class starts (board covered), it pauses`);
+    await sim(p, 'break');
+    // 판 끝까지 쌓이면 끝. 우리 반 최고 기록이 남는다
+    ok(await title() === '블록 쌓기', `[${width}] break again: still 블록 쌓기`, await title());
+    if (!(await big())) await p.click('#play-size');
+    await p.click('#blocks-run');
+    await G(() => { const b = window.boardPlay.blk; b.grid = Array(200).fill('S').map((v, i) => i % 10 === 9 ? '' : v); b.score = 1234; b.cur = { k: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], x: 4, y: -2 }; });
+    await p.click('#blocks-pad [data-act="drop"]');
+    k = await B();
+    ok(k.over && !k.run && await txt(p, '#blocks-say') === '끝 우리 반 최고 기록!' && await txt(p, '#blocks-run') === '새 판', `[${width}] 블록 쌓기: piled to the top, the game ends with a record`, await txt(p, '#blocks-say'));
+    ok(await G(() => JSON.parse(localStorage.getItem('classboard.records')).blocks) === 1234, `[${width}] 블록 쌓기: the record is kept on this board`);
+    await fits(p, 'blocks over');
+    await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    ok((await B()).over, `[${width}] 블록 쌓기: tapping a finished board does not start again`);
+    await p.click('#blocks-run');
+    k = await B();
+    ok(k.run && !k.over && k.score === 0 && k.y === 0, `[${width}] 블록 쌓기: 새 판`, JSON.stringify(k));
+    await p.click('#blocks-reset');
+    ok(!(await B()).run && await txt(p, '#blocks-run') === '시작', `[${width}] 블록 쌓기: 다시 empties the board`);
+
+    // 숫자 합치기: 블록 쌓기 다음 장, 타이머 앞
+    await p.click('#play-next');
+    ok(await title() === '숫자 합치기', `[${width}] 숫자 합치기 comes after 블록 쌓기`);
+    await p.click('#play-next');
+    ok(await title() === '타이머', `[${width}] 타이머 is the last page`);
+    await p.click('#play-prev');
+    const tiles = () => G(() => window.boardPlay.merge.cells.join(','));
+    const mb = await box('#merge');
+    const push = async (dx, dy) => { const x = mb.x + mb.width / 2, y = mb.y + mb.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx * mb.width * .3, y + dy * mb.width * .3, { steps: 4 }); await p.mouse.up(); };
+    await fixRandom(); await p.click('#merge-reset');
+    ok(await tiles() === '2,2' + ',0'.repeat(14) && await p.locator('#merge text').count() === 2, `[${width}] 숫자 합치기: two tiles to start`, await tiles());
+    await push(-1, 0);
+    ok(await tiles() === '4,2' + ',0'.repeat(14) && (await txt(p, '#merge-score')).startsWith('점수 4') && await title() === '숫자 합치기', `[${width}] 숫자 합치기: pushing left joins 2 and 2 (and does not turn the page)`, await tiles());
+    await push(-1, 0);
+    ok(await tiles() === '4,2' + ',0'.repeat(14), `[${width}] 숫자 합치기: a push that moves nothing adds nothing`);
+    await push(1, 0);
+    ok(await tiles() === '2,0,4,2' + ',0'.repeat(12), `[${width}] 숫자 합치기: pushing right`, await tiles());
+    await p.keyboard.press('ArrowDown');
+    ok(await tiles() === '2,0,0,0' + ',0'.repeat(8) + ',2,0,4,2', `[${width}] 숫자 합치기: arrow keys push too`, await tiles());
+    await fits(p, 'merge big');
+    await G(() => { const m = window.boardPlay.merge; m.cells = [8, 16, 8, 16, 16, 8, 16, 8, 8, 16, 8, 16, 4, 2, 4, 0]; m.score = 1000; });
+    await push(1, 0);
+    ok(await txt(p, '#merge-say') === '끝 우리 반 최고 기록!' && await tiles() === '8,16,8,16,16,8,16,8,8,16,8,16,2,4,2,4', `[${width}] 숫자 합치기: nowhere to push, the game ends with a record`, await txt(p, '#merge-say'));
+    await push(-1, 0);
+    ok(await tiles() === '8,16,8,16,16,8,16,8,8,16,8,16,2,4,2,4', `[${width}] 숫자 합치기: a finished board does not move`);
+    if (width === 1400) {
+      await G(() => { const m = window.boardPlay.merge; m.cells = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 0, 2, 0, 4]; m.over = false; m.mark = ''; });
+      await p.keyboard.press('ArrowDown');
+      await p.locator('.board').screenshot({ path: `${out}/w-play-merge.png` });
+    }
+    await realRandom();
+    await p.click('#merge-reset');
+    ok(await p.locator('#merge text').count() === 2 && await txt(p, '#merge-say') === '', `[${width}] 숫자 합치기: 다시`);
+    await p.click('#play-size');
+    const before2 = await tiles();
+    await p.click('#merge');
+    ok(await big() && await tiles() === before2, `[${width}] 숫자 합치기: tapping the small board only makes it big`);
+    await p.click('#play-size');
+    await fits(p, 'merge small');
+    // 기록은 다시 열어도 남는다
+    await p.clock.resume();
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break'); await sec(p, 'play', true);
+    await go('숫자 합치기'); await p.click('#play-size');
+    ok((await txt(p, '#merge-score')).includes('최고 1,000'), `[${width}] 숫자 합치기: the record is still there after reopening`, await txt(p, '#merge-score'));
+    await go('블록 쌓기');
+    ok((await txt(p, '#blocks-score')).includes('최고 1,234'), `[${width}] 블록 쌓기: the record is still there after reopening`, await txt(p, '#blocks-score'));
+    ok(errs.length === 0, `[${width}] dots, baseball, blocks, merge: no page errors`, JSON.stringify(errs));
     await p.close();
   }
 

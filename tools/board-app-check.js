@@ -593,6 +593,17 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await txt(p, '#play-title') === '체스' && Math.abs(kb.width - kb.height) < 1 && kb.width > 400 && to === 2 && await txt(p, '#chess-turn') === '흑 차례' && await p.locator('#chess text, #chess path').count() === 32, 'chess in the app page: a big square board, e2-e4 played', JSON.stringify([kb, to]));
     await fits(p, 'big chess in the app page');
     await shot(p, 'play-chess');
+    // 블록 쌓기와 숫자 합치기도 앱 화면에서 판이 제 크기로 그려지고 움직인다
+    for (let i = 0; i < 14 && await txt(p, '#play-title') !== '블록 쌓기'; i++) await p.click('#play-next');
+    await p.click('#blocks-run');
+    const bk = await p.locator('#blocks').boundingBox(), bst = await p.locator('#blocks-stage').boundingBox();
+    ok(await txt(p, '#play-title') === '블록 쌓기' && Math.abs(bk.width * 2 - bk.height) < 2 && bk.height > bst.height - bst.height / 20 - 2 && await p.evaluate(() => window.boardPlay.blk.run), 'blocks in the app page: a tall board filling the stage, running', JSON.stringify([bk, bst]));
+    await fits(p, 'big blocks in the app page');
+    await shot(p, 'play-blocks');
+    await p.click('#play-next');
+    ok(await txt(p, '#play-title') === '숫자 합치기' && !(await p.evaluate(() => window.boardPlay.blk.run)) && await p.locator('#merge text').count() === 2, 'merge in the app page; leaving 블록 쌓기 paused it');
+    await fits(p, 'big merge in the app page');
+    for (let i = 0; i < 14 && await txt(p, '#play-title') !== '체스'; i++) await p.click('#play-next');
     await p.click('#play-prev');
     await p.click('#play-prev'); await p.click('#play-prev'); await p.click('#play-prev');
     const db = await p.locator('#draw').boundingBox();
