@@ -81,7 +81,7 @@ object BoardData {
 
         // 수행평가: 칠판에서 등록한 것과 입력 페이지에서 넣은 것을 함께, 가까운 순으로
         o.put("perfs", JSONArray().apply {
-            for (p in (Perfs.upcoming(prefs, today) + Cloud.perfs(prefs, today)).sortedWith(compareBy<Perfs.Item> { it.date }.thenBy { it.id })) {
+            for (p in (Perfs.upcoming(prefs, today) + Cloud.perfs(prefs, today)).sortedWith(Perfs.ORDER)) {
                 put(JSONObject().put("subject", p.subject).put("text", p.text).put("date", p.date))
             }
         })

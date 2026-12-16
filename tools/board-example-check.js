@@ -436,6 +436,28 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(!(await vis(p, '#form')), 'escape closes form');
     await addPerf(p, '음악', '가창 평가', 2);
     ok(!(await vis(p, '#form')) && (await txt(p, '#perf')).includes('가창 평가') && !(await p.locator('#chk-noperf').isChecked()), 'registered');
+    // 교시: 고르면 내용 앞에 "3교시 "가 붙고, 같은 날은 교시 차례로(교시가 없는 것은 그 뒤에) 놓인다
+    {
+      const add = async (subj, text, period) => {
+        await p.click('#btn-add');
+        const start = await p.inputValue('#f-period');
+        await p.fill('#f-subj', subj); await p.fill('#f-text', text); await p.selectOption('#f-period', period);
+        const d = new Date(await p.evaluate(() => Date.now())); d.setDate(d.getDate() + 2);
+        await p.fill('#f-date', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+        await p.click('#form button[type=submit]');
+        return start;
+      };
+      await p.click('#btn-add');
+      ok((await p.locator('#f-period option').allInnerTexts()).join() === '교시 없음,1교시,2교시,3교시,4교시,5교시,6교시,7교시' && await p.inputValue('#f-period') === '', 'the form offers the period, none by default');
+      const pb = await p.locator('#f-period').boundingBox(), tb = await p.locator('#f-text').boundingBox();
+      ok(Math.abs(pb.width - tb.width) < 1 && Math.abs(pb.height - tb.height) < 6, 'the period box looks like the other fields', JSON.stringify([pb, tb]));
+      await p.keyboard.press('Escape');
+      await add('체육', '줄넘기', '5');
+      ok(await add('미술', '', '2') === '', 'the period goes back to none for the next entry');
+      const rows = (await p.locator('#perf li .what').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+      ok(rows.join('|') === '미술 2교시|체육 5교시 줄넘기|음악 가창 평가', 'the period is written before the text; the day is ordered by period, entries without one last', rows.join('|'));
+      await fits(p, 'perfs with periods');
+    }
     await st(p, 'noperf'); await st(p, 'noperf', false);
     ok(await p.locator('#perf li').count() === 3, 'sample perfs restored');
     // 일정이 많을 때: 전부 보이고, 화면도 넘치지 않는지 (수행평가 8개 = 4줄)
@@ -2165,6 +2187,109 @@ const addPerf = async (p, subj, text, inDays) => {
     if (want) await fits(p, `anniversary ${want}`);
     if (m === 11 && d === 25) { await sec(p, 'dday', false); ok(!(await vis(p, '#ddays')), 'the D-day switch turns the anniversary off too'); }
     await p.close();
+  }
+  // QR 공지: 주소가 든 공지는 주소 글자 대신 QR코드를 그린다. 누르면 크게, 5분 뒤 저절로 닫히고, 수업 중에는 함께 가린다
+  console.log('[qr notices]');
+  {
+    const LINK = 'https://example.com/class-tshirt';
+    let jsQR = null, PNG = null; // 있으면 화면을 찍어 실제로 읽어 본다 (npm i jsqr pngjs). 없으면 생김새만 본다
+    try { jsQR = require('jsqr'); PNG = require('pngjs').PNG; } catch (_) { console.log('  (jsqr, pngjs 가 없어 QR코드를 읽어 보지는 않는다)'); }
+    const read = async loc => { const png = PNG.sync.read(await loc.screenshot()); const got = jsQR(new Uint8ClampedArray(png.data), png.width, png.height); return got ? got.data : null; };
+    const grid = loc => loc.evaluate(e => { // 그림에서 칸을 되읽는다
+      const svg = e.querySelector('svg'), box = svg.getAttribute('viewBox').split(' ').map(Number), n = box[2] - 8;
+      const g = Array.from({ length: n }, () => Array(n).fill(0));
+      for (const m of svg.querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h(\d+)/g)) for (let i = 0; i < +m[3]; i++) g[+m[2]][+m[1] + i] = 1;
+      return { g, quiet: -box[0], fill: svg.querySelector('path').getAttribute('fill') };
+    });
+    const eye = (g, x, y) => [0, 1, 2, 3, 4, 5, 6].every(i => [0, 1, 2, 3, 4, 5, 6].every(j => g[y + i][x + j] === (i === 0 || i === 6 || j === 0 || j === 6 || (i > 1 && i < 5 && j > 1 && j < 5) ? 1 : 0)));
+    for (const width of [1920, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1200 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      const asked = []; p.on('request', r => asked.push(r.url()));
+      await p.clock.install({ time: new Date(2026, 11, 14, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const row = p.locator('#rows li', { hasText: '반티 사이즈 조사' });
+      ok(await p.locator('#rows button.qr').count() === 0 && !(await vis(p, '#btn-qr')) && !(await vis(p, '#qr-big')), `${width}: no QR code without an address`);
+      const before = { h: (await row.boundingBox()).height, zone: await p.locator('#view-normal .zone-notice').getAttribute('class'), size: await p.locator('#rows li').first().evaluate(e => getComputedStyle(e).fontSize), text: await txt(p, '#rows li >> nth=0') };
+      await st(p, 'qr');
+      const btn = row.locator('button.qr');
+      ok(await p.locator('#rows button.qr').count() === 1 && await btn.count() === 1, `${width}: a notice with an address gets one QR code`);
+      const rowText = await txt(p, '#rows li.has-qr');
+      ok(/^반티 사이즈 조사 ?D-\d+$/.test(rowText) && !/http|example/.test(await txt(p, '#rows')), `${width}: the address itself is not written out`, rowText);
+      const bb = await btn.boundingBox(), after = { h: (await row.boundingBox()).height, zone: await p.locator('#view-normal .zone-notice').getAttribute('class'), size: await p.locator('#rows li').first().evaluate(e => getComputedStyle(e).fontSize), text: await txt(p, '#rows li >> nth=0') };
+      ok(Math.abs(bb.width - bb.height) < 1.5 && bb.width > 0, `${width}: the QR code is square`, JSON.stringify(bb));
+      ok(Math.abs(after.h - before.h) < 1 && after.zone === before.zone && after.size === before.size && after.text === before.text, `${width}: the QR code fits in the line and does not shrink the other notices`, JSON.stringify([before, after]));
+      ok(await btn.getAttribute('aria-label') === 'QR코드 크게 보기' && await btn.getAttribute('type') === 'button', `${width}: the QR code is a labelled button`);
+      const { g, quiet, fill } = await grid(btn), n = g.length;
+      ok(n === 29 && quiet === 4 && eye(g, 0, 0) && eye(g, n - 7, 0) && eye(g, 0, n - 7) && g[6].slice(8, n - 8).every((v, i) => v === (i + 1) % 2) && g[n - 8][8] === 1,
+        `${width}: finder patterns, timing line, dark module and a four-module quiet zone`, `n=${n} quiet=${quiet}`);
+      const light = await btn.evaluate(e => getComputedStyle(e).backgroundColor);
+      ok(fill === '#16201c' && light === 'rgb(244, 241, 230)', `${width}: dark modules on a light ground in every theme`, `${fill} ${light}`);
+      if (jsQR && width === 1920) ok(await read(btn) === LINK, `${width}: a camera reads the small QR code`, String(await read(btn)));
+      ok(await vis(p, '#btn-qr') && await txt(p, '#btn-qr') === 'QR 크게', `${width}: a low button opens it large`);
+      const low = await p.locator('#btn-qr').boundingBox(), board = await p.locator('.board').boundingBox();
+      ok(low.y + low.height / 2 > board.y + board.height * .9, `${width}: that button sits in the bottom line`, JSON.stringify([low, board]));
+      await fits(p, `qr notice ${width}`);
+      if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-qr.png` });
+
+      // 크게 보기: QR코드를 누르거나 아래 단추로 연다
+      await btn.click();
+      const code = await p.locator('#qr-code').boundingBox();
+      ok(await vis(p, '#qr-big') && await txt(p, '#qr-title') === '반티 사이즈 조사', `${width}: tapping the QR code shows it large with the notice text`, await txt(p, '#qr-title'));
+      ok(Math.abs(code.width - code.height) < 1.5 && code.width > board.width * .3 && code.x >= board.x && code.y >= board.y && code.x + code.width <= board.x + board.width && code.y + code.height <= board.y + board.height,
+        `${width}: the large code is a third of the board wide and inside it`, JSON.stringify([code, board]));
+      ok(!(await vis(p, '#qr-prev')) && !(await vis(p, '#qr-next')) && !(await vis(p, '#qr-n')), `${width}: no paging for a single code`);
+      if (jsQR) ok(await read(p.locator('#qr-code')) === LINK, `${width}: a camera reads the large QR code`);
+      const close = await p.locator('#qr-close').boundingBox();
+      ok(close.y > code.y + code.height && await txt(p, '#qr-close') === '닫기', `${width}: the close button is below the code`);
+      if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-qr-big.png` });
+      await p.click('#qr-close');
+      ok(!(await vis(p, '#qr-big')), `${width}: closes with the button`);
+      await p.click('#btn-qr');
+      ok(await vis(p, '#qr-big'), `${width}: opens from the low button`);
+      await p.keyboard.press('Escape');
+      ok(!(await vis(p, '#qr-big')), `${width}: closes with Escape`);
+      await p.click('#btn-qr');
+      await p.locator('#qr-big').click({ position: { x: 6, y: 6 } });
+      ok(!(await vis(p, '#qr-big')), `${width}: closes when the dark surround is tapped`);
+      await p.click('#btn-qr'); await p.locator('#qr-code').click();
+      ok(await vis(p, '#qr-big'), `${width}: tapping the code itself keeps it open`);
+
+      // 5분 동안 그대로 두면 저절로 닫힌다. 매 분 다시 그려도 그 전에는 닫히지 않는다
+      await p.clock.runFor(4 * 60000);
+      ok(await vis(p, '#qr-big') && await p.locator('#rows button.qr').count() === 1, `${width}: still open after four minutes`);
+      await p.clock.runFor(2 * 60000);
+      ok(!(await vis(p, '#qr-big')) && await vis(p, '#btn-qr'), `${width}: closes by itself after five minutes`);
+
+      // 수업 중에 가려 둔 동안에는 QR코드도 단추도 없다. 알림판을 다시 보면 단추만 돌아온다
+      await p.click('#btn-qr');
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#qr-big')) && !(await vis(p, '#btn-qr')), `${width}: hidden with the board in class`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#widget') && await vis(p, '#btn-qr') && !(await vis(p, '#qr-big')), `${width}: showing the board brings the button back, not the large code`);
+      await p.click('#btn-qr');
+      ok(await vis(p, '#qr-big'), `${width}: can be opened during class once the board is shown`);
+      // 크게 뜬 동안에는 어두운 바탕이 알림판을 덮어, 닫기 전에는 아래 단추가 눌리지 않는다
+      ok(await p.evaluate(() => { const hide = document.querySelector('#btn-hide'); hide.scrollIntoView({ block: 'center' }); const r = hide.getBoundingClientRect(); return document.querySelector('#qr-big').contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${width}: the large code covers the board`);
+      await p.click('#qr-close');
+      await p.click('#btn-qr'); await p.click('#qr-close');
+      await p.click('#btn-hide');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#qr-big')) && !(await vis(p, '#btn-qr')), `${width}: hiding the board again takes the button away`);
+
+      // 종례 화면의 전달사항에도 같은 QR코드가 있다
+      await sim(p, 'closing');
+      ok(await vis(p, '#view-closing') && await p.locator('#closing-rows button.qr').count() === 1 && !/http|example/.test(await txt(p, '#closing-rows')), `${width}: closing view has the QR code too`);
+      await fits(p, `qr closing ${width}`);
+      await p.locator('#closing-rows button.qr').click();
+      ok(await vis(p, '#qr-big') && await txt(p, '#qr-title') === '반티 사이즈 조사', `${width}: opens from the closing view`);
+
+      // 공지가 내려가면 크게 보던 것도 닫힌다
+      await st(p, 'qr', false);
+      ok(!(await vis(p, '#qr-big')) && !(await vis(p, '#btn-qr')) && await p.locator('button.qr').count() === 0, `${width}: gone when the notice loses its address`);
+      ok(errs.length === 0 && asked.every(u => !/^https?:/.test(u)), `${width}: no page errors, and the address is never requested`, JSON.stringify([errs, asked.filter(u => /^https?:/.test(u))]));
+      await p.close();
+    }
   }
   // 금요일과 주말에도 오류 없이 열리는지
   for (const [y, m, d, h, name] of [[2026, 11, 12, 11, 'Saturday'], [2026, 11, 11, 16, 'Friday closing']]) {

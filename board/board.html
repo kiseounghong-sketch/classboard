@@ -745,7 +745,19 @@
   /* 공지: 이 화면에서 가장 큰 글자. 공지가 많아 판에 다 들어가지 않으면 글자를 한 단계 줄인다 */
   .zone-notice, .closing-main { overflow: hidden; }
   .rows li { font-size: 3cqw; letter-spacing: -.01em; padding: .55cqw 0; font-family: "Gothic", "Round", system-ui, sans-serif; } /* 공지는 화면에서 가장 큰 줄글. 글꼴은 차분한 나눔고딕 */
-  .rows li > span, .rows .none { font-family: "Round", system-ui, sans-serif; } /* "긴급"과 D-day, "공지가 없습니다"는 다른 판과 같은 둥근 글꼴 */
+  .rows li span, .rows .none { font-family: "Round", system-ui, sans-serif; } /* "긴급"과 D-day, "공지가 없습니다"는 다른 판과 같은 둥근 글꼴 */
+  /* 주소가 든 공지: 주소 대신 QR코드를 줄 끝에 놓는다. 한 줄 높이에 들어가는 크기라 다른 공지를 밀어내지 않고, 글자가 줄면 함께 준다. 누르면 크게 뜬다 */
+  .rows li.has-qr { display: flex; align-items: center; gap: 1.2cqw; }
+  .rows .row-text { flex: 1 1 0; min-width: 0; }
+  .board .qr { flex: none; display: block; font: inherit; width: 1.5em; height: 1.5em; margin: -.15em 0; padding: 0; border: 0; border-radius: .12em; background: #f4f1e6; overflow: hidden; }
+  .qr svg, .qr-code svg { display: block; width: 100%; height: 100%; }
+  /* 크게 본 QR코드: 교실 뒤에서도 찍히게 칠판 가운데에 크게. 바깥을 누르거나 "닫기"를 누르면 닫힌다 */
+  .qr-big { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4cqw; background: rgba(9, 14, 12, .8); }
+  .qr-title { margin: 0; max-width: 80cqw; font-size: var(--xl); font-weight: bold; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-code { width: 36cqw; height: 36cqw; border-radius: 1.2cqw; background: #f4f1e6; overflow: hidden; }
+  .qr-acts { display: flex; align-items: center; gap: 1.2cqw; font-size: var(--m); }
+  .board .qr-acts .small-btn { font-size: var(--m); padding: .7cqw 2.2cqw; }
+  .qr-acts .qr-n { min-width: 5cqw; text-align: center; color: var(--sub); font-variant-numeric: tabular-nums; }
   .rows li:first-child { padding-top: 0; }
   .rows .none { font-size: var(--m); color: var(--sub); letter-spacing: 0; }
   /* 자리가 모자라면 먼저 줄 사이를 좁히고, 그래도 모자라면 글자를 한 단계씩 줄인다 */
@@ -846,9 +858,9 @@
   }
   .form h3 { font-size: var(--l); margin: 0 0 .3cqw; letter-spacing: -.01em; }
   .form label { display: block; font-size: var(--s); color: var(--sub); margin: 1.3cqw 0 .4cqw; }
-  .form input { font: inherit; font-size: 2.2cqw; width: 100%; padding: .7cqw 1.1cqw; border: 1px solid var(--line); border-radius: .9cqw; box-sizing: border-box; background: var(--bg); color: var(--ink); }
+  .form input, .form select { font: inherit; font-size: 2.2cqw; width: 100%; padding: .7cqw 1.1cqw; border: 1px solid var(--line); border-radius: .9cqw; box-sizing: border-box; background: var(--bg); color: var(--ink); }
   .form input::placeholder { color: var(--past); }
-  .form input:focus-visible { outline: .25cqw solid var(--butter); outline-offset: 0; border-color: var(--butter); }
+  .form input:focus-visible, .form select:focus-visible { outline: .25cqw solid var(--butter); outline-offset: 0; border-color: var(--butter); }
   .form-msg { color: var(--pink); font-size: var(--s); min-height: 2cqw; margin: .9cqw 0 0; }
   .form-actions { display: flex; gap: 1cqw; justify-content: flex-end; margin-top: .7cqw; }
   .form-actions button { padding: .8cqw 2.6cqw; background: var(--panel-2); color: var(--ink); border: 0; border-radius: 99cqw; }
@@ -892,6 +904,7 @@
   <label><input type="checkbox" data-state="tallphoto"> 세로 사진</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <label><input type="checkbox" data-state="snowing"> 눈 오는 중</label>
+  <label><input type="checkbox" data-state="qr"> QR 공지</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
 <div class="controls" role="group" aria-label="테마 바꿔 보기">
@@ -1212,12 +1225,29 @@
     <p class="cover-timer" id="cover-timer" role="timer" hidden></p>
     <button class="small-btn show-btn" id="btn-show" hidden>알림판 보기</button>
 
+    <div class="qr-big" id="qr-big" role="dialog" aria-labelledby="qr-title" hidden>
+      <p class="qr-title" id="qr-title"></p>
+      <div class="qr-code" id="qr-code"></div>
+      <div class="qr-acts">
+        <button class="small-btn" id="qr-prev" aria-label="앞 QR코드">‹</button>
+        <span class="qr-n" id="qr-n"></span>
+        <button class="small-btn" id="qr-next" aria-label="다음 QR코드">›</button>
+        <button class="small-btn" id="qr-close">닫기</button>
+      </div>
+    </div>
+
     <form class="form" id="form" hidden novalidate>
       <h3>수행평가 등록</h3>
       <label for="f-subj">과목</label>
       <input id="f-subj" maxlength="12" autocomplete="off" placeholder="예: 국어">
       <label for="f-text">내용</label>
       <input id="f-text" maxlength="20" autocomplete="off" placeholder="예: 독서 보고서 제출">
+      <label for="f-period">교시</label>
+      <select id="f-period">
+        <option value="">교시 없음</option>
+        <option value="1">1교시</option><option value="2">2교시</option><option value="3">3교시</option><option value="4">4교시</option>
+        <option value="5">5교시</option><option value="6">6교시</option><option value="7">7교시</option>
+      </select>
       <label for="f-date">날짜</label>
       <input id="f-date" type="date">
       <p class="form-msg" id="form-msg" role="alert"></p>
@@ -1240,6 +1270,7 @@
         <button class="small-btn" id="btn-home" hidden>원래 홈</button>
         <button class="small-btn" id="btn-swap" hidden></button>
         <button class="small-btn" id="btn-hide" hidden>다시 가리기</button>
+        <button class="small-btn" id="btn-qr" hidden>QR 크게</button>
         <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
       </span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
@@ -1262,6 +1293,7 @@
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다.</li>
+  <li>공지에 인터넷 주소(설문 링크 등)를 넣으면 주소 글자 대신 QR코드가 그려집니다(위쪽 "QR 공지"). QR코드나 아래 줄의 "QR 크게"를 누르면 교실 뒤에서도 찍을 수 있게 크게 보이고, 5분 뒤 저절로 닫힙니다.</li>
   <li>수행평가는 칠판에서 바로 등록합니다. 이 예시에서 넣은 일정은 새로 고치면 지워집니다.</li>
   <li>생일은 일주일 전부터 보이고, 당일에는 판이 분홍빛으로 바뀝니다. 휴강인 방과후 강좌, 생일, 수행평가, 가정통신문은 없으면 칸이 저절로 사라집니다.</li>
   <li>방과후가 전체 휴강인 날에는 "오늘은 모두 휴강입니다"가 나오고, 그날도 하는 강좌가 있으면 그 아래에 적힙니다. 둘 다 입력 페이지의 학교 공통에서 넣습니다.</li>
@@ -1348,7 +1380,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false, playhide: false }; // 놀이 칸만 켜야 보인다. 수업 시간에 놀이를 숨기는 것도 켜야 한다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, qr: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -1395,7 +1427,7 @@
       notices: [
         { text: "김철수 교무실로 와 주세요", urgent: true },
         { text: "체육복 챙겨 오기" },
-        { text: "반티 사이즈 조사", due: school(1) },
+        { text: state.qr ? "반티 사이즈 조사 https://example.com/class-tshirt" : "반티 사이즈 조사", due: school(1) },
         { text: "종례가 10분 늦어집니다" },
       ],
       meals: {
@@ -1528,19 +1560,171 @@
   };
   const nowMin = () => { const t = nowDate(); return t.getHours() * 60 + t.getMinutes(); };
 
+  // ---- QR코드: 공지 글에 든 주소를 칠판이 직접 그린다. 바이트 모드, 오류 정정 M, 1~40판 (ISO/IEC 18004) ----
+  const QR_ECC = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28]; // 블록 하나의 오류 정정 글자 수
+  const QR_BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49]; // 블록 수
+  const qrRaw = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; } return r; }; // 자료가 놓일 수 있는 칸 수
+  const qrMul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const QR_MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, x => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+    (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2]; // 0 이면 뒤집는다
+  /** 글자열을 QR코드로: 한 변의 칸 수 n 과 검은 칸(rows[y][x])을 돌려준다. 너무 길면 null */
+  function qrMake(text) {
+    const bytes = [...new TextEncoder().encode(text)];
+    let v = 1, cap = 0;
+    for (; v <= 40; v++) { cap = Math.floor(qrRaw(v) / 8) - QR_ECC[v - 1] * QR_BLOCKS[v - 1]; if (12 + (v > 9 ? 8 : 0) + bytes.length * 8 <= cap * 8) break; }
+    if (v > 40) return null;
+    // 자료 글자: 모드(바이트) 4비트, 길이, 내용, 끝 표시, 채움
+    const bits = [], put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v > 9 ? 16 : 8); for (const b of bytes) put(b, 8);
+    put(0, Math.min(4, cap * 8 - bits.length)); put(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xEC; bits.length < cap * 8; p ^= 0xEC ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a << 1 | b, 0));
+    // 오류 정정(리드 솔로몬)을 블록마다 붙이고 번갈아 섞는다
+    const nb = QR_BLOCKS[v - 1], ec = QR_ECC[v - 1], raw = Math.floor(qrRaw(v) / 8), short = nb - raw % nb, len = Math.floor(raw / nb);
+    const div = new Array(ec).fill(0); div[ec - 1] = 1;
+    for (let i = 0, root = 1; i < ec; i++, root = qrMul(root, 2)) for (let j = 0; j < ec; j++) { div[j] = qrMul(div[j], root); if (j + 1 < ec) div[j] ^= div[j + 1]; }
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = data.slice(k, k + len - ec + (i < short ? 0 : 1)); k += dat.length;
+      const rem = new Array(ec).fill(0);
+      for (const b of dat) { const f = b ^ rem.shift(); rem.push(0); div.forEach((c, j) => { rem[j] ^= qrMul(c, f); }); }
+      if (i < short) dat.push(0); // 짧은 블록의 빈자리 (아래에서 건너뛴다)
+      blocks.push(dat.concat(rem));
+    }
+    const words = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== len - ec || j >= short) words.push(b[i]); });
+    // 판: 위치 찾기 무늬, 정렬 무늬, 타이밍 줄, 형식·판 정보 자리
+    const n = v * 4 + 17, m = [], fn = [];
+    for (let y = 0; y < n; y++) { m.push(new Array(n).fill(0)); fn.push(new Array(n).fill(0)); }
+    const set = (x, y, on) => { if (x >= 0 && x < n && y >= 0 && y < n) { m[y][x] = on ? 1 : 0; fn[y][x] = 1; } };
+    for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); set(cx + dx, cy + dy, d !== 2 && d !== 4); }
+    const al = [];
+    if (v > 1) { const k = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (k * 2 - 2)) * 2; for (let p = n - 7; al.length < k - 1; p -= step) al.unshift(p); al.unshift(6); }
+    al.forEach((cx, i) => al.forEach((cy, j) => {
+      if ((i === 0 && j === 0) || (i === 0 && j === al.length - 1) || (i === al.length - 1 && j === 0)) return; // 위치 찾기 무늬 자리
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    const format = mask => {
+      let rem = mask; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      const f = (mask << 10 | rem) ^ 0x5412, bit = i => (f >>> i) & 1; // 오류 정정 M 의 표시는 00
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+      set(8, n - 8, 1);
+    };
+    format(0);
+    if (v >= 7) {
+      let rem = v; for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      const f = v << 12 | rem;
+      for (let i = 0; i < 18; i++) { const a = n - 11 + i % 3, b = Math.floor(i / 3); set(a, b, (f >>> i) & 1); set(b, a, (f >>> i) & 1); }
+    }
+    // 자료를 오른쪽 아래부터 두 줄씩 지그재그로 놓는다
+    for (let right = n - 1, i = 0; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < n; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - vert : vert;
+        if (!fn[y][x] && i < words.length * 8) { m[y][x] = (words[i >>> 3] >>> (7 - (i & 7))) & 1; i++; }
+      }
+    }
+    // 여덟 가지 가림 무늬 가운데 읽기 쉬운 것(벌점이 가장 적은 것)을 고른다
+    const flip = k => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fn[y][x] && QR_MASK[k](x, y) === 0) m[y][x] ^= 1; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      const line = get => { // 한 줄: 같은 빛깔이 5칸 넘게 이어진 곳, 위치 찾기 무늬처럼 보이는 곳
+        for (let i = 0, run = 0; i < n; i++) { run = i && get(i) === get(i - 1) ? run + 1 : 1; if (run === 5) p += 3; else if (run > 5) p++; }
+        for (let i = 0; i + 11 <= n; i++) {
+          let a = 0; for (let j = 0; j < 11; j++) a = a << 1 | get(i + j);
+          if (a === 0b10111010000 || a === 0b00001011101) p += 40;
+        }
+      };
+      for (let y = 0; y < n; y++) { line(x => m[y][x]); line(x => m[x][y]); }
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        dark += m[y][x];
+        if (x + 1 < n && y + 1 < n && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+      }
+      return p + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
+    };
+    let best = 0, least = Infinity;
+    for (let k = 0; k < 8; k++) { flip(k); format(k); const p = penalty(); if (p < least) { least = p; best = k; } flip(k); }
+    flip(best); format(best);
+    return { n, rows: m };
+  }
+  // 공지 글에 든 첫 주소(http, https)를 떼어 낸다. 입력 페이지(web/app.js)와 위젯(앱)도 같은 규칙으로 찾는다.
+  // 주소에 쓰는 영문·숫자·기호까지만 주소로 본다: "…/abc)에 참여" 처럼 한글이 붙어 있어도 주소가 거기서 끝난다
+  const LINK = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/i;
+  function linkOf(text) {
+    const m = LINK.exec(text);
+    if (!m) return null;
+    const raw = m[0].replace(/[.,;:!?)\]}>'"]+$/, ""); // 문장 끝의 마침표나 닫는 괄호는 주소가 아니다
+    let url;
+    try { url = new URL(raw); } catch (_) { return null; }
+    const rest = (text.slice(0, m.index) + " " + text.slice(m.index + raw.length)).replace(/\s+/g, " ").trim();
+    return { url: url.href, text: rest || url.hostname };
+  }
+  const qrDrawn = {}; // 주소 → 그려 둔 그림(매 분 다시 만들지 않게)
+  function qrSvg(url) {
+    if (!(url in qrDrawn)) {
+      const q = qrMake(url);
+      let d = "";
+      if (q) q.rows.forEach((row, y) => { for (let x = 0; x < q.n; x++) if (row[x]) { let w = 1; while (row[x + w]) w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w; } });
+      qrDrawn[url] = q && `<svg viewBox="-4 -4 ${q.n + 8} ${q.n + 8}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#16201c" d="${d}"/></svg>`;
+    }
+    return qrDrawn[url];
+  }
   // ---- 공지: 평소 화면과 종례 화면에 같은 목록 ----
+  const qr = { list: [], open: -1, at: 0 }; // list: QR코드가 있는 공지, open: 크게 보고 있는 것의 차례(-1 이면 닫힘), at: 연 때
+  const QR_IDLE = 5 * 60000; // 크게 본 QR코드는 5분 뒤에 저절로 닫힌다
   function renderNotices() {
+    const seen = qr.open >= 0 && qr.list[qr.open] ? qr.list[qr.open].url : "";
+    qr.list = [];
+    const parts = data.notices.map(n => {
+      const link = linkOf(n.text), pic = link && qrSvg(link.url);
+      if (pic) qr.list.push({ url: link.url, text: link.text, pic });
+      return { n, text: pic ? link.text : n.text, at: pic ? qr.list.length - 1 : -1 };
+    });
     for (const [id, none] of [["rows", "공지가 없습니다"], ["closing-rows", "전달사항이 없습니다"]]) {
-      const rows = data.notices.map(n => {
-        const li = el("li");
-        if (n.urgent) li.append(el("span", "urgent", "긴급"));
-        li.append(n.text);
-        if (n.due) li.append(el("span", "dday", dday(n.due)));
+      const rows = parts.map(({ n, text, at }) => {
+        const li = el("li"), box = at < 0 ? li : li.appendChild(el("div", "row-text"));
+        if (n.urgent) box.append(el("span", "urgent", "긴급"));
+        box.append(text);
+        if (n.due) box.append(el("span", "dday", dday(n.due)));
+        if (at >= 0) {
+          li.className = "has-qr";
+          const b = li.appendChild(el("button", "qr"));
+          b.type = "button"; b.dataset.qr = at; b.setAttribute("aria-label", "QR코드 크게 보기"); b.innerHTML = qr.list[at].pic;
+        }
         return li;
       });
       $(id).replaceChildren(...(rows.length ? rows : [el("li", "none", none)]));
     }
+    // 크게 보던 것: 그 공지가 내려갔거나 5분이 지났으면 닫고, 차례가 바뀌었으면 따라간다
+    qr.open = seen && Date.now() - qr.at < QR_IDLE ? qr.list.findIndex(q => q.url === seen) : -1;
+    qrShow();
   }
+  function qrShow() {
+    if (widget.hidden) qr.open = -1; // 수업 중 가려 둔 동안에는 QR코드도 가린다
+    const q = qr.list[qr.open], big = $("qr-big");
+    $("btn-qr").hidden = !qr.list.length || widget.hidden;
+    big.hidden = !q;
+    if (!q) return;
+    $("qr-title").textContent = q.text;
+    if ($("qr-code").dataset.url !== q.url) { $("qr-code").innerHTML = q.pic; $("qr-code").dataset.url = q.url; }
+    const many = qr.list.length > 1;
+    for (const id of ["qr-prev", "qr-next", "qr-n"]) $(id).hidden = !many;
+    $("qr-n").textContent = `${qr.open + 1} / ${qr.list.length}`;
+  }
+  function qrOpen(i) { qr.open = (i + qr.list.length) % qr.list.length; qr.at = Date.now(); qrShow(); footState(); }
+  function qrClose() { qr.open = -1; qrShow(); }
+  for (const id of ["rows", "closing-rows"]) $(id).addEventListener("click", e => { const b = e.target.closest("button.qr"); if (b) qrOpen(+b.dataset.qr); });
+  $("btn-qr").addEventListener("click", () => qrOpen(0));
+  $("qr-prev").addEventListener("click", () => qrOpen(qr.open - 1));
+  $("qr-next").addEventListener("click", () => qrOpen(qr.open + 1));
+  $("qr-close").addEventListener("click", qrClose);
+  $("qr-big").addEventListener("click", e => { if (e.target === $("qr-big")) qrClose(); }); // 바깥(어두운 곳)을 눌러도 닫힌다
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && qr.open >= 0) qrClose(); });
 
   // ---- 액자 사진: 여러 장이면 3분마다 다음 사진. 시계로 고르므로 화면을 다시 그려도 그대로다 ----
   const DDAYS = 2; // 머리줄 D-day 는 가까운 것 두 개까지 (여기에 기념일 하나가 더 붙을 수 있다)
@@ -1924,7 +2108,9 @@
 
   // ---- 수행평가, 가정통신문: 오늘 이후 일정을 가까운 순으로 전부 보인다. 없으면 줄째 숨긴다 ----
   function renderStrip(name, items, shown) {
-    const list = shown ? items.filter(e => e.date >= at(0)).sort((a, b) => a.date - b.date) : [];
+    // 가까운 날부터. 같은 날의 수행평가는 내용 앞에 적힌 교시("3교시 …") 차례로, 교시가 없는 것은 그 뒤에
+    const period = e => { const m = /^(\d{1,2})교시/.exec(e.text || ""); return m ? +m[1] : 99; };
+    const list = shown ? items.filter(e => e.date >= at(0)).sort((a, b) => a.date - b.date || period(a) - period(b)) : [];
     $(`${name}-box`).hidden = !list.length;
     $(name).replaceChildren(...list.map(e => {
       const li = el("li"), what = el("span", "what");
@@ -1975,6 +2161,7 @@
     widget.hidden = hide;
     btnShow.hidden = !hide;
     btnHide.hidden = !(i >= 0 && shownFor === i);
+    qrShow(); // 가려지면 QR코드도 닫는다
     footState();
   }
   // 맨 아래 줄 왼쪽에 보이는 것이 있으면 알림판 아래를 그만큼 비워 둔다
@@ -3784,7 +3971,8 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !form.hidden) closeForm(); });
   form.addEventListener("submit", e => {
     e.preventDefault();
-    const subject = fSubj.value.trim(), text = fText.value.trim();
+    // 교시를 고르면 내용 앞에 "3교시 "로 붙인다 (입력 페이지와 앱의 등록 창도 같은 모양으로 저장한다)
+    const subject = fSubj.value.trim(), text = `${$("f-period").value ? $("f-period").value + "교시 " : ""}${fText.value.trim()}`.trim();
     const [y, m, d] = fDate.value.split("-").map(Number);
     const date = fDate.value ? new Date(y, m - 1, d) : null;
     if (!subject) { fMsg.textContent = "과목을 써 주세요."; return; }

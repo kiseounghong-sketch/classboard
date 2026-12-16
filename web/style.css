@@ -20,8 +20,8 @@ body {
 [hidden] { display: none !important; }
 
 h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
-h2, summary { font-size: 1rem; font-weight: bold; margin: 1.8rem 0 .5rem; }
-h2 span, summary span { font-weight: normal; color: var(--sub); }
+h2, h3, summary { font-size: 1rem; font-weight: bold; margin: 1.8rem 0 .5rem; }
+h2 span, h3 span, summary span { font-weight: normal; color: var(--sub); }
 summary { cursor: pointer; }
 /* 접어 두는 목록(생일): 단추처럼 보이는 펼치기 */
 details.fold > summary { display: inline-flex; align-items: center; min-height: 2.5rem; margin: .8rem 0 .3rem; padding: 0 1.1rem; background: var(--btn); border-radius: 99rem; font-weight: normal; list-style: none; }
@@ -34,6 +34,8 @@ a { color: var(--sky); }
 .note { color: var(--sub); font-size: .9rem; }
 .warn { color: var(--pink); }
 .all { color: var(--sky); }
+/* 공지 목록에서 주소 대신 보이는 작은 표시 (칠판에는 QR코드로 보인다) */
+.qr { display: inline-block; padding: 0 .4rem; border: 1px solid currentColor; border-radius: .3rem; color: var(--sky); font-size: .75rem; font-weight: bold; line-height: 1.5; vertical-align: .08em; cursor: help; }
 .err { color: var(--pink); font-weight: bold; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .photos { display: flex; flex-wrap: wrap; gap: .8rem; margin: .6rem 0; }
@@ -65,27 +67,32 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 
 /* 탭 안의 항목 고르기. 좁은 화면에서는 탭 아래에 한 줄로 놓고 넘치면 옆으로 민다. 아주 넓은 화면에서는 왼쪽에 세로로 세운다(맨 아래 @media) */
 .tabnote { margin: .8rem 0 0; }
-.subnav { position: relative; display: flex; align-items: center; gap: .4rem; margin: .8rem 0 0; overflow-x: auto; scrollbar-width: none; }
+.subnav { position: relative; display: flex; align-items: center; gap: .3rem; margin: .8rem 0 0; overflow-x: auto; scrollbar-width: none; }
 .subnav::-webkit-scrollbar { display: none; }
 /* 줄 밖에 항목이 더 있으면 그쪽 끝을 흐리게 한다 (app.js 가 back, more 를 붙인다) */
 .subnav { --fade-l: 0rem; --fade-r: 0rem; --fade: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 .subnav.back { --fade-l: 2.4rem; }
 .subnav.more { --fade-r: 2.4rem; }
-.subnav .grp { display: flex; align-items: center; gap: .4rem; }
-.subnav .grp + .grp { margin-left: .25rem; padding-left: .65rem; border-left: 1px solid var(--line); }
-.subnav .grp > span { display: none; } /* 묶음 이름은 세로로 세울 때만 보인다 */
-.subnav button { flex: none; min-height: 2.5rem; padding: 0 .95rem; background: none; border: 1px solid var(--line); color: var(--sub); white-space: nowrap; outline-offset: -3px; }
+.subnav .grp { display: flex; align-items: center; gap: .3rem; }
+.subnav .grp + .grp { margin-left: .15rem; padding-left: .55rem; border-left: 1px solid var(--line); }
+/* 묶음 이름(학생, 칠판 화면, 반): 고르는 것이 아니라 이름표다. 작고 빛깔이 다르며 테두리가 없다.
+   세로로 세운 넓은 화면과, 줄을 어차피 옆으로 미는 휴대폰에서 보인다. 그 사이 너비에서는 한 줄에 다 들어가게 세로줄로만 나눈다 */
+.subnav .grp > span { display: none; flex: none; font-size: .75rem; font-weight: bold; color: var(--sky); white-space: nowrap; user-select: none; }
+.subnav button { flex: none; min-height: 2.5rem; padding: 0 .7rem; background: none; border: 1px solid var(--line); color: var(--sub); white-space: nowrap; outline-offset: -3px; }
 .subnav button[aria-current] { background: var(--btn); border-color: var(--btn); color: var(--ink); }
 .subnav .n { margin-left: .2rem; font-size: .85rem; color: var(--butter); }
 .subnav .n:empty { display: none; }
 .item > h2:first-child { margin-top: 1.2rem; font-size: 1.15rem; }
 .item > h2:first-child + .note { margin-top: -.2rem; }
+.item > h2:first-child + h3 { margin-top: 1rem; }
+.form #n-link { width: 100%; }
 
 .line { display: flex; gap: .4rem; margin: .5rem 0; }
 .line input, .line select { flex: 1; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .5rem 0; }
 .row input:not([type="date"]):not([type="time"]) { flex: 1 1 7rem; min-width: 0; }
 .row .grow { flex: 3 1 12rem !important; }
+.row .until { display: inline-flex; align-items: center; gap: .4rem; color: var(--sub); } /* "~ 끝나는 날": 좁은 화면에서 줄이 바뀌어도 ~ 가 끝나는 날 앞에 붙어 다닌다 */
 .narrow { max-width: 26rem; }
 .form { display: grid; grid-template-columns: max-content 1fr; gap: .6rem .9rem; align-items: baseline; margin: .6rem 0; }
 .form .line { margin: 0; }
@@ -134,18 +141,19 @@ th { background: var(--panel); color: var(--sub); white-space: nowrap; }
 @media (min-width: 80rem) {
   body.side { --main: clamp(47rem, 100vw - 31.5rem, 57.5rem); max-width: none; width: var(--main); }
   body.side .preview { left: calc(var(--main) + 48px); }
-  .place { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0 1.5rem; align-items: start; margin-top: 1rem; }
+  .place { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0 1.5rem; align-items: start; margin-top: 1rem; }
   .subnav { position: sticky; top: 14px; flex-direction: column; align-items: stretch; gap: .15rem; margin: 0; max-height: calc(100vh - 28px); overflow: hidden auto; }
   .subnav, .subnav.back, .subnav.more { -webkit-mask-image: none; mask-image: none; }
   .subnav .grp { flex-direction: column; align-items: stretch; gap: .15rem; }
-  .subnav .grp + .grp { margin: .7rem 0 0; padding: 0; border: 0; }
-  .subnav .grp > span { display: block; padding: 0 .8rem .2rem calc(.8rem + 3px); font-size: .8rem; color: var(--sub); }
+  .subnav .grp + .grp { margin: .7rem 0 0; padding: .7rem 0 0; border: 0; border-top: 1px solid var(--line); }
+  .subnav .grp > span { display: block; padding: 0 .8rem .25rem calc(.8rem + 3px); }
   .subnav button { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%; padding: 0 .8rem; border: 0; border-left: 3px solid transparent; border-radius: .4rem; text-align: left; }
   .subnav button[aria-current] { background: var(--panel); border-left-color: var(--butter); }
   .item > h2:first-child { margin-top: .35rem; }
 }
 
 @media (max-width: 34rem) {
+  .subnav .grp > span { display: block; margin-right: .1rem; }
   .form { grid-template-columns: 1fr; gap: .2rem; }
   .form > label { margin-top: .5rem; font-weight: bold; }
   .form > span:empty { display: none; }

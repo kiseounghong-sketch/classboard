@@ -14,6 +14,7 @@ const EMU = ["localhost", "127.0.0.1"].includes(location.hostname) && params.has
 const DEMO = !EMU && (params.has("demo") || !(cfg.apiKey && cfg.databaseURL));
 
 const DAY = 86_400_000;
+const AFTER_SPAN = 31; // 방과후 휴강을 기간으로 넣을 때 한 번에 넣는 날 수
 const BOARD_ON_MS = 150_000; // 칠판은 1분마다 신호를 보낸다. 2분 30초 안에 신호가 있으면 켜진 것으로 본다.
 const KEEP_PAST_MS = 7 * DAY; // 내린 공지를 이만큼 두었다가 지운다
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
@@ -40,7 +41,7 @@ const DEFAULT_MOCK = {
   ],
   clean: "16:40", closingEnd: "17:00",
 };
-// ‘우리 반 > 보일 칸’에 나오는 칸
+// ‘우리 반 > 칸 켜고 끄기’에 나오는 칸
 const ON_KEYS = [
   ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
@@ -65,18 +66,20 @@ const THEME_KEYS = {
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
   night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };
+const TEXT_MAX = 300;         // 공지 글자 수 상한 (보안 규칙과 같다). QR 링크를 붙인 뒤의 길이로 센다
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
-const TABS = ["notice", "plan", "class", "school", "admin"];
+const TABS = ["notice", "class", "school", "admin"];
 // 탭 안의 항목. 한 번에 하나만 보인다. 이름은 index.html 의 sub-탭-항목(단추), item-탭-항목(내용)과 주소 뒤의 #탭/항목에 쓴다
 const SUBS = {
-  notice: ["send", "sent"],
-  plan: ["perf", "letter"],
+  notice: ["send", "sent", "perf", "letter"],
   class: ["bday", "zones", "photo", "show", "games", "theme", "info"],
   school: ["day", "after", "dday", "bells", "mock"],
   admin: ["classes", "password", "device"],
 };
+// 예전에는 ‘일정’ 탭(plan)에 수행평가와 가정통신문이 있었다. 그때의 주소(#plan/…)와 기억해 둔 자리는 공지 탭의 같은 항목으로 보낸다
+const movedPlace = (tab, item) => (tab === "plan" ? { tab: "notice", item: item === "letter" ? "letter" : "perf" } : { tab, item });
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -343,7 +346,7 @@ function demoData() {
         notices: {
           "-D00a": { text: "김철수 교무실로 와 주세요", urgent: true, bannerSec: 180, showAt: now - 5 * 60_000, expireAt: endOfDay(now), createdAt: now - 5 * 60_000 },
           "-D00b": { text: "체육복 챙겨 오기", showAt: now - 3_600_000, expireAt: endOfDay(now), createdAt: now - 3_600_000 },
-          "-D00c": { text: "반티 사이즈 조사", due: d(3), showAt: now - 2 * 3_600_000, expireAt: endOfDay(now + 3 * DAY), createdAt: now - 2 * 3_600_000 },
+          "-D00c": { text: "반티 사이즈 조사 https://example.com/class-tshirt", due: d(3), showAt: now - 2 * 3_600_000, expireAt: endOfDay(now + 3 * DAY), createdAt: now - 2 * 3_600_000 },
           "-D00d": { text: "내일 1교시는 과학실에서 합니다", showAt: startOfDay(now + DAY) + 8 * 3_600_000, expireAt: endOfDay(now + DAY), createdAt: now - 600_000 },
           "-D00e": { text: "종례가 10분 늦어집니다", showAt: now - DAY - 3_600_000, expireAt: now - DAY, createdAt: now - DAY - 3_600_000 },
         },
@@ -627,8 +630,8 @@ async function enter() {
     if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
     await loadClass();
     // 주소 뒤에 적힌 곳(#탭/항목)이 있으면 거기를, 없으면 마지막에 보던 곳을 연다
-    const place = readPlace();
-    selectTab(place ? place.tab : TABS.includes(store.get("tab")) ? store.get("tab") : "notice", place && place.item, { replace: true });
+    const place = readPlace() || lastPlace();
+    selectTab(place.tab, place.item, { replace: true });
     renderAll();
     show("view-main");
   } catch (e) {
@@ -754,8 +757,20 @@ function openPreview(open) {
 
 function readPlace() {
   const m = /^#([a-z]+)(?:\/([a-z]+))?$/.exec(location.hash || "");
-  if (!m || !TABS.includes(m[1])) return null;
-  return { tab: m[1], item: SUBS[m[1]].includes(m[2]) ? m[2] : null };
+  if (!m) return null;
+  const { tab, item } = movedPlace(m[1], m[2]);
+  if (!TABS.includes(tab)) return null;
+  return { tab, item: SUBS[tab].includes(item) ? item : null };
+}
+/** 주소 뒤에 적힌 곳이 없을 때: 마지막에 보던 탭 (그 안의 항목은 state.sub 가 기억한다) */
+function lastPlace() {
+  const tab = store.get("tab");
+  if (tab === "plan") { // 예전 ‘일정’ 탭을 보다가 닫은 기기: 그때 보던 항목으로
+    let saved = {};
+    try { saved = JSON.parse(store.get("sub") || "{}") || {}; } catch (e) { /* 수행평가로 */ }
+    return movedPlace("plan", saved.plan);
+  }
+  return { tab: TABS.includes(tab) ? tab : "notice", item: null };
 }
 function writePlace(replace) {
   const want = `#${state.tab}/${state.sub[state.tab]}`;
@@ -850,6 +865,9 @@ function dateCell(label, ymd) {
   return el("td", { class: `when${days != null && days <= 3 ? " soon" : ""}`, "data-label": label, text: `${fmtYmd(ymd)} ${dday(ymd) || ""}` });
 }
 const byDate = (obj) => Object.entries(obj || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id));
+const PERF_TEXT_MAX = 40;
+/** 수행평가 내용 앞에 적힌 교시("3교시 …"). 없으면 99 */
+const perfPeriod = (p) => { const m = /^(\d{1,2})교시/.exec(p.text || ""); return m ? +m[1] : 99; };
 
 // ---- 공지
 
@@ -881,7 +899,9 @@ function noticeRow(n, kind) {
   const content = el("td", { class: "text" });
   if (n.urgent) content.append(el("b", { class: "warn", text: "긴급" }), " ");
   if (n.all) content.append(el("b", { class: "all", text: n.to || "모든 반" }), " ");
-  content.append(n.text);
+  const { text, link } = splitLink(n.text);
+  content.append(text);
+  if (link) content.append(text ? " " : "", el("span", { class: "qr", title: link, text: "QR" })); // 칠판에는 주소 대신 QR코드가 보인다
   const d = dday(n.due);
   if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
 
@@ -923,10 +943,19 @@ function renderPresets() {
   }
 }
 
-// ---- 일정
+// ---- 수행평가, 가정통신문 (공지 탭의 항목)
 
 function renderPlan() {
-  fillTable("perf", byDate(state.cls.perfs).map((p) => el("tr", {},
+  // 교시는 그 학교의 평소 수업 수만큼 고른다
+  const count = ((state.school.bells || {}).normal || DEFAULT_BELLS.normal).starts.length, pick = $("perf-period");
+  if (pick.options.length !== count + 1) {
+    const chosen = pick.value;
+    pick.replaceChildren(el("option", { value: "", text: "교시 없음" }), ...Array.from({ length: count }, (_, i) => el("option", { value: String(i + 1), text: `${i + 1}교시` })));
+    pick.value = +chosen <= count ? chosen : "";
+  }
+  // 가까운 날부터, 같은 날은 교시 차례로(교시가 없는 것은 그 뒤에)
+  const perfs = byDate(state.cls.perfs).sort((a, b) => String(a.date).localeCompare(String(b.date)) || perfPeriod(a) - perfPeriod(b));
+  fillTable("perf", perfs.map((p) => el("tr", {},
     dateCell("날짜", p.date), el("td", { text: p.subject }), el("td", { class: "text", text: p.text || "" }),
     el("td", {}, removeButton(`${p.subject} ${p.text || ""}`, () => removeItem(`v2/classes/${state.code}/perfs/${p.id}`, "perf-msg", loadClass))))));
   fillTable("letter", byDate(state.cls.letters).map((l) => el("tr", {},
@@ -1056,17 +1085,30 @@ function renderSchool() {
   $("btn-day-clear").hidden = !day;
   if (!$("day-date").value) $("day-date").value = now;
   if (!$("after-date").value) $("after-date").value = now;
-  for (const id of ["day-date", "after-date", "event-date"]) $(id).min = now;
+  for (const id of ["day-date", "after-date", "after-end", "event-date"]) $(id).min = now;
 
   // 강좌 하나 휴강과 전체 휴강을 한 표에 날짜순으로. 전체 휴강인 날에는 그날도 하는 강좌를 함께 적는다
   const afters = [
     ...byDate(state.school.afterOff).map((a) => ({ ...a, kind: "afterOff", text: a.name, label: a.name })),
     ...byDate(state.school.afterAll).map((a) => ({ ...a, kind: "afterAll", text: a.keep ? `전체 휴강 (하는 강좌: ${a.keep})` : "전체 휴강", label: `${fmtYmd(a.date)} 전체 휴강` })),
   ].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.kind === b.kind ? 0 : a.kind === "afterAll" ? -1 : 1) || a.id.localeCompare(b.id));
-  fillTable("after", afters.map((a) => el("tr", {},
-    el("td", { class: `when${a.date === now ? " soon" : ""}`, "data-label": "날짜", text: a.date === now ? `오늘 ${fmtYmd(a.date)}` : fmtYmd(a.date) }),
-    el("td", { class: "text", text: a.text }),
-    el("td", {}, removeButton(a.label, () => removeItem(`v2/school/${a.kind}/${a.id}`, "after-msg", loadSchool))))));
+  // 같은 휴강이 날마다 이어지면(기간으로 넣은 것) 한 줄로 묶는다. 지우면 묶인 날이 모두 지워진다
+  const runs = [], open = {};
+  for (const a of afters) {
+    const key = `${a.kind}|${a.text}`, run = open[key];
+    if (run && (a.date === run.end || a.date === msToYmd(ymdToMs(run.end) + DAY))) { run.end = a.date; run.ids.push(a.id); continue; }
+    runs.push(open[key] = { ...a, end: a.date, ids: [a.id] });
+  }
+  fillTable("after", runs.map((a) => {
+    const span = a.end !== a.date, live = a.date <= now && now <= a.end;
+    const when = span ? `${fmtYmd(a.date)} ~ ${fmtYmd(a.end)}` : fmtYmd(a.date);
+    const remove = () => saveThen("after-msg", () => (a.ids.length === 1 ? api.del(`v2/school/${a.kind}/${a.ids[0]}`)
+      : api.patch(`v2/school/${a.kind}`, Object.fromEntries(a.ids.map((id) => [id, null])))), loadSchool, "지웠습니다.");
+    return el("tr", {},
+      el("td", { class: `when${live ? " soon" : ""}`, "data-label": span ? "기간" : "날짜", text: live && !span ? `오늘 ${when}` : when }),
+      el("td", { class: "text", text: a.text }),
+      el("td", {}, removeButton(span ? `${when} ${a.kind === "afterAll" ? "전체 휴강" : a.label}` : a.label, remove)));
+  }));
   fillTable("event", byDate(state.school.events).map((e) => el("tr", {},
     dateCell("날짜", e.date), el("td", { class: "text", text: e.name }),
     el("td", {}, removeButton(e.name, () => removeItem(`v2/school/events/${e.id}`, "event-msg", loadSchool))))));
@@ -1134,7 +1176,7 @@ function renderAdmin() {
       el("td", { text: name }), el("td", { "data-label": "반 코드" }, el("code", { text: code })),
       el("td", { "data-label": "칠판", text: !p || !p.seen ? "연결된 적 없음" : isOn(p) ? "켜짐" : "꺼짐" }), actions);
   }));
-  if (state.confirmDelete) say("classes-msg", `${state.classes[state.confirmDelete] || ""}의 공지와 일정, 생일이 모두 지워지고 그 칠판에는 더 이상 나오지 않습니다.`, true);
+  if (state.confirmDelete) say("classes-msg", `${state.classes[state.confirmDelete] || ""}의 공지와 수행평가, 가정통신문, 생일이 모두 지워지고 그 칠판에는 더 이상 나오지 않습니다.`, true);
 }
 
 // ------------------------------------------------------------------ 동작
@@ -1148,6 +1190,33 @@ async function saveThen(msgId, work, reload, done) {
 const removeItem = (path, msgId, reload) => saveThen(msgId, () => api.del(path), reload, "지웠습니다.");
 
 // ---- 공지
+
+// 공지 글에 든 첫 주소(http, https). 칠판은 주소 글자 대신 QR코드를 보여 준다.
+// 찾는 법은 칠판 화면(board/board.html 의 linkOf)과 같아야 한다: 주소에 쓰는 영문·숫자·기호까지만 주소로 보고
+// ("…/abc)에 참여"처럼 한글이 붙어 있어도 거기서 끝난다), 끝에 붙은 문장 부호는 뺀다
+const LINK = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/i;
+const LINK_TAIL = /[.,;:!?)\]}>'"]+$/;
+/** 글을 주소와 나머지 글로 나눈다. 주소가 없으면 link 가 "" */
+function splitLink(value) {
+  const all = String(value == null ? "" : value), m = LINK.exec(all);
+  if (!m) return { text: all, link: "" };
+  const link = m[0].replace(LINK_TAIL, "");
+  try { new URL(link); } catch (e) { return { text: all, link: "" }; }
+  const text = `${all.slice(0, m.index).replace(/[ \t]+$/, "")} ${all.slice(m.index + link.length).replace(/^[ \t]+/, "")}`.trim();
+  return { text, link };
+}
+/** QR 링크 칸에 적은 것을 저장할 주소로 다듬는다. 주소가 아니면 null.
+ *  앞에 https:// 가 빠진 주소(forms.gle/abc)에는 붙여 주고, 한글이 든 주소는 %로 바꿔 적는다(칠판이 주소 끝까지 읽도록 영문·숫자·기호로만 저장한다) */
+function cleanLink(value) {
+  let v = value.trim().replace(LINK_TAIL, ""); // 문장에서 긁어 온 주소 끝의 마침표 같은 것은 뺀다 (칠판도 뺀다)
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v) && /^[^\s/?#@]+\.[^\s/?#@.]+(?:[/?#]\S*)?$/.test(v)) v = `https://${v}`;
+  if (!/^https?:\/\/\S+$/i.test(v)) return null;
+  let url;
+  try { url = new URL(v); } catch (e) { return null; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const found = splitLink(url.href);
+  return found.link === url.href && !found.text ? url.href : null; // 칠판이 읽을 주소와 한 글자도 다르지 않을 때만 받는다
+}
 
 function usePreset(p) {
   const t = $("text");
@@ -1224,8 +1293,17 @@ async function send() {
   const err = $("send-error");
   err.textContent = "";
   say("msg", "");
-  const text = $("text").value.trim();
+  let text = $("text").value.trim();
   if (!text) { err.textContent = "칠판에 보일 내용을 적어 주세요."; $("text").focus(); return; }
+  // QR 링크: 내용 뒤에 한 칸 띄우고 붙여 보낸다 (칠판이 글에서 주소를 찾아 QR코드로 바꾼다)
+  const typedLink = $("n-link").value;
+  if (typedLink.trim()) {
+    const link = cleanLink(typedLink);
+    if (!link) { err.textContent = "QR 링크는 https:// 로 시작하는 주소 하나만 넣어 주세요."; $("n-link").focus(); return; }
+    if (splitLink(text).link) { err.textContent = "내용에도 주소가 들어 있습니다. 주소는 QR 링크 칸에만 넣어 주세요."; $("text").focus(); return; }
+    text = `${text} ${link}`;
+    if (text.length > TEXT_MAX) { err.textContent = `내용과 주소를 합쳐 ${TEXT_MAX}자까지 보낼 수 있습니다 (지금 ${text.length}자). 내용을 줄이거나 짧은 주소를 넣어 주세요.`; $("text").focus(); return; }
+  }
 
   const now = serverNow();
   let showAt = now - 10_000; // "지금 바로": 칠판 시계가 몇 초 느려도 곧바로 뜨도록 살짝 과거로 둔다
@@ -1276,7 +1354,7 @@ async function send() {
       await api.post(`v2/classes/${state.code}/notices`, notice);
     }
     // 보내는 사이에 다음 공지를 쓰기 시작했다면 글은 지우지 않는다. 긴급·예약·받는 반 같은 설정은 언제나 처음으로 돌려, 다음 공지가 실수로 긴급이나 전체 공지가 되지 않게 한다
-    resetForm($("text").value !== typed);
+    resetForm($("text").value !== typed, $("n-link").value !== typedLink);
     say("msg", toMany ? `${to === "all" ? `모든 반(${codes.length}개)` : `${targetName(to)}(${codes.length}개 반)`}에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
       : scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.");
     await loadClass().catch(() => {});
@@ -1289,8 +1367,9 @@ async function send() {
   }
 }
 
-function resetForm(keepText) {
+function resetForm(keepText, keepLink) {
   if (!keepText) $("text").value = "";
+  if (!keepLink) $("n-link").value = "";
   $("urgent").checked = false; $("when").value = "now"; $("when-at").value = ""; $("to").value = "one";
   $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
   syncForm();
@@ -1322,7 +1401,9 @@ function pushId() {
   return head + [...r].map((x) => C[x % 64]).join("");
 }
 function reuse(n) {
-  $("text").value = n.text;
+  const { text, link } = splitLink(n.text); // 주소는 QR 링크 칸으로 돌려놓는다
+  $("text").value = text;
+  $("n-link").value = link;
   $("urgent").checked = Boolean(n.urgent);
   syncTargets();
   const want = Object.keys(state.classes).length > 1 ? toValueOf(n) : "one";
@@ -1336,7 +1417,7 @@ function reuse(n) {
 // ---- 일정, 생일, 학교 공통의 "추가"
 
 /** 이름과 날짜를 받아 목록에 한 줄 넣는 꼴이 같아서 한곳에서 처리한다. */
-function addDated(formId, msgId, path, build, reload) {
+function addDated(formId, msgId, path, build, reload, done) {
   on(formId, async () => {
     const item = build();
     if (typeof item === "string") return say(msgId, item, true);
@@ -1344,6 +1425,7 @@ function addDated(formId, msgId, path, build, reload) {
     const ok = await saveThen(msgId, () => api.post(path(), item), reload, "추가했습니다.");
     // 글 칸을 비운다. 저장하는 사이에 다음 것을 쓰기 시작한 칸은 그대로 둔다
     if (ok) inputs.forEach((input, i) => { if (input.value === typed[i]) input.value = ""; });
+    if (ok && done) done();
   });
 }
 const futureDate = (id) => { const v = $(id).value; return !ymdToMs(v) ? "날짜를 골라 주세요." : v < today() ? "지난 날짜는 넣을 수 없습니다." : null; };
@@ -1393,11 +1475,11 @@ async function setTheme() {
 }
 
 function checkBells(b, name) {
-  if (!b.starts.length || !b.starts.every(isTime)) return `${name} 일과표의 교시 시작 시각을 모두 넣어 주세요.`;
-  for (let i = 1; i < b.starts.length; i++) if (toMin(b.starts[i]) <= toMin(b.starts[i - 1])) return `${name} 일과표의 ${i + 1}교시가 앞 교시보다 빠릅니다.`;
-  if (!(b.classMin >= 10 && b.classMin <= 120)) return `${name} 일과표의 수업 시간은 10분에서 120분 사이로 넣어 주세요.`;
-  if (!isTime(b.clean) || !isTime(b.closingEnd)) return `${name} 일과표의 청소 시작과 종례 끝을 넣어 주세요.`;
-  if (toMin(b.closingEnd) <= toMin(b.clean)) return `${name} 일과표의 종례 끝이 청소 시작보다 뒤여야 합니다.`;
+  if (!b.starts.length || !b.starts.every(isTime)) return `${name} 칸의 교시 시작 시각을 모두 넣어 주세요.`;
+  for (let i = 1; i < b.starts.length; i++) if (toMin(b.starts[i]) <= toMin(b.starts[i - 1])) return `${name} 칸의 ${i + 1}교시가 앞 교시보다 빠릅니다.`;
+  if (!(b.classMin >= 10 && b.classMin <= 120)) return `${name} 칸의 수업 시간은 10분에서 120분 사이로 넣어 주세요.`;
+  if (!isTime(b.clean) || !isTime(b.closingEnd)) return `${name} 칸의 청소 시작과 종례 끝을 넣어 주세요.`;
+  if (toMin(b.closingEnd) <= toMin(b.clean)) return `${name} 칸의 종례 끝이 청소 시작보다 뒤여야 합니다.`;
   return null;
 }
 async function saveBells() {
@@ -1543,10 +1625,13 @@ function bindUi() {
 
   // 일정
   addDated("form-perf", "perf-msg", () => `v2/classes/${state.code}/perfs`, () => {
-    const subject = $("perf-subject").value.trim(), text = $("perf-text").value.trim();
+    // 교시를 고르면 내용 앞에 "3교시 "로 붙여 넣는다. 칠판과 위젯은 내용을 그대로 보이면 되고, 칠판의 등록 창도 같은 모양으로 넣는다
+    const subject = $("perf-subject").value.trim(), lead = $("perf-period").value ? `${$("perf-period").value}교시 ` : "";
+    const text = `${lead}${$("perf-text").value.trim()}`.trim();
     if (!subject) return "과목을 적어 주세요.";
+    if (text.length > PERF_TEXT_MAX) return `교시를 넣으면 내용은 ${PERF_TEXT_MAX - lead.length}자까지 적을 수 있습니다.`;
     return futureDate("perf-date") || (text ? { subject, text, date: $("perf-date").value } : { subject, date: $("perf-date").value });
-  }, loadClass);
+  }, loadClass, () => { $("perf-period").value = ""; });
   addDated("form-letter", "letter-msg", () => `v2/classes/${state.code}/letters`, () => {
     const text = $("letter-text").value.trim();
     if (!text) return "낼 것을 적어 주세요.";
@@ -1604,19 +1689,41 @@ function bindUi() {
     name.required = !all;
     say("after-msg", "");
   });
-  addDated("form-after", "after-msg", () => afterAll() ? "v2/school/afterAll" : "v2/school/afterOff", () => {
-    const date = $("after-date").value, problem = futureDate("after-date");
-    if (afterAll()) {
-      if (problem) return problem;
-      const keep = $("after-name").value.split(/[,，、\n]+/).map((s) => s.trim()).filter(Boolean).join(", ");
-      if (keep.length > 100) return "하는 강좌는 100자까지 적을 수 있습니다.";
-      if (Object.values(state.school.afterAll || {}).some((a) => a.date === date)) return "그날은 이미 전체 휴강으로 넣었습니다. 고치려면 아래 표에서 지우고 다시 넣어 주세요.";
-      return keep ? { date, keep } : { date };
+  // 끝나는 날까지 고르면 그 사이 날마다 하나씩 넣는다(자료 모양은 하루짜리와 같다). 이미 들어 있는 날은 건너뛴다
+  on("form-after", async () => {
+    const fail = (t) => say("after-msg", t, true);
+    const start = $("after-date").value, end = $("after-end").value || start, all = afterAll();
+    const problem = futureDate("after-date");
+    if (problem) return fail(problem);
+    if (end < start) return fail("끝나는 날이 시작하는 날보다 앞입니다.");
+    const days = [];
+    for (let t = ymdToMs(start); t <= ymdToMs(end) && days.length <= AFTER_SPAN; t += DAY) days.push(msToYmd(t));
+    if (days.length > AFTER_SPAN) return fail(`한 번에 ${AFTER_SPAN}일까지 넣을 수 있습니다.`);
+    const typed = $("after-name").value, kind = all ? "afterAll" : "afterOff";
+    let item;
+    if (all) {
+      const keep = typed.split(/[,，、\n]+/).map((s) => s.trim()).filter(Boolean).join(", ");
+      if (keep.length > 100) return fail("하는 강좌는 100자까지 적을 수 있습니다.");
+      item = keep ? { keep } : {};
+    } else {
+      if (!typed.trim()) return fail("휴강인 강좌 이름을 적어 주세요.");
+      item = { name: typed.trim() };
     }
-    const name = $("after-name").value.trim();
-    if (!name) return "휴강인 강좌 이름을 적어 주세요.";
-    return problem || { date, name };
-  }, loadSchool);
+    const have = new Set(Object.values(state.school[kind] || {}).filter((a) => all || a.name === item.name).map((a) => a.date));
+    const fresh = days.filter((d) => !have.has(d));
+    if (!fresh.length) {
+      return fail(days.length > 1 ? "그 기간은 이미 모두 들어 있습니다."
+        : all ? "그날은 이미 전체 휴강으로 넣었습니다. 고치려면 아래 표에서 지우고 다시 넣어 주세요." : "그날 그 강좌는 이미 들어 있습니다.");
+    }
+    const stamp = Date.now().toString(36); // 여러 날은 한 번에 적는다 (중간에 끊겨 일부만 들어가지 않게)
+    const many = Object.fromEntries(fresh.map((date, i) => [`-R${stamp}${pad(i)}`, { date, ...item }]));
+    const skipped = days.length - fresh.length;
+    const ok = await saveThen("after-msg", () => (fresh.length === 1 ? api.post(`v2/school/${kind}`, { date: fresh[0], ...item }) : api.patch(`v2/school/${kind}`, many)), loadSchool,
+      fresh.length === 1 && !skipped ? "추가했습니다." : `${fresh.length}일을 추가했습니다.${skipped ? ` 이미 있던 ${skipped}일은 그대로 두었습니다.` : ""}`);
+    if (!ok) return;
+    if ($("after-name").value === typed) $("after-name").value = "";
+    $("after-end").value = "";
+  });
   addDated("form-event", "event-msg", () => "v2/school/events", () => {
     const name = $("event-name").value.trim();
     if (!name) return "이름을 적어 주세요.";

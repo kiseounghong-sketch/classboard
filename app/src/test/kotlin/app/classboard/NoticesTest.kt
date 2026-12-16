@@ -68,6 +68,27 @@ class NoticesTest {
         assertTrue(Notices.shouldBanner(later, now + 60_000))
     }
 
+    @Test fun link_takesTheFirstAddressOutOfTheText() {
+        // 알림판 화면(board.html 의 linkOf)과 같은 규칙이어야 한다
+        assertEquals("https://example.com/a?b=1" to "만족도 조사", Notices.link("만족도 조사 https://example.com/a?b=1"))
+        assertEquals("http://example.com/x" to "설문 오늘까지", Notices.link("설문 http://example.com/x 오늘까지"))
+        assertEquals("https://example.com/x" to "설문 ( )", Notices.link("설문 (https://example.com/x)")) // 닫는 괄호는 주소가 아니다
+        assertEquals("https://example.com/x", Notices.link("설문 https://example.com/x.")!!.first) // 문장 끝 마침표는 주소가 아니다
+        assertEquals("설문 .", Notices.link("설문 https://example.com/x.")!!.second)
+        assertEquals("HTTPS://Example.com/A", Notices.link("HTTPS://Example.com/A 대문자")!!.first)
+        // 한글이 붙어 있어도 주소는 영문·숫자·기호까지다
+        assertEquals("https://example.com/x?a=1" to "설문( )에 참여", Notices.link("설문(https://example.com/x?a=1)에 참여"))
+        assertEquals("https://example.com/x" to "로 접속", Notices.link("https://example.com/x로 접속"))
+        assertEquals("https://example.com/%EA%B0%80" to "가 나", Notices.link("가 https://example.com/%EA%B0%80 나"))
+        assertEquals("example.com", Notices.link("https://example.com/only")!!.second) // 주소뿐이면 사이트 이름
+        assertEquals("첫째 둘째 https://b.example/2", Notices.link("첫째 https://a.example/1 둘째 https://b.example/2")!!.second)
+        assertNull(Notices.link("체육복 챙기기"))
+        assertNull(Notices.link("www.example.com 은 주소로 보지 않는다"))
+        assertNull(Notices.link("깨진 주소 https://"))
+        assertEquals("체육복 챙기기", Notices.plain("체육복 챙기기"))
+        assertEquals("만족도 조사", Notices.plain("만족도 조사 https://example.com/a"))
+    }
+
     @Test fun dday() {
         assertEquals("D-2", Notices.dday("2026-12-05", now, kst))
         assertEquals("D-DAY", Notices.dday("2026-12-03", now, kst))

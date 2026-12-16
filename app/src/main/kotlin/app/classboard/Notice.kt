@@ -53,6 +53,28 @@ object Notices {
         return out
     }
 
+    // 주소에 쓰는 영문·숫자·기호까지만 주소로 본다: "…/abc)에 참여" 처럼 한글이 붙어 있어도 주소가 거기서 끝난다
+    private val LINK = Regex("""https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+""", RegexOption.IGNORE_CASE)
+    private val LINK_TAIL = Regex("""[.,;:!?)\]}>'"]+$""")
+    private val SPACES = Regex("""\s+""")
+
+    /**
+     * 공지 글에 든 첫 주소(http, https)와, 주소를 뺀 나머지 글. 주소가 없으면 null.
+     * 알림판 화면(board.html 의 linkOf)과 같은 규칙이다: 알림판은 주소 대신 QR코드를 그리고,
+     * QR코드를 그릴 수 없는 위젯과 긴급 띠는 주소를 뺀 글만 보인다. 주소뿐인 공지는 사이트 이름을 글로 쓴다.
+     */
+    fun link(text: String): Pair<String, String>? {
+        val m = LINK.find(text) ?: return null
+        val raw = m.value.replace(LINK_TAIL, "") // 문장 끝의 마침표나 닫는 괄호는 주소가 아니다
+        val host = try { java.net.URL(raw).host.orEmpty() } catch (e: Exception) { "" }
+        if (host.isEmpty()) return null
+        val rest = (text.substring(0, m.range.first) + " " + text.substring(m.range.first + raw.length)).replace(SPACES, " ").trim()
+        return raw to rest.ifEmpty { host }
+    }
+
+    /** 주소를 뺀 공지 글 (주소가 없으면 그대로). */
+    fun plain(text: String): String = link(text)?.second ?: text
+
     fun isActive(n: Notice, now: Long): Boolean =
         n.showAt <= now && (n.expireAt == 0L || now < n.expireAt)
 

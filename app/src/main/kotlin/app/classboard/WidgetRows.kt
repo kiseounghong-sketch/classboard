@@ -177,13 +177,16 @@ object WidgetRows {
         // 시간표: 오늘 시간표 한 줄 (7교시가 끝나면 내일 시간표)
         if (Cloud.isOn(prefs, "tt")) Timetable.todayLine(ctx, prefs, now)?.let { out[WidgetPart.TT] = it }
 
-        // 공지: 한 건에 한 단락. 긴급은 앞에 분홍 "긴급", 마감이 있으면 뒤에 노란 D-숫자
+        // 공지: 한 건에 한 단락. 긴급은 앞에 분홍 "긴급", 마감이 있으면 뒤에 노란 D-숫자.
+        // 주소가 든 공지는 주소를 빼고 "QR"을 붙인다 (QR코드는 알림판 화면에서 보인다)
         val notices = list(d.optJSONArray("notices"))
         if (notices.isNotEmpty()) out[WidgetPart.NOTICE] = SpannableStringBuilder().apply {
             for (n in notices) {
                 next(true)
                 if (n.optBoolean("urgent")) paint("긴급", pink, bold = true).append(" ")
-                append(words(n.optString("text").trim()))
+                val text = n.optString("text").trim()
+                append(words(Notices.plain(text)))
+                if (Notices.link(text) != null) append(" ").paint("QR", mint, bold = true)
                 Notices.dday(n.optString("due"), now)?.let { append("  ").paint(it, butter, bold = true) }
             }
         }

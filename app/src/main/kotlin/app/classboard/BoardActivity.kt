@@ -19,7 +19,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import app.classboard.comcigan.SchoolZone
@@ -198,7 +201,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
 
     // ---------------------------------------------------------------- 수행평가 등록
 
-    /** 기기 기본 입력 창으로 과목·내용·날짜를 받는다 (화면 자판이 올라와도 가려지지 않는다). */
+    /** 기기 기본 입력 창으로 과목·내용·교시·날짜를 받는다 (화면 자판이 올라와도 가려지지 않는다). */
     private fun showPerfDialog() {
         if (isFinishing) return
         val today = LocalDate.now(SchoolZone)
@@ -212,6 +215,20 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         }
         val subject = field("과목 (예: 국어)", Perfs.SUBJECT_MAX)
         val text = field("내용 (예: 독서 보고서 제출)", Perfs.TEXT_MAX)
+        // 교시: 고르지 않아도 된다. 고르면 내용 앞에 "3교시"가 붙는다
+        val periodIds = (0..Perfs.PERIODS).map { View.generateViewId() }
+        val periods = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            for (n in 0..Perfs.PERIODS) addView(RadioButton(this@BoardActivity).apply {
+                id = periodIds[n]
+                this.text = if (n == 0) "교시 없음" else "$n"
+                textSize = 20f
+                minHeight = (48 * resources.displayMetrics.density).toInt()
+                setPadding(0, 0, pad / 2, 0)
+            })
+            check(periodIds[0])
+        }
+        val periodRow = HorizontalScrollView(this).apply { addView(periods) } // 좁은 창에서는 옆으로 민다
         val message = TextView(this).apply { textSize = 18f; setTextColor(getColor(R.color.urgent)) }
         val pick = Button(this).apply { this.text = "날짜 고르기"; textSize = 22f; minHeight = (56 * resources.displayMetrics.density).toInt() }
         pick.setOnClickListener {
@@ -230,6 +247,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
             setPadding(pad, pad / 2, pad, 0)
             addView(subject)
             addView(text)
+            addView(periodRow)
             addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
             addView(message)
         }
@@ -243,7 +261,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
                 if (problem != null) {
                     message.text = problem
                 } else {
-                    Perfs.add(prefs, subject.text.toString(), text.text.toString(), date!!, today)
+                    Perfs.add(prefs, subject.text.toString(), text.text.toString(), date!!, today, period = periodIds.indexOf(periods.checkedRadioButtonId))
                     dialog.dismiss()
                 }
             }

@@ -157,6 +157,53 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(!(await vis(p, '#perf-box')) && await vis(p, '#btn-add-empty'), 'with no perfs only the small add button stays');
     await fits(p, 'after update');
 
+    // QR 공지: 입력 페이지가 "내용 + 주소"로 저장한 공지를 앱이 그대로 주면, 주소 글자 대신 QR코드를 그린다. 여러 건이면 크게 볼 때 넘겨 본다
+    ok(await p.locator('button.qr').count() === 0 && !(await vis(p, '#btn-qr')), 'no QR code without an address');
+    {
+      const asked = []; const note = r => asked.push(r.url()); p.on('request', note);
+      await p.evaluate(() => {
+        window.__data.notices = [
+          { text: '만족도 조사 https://example.com/s1', urgent: true, due: '2026-12-11' },
+          { text: '종례가 10분 늦어집니다', urgent: false, due: '' },
+          { text: 'https://example.org/only', urgent: false, due: '' },
+          { text: '수학여행 안내(https://example.net/trip?a=1&b=%EA%B0%80)를 보세요.', urgent: false, due: '' },
+          { text: 'https://example.com/abc로 접속', urgent: false, due: '' },
+          { text: '주소가 아닌 글 www.example.com 과 깨진 주소 https://', urgent: false, due: '' },
+        ];
+        window.boardUpdate();
+      });
+      const rows = await p.locator('#rows li').evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, ' ').trim()));
+      ok(JSON.stringify(rows) === JSON.stringify(['긴급 만족도 조사 D-1', '종례가 10분 늦어집니다', 'example.org', '수학여행 안내( )를 보세요.', '로 접속', '주소가 아닌 글 www.example.com 과 깨진 주소 https://'].map((t, i) => i ? t : rows[0])) && /^긴급 ?만족도 조사 ?D-1$/.test(rows[0]),
+        'the address is taken out of the text; an address alone shows the site name; a broken one stays as text', JSON.stringify(rows));
+      ok(await p.locator('#rows li.has-qr').count() === 4 && await p.locator('#rows button.qr').count() === 4 && await vis(p, '#btn-qr'), 'four notices carry a QR code');
+      const sizes = await p.locator('#rows button.qr svg').evaluateAll(l => l.map(e => +e.getAttribute('viewBox').split(' ')[2] - 8));
+      ok(sizes.every(n => n >= 21 && (n - 17) % 4 === 0) && sizes[2] > sizes[3], 'each address gets a code of its own size (a longer address, a larger one)', JSON.stringify(sizes));
+      await fits(p, 'qr notices');
+      await shot(p, 'qr');
+      await p.locator('#rows button.qr').nth(1).click();
+      ok(await vis(p, '#qr-big') && await txt(p, '#qr-title') === 'example.org' && await txt(p, '#qr-n') === '2 / 4' && await vis(p, '#qr-prev') && await vis(p, '#qr-next'), 'the tapped one opens large, with paging for several', await txt(p, '#qr-n'));
+      const code = await p.locator('#qr-code').boundingBox(), acts = await p.locator('#qr-close').boundingBox();
+      ok(Math.abs(code.width - code.height) < 1.5 && Math.abs(code.width - 1920 * .36) < 2 && acts.y > 1080 * .6, 'the large code is 36% of the width; its buttons are low', JSON.stringify([code, acts]));
+      await p.click('#qr-next');
+      ok(await txt(p, '#qr-title') === '수학여행 안내( )를 보세요.' && await txt(p, '#qr-n') === '3 / 4' && await p.locator('#qr-code').getAttribute('data-url') === 'https://example.net/trip?a=1&b=%EA%B0%80', 'next: the third; the closing bracket and the Korean after it are not part of the address', await p.locator('#qr-code').getAttribute('data-url'));
+      await p.click('#qr-next');
+      ok(await txt(p, '#qr-title') === '로 접속' && await p.locator('#qr-code').getAttribute('data-url') === 'https://example.com/abc', 'Korean glued to the address ends it', await p.locator('#qr-code').getAttribute('data-url'));
+      await p.click('#qr-next');
+      ok(await txt(p, '#qr-n') === '1 / 4' && await txt(p, '#qr-title') === '만족도 조사', 'next wraps around to the first');
+      await p.click('#qr-prev'); await p.click('#qr-prev');
+      ok(await txt(p, '#qr-n') === '3 / 4', 'previous wraps around from the first');
+      await shot(p, 'qr-big');
+      // 크게 보는 동안 다른 공지가 올라와 차례가 바뀌어도 보던 것을 그대로 본다. 그 공지가 내려가면 닫힌다
+      await p.evaluate(() => { window.__data.notices.splice(0, 1); window.boardUpdate(); });
+      ok(await vis(p, '#qr-big') && await txt(p, '#qr-n') === '2 / 3' && await txt(p, '#qr-title') === '수학여행 안내( )를 보세요.', 'keeps showing the same code when the list changes', await txt(p, '#qr-n'));
+      await p.evaluate(() => { window.__data.notices = window.__data.notices.filter(n => !n.text.includes('수학여행')); window.boardUpdate(); });
+      ok(!(await vis(p, '#qr-big')) && await vis(p, '#btn-qr') && await p.locator('#rows button.qr').count() === 2, 'closes when that notice is gone');
+      await p.evaluate(() => { window.__data.notices = [{ text: '종례가 10분 늦어집니다', urgent: false, due: '' }]; window.boardUpdate(); });
+      ok(!(await vis(p, '#btn-qr')) && await p.locator('button.qr').count() === 0 && await txt(p, '#rows') === '종례가 10분 늦어집니다', 'back to plain notices');
+      ok(asked.every(u => !/^https?:/.test(u)), 'the board never opens the addresses', JSON.stringify(asked));
+      p.off('request', note);
+    }
+
     // 즐겨찾는 앱: 고른 것이 없으면 줄도 없고 앱에 묻지도 않는다. 고르면 알림판 아래 가운데에 놓이고, 누르면 앱이 연다
     ok(!(await vis(p, '#dock')) && await p.evaluate(() => window.__appsAsked) === 0 && !(await p.evaluate(() => document.querySelector('.board').classList.contains('has-dock'))), 'no favourite apps → no dock, app not asked');
     const icon = color => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="${color}"/></svg>`).toString('base64');
@@ -834,9 +881,10 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       ok(fs.existsSync(font) && fs.readFileSync(font).subarray(0, 4).toString() === 'wOF2' && fs.readFileSync(font).equals(fs.readFileSync(src)), `the packaged page has its font (${name}), copied without being altered`);
     }
     // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다.
-    //  공지 글꼴의 둘째 주소는 이 글꼴이 들어 있지 않은 예전 앱이 받아 쓰는 길이다: 글꼴이 든 이 앱에서는 첫 주소에서 끝나 쓰이지 않는다)
+    //  공지 글꼴의 둘째 주소는 이 글꼴이 들어 있지 않은 예전 앱이 받아 쓰는 길이다: 글꼴이 든 이 앱에서는 첫 주소에서 끝나 쓰이지 않는다.
+    //  https://example.com/ 은 예시 공지의 QR코드에 담는 글자다: 칠판은 그 주소를 열지 않는다)
     const FONT_BACKUP = 'https://classboard-82f65.web.app/fonts/NanumGothicR.woff2';
-    ok(html.split(FONT_BACKUP).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '')), 'the packaged file names no network address but the notice font’s backup');
+    ok(html.split(FONT_BACKUP).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '').replace(/https:\/\/example\.com\/class-tshirt/g, '')), 'the packaged file names no network address but the notice font’s backup');
     const p = await open(real, T('10:35'));
     const asked = []; p.on('request', r => asked.push(r.url()));
     await p.reload(); await p.evaluate(() => document.fonts.ready);

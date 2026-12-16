@@ -455,9 +455,13 @@ class AppUiTest {
         val body = shadowOf(dialog).view as LinearLayout
         val subject = body.getChildAt(0) as EditText
         val text = body.getChildAt(1) as EditText
-        val pick = body.getChildAt(2) as Button
-        val message = body.getChildAt(3) as TextView
+        val periods = (body.getChildAt(2) as ViewGroup).getChildAt(0) as android.widget.RadioGroup
+        val pick = body.getChildAt(3) as Button
+        val message = body.getChildAt(4) as TextView
         val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        // 교시는 고르지 않아도 된다: "교시 없음"이 골라져 있고 1~7 가운데 하나를 고를 수 있다
+        assertEquals(listOf("교시 없음", "1", "2", "3", "4", "5", "6", "7"), (0 until periods.childCount).map { (periods.getChildAt(it) as android.widget.RadioButton).text.toString() })
+        assertEquals(periods.getChildAt(0).id, periods.checkedRadioButtonId)
 
         // 빠진 것이 있으면 창을 닫지 않고 알려 준다
         ok.performClick()
@@ -480,11 +484,12 @@ class AppUiTest {
         assertEquals("", message.text.toString())
 
         text.setText("독서 보고서 제출")
+        periods.check(periods.getChildAt(3).id)
         ok.performClick()
         idle()
         assertFalse(dialog.isShowing)
         val saved = Perfs.all(prefs).single()
-        assertEquals(listOf("국어", "독서 보고서 제출", day.toString()), listOf(saved.subject, saved.text, saved.date))
+        assertEquals("고른 교시는 내용 앞에 붙는다", listOf("국어", "3교시 독서 보고서 제출", day.toString()), listOf(saved.subject, saved.text, saved.date))
     }
 
     private fun widgetView(size: android.util.SizeF? = null): View {
@@ -877,6 +882,28 @@ class AppUiTest {
         idle()
         assertEquals("", prefs.widgetParts)
         assertEquals("위젯에 보일 칸: 시간표, 공지, 급식, 수행평가, 가정통신문, D-day", state.text.toString())
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "ko-rKR")
+    fun widget_noticeWithAddress_showsQrMarkInsteadOfTheAddress() {
+        val now = System.currentTimeMillis()
+        widgetSample(LocalDate.now(SchoolZone), now)
+        prefs.noticesJson = """{"q": {"text": "만족도 조사 https://example.com/s1", "showAt": ${now - 60_000}, "expireAt": ${now + 3_600_000}, "due": "2999-01-01"}}"""
+        val text = widgetText(widgetView(), "공지")!!
+        // 위젯은 QR코드를 그리지 못하니 주소를 빼고 "QR"만 붙인다 (QR코드는 알림판 화면에 있다)
+        assertEquals("만족도 조사 QR  ${Notices.dday("2999-01-01", now)}", text.plain())
+        val spans = text.text as android.text.Spanned
+        val at = spans.toString().indexOf("QR")
+        assertEquals(ctx.getColor(R.color.chalk_mint), spans.getSpans(at, at + 2, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+    }
+
+    @Test fun banner_noticeWithAddress_showsTheTextOnly() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        BannerOverlay(ctx).show(Notice("u9", "설문 오늘까지 https://example.com/s1", true, 0, 0, "", 60), 1, true)
+        idle()
+        val box = overlayViews(wm)[0] as LinearLayout
+        assertEquals("설문 오늘까지", box.getChildAt(0).findViewById<TextView>(R.id.banner_text).text.toString())
     }
 
     @Test fun banner_showsOnTop_thenDisappearsByItself() {

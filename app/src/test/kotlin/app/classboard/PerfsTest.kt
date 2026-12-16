@@ -34,6 +34,20 @@ class PerfsTest {
         assertEquals(emptyList<Perfs.Item>(), Perfs.all(prefs))
     }
 
+    @Test fun period_goesInFrontOfTheText_andOrdersTheDay() {
+        Perfs.add(prefs, "수학", "단원 평가", today.plusDays(2), today, now = 1, period = 5)
+        Perfs.add(prefs, "국어", "발표", today.plusDays(2), today, now = 2, period = 2)
+        Perfs.add(prefs, "영어", "단어 시험", today.plusDays(2), today, now = 3)
+        Perfs.add(prefs, "체육", "", today.plusDays(2), today, now = 4, period = 7)
+        Perfs.add(prefs, "음악", "가창", today.plusDays(1), today, now = 5, period = 6)
+        // 가까운 날부터, 같은 날은 교시 차례로, 교시가 없는 것은 그 뒤에
+        assertEquals(listOf("음악 6교시 가창", "국어 2교시 발표", "수학 5교시 단원 평가", "체육 7교시", "영어 단어 시험"),
+            Perfs.upcoming(prefs, today).map { "${it.subject} ${it.text}".trim() })
+        assertEquals(listOf(0, 3, 0, 10), listOf("독서 보고서", " 3교시 발표", "발표 3교시", "10교시").map(Perfs::period))
+        assertEquals("발표", Perfs.withPeriod(0, " 발표 "))
+        assertEquals("고를 수 없는 교시는 붙이지 않는다", "발표", Perfs.withPeriod(Perfs.PERIODS + 1, "발표"))
+    }
+
     @Test fun listsNearestFirst_andDropsPastOnes() {
         Perfs.add(prefs, "수학", "단원 평가", today.plusDays(5), today, now = 1)
         Perfs.add(prefs, " 국어 ", " 독서 보고서 제출 ", today.plusDays(2), today, now = 2)

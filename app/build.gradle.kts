@@ -12,9 +12,9 @@ android {
         // 컴시간 연동 코드가 날짜·Base64 등 안드로이드 8.0(26) 이상의 기능을 쓴다.
         minSdk = 26
         targetSdk = 34
-        // 판 번호(versionName)를 따라 정한다: 3.7 → 3070. 깃허브가 만든 것과 여기서 만든 것이 같은 번호라
+        // 판 번호(versionName)를 따라 정한다: 3.8 → 3080. 깃허브가 만든 것과 여기서 만든 것이 같은 번호라
         // 어느 쪽을 깔아 두었든 덮어 설치된다 (예전에는 깃허브가 만든 것만 번호가 커서, 그것을 깐 칠판에는 여기서 만든 것이 깔리지 않았다)
-        versionName = "3.7"
+        versionName = "3.8"
         versionCode = versionName!!.split('.').let { it[0].toInt() * 1000 + it[1].toInt() * 10 }
     }
 
