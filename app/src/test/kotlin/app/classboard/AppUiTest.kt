@@ -392,7 +392,8 @@ class AppUiTest {
     @Test fun settings_showWhichPageIsUsed_andCanTurnDownloadsOff() {
         val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         idle()
-        waitFor("설정을 열면 새 화면이 있는지 확인한다") { idle(); prefs.screenError.isNotEmpty() }
+        // 오류를 적은 뒤에도 잠깐 잠금을 쥐고 있으니, 확인이 다 끝날 때까지 기다린다(안 그러면 아래 publish 가 건너뛰어진다)
+        waitFor("설정을 열면 새 화면이 있는지 확인한다") { idle(); prefs.screenError.isNotEmpty() && !PageSync.busy }
         val box = act.findViewById<android.widget.CheckBox>(R.id.in_screen_auto)
         val state = act.findViewById<TextView>(R.id.screen_state)
         assertEquals(View.VISIBLE, box.visibility)
