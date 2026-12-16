@@ -81,6 +81,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         addPerf: () => { window.__calls.push('addPerf'); },
         openSettings: () => { window.__calls.push('openSettings'); },
         openHome: () => { window.__calls.push('openHome'); },
+        seen: id => { window.__calls.push('seen:' + id); },
         pageError: m => { window.__calls.push('error:' + m); },
       };
     }, data);
@@ -219,19 +220,32 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       const ten = Array.from({ length: 10 }, (_, i) => ({ pkg: 'com.example.t' + i, label: '앱 ' + i, icon: icon(['#5b8', '#db5', '#e88', '#8ad', '#b9e', '#9c9', '#ca7', '#7bc', '#d9a', '#aa8'][i]) }));
       await p.evaluate(a => { window.__keep = window.__apps; window.__apps = a; window.__data.appsKey = a.map(x => x.pkg).join(','); window.boardUpdate(); }, ten);
       const t = await p.evaluate(() => {
-        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr']) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
+        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr', 'btn-seen']) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
         const swapText = document.getElementById('btn-swap').textContent;
         document.getElementById('btn-swap').textContent = '종례 화면 보기';
         const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect();
         const btns = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect());
         const icons = [...d.querySelectorAll('img')].map(i => i.getBoundingClientRect());
-        const res = { n: icons.length, inBoard: r.left >= B.left && r.right <= B.right, clear: btns.every(b => b.right <= r.left), oneRow: new Set(icons.map(i => Math.round(i.top))).size === 1,
-          iconsInside: [...d.querySelectorAll('button')].every((b, i) => icons[i].right <= b.getBoundingClientRect().right + 1), size: icons[0].width / B.width * 100 };
-        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr']) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
+        const sb = document.getElementById('btn-seen').getBoundingClientRect(); // 오른쪽 끝의 "긴급 확인"
+        const res = { n: icons.length, inBoard: r.left >= B.left && r.right <= B.right, clear: btns.every(b => b.right <= r.left), seenClear: sb.left >= r.right && sb.right <= B.right && sb.width > 0, oneRow: new Set(icons.map(i => Math.round(i.top))).size === 1,
+          iconsInside: [...d.querySelectorAll('button')].every((b, i) => icons[i].right <= b.getBoundingClientRect().right + 1), size: icons[0].width / B.width * 100, square: icons.every(i => Math.abs(i.width - i.height) < 1) };
+        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr', 'btn-seen']) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
         document.getElementById('btn-swap').textContent = swapText;
         return res;
       });
-      ok(t.n === 10 && t.inBoard && t.clear && t.oneRow && t.iconsInside && t.size > 3, 'ten favourite apps fit in one row beside every left-hand button', JSON.stringify(t));
+      // 모든 단추가 한꺼번에 뜨는 일은 없지만, 그때에도 겹치지 않고 아이콘만 조금 작아진다
+      ok(t.n === 10 && t.inBoard && t.clear && t.seenClear && t.oneRow && t.iconsInside && t.size > 2.2 && t.square, 'ten favourite apps stay in one row between every left-hand button and the urgent-confirm button (icons shrink a little, nothing overlaps)', JSON.stringify(t));
+      // 흔한 경우(설정, 원래 홈, QR 크게, 긴급 확인)에는 아이콘이 제 크기다
+      const usual = await p.evaluate(() => {
+        const ids = ['btn-settings', 'btn-home', 'btn-qr', 'btn-seen'];
+        for (const id of ids) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
+        const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect(), i = d.querySelector('img').getBoundingClientRect();
+        const sb = document.getElementById('btn-seen').getBoundingClientRect(), left = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect()).filter(b => b.width);
+        const res = { size: i.width / B.width * 100, clear: left.every(b => b.right <= r.left) && sb.left >= r.right && sb.right <= B.right };
+        for (const id of ids) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
+        return res;
+      });
+      ok(usual.size > 3.3 && usual.clear, 'with the usual buttons (settings, home, QR, urgent confirm) ten icons keep their full size', JSON.stringify(usual));
       await p.evaluate(() => { window.__apps = window.__keep; window.__data.appsKey = window.__apps.map(x => x.pkg).join(','); window.boardUpdate(); });
     }
     await p.click('#dock button:has-text("발표 자료")');
@@ -913,6 +927,62 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok((await p.evaluate(() => [...document.fonts].map(f => `${f.family.replace(/"/g, '')} ${f.status}`))).join() === 'Round loaded,Round loaded,Gothic loaded' && asked.every(u => !/^https?:/.test(u) || u.startsWith('https://classboard.local/')), 'the packaged page loads all three fonts from its own files, nothing from the network', JSON.stringify(asked.filter(u => /^https?:/.test(u))));
     ok(await p.evaluate(() => getComputedStyle(document.querySelector('#rows li')).fontFamily.startsWith('Gothic')), 'notices use the gothic in the app page');
     await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 긴급 확인 단추 (앱 3.11), 시간대별 강조
+  {
+    const notices = [{ id: 'u1', text: '김철수 교무실로', urgent: true, seen: false, due: '' }, { id: 'u2', text: '영희도 교무실로', urgent: true, seen: true, due: '' }, { id: 'n1', text: '체육복 챙겨 오기', urgent: false, seen: false, due: '' }];
+    const p = await open(Object.assign({}, real, { notices }), T('10:35'));
+    console.log('[urgent confirm, break 10:35]');
+    const pills = () => p.evaluate(() => [...document.querySelectorAll('#rows .urgent')].map(e => e.textContent + (e.classList.contains('seen') ? '*' : '')).join());
+    const spot = await p.evaluate(() => { const b = document.getElementById('btn-seen').getBoundingClientRect(), B = document.querySelector('.board').getBoundingClientRect(), w = document.querySelector('#widget').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect();
+      return { low: b.top >= w.bottom - 1 && b.bottom <= B.bottom, right: b.left > B.width * .7 && b.right <= B.right, clear: d.width === 0 || b.left >= d.right, h: b.height / B.height }; });
+    ok(await vis(p, '#btn-seen') && await txt(p, '#btn-seen') === '긴급 확인' && spot.low && spot.right && spot.clear, 'an unconfirmed urgent notice shows the confirm button at the bottom right, below the board', JSON.stringify(spot));
+    ok(await pills() === '긴급,긴급 ✓*', 'confirmed urgent notices carry a tick, unconfirmed ones do not', await pills());
+    await fits(p, 'urgent confirm button');
+    await p.click('#btn-seen');
+    ok((await calls(p)).join() === 'seen:u1' && !(await vis(p, '#btn-seen')) && await pills() === '긴급 ✓*,긴급 ✓*', 'pressing it tells the app once for each unconfirmed notice and ticks them at once', JSON.stringify([await calls(p), await pills()]));
+    await p.evaluate(() => { window.__data.notices[0].seen = true; window.boardUpdate(); });
+    ok(!(await vis(p, '#btn-seen')) && await pills() === '긴급 ✓*,긴급 ✓*' && (await calls(p)).length === 1, 'stays confirmed when the app sends the data again');
+    // 새 긴급 공지가 오면 다시 나온다. 수업 중 가린 동안과 청소 화면에서는 숨긴다
+    await p.evaluate(() => { window.__data.notices.unshift({ id: 'u3', text: '새 긴급', urgent: true, seen: false, due: '' }); window.boardUpdate(); });
+    ok(await vis(p, '#btn-seen') && await pills() === '긴급,긴급 ✓*,긴급 ✓*', 'a new urgent notice brings the button back', await pills());
+    await p.context().close();
+
+    const c = await open(Object.assign({}, real, { notices }), T('10:55'));
+    ok(!(await vis(c, '#widget')) && !(await vis(c, '#btn-seen')), 'hidden while the board is covered in class');
+    await c.click('#btn-show');
+    ok(await vis(c, '#btn-seen'), 'shown again once the board is uncovered');
+    await c.context().close();
+
+    // 예전 앱(3.10 까지)은 공지 번호를 주지 않는다: 단추가 나오지 않고 화면은 그대로다
+    const old = await open(Object.assign({}, real, { notices: notices.map(({ id, seen, ...n }) => n) }), T('10:35'));
+    ok(!(await vis(old, '#btn-seen')) && await old.evaluate(() => [...document.querySelectorAll('#rows .urgent')].map(e => e.textContent).join()) === '긴급,긴급' && old.errs.length === 0, 'data from an older app (no notice ids): no confirm button, plain urgent marks', JSON.stringify(old.errs));
+    await old.context().close();
+  }
+  {
+    console.log('[time-of-day emphasis]');
+    const focused = p => p.evaluate(() => [...document.querySelectorAll('.zone.focus')].filter(e => e.getClientRects().length).map(e => e.id || (e.classList.contains('zone-notice') ? 'notice' : e.className)).sort().join());
+    const m = await open(real, T('08:20'));
+    const ring = await m.evaluate(() => { const cs = getComputedStyle(document.querySelector('#tt-box')), probe = document.createElement('i'); probe.style.color = 'var(--butter)'; document.body.append(probe); const butter = getComputedStyle(probe).color; probe.remove(); return { same: cs.outlineColor === butter, style: cs.outlineStyle, w: parseFloat(cs.outlineWidth), off: parseFloat(cs.outlineOffset) }; });
+    ok(await focused(m) === 'notice,tt-box' && ring.same && ring.style === 'solid' && ring.w >= 2 && ring.off === -ring.w, 'before the first period: the notice and timetable panels get a butter ring drawn inside the panel', JSON.stringify([await focused(m), ring]));
+    await fits(m, 'morning emphasis');
+    await shot(m, 'focus-morning');
+    await m.evaluate(() => { window.__data.notices = []; window.boardUpdate(); });
+    ok(await focused(m) === 'tt-box', 'no notices: only the timetable is ringed', await focused(m));
+    await m.evaluate(() => { window.__data.on = Object.assign({}, window.__data.on, { focus: false }); window.boardUpdate(); });
+    ok(await focused(m) === '', 'switched off from the input page (on.focus false): no ring', await focused(m));
+    await m.context().close();
+    for (const [t, want, why] of [['08:45', '', 'once the first period starts'], ['10:35', '', 'ordinary break'], ['11:25', '', 'still in the third period'], ['11:32', 'meal-box', 'break before the last morning period'], ['12:35', 'meal-box', 'lunch has just started'],
+      ['12:50', '', '20 minutes into lunch'], ['04:30', '', 'before 5 am']]) {
+      const p = await open(Object.assign({}, real, { on: Object.assign({}, real.on, { hide: false }) }), T(t));
+      ok(await focused(p) === want, `${t} (${why}): ${want || 'no ring'}`, await focused(p));
+      if (t === '12:35') { await fits(p, 'lunch emphasis'); await shot(p, 'focus-lunch'); }
+      await p.context().close();
+    }
+    const sat = await open(Object.assign({}, real, { lessons: [] }), T('08:20'));
+    ok(await focused(sat) === '', 'a day without lessons: no ring', await focused(sat));
+    await sat.context().close();
   }
 
   await b.close();

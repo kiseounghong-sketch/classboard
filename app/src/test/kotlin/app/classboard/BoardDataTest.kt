@@ -187,6 +187,42 @@ class BoardDataTest {
         assertFalse(d.has("lessons"))
     }
 
+    @Test fun urgentNotice_confirmedByAPerson_isMarkedSeen() {
+        val now = at("2026-12-10T10:00:00")
+        prefs.clockOffset = now - System.currentTimeMillis()
+        prefs.dbUrl = "https://example-default-rtdb.firebaseio.com"
+        prefs.classCode = "abcd-efgh"
+        prefs.noticesJson = """
+            {
+              "a": {"text": "체육복 챙겨 오기", "showAt": ${now - 60_000}, "expireAt": ${now + 3_600_000}},
+              "b": {"text": "김철수 교무실로", "urgent": true, "showAt": ${now - 5_000}, "expireAt": ${now + 3_600_000}, "bannerSec": 60}
+            }
+        """.trimIndent()
+        fun notices() = data(now).getJSONArray("notices").let { a -> List(a.length()) { a.getJSONObject(it) } }
+        assertEquals(listOf("b", "a"), notices().map { it.getString("id") })
+        assertEquals(listOf(false, false), notices().map { it.getBoolean("seen") })
+
+        assertFalse("긴급이 아닌 공지는 확인할 것이 없다", Seen.mark(prefs, "a"))
+        assertFalse("없는 공지", Seen.mark(prefs, "zzz"))
+        assertFalse(Seen.mark(prefs, ""))
+        assertTrue(Seen.mark(prefs, "b"))
+        assertFalse("두 번 누르면 두 번째는 아무 일도 없다", Seen.mark(prefs, "b"))
+        assertEquals(setOf("b"), prefs.seen)
+        assertEquals("서버에 남길 것으로도 적어 둔다", setOf("b"), prefs.seenTodo)
+        assertEquals(listOf(true, false), notices().map { it.getBoolean("seen") })
+
+        // 공지가 내려가면 표시도 버린다. 반을 바꿔도 지운다
+        Seen.prune(prefs, setOf("a", "b"))
+        assertEquals(setOf("b"), prefs.seen)
+        Seen.prune(prefs, setOf("a"))
+        assertEquals(emptySet<String>(), prefs.seen)
+        assertEquals(emptySet<String>(), prefs.seenTodo)
+        assertTrue(Seen.mark(prefs, "b"))
+        prefs.clearClassData()
+        assertEquals(emptySet<String>(), prefs.seen)
+        assertEquals(emptySet<String>(), prefs.seenTodo)
+    }
+
     @Test fun wrongBoardClock_isPassedOnSoTheScreenCanCorrectIt() {
         prefs.clockOffset = -90_000L
         assertEquals(-90_000L, JSONObject(BoardData.json(prefs)).getLong("clockOffset"))

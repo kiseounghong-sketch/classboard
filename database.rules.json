@@ -87,6 +87,9 @@
               "to": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
               },
+              "by": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+              },
               "poster": {
                 ".validate": "newData.hasChildren(['id', 'w', 'h']) && newData.parent().parent().parent().parent().parent().child('posters').child(newData.child('id').val()).exists()",
                 "id": {
@@ -174,7 +177,7 @@
           },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|play|playhide|gDraw|gPick|gAsk|gOmok|gChess|gDots|gQuiz|gBall|gSpeed|gCircle|gBlocks|gMerge|gTimer|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|focus|play|playhide|gDraw|gPick|gAsk|gOmok|gChess|gDots|gQuiz|gBall|gSpeed|gCircle|gBlocks|gMerge|gTimer|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
             }
           },
           "$other": {
@@ -384,6 +387,16 @@
           ".write": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
           "$id": {
             ".write": "!data.exists() && newData.exists() && root.child('v2/classes').child($code).child('notices').child($id).exists()",
+            ".validate": "newData.val() === now"
+          }
+        }
+      },
+      "seen": {
+        ".read": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+        "$code": {
+          ".write": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+          "$id": {
+            ".write": "!data.exists() && newData.exists() && root.child('v2/classes').child($code).child('notices').child($id).child('urgent').val() === true",
             ".validate": "newData.val() === now"
           }
         }

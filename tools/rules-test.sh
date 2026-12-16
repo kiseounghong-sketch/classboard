@@ -82,6 +82,11 @@ check "모든 반에 보낸 공지 표시는 참·거짓만"             200 PUT
 check "모든 반 표시가 참·거짓이 아니면 거부"             401 PUT "v2/classes/$C/notices/n5.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":"yes"}'
 check "학년 묶음 공지에는 받는 반 이름을 적는다"        200 PUT "v2/classes/$C/notices/n6.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true,"to":"1·2학년"}'
 check "받는 반 이름이 너무 길면 거부"                    401 PUT "v2/classes/$C/notices/n7.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"all":true,"to":"가나다라마바사아자차카타파하가나다라마바사"}'
+check "공지에 보낸 사람 이름을 적는다"                   200 PUT "v2/classes/$C/notices/n8.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"by":"홍길동"}'
+check "보낸 사람 이름이 너무 길면 거부"                  401 PUT "v2/classes/$C/notices/n9.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"by":"가나다라마바사아자차카타파"}'
+check "보낸 사람 이름이 글자가 아니면 거부"              401 PUT "v2/classes/$C/notices/n9.json?$NS&auth=$T1" '{"text":"x","showAt":1,"expireAt":2,"by":7}'
+check "긴급 공지(확인 기록 시험용)"                      200 PUT "v2/classes/$C/notices/u1.json?$NS&auth=$T1" '{"text":"x","urgent":true,"showAt":1,"expireAt":2}'
+check "긴급 공지 하나 더"                                200 PUT "v2/classes/$C/notices/u2.json?$NS&auth=$T1" '{"text":"x","urgent":true,"showAt":1,"expireAt":2}'
 check "공지 내리기(내리는 때만 고치기)"                  200 PATCH "v2/classes/$C/notices/n2.json?$NS&auth=$T1" '{"expireAt":5}'
 check "수행평가 쓰기"                                    200 PUT "v2/classes/$C/perfs/p1.json?$NS&auth=$T1" '{"subject":"국어","text":"독서 보고서","date":"2026-12-24"}'
 check "내용 없는 수행평가도 됨"                          200 PUT "v2/classes/$C/perfs/p2.json?$NS&auth=$T1" '{"subject":"국어","date":"2026-12-24"}'
@@ -103,6 +108,7 @@ check "칸 값이 참·거짓이 아니면 거부"                    401 PUT "v
 check "반에 정해지지 않은 항목은 거부"                   401 PUT "v2/classes/$C/memo.json?$NS&auth=$T1" '"x"'
 check "급식 하나씩 보기(중식·석식 함께 끄기)"            200 PUT "v2/classes/$C/on/mealboth.json?$NS&auth=$T1" 'false'
 check "앨범 사진 칸 끄기"                                200 PUT "v2/classes/$C/on/photo.json?$NS&auth=$T1" 'false'
+check "시간대별 강조 끄기"                               200 PUT "v2/classes/$C/on/focus.json?$NS&auth=$T1" 'false'
 check "놀이 칸 켜기"                                     200 PUT "v2/classes/$C/on/play.json?$NS&auth=$T1" 'true'
 check "수업 중 놀이 숨기기 켜기"                          200 PUT "v2/classes/$C/on/playhide.json?$NS&auth=$T1" 'true'
 check "보일 놀이에서 블록 쌓기 빼기"                     200 PUT "v2/classes/$C/on/gBlocks.json?$NS&auth=$T1" 'false'
@@ -209,6 +215,16 @@ check "전달 확인에 가짜 시각은 거부"                     401 PUT "v2
 check "전달 확인은 로그인 없이 못 읽음"                  401 GET "v2/acks/$C.json?$NS"
 check "전달 확인은 들어온 선생님이 읽음"                 200 GET "v2/acks/$C.json?$NS&auth=$T1"
 check "로그인 없이 전달 확인 지우기는 막힘"              401 DELETE "v2/acks/$C/n1.json?$NS"
+check "긴급 공지 확인 쓰기(칠판, 로그인 없이)"           200 PUT "v2/seen/$C/u1.json?$NS" '{".sv":"timestamp"}'
+check "확인은 한 번만 기록됨"                            401 PUT "v2/seen/$C/u1.json?$NS" '{".sv":"timestamp"}'
+check "긴급이 아닌 공지의 확인은 거부"                   401 PUT "v2/seen/$C/n2.json?$NS" '{".sv":"timestamp"}'
+check "없는 공지의 확인은 거부"                          401 PUT "v2/seen/$C/nope.json?$NS" '{".sv":"timestamp"}'
+check "확인에 가짜 시각은 거부"                          401 PUT "v2/seen/$C/u2.json?$NS" '123'
+check "확인은 로그인 없이 못 읽음"                       401 GET "v2/seen.json?$NS"
+check "확인은 못 들어온 사람이 못 읽음"                  401 GET "v2/seen.json?$NS&auth=$T3"
+check "확인은 들어온 선생님이 모든 반 것을 읽음"         200 GET "v2/seen.json?$NS&auth=$T1"
+check "로그인 없이 확인 지우기는 막힘"                   401 DELETE "v2/seen/$C/u1.json?$NS"
+check "공지와 확인을 한 번에 지움"                       200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C/notices/u1\":null,\"acks/$C/u1\":null,\"seen/$C/u1\":null}"
 check "공지와 전달 확인을 한 번에 지움"                  200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C/notices/n1\":null,\"acks/$C/n1\":null}"
 
 echo "선생님끼리 쓰는 것"

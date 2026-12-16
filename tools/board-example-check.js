@@ -2411,9 +2411,14 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(!(await vis(p, '#poster-big')), `${width}: tapping the picture closes it`);
     // QR코드와 포스터는 하나만 크게
     await st(p, 'qr');
-    await p.click('#btn-qr'); await p.click('#btn-poster');
-    ok(await vis(p, '#poster-big') && !(await vis(p, '#qr-big')), `${width}: opening a poster closes the large QR code`);
     await p.click('#btn-qr');
+    // 크게 띄운 것은 아래 줄까지 덮는다(닫아야 다른 단추가 눌린다). 그래도 둘이 함께 뜨는 일은 없어야 하므로 단추의 동작을 직접 부른다
+    const covered = await p.evaluate(() => { const r = document.getElementById('btn-poster').getBoundingClientRect(); return document.getElementById('qr-big').contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)); });
+    ok(covered, `${width}: the large QR code covers the bottom line as well`);
+    const tap = id => p.evaluate(id => document.getElementById(id).click(), id);
+    await tap('btn-poster');
+    ok(await vis(p, '#poster-big') && !(await vis(p, '#qr-big')), `${width}: opening a poster closes the large QR code`);
+    await tap('btn-qr');
     ok(await vis(p, '#qr-big') && !(await vis(p, '#poster-big')), `${width}: and the other way round`);
     await p.click('#qr-close'); await st(p, 'qr', false);
     // 5분 동안 그대로 두면 저절로 닫힌다
@@ -2445,6 +2450,81 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(errs.length === 0 && bad.length === 0, `${name}: opens and fits`, JSON.stringify([errs, bad]));
     await p.close();
   }
+  // ---- 긴급 확인 단추와 시간대별 강조 ----
+  for (const width of [1400, 760, 390]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    console.log(`[urgent confirm and emphasis, width ${width}]`);
+    const pills = id => p.evaluate(id => [...document.querySelectorAll(`#${id} .urgent`)].map(e => e.textContent + (e.classList.contains('seen') ? '*' : '')).join(), id);
+    const focused = () => p.evaluate(() => [...document.querySelectorAll('.zone.focus')].filter(e => e.getClientRects().length).map(e => e.id || (e.classList.contains('zone-notice') ? 'notice' : e.className)).sort().join());
+    await sim(p, 'break');
+    const spot = await p.evaluate(() => {
+      const r = e => e.getBoundingClientRect(), b = r(document.getElementById('btn-seen')), B = r(document.querySelector('.board')), w = r(document.querySelector('#widget')), d = r(document.querySelector('#dock'));
+      const left = [...document.querySelectorAll('.foot-start > *')].map(r).filter(x => x.width);
+      return { low: b.top >= w.bottom - 1 && b.bottom <= B.bottom + 1, right: b.right <= B.right && b.right > B.left + B.width * .75, clear: b.left >= d.right - 1 && left.every(x => x.right <= d.left + 1), lowHalf: b.top > B.top + B.height * .8 };
+    });
+    ok(await vis(p, '#btn-seen') && await txt(p, '#btn-seen') === '긴급 확인' && spot.low && spot.right && spot.clear && spot.lowHalf && await pills('rows') === '긴급',
+      `[${width}] an unconfirmed urgent notice: "긴급 확인" sits at the bottom right, clear of the apps`, JSON.stringify(spot));
+    await fits(p, 'urgent confirm shown');
+    await sim(p, 'class');
+    ok(!(await vis(p, '#btn-seen')), `[${width}] hidden while the board is covered in class`);
+    await sim(p, 'clean');
+    ok(!(await vis(p, '#btn-seen')), `[${width}] hidden on the cleaning view (no notices there)`);
+    await sim(p, 'closing');
+    ok(await vis(p, '#btn-seen') && await pills('closing-rows') === '긴급', `[${width}] shown on the closing view, which lists the notices`, await pills('closing-rows'));
+    await p.click('#btn-seen');
+    ok(!(await vis(p, '#btn-seen')) && await pills('closing-rows') === '긴급 ✓*', `[${width}] pressing it ticks the urgent mark and the button goes away`, await pills('closing-rows'));
+    await fits(p, 'closing, confirmed');
+    await sim(p, 'break');
+    ok(await pills('rows') === '긴급 ✓*' && !(await vis(p, '#btn-seen')), `[${width}] the tick shows on the normal view too`, await pills('rows'));
+    const tick = await p.evaluate(() => { const e = document.querySelector('#rows .urgent.seen'), cs = getComputedStyle(e); return { bg: cs.backgroundColor, color: cs.color, ring: cs.boxShadow !== 'none' }; });
+    ok(/rgba\(0, 0, 0, 0\)|transparent/.test(tick.bg) && tick.ring, `[${width}] a confirmed mark is an outline, not a filled pill`, JSON.stringify(tick));
+    await fits(p, 'normal, confirmed');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-seen.png` });
+    // 띠의 "확인"도 같은 표시를 남긴다 (새로 연 화면에서)
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    ok(await pills('rows') === '긴급' && await vis(p, '#btn-seen'), `[${width}] a freshly opened example starts unconfirmed`);
+    await p.click('#btn-urgent');
+    ok(await txt(p, '#btn-close') === '확인', `[${width}] the banner button says 확인`);
+    await p.click('#btn-close');
+    ok(!(await vis(p, '#banner')) && await pills('rows') === '긴급 ✓*' && !(await vis(p, '#btn-seen')), `[${width}] confirming on the banner ticks the notice as well`, await pills('rows'));
+
+    // 시간대별 강조
+    ok(await focused() === '', `[${width}] an ordinary break: no panel is ringed`, await focused());
+    await sim(p, 'morning');
+    ok(await txt(p, '#time') === '08:20' && await focused() === 'notice,tt-box', `[${width}] before the first period: notices and timetable are ringed`, JSON.stringify([await txt(p, '#time'), await focused()]));
+    await fits(p, 'morning emphasis');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-focus-morning.png` });
+    await sim(p, 'lunch');
+    ok(await txt(p, '#time') === '12:35' && await focused() === 'meal-box', `[${width}] lunch time: the meal panel is ringed`, JSON.stringify([await txt(p, '#time'), await focused()]));
+    await fits(p, 'lunch emphasis');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-focus-lunch.png` });
+    await sec(p, 'focus', false);
+    ok(await focused() === '', `[${width}] switched off: no ring`, await focused());
+    await sec(p, 'focus', true);
+    await sec(p, 'meal', false);
+    ok(await focused() === '', `[${width}] meal panel switched off: nothing to ring`, await focused());
+    await sec(p, 'meal', true);
+    await st(p, 'short');
+    ok(await focused() === 'meal-box' && await txt(p, '#time') !== '12:35', `[${width}] short day: the lunch emphasis follows the shortened timetable`, JSON.stringify([await txt(p, '#time'), await focused()]));
+    await st(p, 'short', false);
+    await st(p, 'mock'); await sim(p, 'morning');
+    ok(await focused() === '', `[${width}] mock exam day: no emphasis`, await focused());
+    await st(p, 'mock', false);
+    for (const theme of ['night', 'jogakbo', 'grid', 'xmas', 'newyear', 'grad', 'sprout', 'blossom', 'thanks', 'snow']) {
+      await p.selectOption('#theme-pick', theme);
+      await sim(p, 'morning');
+      const ring = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector('#tt-box')), probe = document.createElement('i'); probe.style.color = 'var(--butter)'; document.querySelector('.board').append(probe); const butter = getComputedStyle(probe).color; probe.remove(); return { same: cs.outlineColor === butter, style: cs.outlineStyle, w: parseFloat(cs.outlineWidth) }; });
+      ok(await focused() === 'notice,tt-box' && ring.same && ring.style === 'solid' && ring.w >= 2, `[${width}] ${theme}: the ring is drawn in that theme's butter`, JSON.stringify([await focused(), ring]));
+      await fits(p, `${theme}, morning emphasis`);
+    }
+    ok(errs.length === 0, `[${width}] urgent confirm and emphasis: no page errors`, JSON.stringify(errs));
+    await p.close();
+  }
+
   await b.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 })();

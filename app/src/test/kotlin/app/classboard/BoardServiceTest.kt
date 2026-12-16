@@ -119,6 +119,16 @@ class BoardServiceTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(1, box.childCount)
 
+            // 띠의 "확인"을 누르면 닫히고, 사람이 봤다는 표시가 기기와 서버에 남는다 (입력 페이지에 "확인 09:12"로 보인다)
+            assertEquals("null", admin("GET", "v2/seen/$code/urgent1").trim())
+            box.getChildAt(0).findViewById<android.view.View>(R.id.banner_close).performClick()
+            assertEquals(0, overlayViews(wm).size)
+            assertTrue("urgent1" in prefs.seen)
+            waitFor("확인 기록") { admin("GET", "v2/seen/$code/urgent1").trim() != "null" }
+            assertTrue(Math.abs(admin("GET", "v2/seen/$code/urgent1").trim().toLong() - System.currentTimeMillis()) < 60_000)
+            waitFor("남긴 것은 할 일에서 빠짐") { prefs.seenTodo.isEmpty() }
+            assertTrue(BoardData.build(prefs, prefs.now()).getJSONArray("notices").let { a -> List(a.length()) { a.getJSONObject(it) } }.first { it.getString("id") == "urgent1" }.getBoolean("seen"))
+
             // 선생님이 "내리기"(만료 시각을 지금으로) → 목록에서 빠진다
             admin("PUT", "$base/notices/n1/expireAt", "${System.currentTimeMillis() - 1}")
             waitFor("내린 공지가 빠짐") { Notices.active(Notices.parse(prefs.noticesJson), prefs.now()).none { it.id == "n1" } }
@@ -128,6 +138,7 @@ class BoardServiceTest {
             admin("DELETE", "$base/notices/urgent1")
             waitFor("삭제 반영") { Notices.parse(prefs.noticesJson).none { it.id == "urgent1" } }
             assertFalse("urgent1" in prefs.acked)
+            assertFalse("urgent1" in prefs.seen)
 
             // 반을 바꾸면(설정 변경) 이전 반 공지는 지워지고 새 반 것을 받는다
             val code2 = code + "b"
@@ -140,7 +151,7 @@ class BoardServiceTest {
             admin("DELETE", "v2/classes/$code2")
         } finally {
             controller.destroy()
-            for (path in listOf(base, "v2/acks/$code", "v2/presence/$code", "v2/school/afterOff/$code")) admin("DELETE", path)
+            for (path in listOf(base, "v2/acks/$code", "v2/seen/$code", "v2/presence/$code", "v2/school/afterOff/$code")) admin("DELETE", path)
         }
     }
 }

@@ -927,9 +927,44 @@ class AppUiTest {
         assertEquals("첫 번째 띠는 60초 뒤 사라짐", 1, box.childCount)
         assertEquals("영희도 교무실로", box.getChildAt(0).findViewById<TextView>(R.id.banner_text).text.toString())
 
-        // ✕ 를 누르면 바로 닫히고, 띠가 하나도 없으면 창도 없어진다
+        // "확인"을 누르면 바로 닫히고, 띠가 하나도 없으면 창도 없어진다
+        assertEquals("확인", box.getChildAt(0).findViewById<TextView>(R.id.banner_close).text.toString())
         box.getChildAt(0).findViewById<View>(R.id.banner_close).performClick()
         assertEquals(0, overlayViews(wm).size)
+    }
+
+    @Test fun banner_confirmButton_reportsTheNotice_butTimingOutDoesNot() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val seen = ArrayList<String>()
+        val overlay = BannerOverlay(ctx) { seen.add(it.id) }
+        overlay.show(Notice("u1", "철수 교무실로", true, 0, 0, "", 60), 1, false)
+        overlay.show(Notice("u2", "영희도 교무실로", true, 0, 0, "", 120), 1, false)
+        idle()
+        val box = overlayViews(wm)[0] as LinearLayout
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
+        assertEquals("저절로 사라진 띠는 확인이 아니다", emptyList<String>(), seen)
+        box.getChildAt(0).findViewById<View>(R.id.banner_close).performClick()
+        assertEquals(listOf("u2"), seen)
+    }
+
+    @Test fun board_urgentConfirm_fromTheScreen_isKeptOnTheBoard() {
+        prefs.dbUrl = "https://example-default-rtdb.firebaseio.com"
+        prefs.classCode = "abcd-efgh"
+        prefs.noticesJson = sample(System.currentTimeMillis())
+        val act = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
+        fun seenOf(id: String) = JSONObject(bridge(act).data()).getJSONArray("notices").let { a -> List(a.length()) { a.getJSONObject(it) } }.first { it.getString("id") == id }.getBoolean("seen")
+        assertFalse(seenOf("b"))
+        val rev = prefs.sp.getInt("rev", 0)
+        bridge(act).seen("a") // 긴급이 아닌 공지는 받지 않는다
+        bridge(act).seen("nope")
+        assertEquals(emptySet<String>(), prefs.seen)
+        assertEquals(rev, prefs.sp.getInt("rev", 0))
+        bridge(act).seen("b")
+        assertEquals(setOf("b"), prefs.seen)
+        assertTrue("화면을 다시 그리게 알린다", prefs.sp.getInt("rev", 0) > rev)
+        assertTrue(seenOf("b"))
+        assertFalse(seenOf("a"))
     }
 
     @Test fun banner_withoutPermission_fallsBackToNotification() {

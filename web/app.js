@@ -46,6 +46,7 @@ const ON_KEYS = [
   ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
+  ["focus", "시간대별 강조 (아침에는 시간표와 공지, 점심 전에는 급식 판에 테두리)"],
 ];
 // ‘우리 반 > 미니 게임’에 나오는 것. 저장하는 이름(play, playhide, g…)은 처음 만든 때의 것 그대로다
 const PLAY_KEYS = [
@@ -72,13 +73,14 @@ const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
 const POSTER_SIDE = 1800;     // 포스터는 칠판 가득 크게 보이므로 사진보다 크게 둔다 (긴 변)
 const POSTER_CHARS = 950_000; // 포스터 한 장의 글자 수 상한 (규칙은 1000000)
+const BY_MAX = 12;            // 보낸 사람 이름 길이 (규칙과 같다)
 const TABS = ["notice", "class", "school", "admin"];
 // 탭 안의 항목. 한 번에 하나만 보인다. 이름은 index.html 의 sub-탭-항목(단추), item-탭-항목(내용)과 주소 뒤의 #탭/항목에 쓴다
 const SUBS = {
   notice: ["send", "sent", "perf", "letter"],
   class: ["bday", "zones", "photo", "show", "games", "theme", "info"],
   school: ["day", "after", "dday", "bells", "mock"],
-  admin: ["classes", "password", "device"],
+  admin: ["classes", "backup", "password", "device"],
 };
 // 예전에는 ‘일정’ 탭(plan)에 수행평가와 가정통신문이 있었다. 그때의 주소(#plan/…)와 기억해 둔 자리는 공지 탭의 같은 항목으로 보낸다
 const movedPlace = (tab, item) => (tab === "plan" ? { tab: "notice", item: item === "letter" ? "letter" : "perf" } : { tab, item });
@@ -351,7 +353,7 @@ function demoData() {
         name: "1학년 3반",
         photoList: { "-D00p": { w: 1280, h: 960, at: now - 2 * DAY }, "-D00q": { w: 1280, h: 960, at: now - DAY } },
         notices: {
-          "-D00a": { text: "김철수 교무실로 와 주세요", urgent: true, bannerSec: 180, showAt: now - 5 * 60_000, expireAt: endOfDay(now), createdAt: now - 5 * 60_000 },
+          "-D00a": { text: "김철수 교무실로 와 주세요", urgent: true, bannerSec: 180, by: "박선영", showAt: now - 5 * 60_000, expireAt: endOfDay(now), createdAt: now - 5 * 60_000 },
           "-D00b": { text: "체육복 챙겨 오기", showAt: now - 3_600_000, expireAt: endOfDay(now), createdAt: now - 3_600_000 },
           "-D00c": { text: "반티 사이즈 조사 https://example.com/class-tshirt", due: d(3), showAt: now - 2 * 3_600_000, expireAt: endOfDay(now + 3 * DAY), createdAt: now - 2 * 3_600_000 },
           "-D00d": { text: "내일 1교시는 과학실에서 합니다", showAt: startOfDay(now + DAY) + 8 * 3_600_000, expireAt: endOfDay(now + DAY), createdAt: now - 600_000 },
@@ -379,6 +381,7 @@ function demoData() {
     posterList: { "-D00r": endOfDay(now + 2 * DAY) },
     presence: { "abcd-efgh": { seen: now, ver: "2.9" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
+    seen: { "abcd-efgh": { "-D00a": now - 3 * 60_000 } },
     staff: {},
   };
 }
@@ -397,6 +400,11 @@ const state = {
   code: null,      // 지금 보고 있는 반
   cls: {},         // 그 반의 자료
   acks: {},        // 그 반 공지의 전달 표시
+  seen: null,      // 긴급 공지를 칠판에서 "확인"한 때 { 반 코드: { 공지 번호: 시각 } }. 예전 보안 규칙이면 읽히지 않아 null
+  seenDenied: false, // 한 번 막혔으면 이번에 열어 둔 동안은 다시 묻지 않는다
+  sendAsk: false,  // 여러 반에 보내려고 한 번 누른 상태 (한 번 더 눌러야 보낸다)
+  backup: null,    // 고른 백업 파일의 내용
+  restore: null,   // 되돌리려고 한 번 누른 것: { kind: "class" | "school", code }
   presence: null,  // 그 반 칠판의 마지막 신호
   allPresence: {}, // 모든 반 칠판의 마지막 신호 (관리 탭)
   school: {},
@@ -424,7 +432,7 @@ const OLD_RULES = "저장하지 못했습니다. 파이어베이스의 보안 �
 /** 쓰거나 읽다가 생긴 일을 한곳에서 처리한다. 성공하면 true.
  *  거절당했을 때: 아직 들어와 있는데 거절당했다면 비밀번호가 아니라 보안 규칙이 이 자료를 받지 않는 것이다(예전 규칙).
  *  그때 비밀번호를 다시 물으면 넣어도 저장되지 않아 같은 일이 되풀이되므로, 규칙을 새로 붙여 넣으라고 알린다 */
-async function run(msgId, work, failText) {
+async function run(msgId, work, failText, deniedText) {
   try {
     await work();
     return true;
@@ -433,7 +441,7 @@ async function run(msgId, work, failText) {
       let member = false;
       try { member = await isMember(); } catch (_) { member = null; }
       if (member === false) lostAccess();
-      else say(msgId, member ? OLD_RULES : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+      else say(msgId, member ? (deniedText || OLD_RULES) : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
     } else say(msgId, failText || "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
     return false;
   }
@@ -465,7 +473,7 @@ async function loadClass() {
   const code = state.code;
   if (!code) return;
   const [cls, presence, acks] = await Promise.all([
-    api.get(`v2/classes/${code}`), api.get(`v2/presence/${code}`), api.get(`v2/acks/${code}`),
+    api.get(`v2/classes/${code}`), api.get(`v2/presence/${code}`), api.get(`v2/acks/${code}`), loadSeen(),
   ]);
   if (code !== state.code) return; // 받는 사이에 다른 반으로 바꿨다
   if (!cls) { // 다른 선생님이 이 반을 지웠다. 반 목록을 다시 읽어 남은 반으로 옮긴다
@@ -477,6 +485,15 @@ async function loadClass() {
   state.acks = acks || {};
   cleanClass(code);
 }
+/** 긴급 공지의 "확인"(칠판에서 누른 것)은 모든 반 것을 한 번에 읽는다: 여러 반에 보낸 공지를 몇 반이 확인했는지 보이려고.
+ *  이 자리를 모르는 예전 보안 규칙이면 막힌다(null). 그때는 확인 표시와 보낸 사람을 쓰지 않는다. */
+async function loadSeen() {
+  if (state.seenDenied) return;
+  try { state.seen = (await api.get("v2/seen")) || {}; }
+  catch (e) { state.seen = null; if (e && e.denied) state.seenDenied = true; }
+}
+/** 새 보안 규칙(보낸 사람, 확인 기록)을 붙여 넣은 뒤인지 */
+const newRules = () => state.seen !== null;
 /** 사진은 반 자료와 따로 둔다(칠판이 공지를 받을 때마다 사진까지 받지 않도록). 우리 반 탭을 열 때만 읽는다 */
 async function loadPhotos() {
   const code = state.code;
@@ -511,6 +528,9 @@ function cleanClass(code) {
   }
   for (const id of Object.keys(state.acks)) {
     if (!(state.cls.notices || {})[id]) { patch[`acks/${code}/${id}`] = null; delete state.acks[id]; }
+  }
+  for (const id of Object.keys((state.seen || {})[code] || {})) {
+    if (!(state.cls.notices || {})[id]) { patch[`seen/${code}/${id}`] = null; delete state.seen[code][id]; }
   }
   for (const kind of ["perfs", "letters"]) {
     for (const [id, v] of Object.entries(state.cls[kind] || {})) {
@@ -702,7 +722,8 @@ function previewBoard() {
     .filter((n) => (Number(n.showAt) || 0) <= now && (!Number(n.expireAt) || now < Number(n.expireAt)) && str(n.text))
     .sort((a, b) => (b.urgent === true) - (a.urgent === true) || (Number(b.showAt) || 0) - (Number(a.showAt) || 0))
     .map((n) => {
-      const pid = posterId(n), b = { text: str(n.text), urgent: n.urgent === true, due: str(n.due) };
+      const pid = posterId(n), b = { id: n.id, text: str(n.text), urgent: n.urgent === true, due: str(n.due) };
+      if (b.urgent && state.seen && (state.seen[state.code] || {})[n.id]) b.seen = true;
       if (pid && posterData[pid]) b.poster = { src: posterData[pid], w: Number(n.poster.w) || 1, h: Number(n.poster.h) || 1 };
       return b;
     });
@@ -921,6 +942,7 @@ function noticeRow(n, kind) {
   if (posterId(n)) content.append(" ", el("span", { class: "qr poster-tag", text: "포스터" })); // QR 표시와 같은 모양
   const d = dday(n.due);
   if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
+  if (typeof n.by === "string" && n.by.trim()) content.append(" ", el("span", { class: "by", text: `${n.by.trim()} 보냄` }));
 
   const when = el("td", {
     "data-label": kind === "active" ? "내리는 때" : kind === "scheduled" ? "기간" : "내려간 때",
@@ -940,7 +962,24 @@ function noticeRow(n, kind) {
   const row = el("tr", { class: `notice${kind === "past" ? " past" : ""}`, "data-id": n.id }, content, when);
   if (kind !== "past") {
     const got = Boolean(state.acks[n.id]);
-    row.append(el("td", { "data-label": "칠판", text: got ? (kind === "scheduled" ? "받아 둠" : "전달됨") : isOn(state.presence) ? "전달 중" : "꺼져 있음" }));
+    const cell = el("td", { "data-label": "칠판", text: got ? (kind === "scheduled" ? "받아 둠" : "전달됨") : isOn(state.presence) ? "전달 중" : "꺼져 있음" });
+    // 긴급 공지: 칠판에서 "확인"을 누른 때. 여러 반에 보낸 것은 몇 반이 눌렀는지와 아직인 반
+    if (n.urgent && kind === "active" && state.seen) {
+      const at = (c) => Number((state.seen[c] || {})[n.id]) || 0;
+      if (n.all) {
+        const codes = targets(toValueOf(n)), wait = codes.filter((c) => !at(c)).map((c) => state.classes[c]);
+        if (codes.length - wait.length > 0) {
+          cell.textContent = `확인 ${codes.length - wait.length}/${codes.length}반`;
+          cell.classList.add("seen");
+          if (wait.length) cell.append(el("span", { class: "wait", text: `아직: ${wait.slice(0, 6).join(", ")}${wait.length > 6 ? ` 외 ${wait.length - 6}개 반` : ""}` }));
+        }
+      } else if (at(state.code)) {
+        const t = new Date(at(state.code));
+        cell.textContent = `확인 ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+        cell.classList.add("seen");
+      }
+    }
+    row.append(cell);
   }
   row.append(actions);
   return row;
@@ -1072,7 +1111,7 @@ async function shrinkPhoto(file) {
 // ---- 공지에 붙이는 포스터: 사진이나 PDF 한 쪽을 그림으로 바꿔 공지와 함께 보낸다
 // 포스터 그림은 posters/<번호> 에 한 번만 두고(모든 반 공지도 같은 그림을 함께 쓴다), 공지에는 번호와 크기만 적는다.
 // 칠판은 공지를 받을 때 그림을 한 번 내려받아 둔다. 공지가 내려가고 지난 공지에서도 지워질 때(7일 뒤) 그림도 지운다
-const poster = { file: null, pdf: null, page: 1, made: null, busy: false, ticket: 0 };
+const poster = { file: null, pdf: null, page: 1, made: null, busy: false, ticket: 0, had: false, week: false };
 const posterData = {}; // 포스터 번호 → 그림 (미리보기, 다시 쓰기)
 const isHwp = (f) => /\.(hwp|hwpx)$/i.test(f.name) || /hwp/i.test(f.type);
 const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
@@ -1164,6 +1203,16 @@ function syncPoster() {
   if (pages > 1) pick.value = String(poster.page);
   img.hidden = !poster.made;
   if (poster.made) img.src = poster.made.data; else img.removeAttribute("src");
+  // 포스터는 며칠 걸어 두는 것이라, 내리는 때를 따로 고르지 않았으면 붙일 때 ‘일주일 뒤’로 맞춘다. 빼면 처음대로 돌린다
+  if (has !== poster.had) {
+    poster.had = has;
+    const until = $("until");
+    if (has && until.value === "today") { until.value = "week"; poster.week = true; }
+    else if (!has && poster.week && until.value === "week") until.value = "today";
+    if (!has) poster.week = false;
+    state.sendAsk = false;
+    syncForm();
+  }
 }
 /** 지금 보이는 공지와 예약한 공지의 포스터 그림을 받아 둔다 (미리보기에 쓴다). 받은 것과 받는 중인 것은 다시 받지 않는다 */
 const posterAsked = new Set();
@@ -1317,6 +1366,112 @@ function renderAdmin() {
       el("td", { "data-label": "칠판", text: !p || !p.seen ? "연결된 적 없음" : isOn(p) ? "켜짐" : "꺼짐" }), actions);
   }));
   if (state.confirmDelete) say("classes-msg", `${state.classes[state.confirmDelete] || ""}의 공지와 수행평가, 가정통신문, 생일이 모두 지워지고 그 칠판에는 더 이상 나오지 않습니다.`, true);
+  renderBackup();
+}
+
+// ---- 백업: 모든 반과 학교 공통 자료를 파일 하나로 받아 두고, 그 파일에서 반 하나나 학교 공통을 되돌린다
+// (공용 비밀번호를 아는 누구나 지울 수 있으므로, 실수로 지웠을 때 돌아갈 곳을 둔다. 사진과 포스터 그림은 커서 넣지 않는다)
+const BACKUP_KIND = "classboard-backup";
+// 되돌리는 것: 반의 설정과 일정. 공지(이미 지났고 포스터 그림이 없을 수 있다)와 사진은 되돌리지 않는다
+const RESTORE_CLASS = ["birthdays", "zones", "on", "perfs", "letters"];
+const RESTORE_SCHOOL = ["day", "bells", "afterOff", "afterAll", "events"];
+const count = (o) => (o && typeof o === "object" ? Object.keys(o).length : 0);
+
+async function downloadBackup() {
+  const btn = $("btn-backup");
+  btn.disabled = true;
+  say("backup-msg", "모으는 중…");
+  await run("backup-msg", async () => {
+    const index = (await api.get("v2/index")) || {}, codes = Object.keys(index);
+    const [school, presets, ...list] = await Promise.all([api.get("v2/school"), api.get("v2/staff/presets"), ...codes.map((c) => api.get(`v2/classes/${c}`))]);
+    const file = {
+      kind: BACKUP_KIND, version: 1, at: Math.round(serverNow()), index,
+      classes: Object.fromEntries(codes.map((c, i) => [c, list[i] || {}])),
+      school: school || {}, presets: Array.isArray(presets) ? presets : null,
+    };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+    a.download = `알림판-백업-${today()}.json`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    say("backup-msg", `내려받았습니다 (반 ${codes.length}개).`);
+  }, "내려받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+  btn.disabled = false;
+}
+
+async function pickBackup(file) {
+  state.restore = null;
+  try {
+    if (file.size > 20_000_000) throw new Error("too big");
+    const v = JSON.parse(await file.text());
+    if (!v || v.kind !== BACKUP_KIND || !v.classes || typeof v.classes !== "object" || Array.isArray(v.classes)) throw new Error("not a backup");
+    state.backup = v;
+    say("restore-msg", "");
+  } catch (e) {
+    state.backup = null;
+    say("restore-msg", "알림판 백업 파일이 아닙니다. ‘백업 파일 내려받기’로 받은 파일을 골라 주세요.", true);
+  }
+  renderBackup();
+}
+const backupName = (b, code) => String((b.index || {})[code] || (b.classes[code] || {}).name || code).slice(0, 40);
+
+function renderBackup() {
+  const b = state.backup;
+  $("restore-box").hidden = !b;
+  if (!b) { $("restore-info").textContent = ""; return; }
+  const t = new Date(Number(b.at) || 0);
+  $("restore-info").textContent = `${msToYmd(t.getTime())} ${pad(t.getHours())}:${pad(t.getMinutes())}에 받은 백업 (반 ${count(b.classes)}개)`;
+  const pick = $("restore-class"), chosen = pick.value;
+  const names = Object.keys(b.classes).map((code) => [code, backupName(b, code)]).sort((x, y) => x[1].localeCompare(y[1], "ko", { numeric: true }));
+  pick.replaceChildren(...names.map(([code, name]) => el("option", { value: code, text: state.classes[code] ? name : `${name} (지금은 없는 반)` })));
+  pick.value = names.some(([c]) => c === chosen) ? chosen : names.some(([c]) => c === state.code) ? state.code : (names[0] || [""])[0];
+  $("btn-restore-class").disabled = !names.length;
+  const r = state.restore;
+  $("restore-ask").hidden = $("restore-confirm").hidden = !r;
+  if (!r) return;
+  if (r.kind === "school") {
+    $("restore-ask").textContent = "학교 공통 자료(오늘 일과, 수업 시각, 방과후 휴강, 시험·방학 날짜, 자주 쓰는 문구)가 백업 때 것으로 바뀝니다. 그 뒤에 넣은 것은 사라집니다.";
+  } else {
+    const c = b.classes[r.code] || {};
+    $("restore-ask").textContent = `${backupName(b, r.code)}의 생일 ${count(c.birthdays)}명, 청소 구역, 칸 설정, 수행평가 ${count(freshOnly(c.perfs))}건, 가정통신문 ${count(freshOnly(c.letters))}건이 백업 때 것으로 바뀝니다.`
+      + (state.classes[r.code] ? " 그 뒤에 넣은 것은 사라집니다." : " 지워진 반이라 같은 반 코드로 다시 만듭니다.");
+  }
+}
+/** 날짜가 지나지 않은 일정만 (지난 수행평가와 가정통신문은 되돌리지 않는다) */
+function freshOnly(o) {
+  const day = today();
+  const out = Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([, v]) => v && typeof v === "object" && String(v.date) >= day));
+  return count(out) ? out : null;
+}
+
+async function restoreBackup() {
+  const b = state.backup, r = state.restore;
+  if (!b || !r) return;
+  state.restore = null;
+  const patch = {};
+  let done;
+  if (r.kind === "school") {
+    for (const k of RESTORE_SCHOOL) patch[`school/${k}`] = (b.school || {})[k] ?? null;
+    if (Array.isArray(b.presets)) patch["staff/presets"] = b.presets;
+    done = "학교 공통 자료를 되돌렸습니다.";
+  } else {
+    const c = b.classes[r.code], name = backupName(b, r.code);
+    if (!c) { renderBackup(); return; }
+    if (!state.classes[r.code]) { patch[`index/${r.code}`] = name; patch[`classes/${r.code}/name`] = name; }
+    for (const k of RESTORE_CLASS) patch[`classes/${r.code}/${k}`] = (k === "perfs" || k === "letters" ? freshOnly(c[k]) : c[k]) ?? null;
+    done = `되돌렸습니다 (${name}).`;
+  }
+  for (const id of ["btn-restore-class", "btn-restore-school"]) $(id).disabled = true;
+  const ok = await run("restore-msg", async () => {
+    await api.patch("v2", patch);
+    await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    state.bells = null; state.mock = null; state.bellsDirty = state.mockDirty = state.zonesDirty = false; // 고치던 일과표는 되돌린 것으로 다시 읽는다
+    await loadClass();
+  }, "되돌리지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.",
+  "되돌리지 못했습니다. 백업 파일의 자료를 파이어베이스가 받지 않았습니다. 최신 보안 규칙(firebase-rules.json)을 붙여 넣었는지 확인한 뒤 다시 눌러 주세요.");
+  for (const id of ["btn-restore-class", "btn-restore-school"]) $(id).disabled = false;
+  renderAll();
+  if (ok) say("restore-msg", done);
 }
 
 // ------------------------------------------------------------------ 동작
@@ -1424,9 +1579,28 @@ function syncForm() {
   $("until-at").hidden = !custom;
   if (custom && !$("until-at").value) $("until-at").value = toLocalInput(endOfDay(serverNow()));
 
+  // 보내는 사람: 새 보안 규칙을 붙여 넣은 뒤에만 저장할 수 있어 그때만 보인다
+  $("by-label").hidden = $("by-row").hidden = !newRules();
+
+  // 두 반 넘게 보낼 때는 한 번 더 묻는다
+  const count = targets(to).length;
+  if (count < 2) state.sendAsk = false;
+  const ask = state.sendAsk;
+  $("send-ask").hidden = $("btn-send-cancel").hidden = !ask;
+  if (ask) {
+    $("send-ask").textContent = `${targetName(to)} ${count}개 반 칠판에 ${urgent ? "긴급 공지로 " : ""}${later ? "예약됩니다." : "바로 뜹니다."}`
+      + `${urgent ? " 반마다 알림음이 울립니다." : ""} 맞으면 한 번 더 눌러 주세요.`;
+  }
   const btn = $("btn-send");
-  btn.textContent = (toMany ? `${targetName(to)}에 ` : "") + (later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기");
+  btn.textContent = ask ? (later ? "정말 예약하기" : "정말 보내기")
+    : (toMany ? `${targetName(to)}에 ` : "") + (later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기");
   btn.classList.toggle("warn", urgent);
+}
+/** 한 번 더 묻던 것을 거둔다 (취소했거나, 묻는 사이에 공지를 고쳤다) */
+function unask() {
+  if (!state.sendAsk) return;
+  state.sendAsk = false;
+  syncForm();
 }
 
 async function send() {
@@ -1471,6 +1645,9 @@ async function send() {
   const notice = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), createdAt: { ".sv": "timestamp" } };
   if (urgent) notice.bannerSec = Number($("banner-sec").value);
   if (due) notice.due = due;
+  // 보낸 사람: 목록에만 보인다. 이 기기에 기억해 둔다
+  const by = $("by").value.trim().slice(0, BY_MAX);
+  if (newRules()) { store.set("by", by || null); if (by) notice.by = by; }
   // 포스터: 그림은 한 번만 두고 공지(여러 반이면 모든 반의 공지)가 번호로 가리킨다. 공지와 한꺼번에 쓰므로 하나만 쓰이는 일이 없다
   const made = poster.made, pid = made ? pushId() : null, extra = {};
   if (made) {
@@ -1484,6 +1661,9 @@ async function send() {
   const scheduled = showAt > now;
   const to = $("to").value, codes = targets(to), toMany = to !== "one";
   if (!codes.length) { err.textContent = "받을 반이 없습니다. 받는 반을 다시 골라 주세요."; return; }
+  // 두 반 넘게 보내는 것은 한 번 더 묻는다 (실수로 모든 반 칠판에 뜨거나 알림음이 울리지 않게)
+  if (codes.length > 1 && !state.sendAsk) { state.sendAsk = true; syncForm(); return; }
+  state.sendAsk = false;
   btn.disabled = true;
   try {
     if (toMany) {
@@ -1527,6 +1707,9 @@ function resetForm(keepText, keepLink, keepPoster) {
   if (!keepPoster) clearPoster();
   $("urgent").checked = false; $("when").value = "now"; $("when-at").value = ""; $("to").value = "one";
   $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
+  poster.week = false;
+  if (poster.file) { $("until").value = "week"; poster.week = true; } // 보내는 사이에 다음 포스터를 붙였다
+  state.sendAsk = false;
   syncForm();
 }
 
@@ -1545,7 +1728,10 @@ const takeDown = (n) => saveThen("sent-msg", async () => {
 const posterId = (n) => (n.poster && typeof n.poster === "object" && /^[A-Za-z0-9_-]{4,40}$/.test(String(n.poster.id)) ? String(n.poster.id) : "");
 const deleteNotice = (n) => saveThen("sent-msg", async () => {
   const patch = {}, pid = posterId(n);
-  for (const c of await copiesOf(n)) { patch[`classes/${c}/notices/${n.id}`] = null; patch[`acks/${c}/${n.id}`] = null; }
+  for (const c of await copiesOf(n)) {
+    patch[`classes/${c}/notices/${n.id}`] = null; patch[`acks/${c}/${n.id}`] = null;
+    if (newRules() && n.urgent) patch[`seen/${c}/${n.id}`] = null;
+  }
   if (pid) { patch[`posters/${pid}`] = null; patch[`posterList/${pid}`] = null; }
   await api.patch("v2", patch);
 }, loadClass, n.all ? `${n.to || "모든 반"}에서 지웠습니다.` : undefined);
@@ -1708,7 +1894,8 @@ async function deleteClass(code) {
   const name = state.classes[code] || "";
   state.confirmDelete = null;
   const ok = await run("classes-msg", async () => {
-    await api.patch("v2", { [`classes/${code}`]: null, [`index/${code}`]: null, [`presence/${code}`]: null, [`acks/${code}`]: null, [`photos/${code}`]: null });
+    await api.patch("v2", { [`classes/${code}`]: null, [`index/${code}`]: null, [`presence/${code}`]: null, [`acks/${code}`]: null, [`photos/${code}`]: null,
+      ...(newRules() ? { [`seen/${code}`]: null } : {}) });
     if (state.code === code) { state.code = null; state.cls = {}; state.acks = {}; state.presence = null; }
     await loadIndex();
     if (state.code) await loadClass();
@@ -1777,14 +1964,30 @@ function bindUi() {
   for (const id of ["to", "urgent", "when", "until", "due", "when-at", "until-at"]) {
     $(id).addEventListener("change", () => {
       $("send-error").textContent = "";
-      if (id === "due" && $("due").value && $("until").value === "today") {
+      if (id === "until") poster.week = false; // 직접 골랐다: 포스터를 빼도 그대로 둔다
+      // 마감일을 넣으면 내리는 때를 마감일 끝으로 (직접 고른 것이 없을 때만)
+      if (id === "due" && $("due").value && ($("until").value === "today" || ($("until").value === "week" && poster.week))) {
         $("until").querySelector('option[value="due"]').disabled = false;
         $("until").value = "due";
+        poster.week = false;
       }
       syncForm();
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-send-cancel").addEventListener("click", () => { unask(); $("btn-send").focus(); });
+  // 묻는 사이에 공지를 고치면 처음부터 다시 묻는다
+  for (const type of ["input", "change"]) $("item-notice-send").addEventListener(type, unask);
+  $("by").value = store.get("by") || "";
+  // 백업
+  $("btn-backup").addEventListener("click", downloadBackup);
+  $("btn-restore-pick").addEventListener("click", () => $("restore-file").click());
+  $("restore-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) pickBackup(f); });
+  $("restore-class").addEventListener("change", () => { state.restore = null; renderBackup(); });
+  $("btn-restore-class").addEventListener("click", () => { state.restore = { kind: "class", code: $("restore-class").value }; renderBackup(); $("btn-restore-go").focus(); });
+  $("btn-restore-school").addEventListener("click", () => { state.restore = { kind: "school" }; renderBackup(); $("btn-restore-go").focus(); });
+  $("btn-restore-cancel").addEventListener("click", () => { state.restore = null; renderBackup(); });
+  $("btn-restore-go").addEventListener("click", restoreBackup);
   $("btn-poster").addEventListener("click", () => $("poster-file").click());
   $("poster-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { $("send-error").textContent = ""; pickPoster(f); } });
   $("btn-poster-off").addEventListener("click", () => { clearPoster(); $("btn-poster").focus(); });

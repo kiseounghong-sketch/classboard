@@ -88,6 +88,12 @@ class RtdbClientTest {
         assertEquals(200, client.put("v2/acks/$code/first", """{".sv":"timestamp"}""").code)
         assertEquals("두 번째 전달 확인은 거부", 401, client.put("v2/acks/$code/first", """{".sv":"timestamp"}""").code)
         assertEquals("없는 공지의 전달 확인은 거부", 401, client.put("v2/acks/$code/nope", """{".sv":"timestamp"}""").code)
+        // 긴급 공지 "확인": 긴급 공지에만, 한 번만
+        assertEquals(200, admin("PUT", "$base/notices/urgent", """{"text":"영희 교무실로","urgent":true,"showAt":${now - 1000},"expireAt":${now + 60000},"bannerSec":60}"""))
+        assertEquals(200, client.put("v2/seen/$code/urgent", """{".sv":"timestamp"}""").code)
+        assertEquals("두 번째 확인은 거부", 401, client.put("v2/seen/$code/urgent", """{".sv":"timestamp"}""").code)
+        assertEquals("긴급이 아닌 공지의 확인은 거부", 401, client.put("v2/seen/$code/first", """{".sv":"timestamp"}""").code)
+        assertEquals("칠판은 확인 기록을 읽을 수 없음", 401, client.get("v2/seen/$code").code)
         assertEquals("없는 반의 켜짐 신호는 거부", 401, client.put("v2/presence/${code}x", """{"seen":{".sv":"timestamp"},"ver":"2.2"}""").code)
         assertEquals("칠판은 반 목록을 읽을 수 없음", 401, client.get("v2/classes").code)
         assertEquals("학교 공통 자료는 로그인 없이 읽는다", 200, client.get("v2/school").code)
@@ -97,6 +103,6 @@ class RtdbClientTest {
         client.cancelStream()
         t.join(5000)
         assertTrue("스트림을 끊으면 스레드가 끝나야 함", !t.isAlive)
-        for (path in listOf(base, "v2/acks/$code", "v2/presence/$code")) admin("DELETE", path)
+        for (path in listOf(base, "v2/acks/$code", "v2/seen/$code", "v2/presence/$code")) admin("DELETE", path)
     }
 }

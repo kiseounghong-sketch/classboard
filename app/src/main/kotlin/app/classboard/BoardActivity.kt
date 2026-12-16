@@ -170,6 +170,13 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
 
         @JavascriptInterface fun addPerf() = runOnUiThread { showPerfDialog() }
 
+        /** 알림판의 "긴급 확인": 그 긴급 공지를 사람이 봤다고 적고, 입력 페이지에 보이게 서버에도 남긴다. */
+        @JavascriptInterface fun seen(id: String) {
+            if (!Seen.mark(prefs, id)) return
+            prefs.bumpRevision()
+            Thread({ runCatching { Seen.push(prefs) } }, "classboard-seen").start()
+        }
+
         @JavascriptInterface fun openSettings() = runOnUiThread {
             startActivity(Intent(this@BoardActivity, MainActivity::class.java))
         }

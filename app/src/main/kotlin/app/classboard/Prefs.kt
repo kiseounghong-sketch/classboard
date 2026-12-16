@@ -75,6 +75,15 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet("acked", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("acked", v).apply()
 
+    /** 사람이 "확인"을 누른 긴급 공지, 그리고 그 가운데 아직 서버에 남기지 못한 것 (Seen). */
+    var seen: Set<String>
+        get() = sp.getStringSet("seen", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("seen", v).apply()
+
+    var seenTodo: Set<String>
+        get() = sp.getStringSet("seenTodo", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("seenTodo", v).apply()
+
     /** 컴시간에서 고른 학교·학년·반 (JSON). 비어 있으면 시간표를 쓰지 않는다. */
     var comciSelection: String
         get() = sp.getString("comci", "") ?: ""
@@ -248,7 +257,7 @@ class Prefs(ctx: Context) {
 
     /** 반을 바꾸면 이전 반의 공지·기록을 지운다. */
     fun clearClassData() {
-        sp.edit().remove("notices").remove("classData").remove("schoolData").remove("bannered").remove("acked").remove("className")
+        sp.edit().remove("notices").remove("classData").remove("schoolData").remove("bannered").remove("acked").remove("seen").remove("seenTodo").remove("className")
             .putBoolean("connected", false).apply()
         PhotoStore.clearCloud(this)
         PhotoStore.clearPosters(this)

@@ -112,7 +112,7 @@
                 <input type="file" id="poster-file" accept="image/*,.pdf,application/pdf,.hwp,.hwpx" class="sr" tabindex="-1" aria-hidden="true">
                 <img id="poster-preview" class="poster-preview" alt="붙인 포스터" hidden>
                 <div id="poster-msg" role="status"></div>
-                <div class="note">사진이나 PDF를 붙이면 칠판 공지 옆에 작게 보이고, 누르면 크게 보입니다. 한글 파일은 PDF로 저장해서 붙여 주세요.</div>
+                <div class="note">사진이나 PDF를 붙이면 칠판 공지 옆에 작게 보이고, 누르면 크게 보입니다. 붙이면 내리는 때가 ‘일주일 뒤’로 바뀝니다(바꿀 수 있습니다). 한글 파일은 PDF로 저장해서 붙여 주세요.</div>
               </div>
 
               <label for="to" id="to-label" hidden>받는 반</label>
@@ -165,10 +165,18 @@
                 <input id="due" type="date">
                 <div class="note">넣으면 칠판에 D-3처럼 표시됩니다. 비워도 됩니다.</div>
               </div>
+
+              <label for="by" id="by-label" hidden>보내는 사람</label>
+              <div id="by-row" hidden>
+                <input id="by" maxlength="12" placeholder="예: 홍길동" autocomplete="off" class="short">
+                <div class="note">보낸 공지 목록에 누가 보냈는지 남습니다. 칠판에는 나오지 않습니다. 이 기기에 기억해 둡니다.</div>
+              </div>
             </div>
 
+            <p id="send-ask" class="ask" role="alert" hidden></p>
             <p class="send">
               <button type="button" id="btn-send" class="main">보내기</button>
+              <button type="button" id="btn-send-cancel" hidden>취소</button>
               <span id="msg" role="status"></span>
             </p>
             <p id="send-error" class="err" role="alert"></p>
@@ -475,6 +483,7 @@
       <div class="place">
         <nav class="subnav" aria-label="관리 항목">
           <button type="button" id="sub-admin-classes" data-sub="admin/classes" aria-current="page">반 추가·삭제</button>
+          <button type="button" id="sub-admin-backup" data-sub="admin/backup">백업</button>
           <button type="button" id="sub-admin-password" data-sub="admin/password">비밀번호 바꾸기</button>
           <button type="button" id="sub-admin-device" data-sub="admin/device">로그아웃</button>
         </nav>
@@ -490,6 +499,30 @@
               <button>반 추가</button>
             </form>
             <p id="classes-msg" role="status"></p>
+          </section>
+
+          <section class="item" id="item-admin-backup" aria-label="백업" hidden>
+            <h2>백업</h2>
+            <p class="send"><button type="button" id="btn-backup" class="main">백업 파일 내려받기</button> <span id="backup-msg" role="status"></span></p>
+            <p class="note">모든 반의 생일·청소 구역·칸 설정·수행평가·가정통신문·공지와 학교 공통 자료(수업 시각, 방과후 휴강, 시험·방학 날짜, 자주 쓰는 문구)를 파일 하나로 받습니다. 앨범 사진과 포스터 그림은 들어가지 않습니다. 학생 이름과 생일이 들어 있으니 파일을 잘 보관해 주세요.</p>
+
+            <h3>백업 파일에서 되돌리기</h3>
+            <p class="send"><button type="button" id="btn-restore-pick">백업 파일 고르기</button> <span id="restore-info"></span></p>
+            <input type="file" id="restore-file" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true">
+            <div id="restore-box" hidden>
+              <div class="line narrow">
+                <select id="restore-class" aria-label="되돌릴 반"></select>
+                <button type="button" id="btn-restore-class">이 반 되돌리기</button>
+              </div>
+              <p class="send"><button type="button" id="btn-restore-school">학교 공통 되돌리기</button></p>
+              <p id="restore-ask" class="ask" role="alert" hidden></p>
+              <p class="send" id="restore-confirm" hidden>
+                <button type="button" id="btn-restore-go" class="err">정말 되돌리기</button>
+                <button type="button" id="btn-restore-cancel">취소</button>
+              </p>
+              <p class="note">되돌리면 지금 자료가 백업 때 것으로 바뀝니다. 공지와 사진은 되돌리지 않습니다.</p>
+            </div>
+            <p id="restore-msg" role="status"></p>
           </section>
 
           <section class="item" id="item-admin-password" aria-label="비밀번호 바꾸기" hidden>
@@ -521,6 +554,8 @@
         <h2 id="preview-title">칠판 미리보기</h2>
         <select id="preview-sim" aria-label="미리 볼 때">
           <option value="break">평소 화면</option>
+          <option value="morning">아침 (1교시 전)</option>
+          <option value="lunch">점심시간</option>
           <option value="class">수업 중</option>
           <option value="clean">청소 시간</option>
           <option value="closing">종례</option>

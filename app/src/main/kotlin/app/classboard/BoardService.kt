@@ -60,7 +60,10 @@ class BoardService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
-        banner = BannerOverlay(this)
+        banner = BannerOverlay(this) { n ->
+            // 띠의 "확인": 알림판 화면의 "긴급 확인"과 같다
+            if (Seen.mark(prefs, n.id)) { prefs.bumpRevision(); submit { Seen.push(prefs) } }
+        }
         prefs.connected = false
         if (prefs.appVersion != BuildConfigCompat.VERSION) {
             // 새 판을 처음 돌릴 때: 예전 판이 못 받고 미뤄 둔 것을 기다리지 않고 곧바로 다시 받는다
@@ -169,6 +172,8 @@ class BoardService : Service() {
     /** 새로 받은 공지마다 "칠판에 전달됨" 표시를 남긴다. */
     private fun ackNew(c: RtdbClient, code: String) {
         val ids = Notices.parse(prefs.noticesJson).map { it.id }.toSet()
+        Seen.prune(prefs, ids)
+        submit { Seen.push(prefs, c) } // 인터넷이 끊겨 못 남긴 "확인"이 있으면 지금 남긴다
         val acked = prefs.acked.intersect(ids).toMutableSet()
         val todo = ids - acked
         prefs.acked = acked
@@ -384,5 +389,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "3.10"
+    const val VERSION = "3.11"
 }

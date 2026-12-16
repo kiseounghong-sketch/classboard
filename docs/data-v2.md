@@ -28,10 +28,11 @@
 ```
 /v2/classes/{code}
   name: "1학년 3반"                                  40자까지
-  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all?, to? }
+  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all?, to?, by? }
     (all: 입력 페이지에서 여러 반("모든 반" 또는 학년 묶음)으로 보낸 공지. 그 반들에 같은 {id}로 들어가고, 내리기·지우기도 그 반들에서 함께 한다)
     (to: 학년 묶음으로 보낸 공지의 받는 반 이름, 예: "1·2학년". 20자까지. 없으면 "모든 반". 학년은 반 이름 앞의 숫자에서 읽는다("1학년 3반", "1-3").
      예전 보안 규칙이 to 를 거부하면 입력 페이지가 to 없이 다시 보낸다)
+    (by: 보낸 사람 이름, 12자까지. 입력 페이지의 보낸 공지에만 보이고 칠판은 쓰지 않는다. 입력 페이지는 /v2/seen 을 읽을 수 있을 때(= 최신 규칙)만 보낸다)
       text 300자까지, showAt·expireAt·createdAt 은 밀리초 시각, due 는 "YYYY-MM-DD", bannerSec 은 10~3600
   perfs/{id}:     { subject, text?, date }           수행평가. subject 12자, text 40자, date "YYYY-MM-DD"
   letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
@@ -46,6 +47,7 @@
       playhide(3.6): 수업 시간에는 놀이 숨기기. true 로 적어야 켜진다
       gDraw·gPick·gAsk·gOmok·gChess·gDots·gQuiz·gBall·gSpeed·gCircle·gBlocks·gMerge·gTimer: 놀이 칸에 보일 놀이. 뺀 것만 false 로 적는다 (없으면 보인다)
       themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다
+      focus(3.11 화면): false 면 시간대별 강조(아침의 공지·시간표, 점심 전후의 급식 판 노란 테두리)를 하지 않는다. 없으면 한다
       themeAuto: false 면 시기별 테마(크리스마스, 새해, 졸업, 새 학기, 벚꽃, 감사)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다
 
 /v2/photos/{code}/{id}: { data: "data:image/jpeg;base64,..." }
@@ -77,6 +79,7 @@
 ```
 /v2/presence/{code}: { seen: <서버 시각>, ver: "3.2" }    1분마다. 들어온 선생님만 읽는다
 /v2/acks/{code}/{noticeId}: <서버 시각>                   공지를 받았다는 표시. 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
+/v2/seen/{code}/{noticeId}: <서버 시각>                   교실에서 누가 긴급 공지의 "확인"을 눌렀다는 표시(앱 3.11). 한 번만 쓸 수 있고, 들어온 선생님만 읽고 지운다
 ```
 
 ## 선생님끼리 쓰는 것 (들어온 선생님만 읽고 쓴다. 칠판은 읽지 않는다)
@@ -92,6 +95,7 @@
 - 반 코드는 `A-Z a-z 0-9 _ -` 로 된 4~64자만 받는다 (칠판 앱의 설정 화면이 받는 꼴과 같다). 입력 페이지는 `abcd-efgh` 꼴만 만든다
 - `/v2/presence/{code}` 는 그 반의 `name` 이 있을 때만 로그인 없이 쓸 수 있다 (없는 코드로 신호를 쌓지 못하게)
 - `/v2/acks/{code}/{noticeId}` 는 그 공지가 있을 때만 쓸 수 있다
+- `/v2/seen/{code}/{noticeId}` 는 그 공지가 있고 긴급(`urgent === true`)일 때만 쓸 수 있다. 값은 서버 시각(`now`)이어야 한다. 입력 페이지는 공지나 반을 지울 때 함께 지운다
 - `bells.normal`, `bells.short` 는 `starts`, `classMin`(10~120), `clean`, `closingEnd` 가 모두 있어야 하고, `bells.mock` 은 `items`, `clean`, `closingEnd` 가 모두 있어야 한다. 시각은 `HH:MM`
 - 정해지지 않은 항목은 어디에도 쓸 수 없다
 

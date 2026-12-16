@@ -56,9 +56,10 @@ object BoardData {
             }))
         }
 
+        val seen = prefs.seen // 사람이 "확인"을 누른 긴급 공지 (Seen)
         o.put("notices", JSONArray().apply {
             for (n in Notices.active(Notices.parse(prefs.noticesJson), now)) {
-                val o2 = JSONObject().put("text", n.text).put("urgent", n.urgent).put("due", n.due)
+                val o2 = JSONObject().put("id", n.id).put("text", n.text).put("urgent", n.urgent).put("seen", n.id in seen).put("due", n.due)
                 // 포스터: 받아 둔 것만. 화면은 https://classboard.local/photo/poster-<번호>.jpg 로 읽는다
                 n.poster?.takeIf { PhotoStore.hasPoster(prefs, it.id) }?.let {
                     o2.put("poster", JSONObject().put("src", PhotoStore.URL_PREFIX + PhotoStore.posterName(it.id)).put("w", it.w).put("h", it.h))

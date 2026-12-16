@@ -19,8 +19,11 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** 긴급 공지 띠: 다른 앱을 쓰는 중에도 화면 맨 위에 뜨고, 정해진 시간이 지나면 저절로 사라진다. */
-class BannerOverlay(private val ctx: Context) {
+/**
+ * 긴급 공지 띠: 다른 앱을 쓰는 중에도 화면 맨 위에 뜨고, 정해진 시간이 지나면 저절로 사라진다.
+ * "확인"을 누르면 바로 닫히고 [onSeen] 으로 알린다 (저절로 사라진 것은 알리지 않는다).
+ */
+class BannerOverlay(private val ctx: Context, private val onSeen: (Notice) -> Unit = {}) {
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val main = Handler(Looper.getMainLooper())
     private var container: LinearLayout? = null
@@ -44,7 +47,10 @@ class BannerOverlay(private val ctx: Context) {
                 v.findViewById<TextView>(R.id.banner_label).setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.55f)
                 v.findViewById<TextView>(R.id.banner_close).setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.55f)
                 val remove = Runnable { removeView(v) }
-                v.findViewById<View>(R.id.banner_close).setOnClickListener { main.removeCallbacks(remove); removeView(v) }
+                v.findViewById<View>(R.id.banner_close).setOnClickListener {
+                    main.removeCallbacks(remove); removeView(v)
+                    try { onSeen(n) } catch (e: Exception) { Log.w("Classboard", "seen failed: $e") }
+                }
                 box.addView(v)
                 main.postDelayed(remove, n.bannerSec * 1000L)
             } catch (e: Exception) {
