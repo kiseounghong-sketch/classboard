@@ -951,10 +951,11 @@ class AppUiTest {
     }
 
     @Test fun favoriteApps_areChosenInSettings_andOpenFromBoardAndWidget() {
-        val names = listOf("하마 그림판", "가나 브라우저", "다람 동영상", "라온 발표", "마루 문서", "바다 계산기", "사과 타이머")
+        val names = listOf("하마 그림판", "가나 브라우저", "다람 동영상", "라온 발표", "마루 문서", "바다 계산기", "사과 타이머",
+            "아라 사전", "자두 메모", "차차 지도", "카카 음악")
         names.forEachIndexed { i, n -> install("com.example.app$i", n) }
 
-        // 설정: 깔린 앱이 이름순으로 나오고(이 앱은 빠진다), 6개까지만 고를 수 있다
+        // 설정: 깔린 앱이 이름순으로 나오고(이 앱은 빠진다), 10개까지만 고를 수 있다
         val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         idle()
         assertTrue(act.findViewById<TextView>(R.id.apps_setting).text.contains("즐겨찾는 앱을 고르면"))
@@ -962,14 +963,27 @@ class AppUiTest {
         val dialog = act.appsDialog!!
         val list = dialog.listView
         assertEquals(names.sorted(), List(list.adapter.count) { list.adapter.getItem(it).toString() })
-        for (i in 0 until 7) shadowOf(list).performItemClick(i)
-        assertEquals("일곱째는 도로 꺼진다", 6, (0 until 7).count { list.isItemChecked(it) })
+        assertEquals(10, FavApps.MAX)
+        for (i in 0 until 11) shadowOf(list).performItemClick(i)
+        assertEquals("열한째는 도로 꺼진다", 10, (0 until 11).count { list.isItemChecked(it) })
         assertEquals("${FavApps.MAX}개까지 고를 수 있습니다", ShadowToast.getTextOfLatestToast())
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         idle()
-        val chosen = names.sorted().take(6).map { n -> "com.example.app${names.indexOf(n)}" }
+        val chosen = names.sorted().take(10).map { n -> "com.example.app${names.indexOf(n)}" }
         assertEquals(chosen.joinToString(","), prefs.apps)
-        assertEquals("즐겨찾는 앱: ${names.sorted().take(6).joinToString(", ")}", act.findViewById<TextView>(R.id.apps_setting).text.toString())
+        assertEquals("즐겨찾는 앱: ${names.sorted().take(10).joinToString(", ")}", act.findViewById<TextView>(R.id.apps_setting).text.toString())
+
+        // 위젯: 10개가 다 놓인다. 이름까지 한 줄에 넘치면 아이콘만 (몇 개 안 되면 이름도: 아래에서 본다)
+        val slots = listOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3, R.id.widget_app4, R.id.widget_app5,
+            R.id.widget_app6, R.id.widget_app7, R.id.widget_app8, R.id.widget_app9, R.id.widget_app10)
+        var v = widgetView(android.util.SizeF(800f, 400f))
+        assertTrue(slots.all { v.shown(it) })
+        assertFalse("좁으면 이름 없이 아이콘만", v.shown(R.id.widget_app10_label) || v.shown(R.id.widget_app1_label))
+        assertEquals("${names.sorted()[9]} 열기", v.findViewById<View>(R.id.widget_app10).contentDescription)
+        val ruler = WidgetRows.Ruler(ctx.resources.displayMetrics.density)
+        assertTrue("크기를 모르면 6개까지 이름", NoticeWidget.appLabelsFit(List(6) { "가나 브라우저" }, null, 16f, ruler))
+        assertFalse(NoticeWidget.appLabelsFit(List(7) { "가나 브라우저" }, null, 16f, ruler))
+        prefs.apps = chosen.take(6).joinToString(",")
 
         // 다시 고를 때: 남긴 것은 원래 자리에, 새로 고른 것은 뒤에
         FavApps.save(prefs, listOf("com.example.app6", chosen[2], chosen[0]))
@@ -1011,10 +1025,11 @@ class AppUiTest {
         prefs.apps = "com.example.gone,${chosen[0]},${chosen[2]}"
 
         // 위젯: 맨 아래에 아이콘과 이름. 고른 것이 없으면 줄째로 없다
-        var v = widgetView(android.util.SizeF(1000f, 500f))
+        v = widgetView(android.util.SizeF(1000f, 500f))
         assertTrue(v.shown(R.id.widget_apps))
         assertEquals(listOf(true, true, false), listOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3).map { v.shown(it) })
         assertEquals("가나 브라우저", v.text(R.id.widget_app1_label))
+        assertTrue("둘뿐이면 이름도 보인다", v.shown(R.id.widget_app1_label) && v.shown(R.id.widget_app2_label))
         assertEquals("가나 브라우저 열기", v.findViewById<View>(R.id.widget_app1).contentDescription)
         prefs.apps = ""
         v = widgetView()

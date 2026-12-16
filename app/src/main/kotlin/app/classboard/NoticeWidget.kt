@@ -141,9 +141,12 @@ class NoticeWidget : AppWidgetProvider() {
             rv.setTextViewTextSize(R.id.widget_status, unit, body * 0.8f)
             rv.setViewVisibility(R.id.widget_status, if (status.isEmpty()) View.GONE else View.VISIBLE)
 
-            // 맨 아래 가운데: 즐겨찾는 앱. 누르면 그 앱이 열린다. 고른 것이 없으면 줄째로 없다
+            // 맨 아래 가운데: 즐겨찾는 앱. 누르면 그 앱이 열린다. 고른 것이 없으면 줄째로 없다.
+            // 이름까지 한 줄에 다 들어가면 아이콘 옆에 이름을 두고, 넘치면 아이콘만 둔다
             val shownApps = (apps ?: appIcons(ctx, prefs)).take(APP_SLOTS.size)
             rv.setViewVisibility(R.id.widget_apps, if (shownApps.isEmpty()) View.GONE else View.VISIBLE)
+            val named = appLabelsFit(shownApps.map { it.first.label }, size?.width, body, ruler)
+            val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt() }
             for (i in APP_SLOTS.indices) {
                 val app = shownApps.getOrNull(i)
                 val tap = app?.let { FavApps.pendingLaunch(ctx, prefs, it.first.pkg, APP_REQUEST + i) }
@@ -152,6 +155,8 @@ class NoticeWidget : AppWidgetProvider() {
                 rv.setImageViewBitmap(APP_ICONS[i], app.second)
                 rv.setTextViewText(APP_LABELS[i], app.first.label)
                 rv.setTextViewTextSize(APP_LABELS[i], unit, body * 0.8f)
+                rv.setViewVisibility(APP_LABELS[i], if (named) View.VISIBLE else View.GONE)
+                rv.setViewPadding(APP_SLOTS[i], dp(4f), dp(2f), dp(if (named) APP_END_NAMED else 4f), dp(2f))
                 rv.setContentDescription(APP_SLOTS[i], "${app.first.label} 열기")
                 rv.setOnClickPendingIntent(APP_SLOTS[i], tap)
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -265,11 +270,35 @@ class NoticeWidget : AppWidgetProvider() {
             }
         }
 
-        private val APP_SLOTS = intArrayOf(R.id.widget_app1, R.id.widget_app2, R.id.widget_app3, R.id.widget_app4, R.id.widget_app5, R.id.widget_app6)
-        private val APP_ICONS = intArrayOf(R.id.widget_app1_icon, R.id.widget_app2_icon, R.id.widget_app3_icon, R.id.widget_app4_icon, R.id.widget_app5_icon, R.id.widget_app6_icon)
-        private val APP_LABELS = intArrayOf(R.id.widget_app1_label, R.id.widget_app2_label, R.id.widget_app3_label, R.id.widget_app4_label, R.id.widget_app5_label, R.id.widget_app6_label)
+        private val APP_SLOTS = intArrayOf(
+            R.id.widget_app1, R.id.widget_app2, R.id.widget_app3, R.id.widget_app4, R.id.widget_app5,
+            R.id.widget_app6, R.id.widget_app7, R.id.widget_app8, R.id.widget_app9, R.id.widget_app10,
+        )
+        private val APP_ICONS = intArrayOf(
+            R.id.widget_app1_icon, R.id.widget_app2_icon, R.id.widget_app3_icon, R.id.widget_app4_icon, R.id.widget_app5_icon,
+            R.id.widget_app6_icon, R.id.widget_app7_icon, R.id.widget_app8_icon, R.id.widget_app9_icon, R.id.widget_app10_icon,
+        )
+        private val APP_LABELS = intArrayOf(
+            R.id.widget_app1_label, R.id.widget_app2_label, R.id.widget_app3_label, R.id.widget_app4_label, R.id.widget_app5_label,
+            R.id.widget_app6_label, R.id.widget_app7_label, R.id.widget_app8_label, R.id.widget_app9_label, R.id.widget_app10_label,
+        )
         /** 즐겨찾는 앱 아이콘은 줄글 글자의 몇 배인지. */
         private const val APP_ICON = 1.9f
+        /** 이름이 있을 때 앱 하나의 오른쪽 여백(dp). 아이콘만 둘 때는 4dp. */
+        private const val APP_END_NAMED = 14f
+        /** 위젯 크기를 모를 때 이름을 함께 두는 앱 수의 한도 (예전처럼 6개까지는 이름이 보인다). */
+        private const val APP_NAMED_MAX = 6
+
+        /**
+         * 즐겨찾는 앱 줄에 이름까지 한 줄로 다 들어가는지. width 는 위젯 너비(dp), 모르면 null.
+         * 앱 하나는 왼쪽 여백 4 + 아이콘 + 8 + 이름(180dp까지) + 오른쪽 여백 14, 줄 둘레에 4씩, 위젯 둘레에 12씩.
+         */
+        internal fun appLabelsFit(labels: List<String>, width: Float?, body: Float, ruler: WidgetRows.Ruler): Boolean {
+            if (width == null) return labels.size <= APP_NAMED_MAX
+            val icon = if (Build.VERSION.SDK_INT >= 31) body * APP_ICON else 36f
+            val need = 24f + 8f + labels.sumOf { (4f + icon + 8f + minOf(ruler.width(it, body * 0.8f), 180f) + APP_END_NAMED).toDouble() }
+            return need <= width
+        }
         /** 앱 아이콘을 누를 때 쓰는 PendingIntent 번호의 시작 (알림판 여는 것은 0과 1). */
         private const val APP_REQUEST = 100
 

@@ -20,7 +20,7 @@ import java.util.Locale
  */
 object FavApps {
     /** 몇 개까지 고를 수 있는지. */
-    const val MAX = 6
+    const val MAX = 10
     /** 아이콘 그림의 크기(픽셀). 알림판에서 칠판 너비의 3% 쯤으로 보인다. */
     const val ICON_PX = 96
 

@@ -130,6 +130,31 @@ class RenderTest {
             save(widget, (w * dp).toInt(), (h * dp).toInt(), name)
         }
 
+        // 3-1) 즐겨찾는 앱 10개를 놓은 위젯: 이름까지 한 줄에 다 들어가지 않으면 아이콘만
+        val appNames = listOf("인터넷", "발표 자료", "동영상", "문서", "그림판", "계산기", "타이머", "사전", "지도", "음악")
+        val appColors = listOf("#55bb88", "#ddbb55", "#ee8888", "#88aadd", "#bb99ee", "#99cc99", "#ccaa77", "#77bbcc", "#dd99aa", "#aaaa88")
+        val pm = shadowOf(ctx.packageManager)
+        val apps = appNames.mapIndexed { i, n ->
+            val comp = android.content.ComponentName("com.example.a$i", "com.example.a$i.Main")
+            pm.addActivityIfNotPresent(comp).nonLocalizedLabel = n
+            pm.addIntentFilterForActivity(comp, android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply { addCategory(android.content.Intent.CATEGORY_LAUNCHER) })
+            val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.parseColor(appColors[i])) }
+            FavApps.Shown("com.example.a$i", n, android.graphics.drawable.BitmapDrawable(ctx.resources, bmp)) to bmp
+        }
+        prefs.apps = apps.joinToString(",") { it.first.pkg }
+        for ((w, h, name) in listOf(Triple(960, 540, "board-widget-apps10.png"), Triple(1800, 1000, "board-widget-apps10-full.png"))) {
+            val widget = android.widget.RemoteViews(ctx.packageName, R.layout.widget)
+                .also { NoticeWidget.fill(ctx, prefs, it, android.util.SizeF(w.toFloat(), h.toFloat()), wc, apps) }.apply(act, FrameLayout(act))
+            save(widget, (w * dp).toInt(), (h * dp).toInt(), name)
+        }
+        for ((w, h, name) in listOf(Triple(1800, 1000, "board-widget-apps4-full.png"))) {
+            prefs.apps = apps.take(4).joinToString(",") { it.first.pkg }
+            val widget = android.widget.RemoteViews(ctx.packageName, R.layout.widget)
+                .also { NoticeWidget.fill(ctx, prefs, it, android.util.SizeF(w.toFloat(), h.toFloat()), wc, apps.take(4)) }.apply(act, FrameLayout(act))
+            save(widget, (w * dp).toInt(), (h * dp).toInt(), name)
+        }
+        prefs.apps = ""
+
         // 4) 긴급 띠
         ShadowSettings.setCanDrawOverlays(true)
         BannerOverlay(ctx).show(items.first { it.urgent }, prefs.textScale, false)

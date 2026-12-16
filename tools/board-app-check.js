@@ -214,6 +214,26 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       return { n: d.querySelectorAll('button').length, names: [...d.querySelectorAll('.name')].map(e => e.textContent).join(), center: Math.abs((r.left + r.right) / 2 - B.width / 2), bottom: B.bottom - r.bottom, below: r.top >= w.bottom - 1, h: r.height / B.width * 100 };
     });
     ok(dk.n === 2 && dk.names === '인터넷,발표 자료' && dk.center < 2 && dk.bottom >= 0 && dk.below && dk.h > 2.5, 'favourite apps at the bottom centre, below the board', JSON.stringify(dk));
+    // 10개(앱 3.9부터 고를 수 있는 만큼)도 한 줄에 들어가고, 왼쪽 단추들(설정, 원래 홈, 다시 가리기, QR 크게 등을 모두 띄워도)과 겹치지 않는다
+    {
+      const ten = Array.from({ length: 10 }, (_, i) => ({ pkg: 'com.example.t' + i, label: '앱 ' + i, icon: icon(['#5b8', '#db5', '#e88', '#8ad', '#b9e', '#9c9', '#ca7', '#7bc', '#d9a', '#aa8'][i]) }));
+      await p.evaluate(a => { window.__keep = window.__apps; window.__apps = a; window.__data.appsKey = a.map(x => x.pkg).join(','); window.boardUpdate(); }, ten);
+      const t = await p.evaluate(() => {
+        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr']) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
+        const swapText = document.getElementById('btn-swap').textContent;
+        document.getElementById('btn-swap').textContent = '종례 화면 보기';
+        const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect();
+        const btns = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect());
+        const icons = [...d.querySelectorAll('img')].map(i => i.getBoundingClientRect());
+        const res = { n: icons.length, inBoard: r.left >= B.left && r.right <= B.right, clear: btns.every(b => b.right <= r.left), oneRow: new Set(icons.map(i => Math.round(i.top))).size === 1,
+          iconsInside: [...d.querySelectorAll('button')].every((b, i) => icons[i].right <= b.getBoundingClientRect().right + 1), size: icons[0].width / B.width * 100 };
+        for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr']) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
+        document.getElementById('btn-swap').textContent = swapText;
+        return res;
+      });
+      ok(t.n === 10 && t.inBoard && t.clear && t.oneRow && t.iconsInside && t.size > 3, 'ten favourite apps fit in one row beside every left-hand button', JSON.stringify(t));
+      await p.evaluate(() => { window.__apps = window.__keep; window.__data.appsKey = window.__apps.map(x => x.pkg).join(','); window.boardUpdate(); });
+    }
     await p.click('#dock button:has-text("발표 자료")');
     ok((await calls(p)).includes('launch:com.example.slides'), 'tapping an app asks the app to open it', JSON.stringify(await calls(p)));
     const asked = await p.evaluate(() => window.__appsAsked);
