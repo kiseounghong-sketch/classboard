@@ -594,7 +594,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await fits(p, 'big chess in the app page');
     await shot(p, 'play-chess');
     // 블록 쌓기와 숫자 합치기도 앱 화면에서 판이 제 크기로 그려지고 움직인다
-    for (let i = 0; i < 14 && await txt(p, '#play-title') !== '블록 쌓기'; i++) await p.click('#play-next');
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '블록 쌓기'; i++) await p.click('#play-next');
     await p.click('#blocks-run');
     const bk = await p.locator('#blocks').boundingBox(), bst = await p.locator('#blocks-stage').boundingBox();
     ok(await txt(p, '#play-title') === '블록 쌓기' && Math.abs(bk.width * 2 - bk.height) < 2 && bk.height > bst.height - bst.height / 20 - 2 && await p.evaluate(() => window.boardPlay.blk.run), 'blocks in the app page: a tall board filling the stage, running', JSON.stringify([bk, bst]));
@@ -603,7 +603,18 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.click('#play-next');
     ok(await txt(p, '#play-title') === '숫자 합치기' && !(await p.evaluate(() => window.boardPlay.blk.run)) && await p.locator('#merge text').count() === 2, 'merge in the app page; leaving 블록 쌓기 paused it');
     await fits(p, 'big merge in the app page');
-    for (let i = 0; i < 14 && await txt(p, '#play-title') !== '체스'; i++) await p.click('#play-next');
+    // 원 그리기: 앱 화면에서도 큰 판에 한 붓으로 그리면 정확도가 나온다
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '원 그리기'; i++) await p.click('#play-next');
+    const cc = await p.locator('#circle').boundingBox();
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80 * 2 * Math.PI, X = cc.x + cc.width * (.5 + .3 * Math.cos(t)), Y = cc.y + cc.height * (.5 + .3 * Math.sin(t));
+      if (i === 0) { await p.mouse.move(X, Y); await p.mouse.down(); } else await p.mouse.move(X, Y);
+    }
+    await p.mouse.up();
+    ok(await txt(p, '#play-title') === '원 그리기' && Math.abs(cc.width - cc.height) < 1.5 && await p.evaluate(() => window.boardPlay.circle.acc >= 985), 'circle in the app page: a drawn ring is scored', await txt(p, '#circle-score'));
+    await fits(p, 'big circle in the app page');
+    await shot(p, 'play-circle');
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '체스'; i++) await p.click('#play-next');
     await p.click('#play-prev');
     await p.click('#play-prev'); await p.click('#play-prev'); await p.click('#play-prev');
     const db = await p.locator('#draw').boundingBox();

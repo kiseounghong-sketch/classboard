@@ -530,6 +530,8 @@
   .play-dots { display: flex; gap: .45cqw; }
   .play-dots i { width: .6cqw; height: .6cqw; border-radius: 50%; background: var(--line); }
   .play-dots i.on { background: var(--ink); }
+  .play:not(.big) .play-dots.many { gap: .3cqw; } /* 장이 많으면 작은 판에서는 점을 줄여 넘기기 줄이 길어지지 않게 */
+  .play:not(.big) .play-dots.many i { width: .5cqw; height: .5cqw; }
   .play-body { flex: 1 1 0; min-height: 0; position: relative; }
   .play-page { position: absolute; inset: 0; display: flex; gap: 1cqw; align-items: stretch; }
   .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: .5cqw; }
@@ -638,6 +640,11 @@
   .merge-score b { color: var(--ink); text-align: right; }
   .play:not(.big) :is(#merge-reset, .merge-best, #merge-say) { display: none; }
   .play.big .merge-score { font-size: var(--m); }
+  /* 원 그리기 */
+  #circle { display: block; background: var(--bg); border-radius: .8cqw; touch-action: none; cursor: crosshair; }
+  .play:not(.big) :is(#circle-reset, .circle-best, #circle-say) { display: none; }
+  .play.big .circle-side { min-width: 20cqw; } /* 알리는 말이 나와도 판이 밀리지 않게 넉넉히 */
+  .circle-side .blocks-say { min-height: 1.3em; }
   /* 오늘의 퀴즈: 사자성어·영단어·상식이 날마다 번갈아 한 문제. 누르면 정답 */
   .quiz-stage { flex-direction: column; gap: .4cqw; text-align: center; }
   /* 작은 판: 갈래 이름은 놀이 이름과 같은 줄에, "정답 보기"는 넘기기 줄의 왼쪽 빈 곳에, 덧붙이는 말은 큰 판에서만 */
@@ -894,6 +901,9 @@
   <label><input type="checkbox" data-sec="play"> 놀이 칸</label>
   <label><input type="checkbox" data-sec="playhide"> 수업 중 놀이 숨기기</label>
 </div>
+<div class="controls" id="game-picks" role="group" aria-label="보일 놀이 고르기" hidden>
+  <span class="controls-title">보일 놀이</span>
+</div>
 
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
@@ -1020,6 +1030,14 @@
                       <p class="speed-clock" id="speed-clock" aria-live="polite"></p>
                       <button type="button" class="small-btn" id="speed-again">다시</button>
                       <button type="button" class="small-btn" id="speed-back">그만</button>
+                    </div>
+                  </div>
+                  <div class="play-page" data-page="circle" hidden>
+                    <div class="play-stage" id="circle-stage"><canvas id="circle" aria-label="원 그리기 판"></canvas></div>
+                    <div class="play-side circle-side">
+                      <p class="merge-score" id="circle-score"></p>
+                      <p class="blocks-say" id="circle-say" aria-live="polite"></p>
+                      <button type="button" class="small-btn" id="circle-reset">지우기</button>
                     </div>
                   </div>
                   <div class="play-page" data-page="blocks" hidden>
@@ -1205,7 +1223,7 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
-  <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목으로 넘어갑니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끕니다.</li>
+  <li>위쪽 "놀이 칸"을 켜면 급식 아래에 놀이 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목 같은 놀이로 넘어갑니다. 놀이 칸을 켜면 위쪽에 "보일 놀이" 줄이 생기고, 체크를 뺀 놀이는 빠집니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끄고, 보일 놀이도 반마다 고릅니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
@@ -1512,7 +1530,7 @@
   // 세로 사진은 오른쪽 위 판에 넣으면 작아지므로, 공지와 오른쪽 칸 사이에 줄 높이만큼 세워서 따로 둔다 (방과후 휴강·생일은 오른쪽 그대로)
   const TALL = 1.1; // 높이가 너비의 이 배를 넘으면 세로 사진
   function arrange() {
-    const f = $("frame"), games = data.on.play === true; // 놀이 칸은 앨범 자리를 함께 쓴다 (사진이 없어도 그 자리에 선다)
+    const f = $("frame"), games = playOn(); // 놀이 칸은 앨범 자리를 함께 쓴다 (사진이 없어도 그 자리에 선다)
     const album = ((!!f.dataset.on && !f.dataset.bad) || games) && !f.dataset.small;
     const tall = album && !games && !f.dataset.wide && +f.dataset.h > TALL * +f.dataset.w;
     const side = $("col-side"), meal = $("meal-box"), box = $("album");
@@ -1922,7 +1940,7 @@
     }
     if (box.hidden || !box.classList.contains("tall")) fitBoxes();
     // 앨범 판이 너무 작거나(급식 메뉴가 길고 아래 판도 긴 날), 방과후·생일이 내려와 공지가 다 들어가지 않으면 앨범을 접고 원래 배치로
-    if (!box.hidden && !box.classList.contains("tall") && (cut() || !(data.on.play === true ? placePlay() : placePhoto()))) {
+    if (!box.hidden && !box.classList.contains("tall") && (cut() || !(playOn() ? placePlay() : placePhoto()))) {
       $("frame").dataset.small = "1";
       arrange();
       fitBoxes();
@@ -2000,10 +2018,15 @@
   // 낙서와 뽑은 번호, 질문에 누른 수는 이 칠판에만 그날 동안 남는다(재적·응시·결시와 같은 방식). 오목은 화면을 다시 열면 비워진다
   const PLAY_KEY = "classboard.play", PLAY_IDLE = 3 * 60000, INK_MAX = 600, OMOK = 13;
   const GAMES = [["draw", "낙서장"], ["pick", "뽑기"], ["ask", "오늘의 질문"], ["omok", "오목"], ["chess", "체스"], ["dots", "땅따먹기"], ["quiz", "오늘의 퀴즈"], ["ball", "숫자 야구"], ["speed", "순발력"],
-    ["blocks", "블록 쌓기"], ["merge", "숫자 합치기"], ["timer", "타이머"]];
+    ["circle", "원 그리기"], ["blocks", "블록 쌓기"], ["merge", "숫자 합치기"], ["timer", "타이머"]];
   const TOOLS = ["pick", "timer"]; // 수업 도구: 수업 시간에 놀이를 숨겨도(on.playhide) 남는다
   // 지금이 수업 시간인지 (교시 시작부터 끝까지. 모의고사 날과 수업이 없는 날은 아니다)
   const lessonNow = () => { const now = nowMin(); return data.day !== "mock" && schoolDay() && periods().some(p => now >= p.start && now < p.end); };
+  // 반마다 보일 놀이를 입력 페이지에서 고른다: on.gDraw, on.gPick … 이 거짓이면 그 놀이를 뺀다(적혀 있지 않으면 보인다).
+  // 고른 것이 하나도 없으면(수업 시간에 숨기고 뽑기·타이머도 뺀 반의 수업 시간 포함) 놀이 칸을 끈 것과 같다
+  const gameKey = g => "g" + g[0].toUpperCase() + g.slice(1);
+  const playList = () => { const quiet = data.on.playhide === true && lessonNow(); return GAMES.map(g => g[0]).filter(g => data.on[gameKey(g)] !== false && (!quiet || TOOLS.includes(g))); };
+  const playOn = () => data.on.play === true && playList().length > 0;
   const CHALKS = ["--ink", "--butter", "--pink", "--sky"];
   // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
   const ASKS = [
@@ -2041,6 +2064,8 @@
     play.big = big;
     $("play").classList.toggle("big", big);
     (big ? document.querySelector("#view-normal .cols") : $("album")).append($("play"));
+    // 작게 할 때: 큰 판 크기로 그려 둔 놀이판이 작은 칸 밖으로 넘쳐 판 크기를 재는 데 끼어들지 않게 접어 둔다(그 장을 그릴 때 다시 맞춘다)
+    if (!big) for (const n of document.querySelectorAll("#play .play-stage > canvas, #play .play-stage > svg")) n.style.width = n.style.height = "0px";
   }
   function playGo(step) {
     const i = play.pages.indexOf(play.page);
@@ -2051,7 +2076,9 @@
   // 놀이 칸을 지금 상태대로 그린다. 다시 그릴 때마다(분마다, 자료가 바뀔 때, 넘길 때) 부른다
   function syncPlay() {
     const node = $("play"), box = $("album");
-    const shown = data.on.play === true && !box.hidden && box.getClientRects().length > 0;
+    // 놀이 칸이나 타이머를 끈 반에서는 가던 타이머도 멈춘다(보이지 않는데 울리지 않게)
+    if ((data.on.play !== true || data.on.gTimer === false) && (timer.run || timer.left || timer.doneAt)) { timer.run = false; timer.left = 0; timer.doneAt = 0; timerTick(false); timerShow(); }
+    const shown = playOn() && !box.hidden && box.getClientRects().length > 0;
     if (!shown) {
       if (play.big) playSize(false);
       node.hidden = true;
@@ -2062,12 +2089,12 @@
     playLoad();
     const idle = Date.now() - play.touched > PLAY_IDLE;
     if (idle && play.big) playSize(false);
-    const quiet = data.on.playhide === true && lessonNow();
-    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(GAMES.map(g => g[0]).filter(g => !quiet || TOOLS.includes(g)));
+    play.pages = (play.photo && !play.big ? ["photo"] : []).concat(playList());
     if (!play.pages.includes(play.page) || (idle && play.photo && !timerBusy())) play.page = play.pages[0];
     $("frame").hidden = play.page !== "photo";
     $("play-title").textContent = play.page === "photo" ? "앨범" : GAMES.find(g => g[0] === play.page)[1];
     $("play-dots").replaceChildren(...play.pages.map(p => el("i", p === play.page ? "on" : null)));
+    $("play-dots").classList.toggle("many", play.pages.length > 12);
     $("play-size").textContent = play.big ? "작게" : "크게";
     $("play-size").hidden = play.page === "photo";
     $("play-body").hidden = play.page === "photo";
@@ -2081,6 +2108,7 @@
     if (play.page === "ball") ballShow();
     if (play.page === "blocks") blkShow();
     if (play.page === "merge") mergeShow();
+    if (play.page === "circle") circleShow();
     blkGuard(); // 블록 쌓기는 큰 판에서 보일 때만 움직인다
     if (play.page === "quiz") quizShow();
     if (play.page === "speed") speedShow();
@@ -2603,7 +2631,7 @@
 
   // 순발력: 불 켜지면 누르기(반응 시간), 1~25 차례로 누르기(걸린 시간). 오늘 최고는 그날만, 우리 반 최고는 이 칠판에 계속 남는다
   const RECORD_KEY = "classboard.records", REACT_MIN = 100; // 0.1초보다 빠르면 미리 누른 것으로 본다
-  const cleanBest = o => { const r = {}; for (const k of ["react", "order", "blocks", "merge"]) if (+o[k] > 0) r[k] = Math.round(+o[k]); return r; };
+  const cleanBest = o => { const r = {}; for (const k of ["react", "order", "blocks", "merge", "circle"]) if (+o[k] > 0) r[k] = Math.round(+o[k]); return r; };
   let records = {};
   try { records = cleanBest(JSON.parse(tallyStore && tallyStore.getItem(RECORD_KEY)) || {}); } catch (e) { records = {}; }
   const speed = { mode: "", phase: "", t0: 0, wait: 0, next: 1, ms: 0, tick: 0, nums: [] };
@@ -2924,7 +2952,118 @@
     $("merge-say").replaceChildren(...(merge.over ? ["끝", ...(merge.mark ? [el("small", null, merge.mark)] : [])] : []));
   }
   $("merge-reset").addEventListener("click", () => { mergeNew(); mergeShow(); });
-  window.boardPlay = { dots, ball, blk, merge }; // 검사에서 판을 꾸며 보려고 밖에서도 보이게 둔다(읽고 고치기만, 아무 데도 보내지 않는다)
+
+  // 원 그리기: 손을 떼지 않고 원을 한 바퀴 그리면 얼마나 둥근지 잰다.
+  // 그린 줄에 가장 잘 맞는 원을 찾고(가운데를 정해 두지 않는다), 줄이 그 원에서 벗어난 만큼 깎는다. 기록은 정확도의 10배(소수 한 자리)로 남긴다
+  const CIRCLE_N = 96, CIRCLE_MAX = 3000;
+  const circle = { pts: [], fit: null, acc: 0, say: "", mark: "", id: null };
+  const pct = v => `${(v / 10).toFixed(1)}%`;
+  // 줄을 길이가 고른 점 CIRCLE_N 개로 다시 뽑는다(천천히 그린 곳에 점이 몰려 있어도 고르게 재려는 것)
+  function circleEven(pts) {
+    const n = pts.length / 2, len = [0];
+    for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]));
+    const total = len[n - 1], out = [];
+    if (n < 2 || !(total > 0)) return { total: 0, out };
+    for (let k = 0, i = 1; k < CIRCLE_N; k++) {
+      const d = total * k / (CIRCLE_N - 1);
+      while (i < n - 1 && len[i] < d) i++;
+      const t = len[i] > len[i - 1] ? (d - len[i - 1]) / (len[i] - len[i - 1]) : 0;
+      out.push(pts[2 * i - 2] + (pts[2 * i] - pts[2 * i - 2]) * t, pts[2 * i - 1] + (pts[2 * i + 1] - pts[2 * i - 1]) * t);
+    }
+    return { total, out };
+  }
+  // 점수를 매긴다. 잴 수 없으면 까닭을 say 에 적는다
+  function circleJudge() {
+    const c = circle, { total, out } = circleEven(c.pts), n = out.length / 2;
+    c.fit = null; c.acc = 0; c.mark = ""; c.say = "";
+    if (total < .5) { c.say = total > 0 ? "더 크게 그려 주세요" : ""; return; }
+    let mx = 0, my = 0;
+    for (let i = 0; i < n; i++) { mx += out[2 * i] / n; my += out[2 * i + 1] / n; }
+    let suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+    for (let i = 0; i < n; i++) {
+      const u = out[2 * i] - mx, v = out[2 * i + 1] - my;
+      suu += u * u; svv += v * v; suv += u * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u;
+    }
+    const det = suu * svv - suv * suv;
+    if (!(Math.abs(det) > 1e-9)) { c.say = "한 바퀴를 다 돌려 주세요"; return; }
+    const a = (suuu + suvv) / 2, b = (svvv + svuu) / 2, uc = (a * svv - b * suv) / det, vc = (b * suu - a * suv) / det;
+    const x = mx + uc, y = my + vc, r = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
+    let turn = 0, off = 0, last = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = out[2 * i] - x, dy = out[2 * i + 1] - y, ang = Math.atan2(dy, dx);
+      off += Math.abs(Math.hypot(dx, dy) - r) / n;
+      if (i) { let d = ang - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; turn += d; }
+      last = ang;
+    }
+    turn = Math.abs(turn) / (2 * Math.PI);
+    if (!(r > 0) || r > 2 || turn < .93) { c.say = "한 바퀴를 다 돌려 주세요"; return; }
+    if (turn > 1.3) { c.say = "한 바퀴만 그려 주세요"; return; }
+    if (r < .14) { c.say = "더 크게 그려 주세요"; return; }
+    c.fit = { x, y, r };
+    c.acc = Math.max(0, Math.round((100 - off / r * 400) * 10));
+    c.mark = scoreRecord("circle", c.acc);
+  }
+  function circleShow() {
+    playLoad();
+    const c = $("circle"), stage = $("circle-stage"), side = Math.floor(Math.min(stage.clientWidth, stage.clientHeight)), dpr = window.devicePixelRatio || 1;
+    if (side > 0) {
+      c.style.width = c.style.height = `${side}px`;
+      const w = Math.round(side * dpr);
+      if (c.width !== w || c.height !== w) c.width = c.height = w;
+      const g = c.getContext("2d"), cs = getComputedStyle(c), tint = v => cs.getPropertyValue(v).trim(), p = circle.pts;
+      g.clearRect(0, 0, w, w);
+      g.lineCap = g.lineJoin = "round";
+      if (p.length < 4) {
+        // 아직 그리지 않았으면 흐린 점선 원으로 무슨 놀이인지만 알린다. 그리기 시작하면 사라진다
+        g.setLineDash([w * .02, w * .03]); g.lineWidth = Math.max(1.5, side * .008) * dpr; g.strokeStyle = tint("--line") || "#555";
+        g.beginPath(); g.arc(w / 2, w / 2, w * .34, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+      } else {
+        if (circle.fit) {
+          g.setLineDash([w * .015, w * .02]); g.lineWidth = Math.max(1, side * .005) * dpr; g.strokeStyle = tint("--butter") || "#e8c96a";
+          g.beginPath(); g.arc(circle.fit.x * w, circle.fit.y * w, circle.fit.r * w, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+        }
+        g.lineWidth = Math.max(2, side * .012) * dpr; g.strokeStyle = tint("--ink") || "#f2eee3";
+        g.beginPath(); g.moveTo(p[0] * w, p[1] * w);
+        for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * w, p[i + 1] * w);
+        g.stroke();
+      }
+    }
+    const day = playSaved.best.circle, all = records.circle;
+    $("circle-score").replaceChildren(el("span", null, "정확도"), el("b", null, circle.fit ? pct(circle.acc) : "–"),
+      el("span", "circle-best", "오늘"), el("b", "circle-best", day ? pct(day) : "–"), el("span", "circle-best", "우리 반"), el("b", "circle-best", all ? pct(all) : "–"));
+    $("circle-say").textContent = circle.mark || circle.say;
+    $("circle-reset").disabled = circle.pts.length < 4;
+  }
+  $("circle-reset").addEventListener("click", () => { Object.assign(circle, { pts: [], fit: null, acc: 0, say: "", mark: "", id: null }); circleShow(); });
+  {
+    const c = $("circle");
+    const point = e => {
+      const r = c.getBoundingClientRect(), p = circle.pts, round = v => Math.round(Math.min(1, Math.max(0, v)) * 2000) / 2000;
+      const x = round((e.clientX - r.left) / r.width), y = round((e.clientY - r.top) / r.height), n = p.length;
+      if (n >= CIRCLE_MAX * 2 || (n >= 2 && p[n - 2] === x && p[n - 1] === y)) return;
+      p.push(x, y);
+    };
+    c.addEventListener("pointerdown", e => {
+      // 작은 판에서는 누르면 커지기만 한다. 한 번에 한 손가락만 받고, 손바닥은 치지 않는다
+      if (!play.big || circle.id !== null || e.button > 0 || (e.pointerType === "touch" && (e.width > 60 || e.height > 60))) return;
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 판 안에서는 그릴 수 있다 */ }
+      Object.assign(circle, { pts: [], fit: null, acc: 0, say: "", mark: "", id: e.pointerId });
+      point(e);
+      circleShow();
+    });
+    c.addEventListener("pointermove", e => {
+      if (circle.id !== e.pointerId) return;
+      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of all.length ? all : [e]) point(ev);
+      play.touched = Date.now();
+      circleShow();
+    });
+    const end = e => { if (circle.id !== e.pointerId) return; circle.id = null; circleJudge(); circleShow(); };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+  }
+  window.boardPlay = { dots, ball, blk, merge, circle }; // 검사에서 판을 꾸며 보려고 밖에서도 보이게 둔다(읽고 고치기만, 아무 데도 보내지 않는다)
   {
     const m = $("merge");
     let t = null;
@@ -2984,7 +3123,7 @@
     $("timer-run").disabled = !timer.run && !timer.left;
     $("timer-reset").disabled = !timerBusy();
     // 알림판을 가려 둔 동안(수업 중)에도 가운데에 크게
-    const c = $("cover-timer"), cover = !$("btn-show").hidden && data.on.play === true && timerBusy();
+    const c = $("cover-timer"), cover = !$("btn-show").hidden && data.on.play === true && data.on.gTimer !== false && timerBusy();
     c.hidden = !cover;
     if (cover) { c.textContent = text; c.classList.toggle("done", !!done); }
   }
@@ -3019,8 +3158,8 @@
     node.addEventListener("pointerdown", e => {
       swiped = false;
       play.touched = Date.now();
-      const game = e.target.closest("#omok, #chess, #dots, #ball-stage, #blocks, #merge"); // 판을 누른 것은 두는 것으로 본다(밀면 넘기기)
-      const own = e.target.closest("#draw, .blocks-pad") || (play.big && e.target.closest("#blocks, #merge")); // 그 놀이가 손짓을 스스로 받는다
+      const game = e.target.closest("#omok, #chess, #dots, #ball-stage, #blocks, #merge, #circle"); // 판을 누른 것은 두는 것으로 본다(밀면 넘기기)
+      const own = e.target.closest("#draw, .blocks-pad") || (play.big && e.target.closest("#blocks, #merge, #circle")); // 그 놀이가 손짓을 스스로 받는다
       from = e.button > 0 || own ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: game ? game.id : "" };
     });
     node.addEventListener("pointerup", e => {
@@ -3389,8 +3528,15 @@
     });
   }
   $("theme-pick").addEventListener("change", e => { state.theme = e.target.value; update(); });
+  // 보일 놀이 고르기: 놀이 칸을 켰을 때만 줄이 보인다
+  $("game-picks").append(...GAMES.map(([g, name]) => {
+    const l = el("label"), c = el("input");
+    c.type = "checkbox"; c.checked = true; c.dataset.sec = gameKey(g);
+    l.append(c, ` ${name}`);
+    return l;
+  }));
   for (const c of document.querySelectorAll("input[data-sec]")) {
-    c.addEventListener("change", () => { on[c.dataset.sec] = c.checked; update(); });
+    c.addEventListener("change", () => { on[c.dataset.sec] = c.checked; $("game-picks").hidden = on.play !== true; update(); });
   }
 
   // ---- 칠판 앱 안에서: 화면 크기에서 길이 단위를 정하고, 앱이 자료가 바뀌었다고 알리면 다시 그린다 ----

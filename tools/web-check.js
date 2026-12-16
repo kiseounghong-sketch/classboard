@@ -294,6 +294,29 @@ const overflow = (page) => page.evaluate(() => {
   await until(async () => (await A.locator('input[data-on="playhide"]').count()) === 1 && (await A.isChecked('input[data-on="playhide"]')));
   await A.uncheck('input[data-on="playhide"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/playhide`)) === null), "수업 중 놀이 숨기기를 끄면 지운다");
+  // 보일 놀이 고르기: 놀이 칸을 켜야 줄이 보인다. 뺀 것만 false 로 적고, 다시 넣으면 지운다
+  ok(!(await A.isVisible("#game-box")), "놀이 칸이 꺼져 있으면 보일 놀이 줄이 없다");
+  await A.check('input[data-on="play"]');
+  ok(await until(async () => (await A.isVisible("#game-box")) && (await A.locator("#game-list input").count()) === 13 && (await A.locator("#game-list input:checked").count()) === 13),
+    "놀이 칸을 켜면 놀이 13가지가 모두 체크된 채 보인다");
+  ok((await A.locator("#on-list input").count()) === 14, "보일 놀이는 칸 목록과 따로 있다");
+  await A.uncheck('input[data-on="gBlocks"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/gBlocks`)) === false), "블록 쌓기를 빼면 on/gBlocks 가 false");
+  ok(await until(async () => (await A.locator('input[data-on="gBlocks"]').count()) === 1 && !(await A.isChecked('input[data-on="gBlocks"]')) && (await A.locator("#game-list input:checked").count()) === 12),
+    "뺀 것만 체크가 빠져 있다");
+  await A.check('input[data-on="gBlocks"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/gBlocks`)) === null), "다시 넣으면 지운다");
+  await until(async () => (await A.locator('input[data-on="gBlocks"]').count()) === 1 && (await A.isChecked('input[data-on="gBlocks"]')));
+  // 예전 보안 규칙(놀이 이름을 모름)이면 거절당한다: 체크를 되돌리고 규칙을 새로 붙여 넣으라고 알린다
+  const noGame = (route) => route.request().method() === "PUT" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
+  await A.route(/\/on\/gCircle\.json/, noGame);
+  await A.click('input[data-on="gCircle"]');
+  ok(await until(async () => (await text(A, "#on-msg")).includes("보안 규칙이 예전 것")) && await until(async () => A.isChecked('input[data-on="gCircle"]')) && (await db("GET", `v2/classes/${code}/on/gCircle`)) === null,
+    "예전 규칙이 놀이 고르기를 거절하면 체크가 되돌아가고 규칙을 새로 붙여 넣으라고 알린다", await text(A, "#on-msg"));
+  await A.unroute(/\/on\/gCircle\.json/, noGame);
+  await A.uncheck('input[data-on="play"]');
+  ok(await until(async () => (await db("GET", `v2/classes/${code}/on/play`)) === null && !(await A.isVisible("#game-box"))), "놀이 칸을 끄면 보일 놀이 줄도 사라진다");
+  await until(async () => (await A.locator('input[data-on="play"]').count()) === 1 && !(await A.isChecked('input[data-on="play"]')));
   // 예전 보안 규칙(놀이 칸을 모름)이면 거절당한다. 비밀번호를 다시 묻지 않고(넣어도 저장되지 않으므로) 규칙을 새로 붙여 넣으라고 알린다
   const noPlay = (route) => route.request().method() === "PUT" ? route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }) : route.continue();
   await A.route(/\/on\/play\.json/, noPlay);

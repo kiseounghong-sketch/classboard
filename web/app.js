@@ -44,10 +44,15 @@ const ON_KEYS = [
   ["tt", "시간표"], ["dday", "시험과 방학 D-day"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
-  ["play", "놀이 칸 (낙서장, 뽑기, 오늘의 질문, 퀴즈, 타이머와 미니게임 7가지)"],
+  ["play", "놀이 칸 (켜면 아래에서 보일 놀이를 고릅니다)"],
   ["playhide", "수업 시간에는 놀이 숨기기 (뽑기와 타이머는 남김)"],
 ];
 const OFF_BY_DEFAULT = new Set(["play", "playhide"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
+// 놀이 칸에 보일 놀이: 뺀 것만 false 로 적는다(적혀 있지 않으면 보인다). 차례와 이름은 칠판 화면(board.html)의 GAMES 와 같다
+const GAME_KEYS = [
+  ["gDraw", "낙서장"], ["gPick", "뽑기"], ["gAsk", "오늘의 질문"], ["gOmok", "오목"], ["gChess", "체스"], ["gDots", "땅따먹기"], ["gQuiz", "오늘의 퀴즈"],
+  ["gBall", "숫자 야구"], ["gSpeed", "순발력"], ["gCircle", "원 그리기"], ["gBlocks", "블록 쌓기"], ["gMerge", "숫자 합치기"], ["gTimer", "타이머"],
+];
 // 칠판 테마는 칸 켜고 끄기(on)에 참·거짓으로 적는다: 지금 깔린 칠판 앱이 on 의 참·거짓을 그대로 화면에 넘겨주기 때문이다
 // 저장하는 이름은 처음 만든 테마(호두, 먹) 때의 것 그대로 둔다: 보안 규칙을 다시 붙여 넣지 않아도 되게 하려는 것
 // 고를 수 있는 테마와 저장하는 이름. 시기별 테마와 바탕 테마(칠판 말고 셋). 칠판은 아무것도 적지 않는다.
@@ -872,6 +877,9 @@ function renderClass() {
   const on = state.cls.on || {};
   $("on-list").replaceChildren(...ON_KEYS.map(([key, label]) => el("label", {},
     el("input", { type: "checkbox", "data-on": key, checked: OFF_BY_DEFAULT.has(key) ? on[key] === true : on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
+  $("game-box").hidden = on.play !== true;
+  $("game-list").replaceChildren(...GAME_KEYS.map(([key, label]) => el("label", {},
+    el("input", { type: "checkbox", "data-on": key, checked: on[key] !== false, onchange: (e) => setOn(key, e.target.checked) }), ` ${label}`)));
   if (document.activeElement !== $("theme-base")) $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
   $("theme-auto").checked = on.themeAuto !== false;
 

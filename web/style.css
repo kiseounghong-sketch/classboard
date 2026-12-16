@@ -77,6 +77,9 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 .form .line { margin: 0; }
 .send { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: .8rem; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem 1rem; margin: .6rem 0; }
+.sub { margin: .2rem 0 .8rem; padding: .1rem 0 .1rem 1rem; border-left: 3px solid var(--line); }
+.sub .note { margin: .3rem 0; }
+.sub .checks { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); margin: .4rem 0; }
 
 table { border-collapse: collapse; }
 th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left; vertical-align: top; }
