@@ -35,6 +35,18 @@ class NoticesTest {
         assertEquals(emptyList<Notice>(), Notices.parse("not json"))
     }
 
+    @Test fun parse_readsThePoster_andIgnoresABrokenOne() {
+        val json = """{"a":{"text":"포스터","poster":{"id":"-Nabc_123","w":1200,"h":1697}},
+            "b":{"text":"번호가 이상함","poster":{"id":"../x","w":10,"h":10}},
+            "c":{"text":"크기가 없음","poster":{"id":"abcd1234","w":0,"h":5}},
+            "d":{"text":"글만"}}"""
+        val byId = Notices.parse(json).associateBy { it.id }
+        assertEquals(Poster("-Nabc_123", 1200, 1697), byId.getValue("a").poster)
+        assertNull(byId.getValue("b").poster)
+        assertNull(byId.getValue("c").poster)
+        assertNull(byId.getValue("d").poster)
+    }
+
     @Test fun noticeSentToAllClasses_isAnOrdinaryNotice() {
         // 입력 페이지에서 "모든 반"으로 보낸 공지에는 all 이 붙는다. 칠판은 여느 공지처럼 보여 주고, 긴급이면 띠도 띄운다
         val n = Notices.parse("""{"-Pall0000000000000001":{"text":"오늘 6교시 뒤 전체 조회","urgent":true,"bannerSec":300,"showAt":1,"expireAt":${now + 60_000},"createdAt":1,"all":true}}""").single()

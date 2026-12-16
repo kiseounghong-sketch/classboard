@@ -160,9 +160,11 @@ const addPerf = async (p, subj, text, inDays) => {
     const mealGeo = await p.evaluate(() => {
       const box = document.querySelector('#meal-box').getBoundingClientRect(), mid = (box.left + box.right) / 2;
       const centre = e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - mid); };
+      // 이름표와 하트: 하트 단추의 오른쪽 안쪽 여백은 비어 보이므로 수 글자 끝까지를 잰다
+      const head = i => { const a = i.querySelector('.meal-tag').getBoundingClientRect(), z = i.querySelector('.heart b').getBoundingClientRect(); return Math.abs((a.left + z.right) / 2 - mid); };
       const shown = [...document.querySelectorAll('#meal-box .meal-item')].filter(i => !i.hidden);
       return { title: document.querySelector('#meal-title').textContent, titleOff: centre(document.querySelector('#meal-title')),
-        tags: shown.map(i => i.querySelector('.meal-tag').textContent).join(), off: Math.max(...shown.flatMap(i => [centre(i.querySelector('.meal-tag')), centre(i.querySelector('p'))])),
+        tags: shown.map(i => i.querySelector('.meal-tag').textContent).join(), off: Math.max(...shown.flatMap(i => [head(i), centre(i.querySelector('p'))])),
         titleFirst: document.querySelector('#meal-title').getBoundingClientRect().bottom <= shown[0].getBoundingClientRect().top + 1,
         inside: shown.every(i => { const r = i.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }) };
     });
@@ -177,6 +179,32 @@ const addPerf = async (p, subj, text, inDays) => {
       await sec(p, 'mealboth', true);
       ok(await tags() === '중식,석식' && await p.locator('#meal-box.one').count() === 0, 'both again');
       await sim(p, was);
+    }
+    // 급식 하트: 누르면 채워지고 수가 오른다(같은 하트는 1초에 한 번), 메뉴를 두 번 누르면 큰 하트. 칠판에 남고 날이 바뀌면 0
+    {
+      const n = k => txt(p, `#heart-${k} b`), on = k => p.evaluate(k => document.querySelector(`#heart-${k}`).classList.contains('on'), k);
+      await p.evaluate(() => localStorage.removeItem('classboard.hearts'));
+      await p.evaluate(() => window.boardUpdate && window.boardUpdate());
+      ok(await n('lunch') === '0' && await n('dinner') === '0' && !(await on('lunch')), 'meal hearts start at 0, outlined', await n('lunch'));
+      const hb = await p.evaluate(() => { const h = document.querySelector('#heart-lunch').getBoundingClientRect(), t = document.querySelector('#meal-box .meal-tag').getBoundingClientRect(), u = document.querySelector('.board').clientWidth / 100;
+        return { sameRow: Math.abs((h.top + h.bottom) / 2 - (t.top + t.bottom) / 2) < 3, right: h.left >= t.right, tall: h.height / u }; });
+      ok(hb.sameRow && hb.right && hb.tall > 1.8, 'the heart sits right of the 중식 tag, big enough to tap', JSON.stringify(hb));
+      await p.click('#heart-lunch');
+      ok(await n('lunch') === '1' && await on('lunch') && await p.evaluate(() => document.querySelector('#heart-lunch').classList.contains('pop')), 'tap: filled heart pops, count 1');
+      await p.click('#heart-lunch');
+      ok(await n('lunch') === '1', 'tapping again at once does not count twice', await n('lunch'));
+      await p.waitForTimeout(1050); await p.click('#heart-lunch');
+      ok(await n('lunch') === '2', 'a second later it counts', await n('lunch'));
+      const d = await p.locator('#dinner').boundingBox();
+      await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2); await p.waitForTimeout(60); await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
+      await p.waitForTimeout(400); // 커지는 움직임이 끝난 뒤에 잰다
+      const big = await p.evaluate(() => { const h = document.querySelector('.heart-big'), b = document.querySelector('#meal-box').getBoundingClientRect(); if (!h) return null; const r = h.getBoundingClientRect();
+        return { inside: r.width > 20 && r.width <= b.width && r.height <= b.height + 1 }; });
+      ok(await n('dinner') === '1' && big && big.inside, 'double tap on the dinner menu: a big heart and +1', JSON.stringify(big));
+      await p.waitForTimeout(1100);
+      ok(await p.locator('.heart-big').count() === 0, 'the big heart goes away');
+      ok(await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.hearts'))).then(v => v.lunch === 2 && v.dinner === 1), 'hearts are kept on the board');
+      await fits(p, 'meal hearts');
     }
     // 글자 크기: 공지는 3cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 1.71cqw
     const sizes = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) / u;
@@ -195,7 +223,7 @@ const addPerf = async (p, subj, text, inDays) => {
     });
     ok(fr.shown && fr.fill && fr.inside && fr.centred && fr.top < 2 && Math.abs(fr.ratio - 4 / 3) < .03 && fr.big > .12, 'album: framed photo top right', JSON.stringify(fr));
     const geo = await p.evaluate(() => { const n = document.querySelector('#col-main').getBoundingClientRect(), s = document.querySelector('#col-side').getBoundingClientRect(), b = document.querySelector('#bday-box').getBoundingClientRect(), m = document.querySelector('#meal-box').getBoundingClientRect(), bd = document.querySelector('.board').clientWidth; return { ratio: n.width / s.width, side: s.width / bd, bdayH: b.height / bd * 100, mealH: m.height / bd * 100, sameBottom: Math.abs(n.bottom - s.bottom) }; });
-    ok(geo.ratio > 1.2 && geo.ratio < 1.5 && geo.sameBottom < 2, 'notices wider than the right column', JSON.stringify(geo));
+    ok(geo.ratio > 1.65 && geo.ratio < 2 && geo.sameBottom < 2, 'notices wider than the right column (about 1.8 : 1)', JSON.stringify(geo));
     ok(geo.bdayH < 9, 'birthday panel is compact', JSON.stringify(geo));
     const todayLine = await p.evaluate(() => { const e = document.querySelector('#bday-today'); return e.hidden ? null : e.getClientRects().length && Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); });
     ok(todayLine === null || todayLine === 1, 'birthday greeting on one line', String(todayLine));
@@ -1303,8 +1331,11 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `[${width}] 방과후·생일 stay under the notices (album layout)`);
     await fits(p, 'play photo page');
 
-    // 낙서장
+    // 낙서장. › 를 잇달아 누를 수 있게 앨범 장에서도 ‹ › 는 제자리다
+    const nav0 = [await box('#play-prev'), await box('#play-next')];
     await p.click('#play-next');
+    const nav1 = [await box('#play-prev'), await box('#play-next')];
+    ok(nav0.every((b, i) => Math.abs(b.x - nav1[i].x) < 1 && Math.abs(b.y - nav1[i].y) < 1), `[${width}] ‹ › stay put when leaving the album page`, JSON.stringify([nav0, nav1]));
     const cv = await box('#draw');
     ok(await title() === '낙서장' && await dots() === '.o............' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
@@ -2320,6 +2351,87 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(errs.length === 0 && asked.every(u => !/^https?:/.test(u)), `${width}: no page errors, and the address is never requested`, JSON.stringify([errs, asked.filter(u => /^https?:/.test(u))]));
       await p.close();
     }
+  }
+  // 포스터: 공지 판 오른쪽에 판 높이만큼 세워 두고(여러 장이면 1분마다 다음 장), 누르거나 아래 단추로 칠판 가득 본다
+  console.log('[poster notices]');
+  for (const width of [1920, 1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    const asked = []; p.on('request', r => asked.push(r.url()));
+    await p.clock.install({ time: new Date(2026, 11, 14, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    ok(!(await vis(p, '#poster')) && !(await vis(p, '#btn-poster')) && await p.locator('#view-normal .zone-notice.has-poster').count() === 0
+      && await p.locator('#rows').evaluate(e => getComputedStyle(e).marginRight) === '0px', `${width}: no poster, no room kept for one`);
+    await st(p, 'poster');
+    const geo = () => p.evaluate(() => {
+      const z = document.querySelector('#view-normal .zone-notice'), r = z.getBoundingClientRect(), cs = getComputedStyle(z);
+      const inner = { l: r.left + parseFloat(cs.paddingLeft), r: r.right - parseFloat(cs.paddingRight), t: r.top + parseFloat(cs.paddingTop), b: r.bottom - parseFloat(cs.paddingBottom) };
+      const ps = document.querySelector('#poster').getBoundingClientRect(), img = document.querySelector('#poster-img');
+      return { inner, ps: { l: ps.left, r: ps.right, t: ps.top, b: ps.bottom, w: ps.width, h: ps.height }, liRight: Math.max(...[...document.querySelectorAll('#rows li')].map(li => li.getBoundingClientRect().right)),
+        src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0 };
+    });
+    let g = await geo();
+    ok(Math.abs(g.ps.r - g.inner.r) < 1.5 && Math.abs(g.ps.t - g.inner.t) < 1.5 && g.ps.b <= g.inner.b + 1 && g.ps.w <= (g.inner.r - g.inner.l) * .42 + 1 && g.ps.w > 20,
+      `${width}: the poster stands at the right of the notice panel, inside it, at most 42% of its width`, JSON.stringify(g));
+    ok([1200 / 1697, 1600 / 1200].some(k => Math.abs(g.ps.w / g.ps.h - k) < .02) && g.loaded, `${width}: drawn at its own shape`, g.ps.w / g.ps.h);
+    ok(g.liRight <= g.ps.l + 1, `${width}: notice lines stay left of the poster`, JSON.stringify([g.liRight, g.ps.l]));
+    ok(await vis(p, '#btn-poster') && await txt(p, '#btn-poster') === '포스터 크게', `${width}: a low button opens posters large`);
+    const low = await p.locator('#btn-poster').boundingBox(), board = await p.locator('.board').boundingBox();
+    ok(low.y + low.height / 2 > board.y + board.height * .9, `${width}: that button sits in the bottom line`);
+    await fits(p, `poster ${width}`);
+    if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-poster.png` });
+    // 1분마다 다음 포스터
+    const first = g.src;
+    await p.clock.runFor(61000);
+    g = await geo();
+    ok(g.src !== first && g.loaded && [1200 / 1697, 1600 / 1200].some(k => Math.abs(g.ps.w / g.ps.h - k) < .02) && g.liRight <= g.ps.l + 1, `${width}: the next poster a minute later, still left clear`, JSON.stringify(g));
+    await fits(p, `second poster ${width}`);
+    // 크게 보기
+    await p.click('#poster');
+    const big = () => p.evaluate(() => ({ src: document.querySelector('#poster-big-img').getAttribute('src'), n: document.querySelector('#poster-n').textContent, alt: document.querySelector('#poster-big-img').alt }));
+    let k = await big();
+    ok(await vis(p, '#poster-big') && k.src === g.src && /^\d \/ 2$/.test(k.n) && k.alt.length > 2 && await vis(p, '#poster-prev') && await vis(p, '#poster-next'), `${width}: tapping the poster shows that one large, with paging`, JSON.stringify(k));
+    const pb = await p.locator('#poster-big').boundingBox(), shown = await p.locator('#poster-big-img').evaluate(e => { const r = e.getBoundingClientRect(), k = Math.min(r.width / e.naturalWidth, r.height / e.naturalHeight); return { w: e.naturalWidth * k, h: e.naturalHeight * k, r }; });
+    const inside = await p.locator('.board').evaluate(e => ({ width: e.clientWidth, height: e.clientHeight })); // 칠판 테두리 안쪽
+    ok(Math.abs(pb.width - inside.width) < 2 && Math.abs(pb.height - inside.height) < 2 && (shown.h > inside.height * .7 || shown.w > inside.width * .9), `${width}: the large poster fills the board`, JSON.stringify([pb, inside, shown]));
+    const close = await p.locator('#poster-close').boundingBox();
+    ok(close.y > pb.y + pb.height * .85 && await txt(p, '#poster-close') === '닫기', `${width}: the close button is at the bottom`, JSON.stringify(close));
+    if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-poster-big.png` });
+    await p.click('#poster-next');
+    const k2 = await big();
+    ok(k2.src !== k.src && k2.n !== k.n, `${width}: › shows the other poster`, JSON.stringify([k.n, k2.n]));
+    await p.click('#poster-prev');
+    ok((await big()).src === k.src, `${width}: ‹ goes back`);
+    await p.keyboard.press('Escape');
+    ok(!(await vis(p, '#poster-big')), `${width}: closes with Escape`);
+    await p.click('#btn-poster');
+    ok(await vis(p, '#poster-big') && (await big()).src === g.src, `${width}: the low button opens the poster now on the panel`);
+    await p.locator('#poster-big-img').click();
+    ok(!(await vis(p, '#poster-big')), `${width}: tapping the picture closes it`);
+    // QR코드와 포스터는 하나만 크게
+    await st(p, 'qr');
+    await p.click('#btn-qr'); await p.click('#btn-poster');
+    ok(await vis(p, '#poster-big') && !(await vis(p, '#qr-big')), `${width}: opening a poster closes the large QR code`);
+    await p.click('#btn-qr');
+    ok(await vis(p, '#qr-big') && !(await vis(p, '#poster-big')), `${width}: and the other way round`);
+    await p.click('#qr-close'); await st(p, 'qr', false);
+    // 5분 동안 그대로 두면 저절로 닫힌다
+    await p.click('#btn-poster');
+    await p.clock.runFor(6 * 60000);
+    ok(!(await vis(p, '#poster-big')) && await vis(p, '#btn-poster'), `${width}: closes by itself after five minutes`);
+    // 수업 중에 가려 둔 동안에는 포스터도 단추도 없다
+    await p.click('#btn-poster');
+    await sim(p, 'class');
+    ok(!(await vis(p, '#widget')) && !(await vis(p, '#poster-big')) && !(await vis(p, '#btn-poster')), `${width}: hidden with the board in class`);
+    await p.click('#btn-show');
+    ok(await vis(p, '#poster') && await vis(p, '#btn-poster') && !(await vis(p, '#poster-big')), `${width}: showing the board brings the poster back, not the large view`);
+    await sim(p, 'break');
+    // 포스터 공지가 내려가면 자리도 돌려준다
+    await st(p, 'poster', false);
+    ok(!(await vis(p, '#poster')) && !(await vis(p, '#btn-poster')) && await p.locator('#rows').evaluate(e => getComputedStyle(e).marginRight) === '0px', `${width}: gone with the notice, room given back`);
+    ok(errs.length === 0 && asked.every(u => !/^https?:/.test(u)), `${width}: no page errors, nothing fetched`, JSON.stringify([errs, asked.filter(u => /^https?:/.test(u))]));
+    await p.close();
   }
   // 금요일과 주말에도 오류 없이 열리는지
   for (const [y, m, d, h, name] of [[2026, 11, 12, 11, 'Saturday'], [2026, 11, 11, 16, 'Friday closing']]) {

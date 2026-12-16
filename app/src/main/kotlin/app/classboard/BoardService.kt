@@ -157,8 +157,13 @@ class BoardService : Service() {
         prefs.className = node.optString("name")
         ackNew(c, code)
         main.post { refresh() }
-        // 액자 사진은 따로 받는다 (공지보다 크고, 한 번 받으면 그만이다)
-        try { photos.execute { PhotoStore.syncCloud(prefs, c, code, node) } } catch (_: Exception) {}
+        // 액자 사진과 포스터 그림은 따로 받는다 (공지보다 크고, 한 번 받으면 그만이다). 포스터를 새로 받으면 화면을 다시 그린다
+        try {
+            photos.execute {
+                PhotoStore.syncCloud(prefs, c, code, node)
+                if (PhotoStore.syncPosters(prefs, c, code, Notices.parse(prefs.noticesJson), System.currentTimeMillis())) prefs.bumpRevision()
+            }
+        } catch (_: Exception) {}
     }
 
     /** 새로 받은 공지마다 "칠판에 전달됨" 표시를 남긴다. */
@@ -379,5 +384,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "3.9"
+    const val VERSION = "3.10"
 }

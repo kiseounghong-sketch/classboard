@@ -18,6 +18,7 @@ import java.util.UUID
  *
  * - cloud-*.jpg: 입력 페이지에서 올린 사진. 반 자료의 photoList 를 보고 /v2/photos/{반 코드}/{id} 에서 한 번만 받아 둔다.
  * - local-*.jpg: 칠판 앱 설정에서 고른 사진. 인터넷에 올라가지 않는다.
+ * - poster-*.jpg: 공지에 붙인 포스터 그림. 공지가 내려가면 지운다.
  *
  * 사진은 앱 저장소(filesDir/photos)에 두고, 알림판 화면은 https://classboard.local/photo/<이름> 으로 읽는다
  * (BoardActivity 가 그 주소를 이 파일로 돌려준다).
@@ -28,7 +29,9 @@ object PhotoStore {
     const val LOCAL_MAX = 10
     /** 칠판에서 고른 사진을 줄일 긴 변의 길이. */
     const val SIDE = 1280
-    private val NAME = Regex("^(cloud|local)-[A-Za-z0-9_-]{1,40}\\.jpg$")
+    private val NAME = Regex("^(cloud|local|poster)-[A-Za-z0-9_-]{1,40}\\.jpg$")
+    /** 한 번에 받아 둘 포스터 수 (공지가 아무리 많아도). */
+    const val POSTER_MAX = 12
     private val ID = Regex("^[A-Za-z0-9_-]{4,40}$")
     private const val DATA_PREFIX = "data:image/jpeg;base64,"
     private const val MAX_BYTES = 30 * 1024 * 1024
@@ -99,6 +102,42 @@ object PhotoStore {
         val bytes = try { Base64.getDecoder().decode(s.substring(DATA_PREFIX.length)) } catch (_: Exception) { return null }
         // JPEG 은 FF D8 로 시작한다. 다른 것이면 쓰지 않는다
         return if (bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) bytes else null
+    }
+
+    // ---------------------------------------------------------------- 공지에 붙인 포스터
+
+    fun posterName(id: String) = "poster-$id.jpg"
+
+    /** 받아 둔 포스터인지. 알림판에는 받아 둔 것만 넘긴다. */
+    fun hasPoster(prefs: Prefs, id: String): Boolean = file(prefs.app, posterName(id)) != null
+
+    /**
+     * 지금 보이거나 곧 보일 공지(내려가지 않은 것)의 포스터를 받아 두고, 그 밖의 포스터는 지운다. 인터넷을 쓰므로 백그라운드에서 부른다.
+     * 받지 못한 것은 다음에 반 자료를 받을 때 다시 해 본다. 새로 받은 것이 있으면 true.
+     */
+    fun syncPosters(prefs: Prefs, client: RtdbClient, code: String, notices: List<Notice>, now: Long): Boolean {
+        val ids = notices.filter { it.poster != null && (it.expireAt == 0L || now < it.expireAt) }
+            .sortedBy { it.showAt }.mapNotNull { it.poster?.id }.distinct().take(POSTER_MAX)
+        val d = dir(prefs.app)
+        var got = false
+        for (id in ids) {
+            if (code != prefs.classCode) return got // 그사이 반을 바꿨다
+            val f = File(d, posterName(id))
+            if (f.isFile) continue
+            try {
+                val r = client.get("v2/posters/$id/data")
+                val bytes = if (r.code == 200) decode(r.body) else null
+                if (bytes != null) { write(f, bytes); got = got || f.isFile }
+            } catch (_: Exception) {}
+        }
+        if (code != prefs.classCode) return got
+        val keep = ids.map { posterName(it) }.toSet()
+        d.listFiles()?.forEach { if (it.name.startsWith("poster-") && it.name !in keep) it.delete() }
+        return got
+    }
+
+    fun clearPosters(prefs: Prefs) {
+        dir(prefs.app).listFiles()?.forEach { if (it.name.startsWith("poster-")) it.delete() }
     }
 
     // ---------------------------------------------------------------- 칠판에서 고른 사진

@@ -58,7 +58,12 @@ object BoardData {
 
         o.put("notices", JSONArray().apply {
             for (n in Notices.active(Notices.parse(prefs.noticesJson), now)) {
-                put(JSONObject().put("text", n.text).put("urgent", n.urgent).put("due", n.due))
+                val o2 = JSONObject().put("text", n.text).put("urgent", n.urgent).put("due", n.due)
+                // 포스터: 받아 둔 것만. 화면은 https://classboard.local/photo/poster-<번호>.jpg 로 읽는다
+                n.poster?.takeIf { PhotoStore.hasPoster(prefs, it.id) }?.let {
+                    o2.put("poster", JSONObject().put("src", PhotoStore.URL_PREFIX + PhotoStore.posterName(it.id)).put("w", it.w).put("h", it.h))
+                }
+                put(o2)
             }
         })
 

@@ -137,6 +137,33 @@ check "로그인 없이 사진 지우기는 막힘"                   401 DELETE
 check "사진과 목록을 한 번에 넣어 둠(반 지우기 시험용)"  200 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p003\":{\"data\":\"$J\"},\"classes/$C/photoList/p003\":{\"w\":10,\"h\":10,\"at\":1}}"
 check "사진과 목록을 한 번에 지움"                       200 PATCH "v2.json?$NS&auth=$T1" "{\"photos/$C/p001\":null,\"classes/$C/photoList/p001\":null}"
 
+echo "포스터"
+PN='{"text":"독서 골든벨","urgent":false,"showAt":1,"expireAt":2,"bannerSec":180,"createdAt":1,"poster":{"id":"pst001","w":1200,"h":1697}}'
+check "포스터와 공지를 한 번에 넣음"                     200 PATCH "v2.json?$NS&auth=$T1" "{\"posters/pst001\":{\"data\":\"$J\",\"until\":2},\"posterList/pst001\":2,\"classes/$C/notices/n-pst1\":$PN}"
+check "모든 반 공지는 같은 포스터를 함께 씀"             200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C/notices/n-pst3\":$PN}"
+check "칠판은 로그인 없이 포스터를 읽음"                 200 GET "v2/posters/pst001/data.json?$NS"
+check "포스터 전체(모든 포스터)는 로그인 없이 못 읽음"   401 GET "v2/posters.json?$NS"
+check "포스터 목록은 들어온 선생님이 읽음(지울 때)"      200 GET "v2/posterList.json?$NS&auth=$T1"
+check "포스터 목록은 못 들어온 사람이 못 읽음"           401 GET "v2/posterList.json?$NS&auth=$T3"
+check "없는 포스터를 가리키는 공지는 거부"               401 PUT "v2/classes/$C/notices/n-pst2.json?$NS&auth=$T1" "${PN/pst001/nope01}"
+check "포스터 크기가 4000을 넘는 공지는 거부"            401 PUT "v2/classes/$C/notices/n-pst2.json?$NS&auth=$T1" "${PN/1697/5000}"
+check "공지의 포스터에 다른 항목은 거부"                 401 PUT "v2/classes/$C/notices/n-pst2.json?$NS&auth=$T1" "${PN/\"h\":1697/\"h\":1697,\"memo\":1}"
+check "JPEG 가 아닌 포스터는 거부"                       401 PUT "v2/posters/pst002.json?$NS&auth=$T1" '{"data":"data:image/png;base64,iVBO","until":2}'
+check "내릴 때가 없는 포스터는 거부"                     401 PUT "v2/posters/pst002.json?$NS&auth=$T1" "{\"data\":\"$J\"}"
+check "포스터에 다른 항목은 거부"                        401 PUT "v2/posters/pst002.json?$NS&auth=$T1" "{\"data\":\"$J\",\"until\":2,\"memo\":\"x\"}"
+check "너무 짧은 포스터 이름은 거부"                     401 PUT "v2/posters/ab.json?$NS&auth=$T1" "{\"data\":\"$J\",\"until\":2}"
+BIG=$(mktemp); printf '{"data":"%s%s","until":2}' "$J" "$(head -c 999000 /dev/zero | tr '\0' 'A')" > "$BIG"
+check "1000000자 안쪽 포스터는 넣음"                     200 PUT "v2/posters/pst002.json?$NS&auth=$T1" "@$BIG"
+printf '{"data":"%s%s","until":2}' "$J" "$(head -c 1000001 /dev/zero | tr '\0' 'A')" > "$BIG"
+check "1000000자가 넘는 포스터는 거부"                   401 PUT "v2/posters/pst003.json?$NS&auth=$T1" "@$BIG"
+rm -f "$BIG"
+check "포스터 목록 값은 숫자만"                          401 PUT "v2/posterList/pst002.json?$NS&auth=$T1" '"x"'
+check "못 들어온 사람은 포스터를 못 넣음"                401 PUT "v2/posters/pst004.json?$NS&auth=$T3" "{\"data\":\"$J\",\"until\":2}"
+check "로그인 없이 포스터 넣기는 막힘"                   401 PUT "v2/posters/pst004.json?$NS" "{\"data\":\"$J\",\"until\":2}"
+check "로그인 없이 포스터 지우기는 막힘"                 401 DELETE "v2/posters/pst001.json?$NS"
+check "못 들어온 사람은 포스터를 못 지움"                401 DELETE "v2/posters/pst001.json?$NS&auth=$T3"
+check "공지와 포스터를 한 번에 지움"                     200 PATCH "v2.json?$NS&auth=$T1" "{\"classes/$C/notices/n-pst1\":null,\"classes/$C/notices/n-pst3\":null,\"posters/pst001\":null,\"posterList/pst001\":null,\"posters/pst002\":null}"
+
 echo "학교 공통"
 BELL='{"starts":["08:40","09:40"],"classMin":50,"clean":"16:10","closingEnd":"16:30"}'
 MOCK='{"items":[{"no":"1교시","sub":"국어","start":"08:40","end":"10:00"},{"no":"","sub":"점심","start":"12:10","end":"13:00","rest":true}],"clean":"16:40","closingEnd":"17:00"}'

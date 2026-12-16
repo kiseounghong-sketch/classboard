@@ -70,6 +70,8 @@ const TEXT_MAX = 300;         // 공지 글자 수 상한 (보안 규칙과 같�
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
 const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 360000). 무료 데이터베이스에 넣으려고 작게 줄인다
+const POSTER_SIDE = 1800;     // 포스터는 칠판 가득 크게 보이므로 사진보다 크게 둔다 (긴 변)
+const POSTER_CHARS = 950_000; // 포스터 한 장의 글자 수 상한 (규칙은 1000000)
 const TABS = ["notice", "class", "school", "admin"];
 // 탭 안의 항목. 한 번에 하나만 보인다. 이름은 index.html 의 sub-탭-항목(단추), item-탭-항목(내용)과 주소 뒤의 #탭/항목에 쓴다
 const SUBS = {
@@ -334,6 +336,11 @@ function samplePhoto(i) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="320" height="240" fill="url(#s)"/><circle cx="${i % 2 ? 90 : 230}" cy="80" r="30" fill="${sun}"/><path d="M0 170 Q80 120 170 165 T320 150 V240 H0Z" fill="${hill1}"/><path d="M0 205 Q110 165 220 200 T320 195 V240 H0Z" fill="${hill2}"/></svg>`;
   return "data:image/svg+xml;base64," + btoa(svg);
 }
+/** 예시 화면의 포스터 (세로 A4 꼴) */
+function samplePoster() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 424" font-family="sans-serif"><rect width="300" height="424" fill="#f6efe0"/><rect width="300" height="128" fill="#2f5d62"/><circle cx="248" cy="34" r="54" fill="#f2c14e" opacity=".9"/><text x="24" y="62" font-size="15" fill="#f6efe0">1학년 학급 대항</text><text x="22" y="104" font-size="38" font-weight="bold" fill="#fff">독서 골든벨</text><g transform="translate(44 168)"><rect width="34" height="120" fill="#d1495b"/><rect x="38" y="16" width="28" height="104" fill="#edae49"/><rect x="70" y="-6" width="40" height="126" fill="#00798c"/><rect x="114" y="22" width="26" height="98" fill="#8e7dbe"/><rect x="144" y="8" width="36" height="112" fill="#30638e"/><rect x="-10" y="120" width="222" height="8" fill="#5b4636"/></g><text x="150" y="338" font-size="20" font-weight="bold" fill="#2b2b2b" text-anchor="middle">12월 23일(수) 7교시</text><text x="150" y="366" font-size="15" fill="#4a4a4a" text-anchor="middle">학교 도서관 · 반별 5명</text><rect x="70" y="386" width="160" height="24" rx="12" fill="#2f5d62"/><text x="150" y="403" font-size="12" fill="#fff" text-anchor="middle">신청은 담임 선생님께</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
 function demoData() {
   const now = Date.now(), d = (n) => msToYmd(now + n * DAY);
   const md = (n) => d(n).slice(5);
@@ -349,6 +356,7 @@ function demoData() {
           "-D00c": { text: "반티 사이즈 조사 https://example.com/class-tshirt", due: d(3), showAt: now - 2 * 3_600_000, expireAt: endOfDay(now + 3 * DAY), createdAt: now - 2 * 3_600_000 },
           "-D00d": { text: "내일 1교시는 과학실에서 합니다", showAt: startOfDay(now + DAY) + 8 * 3_600_000, expireAt: endOfDay(now + DAY), createdAt: now - 600_000 },
           "-D00e": { text: "종례가 10분 늦어집니다", showAt: now - DAY - 3_600_000, expireAt: now - DAY, createdAt: now - DAY - 3_600_000 },
+          "-D00o": { text: "독서 골든벨 참가 신청", due: d(2), poster: { id: "-D00r", w: 1200, h: 1697 }, showAt: now - 30 * 60_000, expireAt: endOfDay(now + 2 * DAY), createdAt: now - 30 * 60_000 },
         },
         perfs: {
           "-D00f": { subject: "국어", text: "독서 보고서 제출", date: d(1) },
@@ -367,6 +375,8 @@ function demoData() {
       events: { "-D00m": { name: "기말고사", date: d(9) } },
     },
     photos: { "abcd-efgh": { "-D00p": { data: samplePhoto(0) }, "-D00q": { data: samplePhoto(1) } } },
+    posters: { "-D00r": { data: samplePoster(), until: endOfDay(now + 2 * DAY) } },
+    posterList: { "-D00r": endOfDay(now + 2 * DAY) },
     presence: { "abcd-efgh": { seen: now, ver: "2.9" } },
     acks: { "abcd-efgh": { "-D00a": now - 4 * 60_000, "-D00b": now - 3_500_000, "-D00c": now - 7_000_000 } },
     staff: {},
@@ -627,6 +637,7 @@ async function enter() {
     }
     await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
     entered = true;
+    cleanPosters(); // 기다리지 않는다
     if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
     await loadClass();
     // 주소 뒤에 적힌 곳(#탭/항목)이 있으면 거기를, 없으면 마지막에 보던 곳을 연다
@@ -690,7 +701,11 @@ function previewBoard() {
   board.notices = kids(cls.notices)
     .filter((n) => (Number(n.showAt) || 0) <= now && (!Number(n.expireAt) || now < Number(n.expireAt)) && str(n.text))
     .sort((a, b) => (b.urgent === true) - (a.urgent === true) || (Number(b.showAt) || 0) - (Number(a.showAt) || 0))
-    .map((n) => ({ text: str(n.text), urgent: n.urgent === true, due: str(n.due) }));
+    .map((n) => {
+      const pid = posterId(n), b = { text: str(n.text), urgent: n.urgent === true, due: str(n.due) };
+      if (pid && posterData[pid]) b.poster = { src: posterData[pid], w: Number(n.poster.w) || 1, h: Number(n.poster.h) || 1 };
+      return b;
+    });
   board.perfs = kids(cls.perfs).filter((p) => str(p.subject) && coming(p.date))
     .map((p) => ({ subject: str(p.subject), text: str(p.text), date: str(p.date) })).sort(byDate);
   board.letters = kids(cls.letters).filter((l) => str(l.text) && coming(l.date))
@@ -744,6 +759,7 @@ function renderPreview() {
     state.photosLoading = true;
     loadPhotos().catch(() => {}).finally(() => { state.photosLoading = false; renderPreview(); if (state.tab === "class") renderPhotos(); });
   }
+  fetchPosters();
   if (preview.ready) frame.contentWindow.postMessage({ type: "classboard-preview", board: previewBoard(), sim: $("preview-sim").value }, HOME);
 }
 function openPreview(open) {
@@ -902,6 +918,7 @@ function noticeRow(n, kind) {
   const { text, link } = splitLink(n.text);
   content.append(text);
   if (link) content.append(text ? " " : "", el("span", { class: "qr", title: link, text: "QR" })); // 칠판에는 주소 대신 QR코드가 보인다
+  if (posterId(n)) content.append(" ", el("span", { class: "qr poster-tag", text: "포스터" })); // QR 표시와 같은 모양
   const d = dday(n.due);
   if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
 
@@ -1022,26 +1039,149 @@ const removePhoto = (id) => saveThen("photo-msg", () => api.patch("v2", { [`phot
   async () => { await loadClass(); if (state.photos) delete state.photos.map[id]; }, "지웠습니다.");
 
 /** 사진을 긴 변 1280 이하의 JPEG 로 줄인다. 글자 수가 넘치면 화질과 크기를 조금씩 낮춘다 */
-async function shrinkPhoto(file) {
+/** 그림(사진이나 그려 둔 캔버스)을 흰 바탕 JPEG 로 바꾼다. 긴 변을 side 이하로, 글자 수를 chars 이하로 될 때까지 줄인다 */
+function fitJpeg(src, srcW, srcH, side, chars) {
+  for (;;) {
+    const k = Math.min(1, side / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * k)), h = Math.max(1, Math.round(srcH * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+    for (const q of [0.82, 0.72, 0.62]) {
+      const data = c.toDataURL("image/jpeg", q);
+      if (data.length <= chars) return { data, w, h };
+    }
+    side = Math.round(side * 0.8);
+    if (side < 320) throw new Error("too big");
+  }
+}
+async function loadImage(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error("not an image")); i.src = url; });
-    let side = PHOTO_SIDE;
-    for (;;) {
-      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-      const c = document.createElement("canvas"); c.width = w; c.height = h;
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
-      for (const q of [0.82, 0.72, 0.62]) {
-        const data = c.toDataURL("image/jpeg", q);
-        if (data.length <= PHOTO_CHARS) return { data, w, h };
-      }
-      side = Math.round(side * 0.8);
-      if (side < 320) throw new Error("too big");
-    }
+    await img.decode().catch(() => {});
+    return img;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+async function shrinkPhoto(file) {
+  const img = await loadImage(file);
+  return fitJpeg(img, img.naturalWidth, img.naturalHeight, PHOTO_SIDE, PHOTO_CHARS);
+}
+
+// ---- 공지에 붙이는 포스터: 사진이나 PDF 한 쪽을 그림으로 바꿔 공지와 함께 보낸다
+// 포스터 그림은 posters/<번호> 에 한 번만 두고(모든 반 공지도 같은 그림을 함께 쓴다), 공지에는 번호와 크기만 적는다.
+// 칠판은 공지를 받을 때 그림을 한 번 내려받아 둔다. 공지가 내려가고 지난 공지에서도 지워질 때(7일 뒤) 그림도 지운다
+const poster = { file: null, pdf: null, page: 1, made: null, busy: false, ticket: 0 };
+const posterData = {}; // 포스터 번호 → 그림 (미리보기, 다시 쓰기)
+const isHwp = (f) => /\.(hwp|hwpx)$/i.test(f.name) || /hwp/i.test(f.type);
+const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+const isImage = (f) => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(f.name);
+
+let pdfLib = null;
+async function loadPdfLib() {
+  if (!pdfLib) {
+    pdfLib = import(new URL("vendor/pdfjs/pdf.min.js", location.href).href).then((m) => {
+      m.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.js", location.href).href;
+      return m;
+    });
+    pdfLib.catch(() => { pdfLib = null; }); // 받지 못했으면 다음에 다시
+  }
+  return pdfLib;
+}
+async function renderPdfPage(doc, n) {
+  const page = await doc.getPage(n);
+  const one = page.getViewport({ scale: 1 });
+  const k = POSTER_SIDE / Math.max(one.width, one.height);
+  const view = page.getViewport({ scale: k });
+  const c = document.createElement("canvas");
+  c.width = Math.round(view.width); c.height = Math.round(view.height);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: g, viewport: view, background: "#fff" }).promise;
+  page.cleanup();
+  return fitJpeg(c, c.width, c.height, POSTER_SIDE, POSTER_CHARS);
+}
+/** 파일 이름에서 공지 내용으로 쓸 만한 글: 확장자와 밑줄을 뺀다 */
+function nameOf(file) {
+  return file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+}
+async function pickPoster(file) {
+  if (isHwp(file)) { clearPoster(); say("poster-msg", "한글 파일은 바로 붙일 수 없습니다. 한글에서 파일 > PDF로 저장하기 한 뒤 그 PDF를 골라 주세요.", true); return; }
+  if (!isPdf(file) && !isImage(file)) { clearPoster(); say("poster-msg", "사진(JPG, PNG)이나 PDF 파일을 골라 주세요.", true); return; }
+  clearPoster(true);
+  const ticket = ++poster.ticket;
+  poster.file = file; poster.busy = true; syncPoster();
+  try {
+    if (isPdf(file)) {
+      say("poster-msg", "PDF를 여는 중…");
+      const lib = await loadPdfLib();
+      const doc = await lib.getDocument({
+        data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false,
+        cMapUrl: new URL("vendor/pdfjs/cmaps/", location.href).href, cMapPacked: true,
+        standardFontDataUrl: new URL("vendor/pdfjs/standard_fonts/", location.href).href,
+      }).promise;
+      if (ticket !== poster.ticket) { doc.destroy(); return; }
+      poster.pdf = doc; poster.page = 1;
+      await drawPosterPage(ticket);
+    } else {
+      say("poster-msg", "그림을 줄이는 중…");
+      const img = await loadImage(file);
+      const made = fitJpeg(img, img.naturalWidth, img.naturalHeight, POSTER_SIDE, POSTER_CHARS);
+      if (ticket !== poster.ticket) return;
+      poster.made = made;
+    }
+    if (!$("text").value.trim()) $("text").value = nameOf(file); // 내용이 비어 있으면 파일 이름을 넣어 둔다 (고쳐 써도 된다)
+    say("poster-msg", "");
+  } catch (e) {
+    if (ticket !== poster.ticket) return;
+    clearPoster(true);
+    say("poster-msg", isPdf(file) ? "PDF를 열지 못했습니다. 암호가 걸린 PDF는 붙일 수 없습니다. 다른 파일을 골라 주세요." : "그림을 읽지 못했습니다. JPG나 PNG 파일을 골라 주세요.", true);
+  } finally {
+    if (ticket === poster.ticket) { poster.busy = false; syncPoster(); }
+  }
+}
+async function drawPosterPage(ticket) {
+  say("poster-msg", poster.pdf.numPages > 1 ? `${poster.page}쪽을 그림으로 바꾸는 중…` : "PDF를 그림으로 바꾸는 중…");
+  const made = await renderPdfPage(poster.pdf, poster.page);
+  if (ticket === poster.ticket) poster.made = made;
+}
+function clearPoster(quiet) {
+  poster.ticket++;
+  if (poster.pdf) poster.pdf.destroy();
+  Object.assign(poster, { file: null, pdf: null, page: 1, made: null, busy: false });
+  if (!quiet) say("poster-msg", "");
+  syncPoster();
+}
+function syncPoster() {
+  const has = Boolean(poster.file), img = $("poster-preview"), pages = poster.pdf ? poster.pdf.numPages : 0;
+  $("btn-poster").textContent = has ? "다른 파일" : "파일 고르기";
+  $("btn-poster").disabled = poster.busy;
+  $("btn-poster-off").hidden = !has;
+  const pick = $("poster-page");
+  pick.hidden = pages < 2;
+  pick.disabled = poster.busy;
+  if (pages > 1 && pick.options.length !== pages) pick.replaceChildren(...Array.from({ length: pages }, (_, i) => el("option", { value: String(i + 1), text: `${i + 1}쪽 / ${pages}쪽` })));
+  if (pages > 1) pick.value = String(poster.page);
+  img.hidden = !poster.made;
+  if (poster.made) img.src = poster.made.data; else img.removeAttribute("src");
+}
+/** 지금 보이는 공지와 예약한 공지의 포스터 그림을 받아 둔다 (미리보기에 쓴다). 받은 것과 받는 중인 것은 다시 받지 않는다 */
+const posterAsked = new Set();
+function fetchPosters() {
+  const now = serverNow(), want = Object.values(state.cls.notices || {})
+    .filter((n) => n && (!Number(n.expireAt) || now < Number(n.expireAt))).map(posterId).filter((pid) => pid && !posterData[pid] && !posterAsked.has(pid));
+  if (!want.length) return;
+  for (const pid of want) posterAsked.add(pid);
+  Promise.all(want.map((pid) => api.get(`v2/posters/${pid}/data`, true).then((d) => { if (typeof d === "string" && d.startsWith("data:image/")) posterData[pid] = d; }, () => {})))
+    .then(() => renderPreview());
+}
+/** 다 쓴 포스터 그림을 지운다: 공지가 내려가고 지난 공지에서도 지워질 때(7일 뒤)쯤. 들어올 때 한 번 */
+async function cleanPosters() {
+  const list = await api.get("v2/posterList").catch(() => null);
+  if (!list || typeof list !== "object") return;
+  const old = serverNow() - KEEP_PAST_MS, patch = {};
+  for (const [pid, until] of Object.entries(list)) if (!(Number(until) > old)) { patch[`posters/${pid}`] = null; patch[`posterList/${pid}`] = null; }
+  if (Object.keys(patch).length) await api.patch("v2", patch).catch(() => {});
 }
 async function uploadPhotos(files) {
   const room = PHOTO_MAX - photoEntries().length;
@@ -1326,10 +1466,18 @@ async function send() {
   if (until == null) { err.textContent = "내릴 시각을 정해 주세요."; return; }
   if (until <= base) { err.textContent = "내리는 때가 띄우는 때보다 뒤여야 합니다."; return; }
 
+  if (poster.busy) { err.textContent = "포스터를 그림으로 바꾸는 중입니다. 잠시 뒤에 다시 눌러 주세요."; return; }
   const urgent = $("urgent").checked;
   const notice = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), createdAt: { ".sv": "timestamp" } };
   if (urgent) notice.bannerSec = Number($("banner-sec").value);
   if (due) notice.due = due;
+  // 포스터: 그림은 한 번만 두고 공지(여러 반이면 모든 반의 공지)가 번호로 가리킨다. 공지와 한꺼번에 쓰므로 하나만 쓰이는 일이 없다
+  const made = poster.made, pid = made ? pushId() : null, extra = {};
+  if (made) {
+    notice.poster = { id: pid, w: made.w, h: made.h };
+    extra[`posters/${pid}`] = { data: made.data, until: notice.expireAt };
+    extra[`posterList/${pid}`] = notice.expireAt;
+  }
 
   const btn = $("btn-send");
   const typed = $("text").value;
@@ -1340,36 +1488,43 @@ async function send() {
   try {
     if (toMany) {
       // 여러 반(학년 묶음, 모든 반): 같은 번호로 한 번에 쓴다. 하나라도 막히면 아무 반에도 쓰이지 않는다
-      const id = pushId(), patch = {};
+      const id = pushId(), patch = { ...extra };
       for (const c of codes) patch[`classes/${c}/notices/${id}`] = { ...notice, all: true, ...(to === "all" ? {} : { to: targetName(to) }) };
       try {
         await api.patch("v2", patch);
       } catch (e) {
-        if (!(e && e.denied) || to === "all") throw e;
+        if (!(e && e.denied) || to === "all" || made) throw e;
         // 받는 반 이름(to)을 모르는 예전 보안 규칙: 이름 없이 다시 쓴다(목록에는 "모든 반"으로 보인다)
         for (const k of Object.keys(patch)) delete patch[k].to;
         await api.patch("v2", patch);
       }
+    } else if (made) {
+      await api.patch("v2", { ...extra, [`classes/${state.code}/notices/${pushId()}`]: notice });
     } else {
       await api.post(`v2/classes/${state.code}/notices`, notice);
     }
+    if (made) posterData[pid] = made.data;
     // 보내는 사이에 다음 공지를 쓰기 시작했다면 글은 지우지 않는다. 긴급·예약·받는 반 같은 설정은 언제나 처음으로 돌려, 다음 공지가 실수로 긴급이나 전체 공지가 되지 않게 한다
-    resetForm($("text").value !== typed, $("n-link").value !== typedLink);
+    resetForm($("text").value !== typed, $("n-link").value !== typedLink, made && poster.made !== made);
     say("msg", toMany ? `${to === "all" ? `모든 반(${codes.length}개)` : `${targetName(to)}(${codes.length}개 반)`}에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
       : scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.");
     await loadClass().catch(() => {});
     renderAll();
   } catch (e) {
-    if (e && e.denied) lostAccess();
-    else err.textContent = "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+    // 포스터를 모르는 예전 보안 규칙이면 막힌다. 아직 들어와 있는지(다른 것은 읽히는지) 보고 규칙 때문인지 가린다
+    if (e && e.denied && made && await api.get("v2/staff/presets").then(() => true, () => false)) {
+      err.textContent = "포스터를 붙인 공지는 새 보안 규칙을 한 번 붙여 넣어야 보낼 수 있습니다. 관리자에게 알려 주시거나, 포스터를 빼고 보내 주세요.";
+    } else if (e && e.denied) lostAccess();
+    else err.textContent = made ? "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 포스터가 크면 조금 오래 걸릴 수 있습니다." : "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
   } finally {
     btn.disabled = false;
   }
 }
 
-function resetForm(keepText, keepLink) {
+function resetForm(keepText, keepLink, keepPoster) {
   if (!keepText) $("text").value = "";
   if (!keepLink) $("n-link").value = "";
+  if (!keepPoster) clearPoster();
   $("urgent").checked = false; $("when").value = "now"; $("when-at").value = ""; $("to").value = "one";
   $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
   syncForm();
@@ -1387,9 +1542,11 @@ const takeDown = (n) => saveThen("sent-msg", async () => {
   for (const c of await copiesOf(n)) patch[`classes/${c}/notices/${n.id}/expireAt`] = at;
   await api.patch("v2", patch);
 }, loadClass, n.all ? `${n.to || "모든 반"}에서 내렸습니다.` : undefined);
+const posterId = (n) => (n.poster && typeof n.poster === "object" && /^[A-Za-z0-9_-]{4,40}$/.test(String(n.poster.id)) ? String(n.poster.id) : "");
 const deleteNotice = (n) => saveThen("sent-msg", async () => {
-  const patch = {};
+  const patch = {}, pid = posterId(n);
   for (const c of await copiesOf(n)) { patch[`classes/${c}/notices/${n.id}`] = null; patch[`acks/${c}/${n.id}`] = null; }
+  if (pid) { patch[`posters/${pid}`] = null; patch[`posterList/${pid}`] = null; }
   await api.patch("v2", patch);
 }, loadClass, n.all ? `${n.to || "모든 반"}에서 지웠습니다.` : undefined);
 /** 파이어베이스와 같은 꼴의 번호: 시각 8자 + 무작위 12자. 시간 순으로 정렬된다 */
@@ -1400,10 +1557,29 @@ function pushId() {
   const r = crypto.getRandomValues(new Uint8Array(12));
   return head + [...r].map((x) => C[x % 64]).join("");
 }
+async function reusePoster(n) {
+  const pid = posterId(n);
+  clearPoster();
+  if (!pid) return;
+  const ticket = poster.ticket;
+  let data = posterData[pid];
+  if (!data) {
+    say("poster-msg", "포스터를 불러오는 중…");
+    data = await api.get(`v2/posters/${pid}/data`, true).catch(() => null);
+  }
+  if (ticket !== poster.ticket) return; // 그사이 다른 파일을 골랐다
+  if (typeof data !== "string" || !data.startsWith("data:image/")) { say("poster-msg", "포스터 그림은 이미 지워져서 다시 붙일 수 없습니다. 파일을 다시 골라 주세요.", true); return; }
+  posterData[pid] = data;
+  poster.file = { name: "포스터" };
+  poster.made = { data, w: Number(n.poster.w) || 1, h: Number(n.poster.h) || 1 };
+  say("poster-msg", "");
+  syncPoster();
+}
 function reuse(n) {
   const { text, link } = splitLink(n.text); // 주소는 QR 링크 칸으로 돌려놓는다
   $("text").value = text;
   $("n-link").value = link;
+  reusePoster(n);
   $("urgent").checked = Boolean(n.urgent);
   syncTargets();
   const want = Object.keys(state.classes).length > 1 ? toValueOf(n) : "one";
@@ -1609,6 +1785,17 @@ function bindUi() {
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-poster").addEventListener("click", () => $("poster-file").click());
+  $("poster-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { $("send-error").textContent = ""; pickPoster(f); } });
+  $("btn-poster-off").addEventListener("click", () => { clearPoster(); $("btn-poster").focus(); });
+  $("poster-page").addEventListener("change", async (e) => {
+    if (!poster.pdf) return;
+    const ticket = ++poster.ticket;
+    poster.page = Number(e.target.value) || 1; poster.busy = true; poster.made = null; syncPoster();
+    try { await drawPosterPage(ticket); if (ticket === poster.ticket) say("poster-msg", ""); }
+    catch (err) { if (ticket === poster.ticket) say("poster-msg", "이 쪽을 그림으로 바꾸지 못했습니다. 다른 쪽을 골라 주세요.", true); }
+    finally { if (ticket === poster.ticket) { poster.busy = false; syncPoster(); } }
+  });
   $("btn-photo").addEventListener("click", () => $("photo-file").click());
   $("photo-file").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await uploadPhotos(files); });
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });

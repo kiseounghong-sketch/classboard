@@ -102,6 +102,19 @@
                 <div class="note">설문이나 신청서 주소를 넣으면 칠판에 QR코드로 보입니다. 비워도 됩니다.</div>
               </div>
 
+              <label for="btn-poster">포스터</label>
+              <div>
+                <div class="line poster-line">
+                  <button type="button" id="btn-poster">파일 고르기</button>
+                  <select id="poster-page" aria-label="PDF에서 붙일 쪽" hidden></select>
+                  <button type="button" id="btn-poster-off" hidden>빼기</button>
+                </div>
+                <input type="file" id="poster-file" accept="image/*,.pdf,application/pdf,.hwp,.hwpx" class="sr" tabindex="-1" aria-hidden="true">
+                <img id="poster-preview" class="poster-preview" alt="붙인 포스터" hidden>
+                <div id="poster-msg" role="status"></div>
+                <div class="note">사진이나 PDF를 붙이면 칠판 공지 옆에 작게 보이고, 누르면 크게 보입니다. 한글 파일은 PDF로 저장해서 붙여 주세요.</div>
+              </div>
+
               <label for="to" id="to-label" hidden>받는 반</label>
               <div id="to-row" hidden>
                 <select id="to">

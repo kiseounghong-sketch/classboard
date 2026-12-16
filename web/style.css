@@ -96,6 +96,9 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 .narrow { max-width: 26rem; }
 .form { display: grid; grid-template-columns: max-content 1fr; gap: .6rem .9rem; align-items: baseline; margin: .6rem 0; }
 .form .line { margin: 0; }
+.poster-line { justify-content: flex-start; }
+.poster-line select { flex: 0 1 auto; }
+.poster-preview { display: block; max-width: min(100%, 14rem); max-height: 14rem; margin: .4rem 0 .2rem; border: 1px solid var(--line); border-radius: .3rem; background: #fff; }
 .send { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: .8rem; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem 1rem; margin: .6rem 0; }
 .checks.wide { grid-template-columns: 1fr; } /* 글이 긴 체크: 한 줄에 하나씩 */

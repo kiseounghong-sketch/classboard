@@ -87,6 +87,21 @@
               "to": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
               },
+              "poster": {
+                ".validate": "newData.hasChildren(['id', 'w', 'h']) && newData.parent().parent().parent().parent().parent().child('posters').child(newData.child('id').val()).exists()",
+                "id": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{4,40}$/)"
+                },
+                "w": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000"
+                },
+                "h": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
               "$other": {
                 ".validate": false
               }
@@ -321,6 +336,30 @@
               ".validate": false
             }
           }
+        }
+      },
+      "posters": {
+        ".read": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+        "$id": {
+          ".read": true,
+          ".write": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+          ".validate": "newData.hasChildren(['data', 'until']) && $id.matches(/^[A-Za-z0-9_-]{4,40}$/)",
+          "data": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 1000000"
+          },
+          "until": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "posterList": {
+        ".read": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+        ".write": "auth != null && root.child('v2/auth/pw').exists() && root.child('v2/auth/members').child(auth.uid).val() === root.child('v2/auth/pw').val()",
+        "$id": {
+          ".validate": "newData.isNumber() && $id.matches(/^[A-Za-z0-9_-]{4,40}$/)"
         }
       },
       "presence": {

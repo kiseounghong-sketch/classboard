@@ -23,6 +23,7 @@
     --ink: #f2eee3; --sub: #b3beb5; --past: #7c8b83; --line: #47574f;
     --butter: #f2d88f; --on-butter: #2b2a1c; --pink: #f4a99e; --on-pink: #3b1d18;
     --sky: #a9d0e0; --mint: #a8d8b9; --lav: #c9bbe8; --rose: #5b464d; --red: #c2564a;
+    --heart: #f25a6e; /* 급식 하트. 테마와 상관없이 같은 빛깔(포인트) */
     /* 판의 생김새: 판의 바탕(--zone), 판의 모서리(--r), 판 안의 칸(지금 교시 등)의 모서리(--r-s). 테마가 바꾼다 */
     --zone: var(--panel); --r: 1.3cqw; --r-s: 1cqw;
   }
@@ -499,7 +500,8 @@
      앨범 사진이 있는 날에는 방과후 휴강과 생일이 공지 아래로 내려가고, 그 자리(오른쪽 위)에 앨범이 들어간다 */
   .cols { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
   .cols > * { min-width: 0; }
-  .col-main { flex: 1.35 1 0; display: flex; flex-direction: column; gap: var(--gap); }
+  /* 공지 칸이 넓다: 오른쪽 칸(급식·미니 게임)은 공지 칸의 0.55배쯤(1.82 : 1). 공지에 포스터가 붙을 자리를 위해 오른쪽 칸을 1/6쯤 줄였다(예전 1.35 : 1) */
+  .col-main { flex: 1.82 1 0; display: flex; flex-direction: column; gap: var(--gap); }
   .col-main > .zone-notice { flex: 1 1 0; min-height: 0; }
   .col-main > .side-row { flex: 0 0 auto; padding: .85cqw 1.4cqw; }
   /* 앨범: 오른쪽 위 판 안에 사진 비율 그대로 액자처럼(fit). 판이 너무 작아지면 앨범을 접고 원래 배치로 돌아간다 */
@@ -514,6 +516,7 @@
   /* 오른쪽 판들은 제목을 왼쪽에, 내용을 오른쪽에 둔다 (맨 아래 판과 같은 방식). 세로 자리를 아끼려는 것 */
   .side-row { display: grid; grid-template-columns: 8.8cqw minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 1cqw; }
   .side-row .zone-title { margin: 0; }
+  .col-side.narrow { flex-grow: 1.35; } /* 세로 사진이 설 때는 오른쪽 칸을 전처럼 두고 공지 쪽이 앨범 자리를 내준다 */
   .col-side.narrow > .side-row { grid-template-columns: auto minmax(0, 1fr); } /* 세로 사진 옆의 좁은 칸: 제목 칸을 글자 너비만큼만 */
   /* 놀이 칸: 앨범 판에 얹는다. 놀이 칸을 켠 반은 앨범 판이 급식 아래(오른쪽 아래)로 내려간다.
      위에 놀이 하나, 맨 아래에 이름과 넘기기. 사진이 있으면 사진이 첫 장이다.
@@ -526,16 +529,20 @@
   .play-head .zone-title { margin: 0; --c: var(--lav); position: absolute; left: 1cqw; top: .6cqw; pointer-events: none; }
   .play.big .play-head .zone-title { font-size: var(--m); left: 1.6cqw; top: 1cqw; }
   .play-head .zone-title { z-index: 1; } /* 낙서장 위에도 보이게(눌림은 아래 낙서장으로 간다) */
-  .play:not(.big) .ask-stage { padding-top: 2.1cqw; gap: .45cqw; } /* 질문은 이름 아래 줄부터 */
-  .play:not(.big) .ask-row button { padding: .5cqw 1cqw; }
+  .play:not(.big) .ask-stage { padding-top: 2.1cqw; gap: .35cqw; } /* 질문은 이름 아래 줄부터 */
+  .play:not(.big) .ask-q { line-height: 1.2; }
+  .play:not(.big) .ask-stage { justify-content: flex-start; } /* 질문이 길어 넘쳐도 위로 밀려 올라가 이름에 겹치지 않게: 가운데 맞춤은 바깥 여백으로 */
+  .play:not(.big) .ask-stage > :first-child { margin-top: auto; }
+  .play:not(.big) .ask-stage > :last-child { margin-bottom: auto; }
+  .play:not(.big) .ask-row button { gap: .5cqw; padding: .35cqw .8cqw; font-size: .9em; }
+  .play:not(.big) .ask-row span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 작은 칸에서는 답을 한 줄로 (크게 하면 다 보인다) */
   .play-nav { margin-left: auto; display: flex; align-items: center; gap: .3cqw; }
   .play-nav button { width: 2.4cqw; height: 2.2cqw; padding: 0; border: 0; border-radius: 99cqw; background: none; color: var(--sub); font-size: var(--m); line-height: 1; }
   .play-nav button:active { background: var(--panel-2); }
   .play-dots { display: flex; gap: .45cqw; }
   .play-dots i { width: .6cqw; height: .6cqw; border-radius: 50%; background: var(--line); }
   .play-dots i.on { background: var(--ink); }
-  .play:not(.big) .play-dots.many { gap: .3cqw; } /* 장이 많으면 작은 판에서는 점을 줄여 넘기기 줄이 길어지지 않게 */
-  .play:not(.big) .play-dots.many i { width: .5cqw; height: .5cqw; }
+  .play:not(.big) .play-dots.many { display: none; } /* 장이 많으면 작은 판에서는 점을 빼서(이름으로 안다) 넘기기 줄이 퀴즈의 "정답 보기"와 겹치지 않게. 어느 장에서나 빼서 ‹ ›가 제자리에 있다 */
   .play-body { flex: 1 1 0; min-height: 0; position: relative; }
   .play-page { position: absolute; inset: 0; display: flex; gap: 1cqw; align-items: stretch; }
   .play-side { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: .5cqw; }
@@ -751,6 +758,21 @@
   .meal-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: .7cqw; }
   .meal-tag { display: inline-block; padding: .1em .9em .05em; border-radius: 99cqw; background: var(--mint); color: var(--bg); font-size: 1.35cqw; font-weight: bold; line-height: 1.5; }
   .meal.one .meal-item p { font-size: 1.98cqw; margin-top: .5cqw; } /* 하나만 보일 때는 메뉴를 조금 크게 */
+  /* 급식 하트(인스타처럼): 이름표 옆 하트를 누르면 채워지며 톡 튀고 수가 오른다. 메뉴를 두 번 톡톡 누르면 판 가운데에 큰 하트가 떴다 사라진다 */
+  .meal { position: relative; }
+  .meal-head { display: flex; align-items: center; justify-content: center; gap: .4cqw; }
+  .heart { display: inline-flex; align-items: center; gap: .3cqw; margin-right: -.5cqw; padding: .2cqw .5cqw; border: 0; border-radius: 99cqw; background: none; color: var(--sub);
+    font: inherit; font-size: 1.35cqw; font-weight: bold; line-height: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .heart svg { width: 1.7cqw; height: 1.7cqw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+  .heart b { min-width: 1.2ch; text-align: left; font-variant-numeric: tabular-nums; }
+  .heart.on { color: var(--heart); }
+  .heart.on svg { fill: currentColor; }
+  .heart.pop svg { animation: heart-pop .42s ease-out; }
+  .meal-item p { touch-action: manipulation; }
+  .heart-big { position: absolute; left: 50%; top: 50%; fill: var(--heart); pointer-events: none; filter: drop-shadow(0 .3cqw .8cqw rgba(0, 0, 0, .35)); animation: heart-big .95s ease-out forwards; }
+  @keyframes heart-pop { 0% { transform: scale(.7); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  @keyframes heart-big { 0% { transform: scale(0); opacity: 0; } 15% { transform: scale(1.2); opacity: .95; } 28% { transform: scale(.92); } 40% { transform: scale(1); } 75% { transform: scale(1); opacity: .95; } 100% { transform: translateY(-12%) scale(1.05); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .heart.pop svg, .heart-big { animation: none; } }
   .meal-item p { font-size: 1.71cqw; margin-top: .3cqw; text-wrap: balance; } /* 마지막 줄에 반찬 하나만 남지 않게 줄 길이를 고르게 나눈다 */
   /* 아래 판이 길어지거나 급식 메뉴가 길어 자리가 모자라면 오른쪽 판들의 여백을 줄이고, 그래도 모자라면 글자를 한 단계 줄인다 */
   .col-side.tight { gap: .5cqw; }
@@ -761,7 +783,8 @@
   .col-side.tight .meal.one .meal-item p { font-size: 1.71cqw; }
   .col-side.small #ac-text { font-size: var(--s); }
   .col-side.small .meal-item p, .col-side.small .meal.one .meal-item p, .col-side.small .meal-title { font-size: 1.35cqw; }
-  .col-side.small .meal-tag { font-size: 1.13cqw; }
+  .col-side.small .meal-tag, .col-side.small .heart { font-size: 1.13cqw; }
+  .col-side.small .heart svg { width: 1.4cqw; height: 1.4cqw; }
 
   /* 공지: 이 화면에서 가장 큰 글자. 공지가 많아 판에 다 들어가지 않으면 글자를 한 단계 줄인다 */
   .zone-notice, .closing-main { overflow: hidden; }
@@ -772,6 +795,13 @@
   .rows .row-text { flex: 1 1 0; min-width: 0; }
   .board .qr { flex: none; display: block; font: inherit; width: 1.5em; height: 1.5em; margin: -.15em 0; padding: 0; border: 0; border-radius: .12em; background: #f4f1e6; overflow: hidden; }
   .qr svg, .qr-code svg { display: block; width: 100%; height: 100%; }
+  /* 포스터를 붙인 공지: 공지 판 오른쪽에 판 높이만큼 세워 둔다(여러 장이면 1분마다 다음 장). 공지 글은 그 왼쪽에서 줄을 바꾼다. 누르면 크게 뜬다 */
+  .zone-notice { position: relative; }
+  .zone-notice.has-poster > .rows { margin-right: calc(var(--poster-w, 0px) + 1.4cqw); }
+  .poster { position: absolute; display: block; padding: 0; border: 0; border-radius: .6cqw; background: #fff; overflow: hidden; box-shadow: 0 .3cqw 1.2cqw rgba(0, 0, 0, .35); }
+  .poster img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .poster-big { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 1.2cqw; padding: 1.5cqw 1.5cqw 1.2cqw; background: rgba(9, 14, 12, .88); }
+  .poster-big img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; }
   /* 크게 본 QR코드: 교실 뒤에서도 찍히게 칠판 가운데에 크게. 바깥을 누르거나 "닫기"를 누르면 닫힌다 */
   .qr-big { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4cqw; background: rgba(9, 14, 12, .8); }
   .qr-title { margin: 0; max-width: 80cqw; font-size: var(--xl); font-weight: bold; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -927,6 +957,7 @@
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <label><input type="checkbox" data-state="snowing"> 눈 오는 중</label>
   <label><input type="checkbox" data-state="qr"> QR 공지</label>
+  <label><input type="checkbox" data-state="poster"> 포스터 공지</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
 </div>
 <div class="controls" role="group" aria-label="테마 바꿔 보기">
@@ -995,6 +1026,7 @@
             <section class="zone zone-notice">
               <h2 class="zone-title">공지</h2>
               <ul class="rows" id="rows"></ul>
+              <button type="button" class="poster" id="poster" aria-label="포스터 크게 보기" hidden><img id="poster-img" alt="" decoding="async"></button>
             </section>
           </div>
           <div class="col-side" id="col-side">
@@ -1164,8 +1196,8 @@
             <section class="zone meal" id="meal-box" aria-labelledby="meal-title">
               <h2 class="meal-title" id="meal-title">오늘의 급식메뉴</h2>
               <div class="meal-list">
-                <div class="meal-item"><span class="meal-tag">중식</span><p id="lunch"></p></div>
-                <div class="meal-item"><span class="meal-tag">석식</span><p id="dinner"></p></div>
+                <div class="meal-item"><div class="meal-head"><span class="meal-tag">중식</span><button type="button" class="heart" id="heart-lunch" aria-label="중식 좋아요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6S3.4 14.7 3.4 8.7c0-2.9 2.3-5.1 5-5.1 1.6 0 2.9.7 3.6 1.9.7-1.2 2-1.9 3.6-1.9 2.7 0 5 2.2 5 5.1 0 6-8.6 11.9-8.6 11.9z"/></svg><b>0</b></button></div><p id="lunch"></p></div>
+                <div class="meal-item"><div class="meal-head"><span class="meal-tag">석식</span><button type="button" class="heart" id="heart-dinner" aria-label="석식 좋아요"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6S3.4 14.7 3.4 8.7c0-2.9 2.3-5.1 5-5.1 1.6 0 2.9.7 3.6 1.9.7-1.2 2-1.9 3.6-1.9 2.7 0 5 2.2 5 5.1 0 6-8.6 11.9-8.6 11.9z"/></svg><b>0</b></button></div><p id="dinner"></p></div>
               </div>
             </section>
           </div>
@@ -1258,6 +1290,16 @@
       </div>
     </div>
 
+    <div class="poster-big" id="poster-big" role="dialog" aria-label="포스터" hidden>
+      <img id="poster-big-img" alt="" decoding="async">
+      <div class="qr-acts">
+        <button class="small-btn" id="poster-prev" aria-label="앞 포스터">‹</button>
+        <span class="qr-n" id="poster-n"></span>
+        <button class="small-btn" id="poster-next" aria-label="다음 포스터">›</button>
+        <button class="small-btn" id="poster-close">닫기</button>
+      </div>
+    </div>
+
     <form class="form" id="form" hidden novalidate>
       <h3>수행평가 등록</h3>
       <label for="f-subj">과목</label>
@@ -1293,6 +1335,7 @@
         <button class="small-btn" id="btn-swap" hidden></button>
         <button class="small-btn" id="btn-hide" hidden>다시 가리기</button>
         <button class="small-btn" id="btn-qr" hidden>QR 크게</button>
+        <button class="small-btn" id="btn-poster" hidden>포스터 크게</button>
         <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
       </span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
@@ -1402,7 +1445,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: true, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, closing: true, photo: true, play: false, playhide: false }; // 놀이 칸만 켜야 보인다. 수업 시간에 놀이를 숨기는 것도 켜야 한다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, qr: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, qr: false, poster: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -1415,6 +1458,12 @@
   const SAMPLE_TALL_PHOTOS = [
     samplePhoto("#9cc8de", "#e8dcc0", "#f6d38a", "#6f9a74", "#4f7a5a", 170, true),
     samplePhoto("#f2b8a2", "#f7e2c4", "#fff1c9", "#8a9f78", "#5f7b5c", 70, true),
+  ];
+  // 예시 포스터 두 장 (세로 A4 꼴, 가로 꼴). 칠판 앱은 입력 페이지에서 붙인 그림을 기기에 받아 두고 https://classboard.local/photo/poster-… 로 준다
+  const svgData = svg => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const SAMPLE_POSTERS = [
+    { w: 1200, h: 1697, src: svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 424" font-family="sans-serif"><rect width="300" height="424" fill="#f6efe0"/><rect width="300" height="128" fill="#2f5d62"/><circle cx="248" cy="34" r="54" fill="#f2c14e" opacity=".9"/><text x="24" y="62" font-size="15" fill="#f6efe0">1학년 학급 대항</text><text x="22" y="104" font-size="38" font-weight="bold" fill="#fff">독서 골든벨</text><g transform="translate(44 168)"><rect width="34" height="120" fill="#d1495b"/><rect x="38" y="16" width="28" height="104" fill="#edae49"/><rect x="70" y="-6" width="40" height="126" fill="#00798c"/><rect x="114" y="22" width="26" height="98" fill="#8e7dbe"/><rect x="144" y="8" width="36" height="112" fill="#30638e"/><rect x="-10" y="120" width="222" height="8" fill="#5b4636"/></g><text x="150" y="338" font-size="20" font-weight="bold" fill="#2b2b2b" text-anchor="middle">12월 23일(수) 7교시</text><text x="150" y="366" font-size="15" fill="#4a4a4a" text-anchor="middle">학교 도서관 · 반별 5명</text><rect x="70" y="386" width="160" height="24" rx="12" fill="#2f5d62"/><text x="150" y="403" font-size="12" fill="#fff" text-anchor="middle">신청은 담임 선생님께</text></svg>`) },
+    { w: 1600, h: 1200, src: svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="sans-serif"><rect width="320" height="240" fill="#e7efe9"/><rect x="0" y="0" width="320" height="76" fill="#3d5a80"/><text x="20" y="34" font-size="13" fill="#e0fbfc">겨울방학 안내</text><text x="20" y="62" font-size="24" font-weight="bold" fill="#fff">도서관 개방 시간</text><g font-size="15" fill="#293241"><text x="24" y="112">월·수·금</text><text x="296" y="112" text-anchor="end">09:00 ~ 15:00</text><text x="24" y="144">화·목</text><text x="296" y="144" text-anchor="end">13:00 ~ 17:00</text></g><line x1="24" y1="122" x2="296" y2="122" stroke="#98c1d9"/><text x="160" y="196" font-size="12" fill="#5c677d" text-anchor="middle">학생증을 꼭 가지고 오세요</text></svg>`) },
   ];
   const samplePerfs = () => [
     { subject: "국어", text: "독서 보고서 제출", date: school(1) },
@@ -1451,6 +1500,7 @@
         { text: "체육복 챙겨 오기" },
         { text: state.qr ? "반티 사이즈 조사 https://example.com/class-tshirt" : "반티 사이즈 조사", due: school(1) },
         { text: "종례가 10분 늦어집니다" },
+        ...(state.poster ? [{ text: "독서 골든벨 참가 신청", due: school(2), poster: SAMPLE_POSTERS[0] }, { text: "겨울방학 도서관 개방 시간", poster: SAMPLE_POSTERS[1] }] : []),
       ],
       meals: {
         lunch: ["현미밥", "쇠고기미역국", "닭갈비", "계란말이", "배추김치", "귤"],
@@ -1479,6 +1529,9 @@
   }
 
   // ---- 자료: 빠진 것은 기본값으로 채우고 날짜를 읽어 둔다. 없는 자료의 칸은 그릴 때 저절로 숨는다 ----
+  // 사진과 포스터 그림: 앱이 기기에 받아 둔 것(https://classboard.local/photo/...)이나 입력 페이지 미리보기가 넘긴 그림만 쓴다
+  const PIC_SRC = /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/;
+  const picOf = p => p && typeof p === "object" && typeof p.src === "string" && PIC_SRC.test(p.src) ? { src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) } : null;
   function normalize(d) {
     const list = v => Array.isArray(v) ? v : [];
     const dated = v => list(v).map(e => Object.assign({}, e, { date: toDate(e.date) })).filter(e => e.date);
@@ -1493,7 +1546,7 @@
       // 시간표를 연결하지 않았으면 null, 연결했지만 오늘 수업이 없으면 빈 목록
       lessons: Array.isArray(d.lessons) ? d.lessons.map(l => ({ sub: l.sub || "", changed: !!l.changed })) : null,
       next: d.next && list(d.next.lessons).length ? { label: d.next.label || "내일", lessons: d.next.lessons } : null,
-      notices: list(d.notices).map(n => ({ text: n.text || "", urgent: !!n.urgent, due: toDate(n.due) })).filter(n => n.text),
+      notices: list(d.notices).map(n => ({ text: n.text || "", urgent: !!n.urgent, due: toDate(n.due), poster: picOf(n.poster) })).filter(n => n.text),
       lunch: list(meals.lunch), dinner: list(meals.dinner),
       // 방과후 휴강: 알릴 것이 없으면 null (칸을 숨긴다)
       after: d.after && typeof d.after === "object"
@@ -1504,8 +1557,7 @@
       grad: toDate(d.grad),
       zones: list(d.zones),
       // 액자 사진: 앱은 기기에 저장해 둔 사진을 https://classboard.local/photo/... 로 준다
-      photos: list(d.photos).filter(p => p && typeof p.src === "string" && /^(https:\/\/classboard\.local\/photo\/[\w.-]+(\?[\w=&.-]*)?|data:image\/)/.test(p.src))
-        .map(p => ({ src: p.src, w: Math.max(1, +p.w || 4), h: Math.max(1, +p.h || 3) })),
+      photos: list(d.photos).map(picOf).filter(Boolean),
       on: Object.assign({}, ALL_ON, d.on || {}),
       home: d.home === true, // 앱이 칠판의 홈 화면으로 쓰이는 중: 칠판 회사 홈 화면으로 가는 단추를 둔다
       // 테마: 반에서 고른 바탕 테마와, 시기별 테마를 저절로 켤지. 자료에 없으면(지금 앱) 칠판·자동이다
@@ -1725,6 +1777,7 @@
     // 크게 보던 것: 그 공지가 내려갔거나 5분이 지났으면 닫고, 차례가 바뀌었으면 따라간다
     qr.open = seen && Date.now() - qr.at < QR_IDLE ? qr.list.findIndex(q => q.url === seen) : -1;
     qrShow();
+    renderPosters();
   }
   function qrShow() {
     if (widget.hidden) qr.open = -1; // 수업 중 가려 둔 동안에는 QR코드도 가린다
@@ -1738,7 +1791,7 @@
     for (const id of ["qr-prev", "qr-next", "qr-n"]) $(id).hidden = !many;
     $("qr-n").textContent = `${qr.open + 1} / ${qr.list.length}`;
   }
-  function qrOpen(i) { qr.open = (i + qr.list.length) % qr.list.length; qr.at = Date.now(); qrShow(); footState(); }
+  function qrOpen(i) { posterClose(); qr.open = (i + qr.list.length) % qr.list.length; qr.at = Date.now(); qrShow(); footState(); }
   function qrClose() { qr.open = -1; qrShow(); }
   for (const id of ["rows", "closing-rows"]) $(id).addEventListener("click", e => { const b = e.target.closest("button.qr"); if (b) qrOpen(+b.dataset.qr); });
   $("btn-qr").addEventListener("click", () => qrOpen(0));
@@ -1747,6 +1800,53 @@
   $("qr-close").addEventListener("click", qrClose);
   $("qr-big").addEventListener("click", e => { if (e.target === $("qr-big")) qrClose(); }); // 바깥(어두운 곳)을 눌러도 닫힌다
   document.addEventListener("keydown", e => { if (e.key === "Escape" && qr.open >= 0) qrClose(); });
+
+  // ---- 포스터: 공지에 붙인 그림. 공지 판 오른쪽에 판 높이만큼 세워 두고, 누르거나 "포스터 크게"를 누르면 칠판 가득 뜬다 ----
+  const pst = { list: [], open: -1, at: 0 }; // list: 포스터(같은 그림은 한 번), open: 크게 보고 있는 것의 차례(-1 이면 닫힘), at: 연 때
+  const POSTER_MAX = .42; // 공지 판 안쪽 너비 중 포스터가 쓸 수 있는 몫 (가로로 긴 그림은 높이가 줄어든다)
+  function renderPosters() {
+    const seen = pst.open >= 0 && pst.list[pst.open] ? pst.list[pst.open].src : "";
+    pst.list = [];
+    for (const n of data.notices) if (n.poster && !pst.list.some(p => p.src === n.poster.src)) pst.list.push(Object.assign({ text: n.text }, n.poster));
+    pst.open = seen && Date.now() - pst.at < QR_IDLE ? pst.list.findIndex(p => p.src === seen) : -1;
+    posterShow();
+  }
+  // 공지 판 안의 포스터: 여러 장이면 1분마다 다음 장 (시계로 고르므로 다시 그려도 그대로다). 공지 글이 그 왼쪽에서 줄을 바꾸도록 너비를 알려 둔다
+  function placePoster() {
+    const zone = document.querySelector(".zone-notice"), btn = $("poster"), img = $("poster-img");
+    const i = pst.list.length ? Math.floor(nowDate().getTime() / 60000) % pst.list.length : -1, p = pst.list[i];
+    zone.classList.toggle("has-poster", !!p);
+    btn.hidden = !p;
+    if (!p || !zone.getClientRects().length) { zone.style.removeProperty("--poster-w"); return; }
+    const cs = getComputedStyle(zone), pt = parseFloat(cs.paddingTop), pr = parseFloat(cs.paddingRight);
+    const H = zone.clientHeight - pt - parseFloat(cs.paddingBottom), W = zone.clientWidth - parseFloat(cs.paddingLeft) - pr;
+    const w = Math.max(0, Math.min(H * p.w / p.h, W * POSTER_MAX)), h = w * p.h / p.w;
+    Object.assign(btn.style, { width: `${w}px`, height: `${h}px`, top: `${pt}px`, right: `${pr}px` });
+    btn.dataset.i = i;
+    if (img.getAttribute("src") !== p.src) img.src = p.src;
+    zone.style.setProperty("--poster-w", `${w}px`);
+  }
+  function posterShow() {
+    if (widget.hidden) pst.open = -1; // 수업 중 가려 둔 동안에는 포스터도 가린다
+    const p = pst.list[pst.open], img = $("poster-big-img");
+    $("btn-poster").hidden = !pst.list.length || widget.hidden;
+    $("poster-big").hidden = !p;
+    if (!p) return;
+    if (img.getAttribute("src") !== p.src) img.src = p.src;
+    img.alt = p.text;
+    const many = pst.list.length > 1;
+    for (const id of ["poster-prev", "poster-next", "poster-n"]) $(id).hidden = !many;
+    $("poster-n").textContent = `${pst.open + 1} / ${pst.list.length}`;
+  }
+  function posterOpen(i) { qrClose(); pst.open = (i + pst.list.length) % pst.list.length; pst.at = Date.now(); posterShow(); footState(); }
+  function posterClose() { pst.open = -1; posterShow(); }
+  $("poster").addEventListener("click", () => posterOpen(+$("poster").dataset.i || 0));
+  $("btn-poster").addEventListener("click", () => posterOpen($("poster").hidden ? 0 : +$("poster").dataset.i || 0));
+  $("poster-prev").addEventListener("click", () => posterOpen(pst.open - 1));
+  $("poster-next").addEventListener("click", () => posterOpen(pst.open + 1));
+  $("poster-close").addEventListener("click", posterClose);
+  $("poster-big").addEventListener("click", e => { if (!e.target.closest("button")) posterClose(); }); // 그림이나 바깥을 눌러도 닫힌다
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && pst.open >= 0) posterClose(); });
 
   // ---- 액자 사진: 여러 장이면 3분마다 다음 사진. 시계로 고르므로 화면을 다시 그려도 그대로다 ----
   const DDAYS = 2; // 머리줄 D-day 는 가까운 것 두 개까지 (여기에 기념일 하나가 더 붙을 수 있다)
@@ -1837,6 +1937,7 @@
     }
     $("meal-box").classList.toggle("one", !!one || !(data.lunch.length && data.dinner.length));
     $("meal-box").hidden = !data.on.meal || !(data.lunch.length || data.dinner.length);
+    heartShow();
   }
   function renderRest() {
     $("zones").replaceChildren(...data.zones.map(([zone, who]) => {
@@ -1930,6 +2031,55 @@
   const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const tallyStore = (() => { try { const s = window.localStorage; s.getItem(TALLY_KEY); return s; } catch (e) { return null; } })();
   let tally = { date: "", ink: {} };
+
+  // ---- 급식 하트: 중식·석식마다 이 칠판에서 오늘 누른 수(날이 바뀌면 0). 같은 하트는 1초에 한 번만 센다(톡 튀는 것은 누를 때마다) ----
+  const HEART_KEY = "classboard.hearts", HEART_GAP = 1000, HEART_D = "M12 20.6S3.4 14.7 3.4 8.7c0-2.9 2.3-5.1 5-5.1 1.6 0 2.9.7 3.6 1.9.7-1.2 2-1.9 3.6-1.9 2.7 0 5 2.2 5 5.1 0 6-8.6 11.9-8.6 11.9z";
+  let hearts = { date: "", lunch: 0, dinner: 0 };
+  const heartAt = { lunch: 0, dinner: 0 };
+  function heartLoad() {
+    const date = dayKey(at(0));
+    if (hearts.date === date) return;
+    let s = null;
+    try { s = JSON.parse(tallyStore && tallyStore.getItem(HEART_KEY)); } catch (e) { s = null; }
+    hearts = s && s.date === date ? { date, lunch: Math.max(0, +s.lunch || 0), dinner: Math.max(0, +s.dinner || 0) } : { date, lunch: 0, dinner: 0 };
+  }
+  function heartShow() {
+    heartLoad();
+    for (const k of ["lunch", "dinner"]) {
+      const b = $("heart-" + k), n = hearts[k];
+      b.classList.toggle("on", n > 0);
+      b.querySelector("b").textContent = n > 999 ? "999+" : String(n);
+      b.setAttribute("aria-label", `${k === "lunch" ? "중식" : "석식"} 좋아요 ${n}`);
+    }
+  }
+  function heartTap(k, big) {
+    heartLoad();
+    const now = Date.now();
+    if (now - heartAt[k] >= HEART_GAP) {
+      heartAt[k] = now; hearts[k]++;
+      try { if (tallyStore) tallyStore.setItem(HEART_KEY, JSON.stringify(hearts)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ }
+    }
+    heartShow();
+    const b = $("heart-" + k);
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    if (big) heartBig();
+  }
+  function heartBig() { // 인스타의 두 번 톡톡: 판 가운데에 큰 하트
+    const box = $("meal-box");
+    for (const old of box.querySelectorAll(".heart-big")) old.remove();
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "heart-big"); svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", HEART_D); svg.append(path);
+    const side = Math.round(Math.min(box.clientHeight * .7, box.clientWidth * .45));
+    svg.style.width = svg.style.height = side + "px"; svg.style.margin = `${-side / 2}px 0 0 ${-side / 2}px`;
+    box.append(svg);
+    setTimeout(() => svg.remove(), 1000);
+  }
+  for (const k of ["lunch", "dinner"]) {
+    $("heart-" + k).addEventListener("click", () => heartTap(k, false));
+    let last = 0;
+    $(k).addEventListener("pointerup", e => { if (e.timeStamp - last < 350) { last = 0; heartTap(k, true); } else last = e.timeStamp; });
+  }
   function tallySave() { try { if (tallyStore) tallyStore.setItem(TALLY_KEY, JSON.stringify(tally)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
   function tallyLoad() {
     const date = dayKey(at(0));
@@ -2186,6 +2336,7 @@
     btnShow.hidden = !hide;
     btnHide.hidden = !(i >= 0 && shownFor === i);
     qrShow(); // 가려지면 QR코드도 닫는다
+    posterShow();
     footState();
   }
   // 맨 아래 줄 왼쪽에 보이는 것이 있으면 알림판 아래를 그만큼 비워 둔다
@@ -2205,7 +2356,8 @@
   // ---- 자리가 모자랄 때만 줄인다: 오른쪽 판들은 여백 → 글자 순으로, 공지는 글자를 한 단계씩 ----
   function fit() {
     const notice = document.querySelector(".zone-notice"), box = $("album"), side = $("col-side");
-    const cut = () => notice.scrollHeight > notice.clientHeight + 1;
+    const cut = () => { placePoster(); return notice.scrollHeight > notice.clientHeight + 1; }; // 판 너비가 바뀌었을 수 있어 포스터 자리부터 다시 잰다
+    placePoster();
     // 세로 사진을 세워 둔 배치: 공지 글자를 줄여야 하거나 오른쪽 판 글자가 가장 작아져야 하면, 오른쪽 위 앨범 배치로 돌아간다
     if (!box.hidden && box.classList.contains("tall")) {
       sizeTall();
@@ -2238,6 +2390,7 @@
     const side = $("col-side"), zones = [...side.children].filter(z => !z.hidden);
     const over = z => z.scrollHeight > z.clientHeight + 1;
     $("frame").hidden = true; // 글자 크기를 먼저 정하고, 남는 자리에 사진을 맞춘다 (앞서 놓은 액자가 판 크기를 재는 데 끼어들지 않게 먼저 숨긴다)
+    placePoster(); // 공지 판 너비가 바뀌었으면 포스터 자리도 다시
     side.classList.remove("tight", "small");
     for (const c of ["tight", "small"]) if (zones.some(over)) side.classList.add(c);
     for (const box of document.querySelectorAll(".zone-notice, .closing-main, #mock-tt, #tt")) {
@@ -2407,7 +2560,8 @@
     $("play-dots").replaceChildren(...play.pages.map(p => el("i", p === play.page ? "on" : null)));
     $("play-dots").classList.toggle("many", play.pages.length > 12);
     $("play-size").textContent = play.big ? "작게" : "크게";
-    $("play-size").hidden = play.page === "photo";
+    // 앨범 장에서는 "크게"를 감추되 자리는 남긴다: ‹ › 가 장마다 옮겨 다니지 않아야 › 를 잇달아 누를 수 있다
+    $("play-size").style.visibility = play.page === "photo" ? "hidden" : "";
     $("play-body").hidden = play.page === "photo";
     for (const page of document.querySelectorAll(".play-page")) page.hidden = page.dataset.page !== play.page;
     if (play.page === "draw") drawInk();
@@ -3621,14 +3775,15 @@
       const own = e.target.closest("#draw, .blocks-pad") || (play.big && e.target.closest("#blocks, #merge, #circle")); // 그 놀이가 손짓을 스스로 받는다
       from = e.button > 0 || own ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, board: game ? game.id : "" };
     });
-    node.addEventListener("pointerup", e => {
+    // 손을 뗀 곳이 칸 밖이어도 민 것으로 친다 (손가락은 칸에 붙어 있지만 마우스는 아니다)
+    window.addEventListener("pointerup", e => {
       if (!from || from.id !== e.pointerId) return;
       const dx = e.clientX - from.x, dy = e.clientY - from.y, far = document.querySelector(".board").clientWidth * .04, f = from;
       from = null;
       if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
       else if (f.board && Math.hypot(dx, dy) < far / 2) ({ omok: omokTap, chess: chessTap, dots: dotsTap }[f.board] || playBig)(e);
     });
-    node.addEventListener("pointercancel", () => { from = null; });
+    window.addEventListener("pointercancel", () => { from = null; });
   }
 
   // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 눈이 오면 눈 오는 날을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
@@ -4033,7 +4188,11 @@
 
   // 시계가 늦지 않게 매 분 0초에 맞춰 다시 그린다. 앱에서는 이때 자료도 다시 읽는다 (날짜가 바뀌거나 예약한 공지가 뜰 때)
   (function tick() {
-    try { update(); } finally { setTimeout(tick, 60000 - (Date.now() + clockOffset) % 60000); }
+    try {
+      update();
+      // 포스터가 여럿이면 1분마다 다음 장. 모양이 다를 수 있어 공지 줄을 다시 맞춘다
+      if (pst.list.length > 1 && !$("poster").hidden && +$("poster").dataset.i !== Math.floor(nowDate().getTime() / 60000) % pst.list.length) fit();
+    } finally { setTimeout(tick, 60000 - (Date.now() + clockOffset) % 60000); }
   })();
 
   // ---- 칠판에서 수행평가 등록. 앱에서는 기기의 입력 창을 쓰고(화면 자판과 잘 맞는다), 예시 화면에서는 아래 창을 쓴다 ----

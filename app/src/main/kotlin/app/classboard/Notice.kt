@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.util.Calendar
 import java.util.TimeZone
 
-/** 공지 한 건. 시간은 모두 epoch 밀리초, due 는 "YYYY-MM-DD" (없으면 빈 문자열). */
+/** 공지 한 건. 시간은 모두 epoch 밀리초, due 는 "YYYY-MM-DD" (없으면 빈 문자열). poster 는 붙인 포스터 그림 (없으면 null). */
 data class Notice(
     val id: String,
     val text: String,
@@ -13,7 +13,11 @@ data class Notice(
     val expireAt: Long,
     val due: String,
     val bannerSec: Int,
+    val poster: Poster? = null,
 )
+
+/** 공지에 붙인 포스터 그림: /v2/posters/{id}/data 에 있다. w, h 는 그림의 크기(비율을 알려고 쓴다). */
+data class Poster(val id: String, val w: Int, val h: Int)
 
 object Notices {
     /** 긴급 공지가 시작된 뒤 이 시간이 지나면, 뒤늦게 켜진 칠판에는 띠를 다시 띄우지 않는다. */
@@ -30,6 +34,13 @@ object Notices {
     /** 마지막으로 푼 내용. 서비스가 10초마다 같은 내용을 확인하므로 매번 다시 풀지 않는다. */
     @Volatile private var cache: Pair<String, List<Notice>>? = null
     private val DUE_FORMAT = Regex("""^(\d{4})-(\d{1,2})-(\d{1,2})$""")
+    private val POSTER_ID = Regex("^[A-Za-z0-9_-]{4,40}$")
+
+    private fun poster(o: JSONObject?): Poster? {
+        o ?: return null
+        val id = o.optString("id"); val w = o.optInt("w"); val h = o.optInt("h")
+        return if (POSTER_ID.matches(id) && w > 0 && h > 0) Poster(id, w, h) else null
+    }
 
     private fun parseNow(json: String): List<Notice> {
         val root = try { JSONObject(json) } catch (e: Exception) { return emptyList() }
@@ -47,6 +58,7 @@ object Notices {
                     expireAt = o.optLong("expireAt", 0L),
                     due = o.optString("due", ""),
                     bannerSec = o.optInt("bannerSec", 180).coerceIn(10, 3600),
+                    poster = poster(o.optJSONObject("poster")),
                 )
             )
         }

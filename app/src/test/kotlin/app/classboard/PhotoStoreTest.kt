@@ -130,6 +130,62 @@ class PhotoStoreTest {
         assertEquals(404, act.photoResponse("../shared_prefs/classboard.xml").statusCode)
     }
 
+    @Test fun posters_areFetchedForCurrentNotices_passedToTheBoard_andDroppedWithTheNotice() {
+        assumeTrue("에뮬레이터 주소가 없으면 건너뜀", testUrl.isNotBlank())
+        val code = "poster" + System.nanoTime()
+        prefs.classCode = code
+        val now = System.currentTimeMillis()
+        val img = jpeg(60, 85, Color.GREEN)
+        val pa = "pa" + System.nanoTime(); val pb = "pb" + System.nanoTime(); val pc = "pc" + System.nanoTime()
+        admin("PUT", "v2/posters/$pa", JSONObject().put("data", dataUrl(img)).put("until", now + 3_600_000).toString())
+        admin("PUT", "v2/posters/$pc", JSONObject().put("data", dataUrl(img)).put("until", now - 1000).toString())
+        fun notice(id: String, pid: String, show: Long, expire: Long) = JSONObject().put("text", "포스터 $id").put("showAt", show).put("expireAt", expire)
+            .put("poster", JSONObject().put("id", pid).put("w", 600).put("h", 850))
+        val notices = JSONObject()
+            .put("n1", notice("n1", pa, now - 1000, now + 3_600_000))   // 지금 보이는 공지
+            .put("n2", notice("n2", pb, now - 1000, now + 3_600_000))   // 그림이 아직 없다(받지 못함)
+            .put("n3", notice("n3", pc, now - 7_200_000, now - 1000))   // 이미 내려간 공지: 받지 않는다
+            .put("n4", JSONObject().put("text", "포스터 번호가 이상함").put("showAt", now - 1000).put("expireAt", now + 3_600_000)
+                .put("poster", JSONObject().put("id", "../x").put("w", 1).put("h", 1)))
+        prefs.noticesJson = notices.toString()
+        val client = RtdbClient(testUrl)
+
+        assertTrue(PhotoStore.syncPosters(prefs, client, code, Notices.parse(prefs.noticesJson), now))
+        assertTrue(PhotoStore.hasPoster(prefs, pa))
+        assertArrayEquals(img, PhotoStore.file(ctx, "poster-$pa.jpg")!!.readBytes())
+        assertFalse(PhotoStore.hasPoster(prefs, pb))
+        assertFalse("내려간 공지의 포스터는 받지 않는다", PhotoStore.hasPoster(prefs, pc))
+
+        // 알림판에는 받아 둔 포스터만 붙는다
+        val board = BoardData.build(prefs, now).getJSONArray("notices")
+        val byText = (0 until board.length()).associate { board.getJSONObject(it).getString("text") to board.getJSONObject(it) }
+        val poster = byText.getValue("포스터 n1").getJSONObject("poster")
+        assertEquals(PhotoStore.URL_PREFIX + "poster-$pa.jpg", poster.getString("src"))
+        assertEquals(600 to 850, poster.getInt("w") to poster.getInt("h"))
+        assertFalse(byText.getValue("포스터 n2").has("poster"))
+        assertFalse(byText.getValue("포스터 번호가 이상함").has("poster"))
+        // 알림판 화면이 그 주소를 열면 파일을 준다
+        val act = Robolectric.buildActivity(BoardActivity::class.java).setup().get()
+        assertEquals("image/jpeg", act.photoResponse("poster-$pa.jpg").mimeType)
+
+        // 이미 받은 것은 다시 받지 않는다 (새로 받은 것이 없으면 false)
+        assertFalse(PhotoStore.syncPosters(prefs, client, code, Notices.parse(prefs.noticesJson), now))
+
+        // 공지가 지워지면 포스터도 지운다
+        notices.remove("n1")
+        prefs.noticesJson = notices.toString()
+        PhotoStore.syncPosters(prefs, client, code, Notices.parse(prefs.noticesJson), now)
+        assertFalse(PhotoStore.hasPoster(prefs, pa))
+        admin("DELETE", "v2/posters/$pa"); admin("DELETE", "v2/posters/$pc")
+    }
+
+    @Test fun clearingTheClass_dropsPosters() {
+        File(PhotoStore.dir(ctx), "poster-abcd1234.jpg").writeBytes(jpeg(8, 8))
+        assertTrue(PhotoStore.hasPoster(prefs, "abcd1234"))
+        prefs.clearClassData()
+        assertFalse(PhotoStore.hasPoster(prefs, "abcd1234"))
+    }
+
     private fun admin(method: String, path: String, body: String? = null) {
         val n = RtdbClient.normalize(testUrl)
         val q = n.indexOf('?')

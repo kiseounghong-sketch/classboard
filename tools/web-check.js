@@ -61,6 +61,19 @@ function png(w, h, rgb = [90, 140, 200]) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 const find = (o, pred) => Object.entries(o || {}).find(([, v]) => pred(v));
+/** 시험용 PDF: 쪽마다 한 가지 색으로 칠한 300×424pt (A4 꼴) */
+function pdf(colors) {
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${colors.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}] /Count ${colors.length} >>`];
+  for (const [i, c] of colors.entries()) {
+    const body = `${c.map((v) => (v / 255).toFixed(3)).join(" ")} rg 0 0 300 424 re f`;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 424] /Contents ${4 + 2 * i} 0 R >>`, `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+  }
+  let out = "%PDF-1.4\n";
+  const at = objs.map((o, i) => { const pos = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return pos; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
 
 // 탭마다 그 안의 항목 (web/app.js 의 SUBS, index.html 의 항목 단추와 같아야 한다)
 const TREE = {
@@ -309,6 +322,75 @@ const overflow = (page) => page.evaluate(() => {
   await A.fill("#text", ""); await A.fill("#n-link", "");
   for (const q of [q1, q2, q3, q4]) await db("DELETE", `v2/classes/${code}/notices/${q[0]}`);
   await wake(A); await until(async () => (await text(A, "#n-active")) === "(1건)");
+
+  // 포스터: 사진이나 PDF 한 쪽을 그림(JPEG)으로 바꿔 공지와 함께 보낸다. 그림은 posters/<번호> 에 한 번만 둔다
+  console.log("포스터 공지");
+  const posterSpot = await A.evaluate(() => {
+    const lab = document.querySelector('label[for="btn-poster"]'), l = document.getElementById("n-link"), b = document.getElementById("btn-poster");
+    return { label: lab && lab.textContent, after: Boolean(l.compareDocumentPosition(b) & 4), btn: b.textContent, note: b.closest("div").parentElement.querySelector(".note").textContent,
+      accept: document.getElementById("poster-file").accept, off: document.getElementById("btn-poster-off").hidden, pic: document.getElementById("poster-preview").hidden };
+  });
+  ok(posterSpot.label === "포스터" && posterSpot.after && posterSpot.btn === "파일 고르기" && posterSpot.note.includes("PDF") && posterSpot.note.includes("한글 파일은 PDF로") && /\.pdf/.test(posterSpot.accept) && /image/.test(posterSpot.accept)
+    && posterSpot.off && posterSpot.pic, "공지 쓰기: QR 링크 아래에 ‘포스터’ 줄(파일 고르기, 사진·PDF, 한글은 PDF로)", posterSpot);
+  await A.setInputFiles("#poster-file", { name: "안내문.hwp", mimeType: "application/x-hwp", buffer: Buffer.from("HWP Document File") });
+  ok(await until(async () => (await text(A, "#poster-msg")).includes("PDF로 저장하기")) && await A.evaluate(() => document.getElementById("poster-msg").classList.contains("err")) && await A.locator("#poster-preview").isHidden(),
+    "한글 파일을 고르면 붙이지 않고 PDF로 저장해서 붙이라고 알려 준다", await text(A, "#poster-msg"));
+  await A.setInputFiles("#poster-file", { name: "2026._독서_골든벨_안내.png", mimeType: "image/png", buffer: png(400, 566, [200, 80, 60]) });
+  ok(await until(async () => await A.locator("#poster-preview").isVisible()) && (await A.inputValue("#text")) === "2026. 독서 골든벨 안내" && (await text(A, "#btn-poster")) === "다른 파일" && await A.locator("#btn-poster-off").isVisible()
+    && (await text(A, "#poster-msg")) === "", "사진을 고르면 미리 보이고, 비어 있던 내용 칸에 파일 이름이 들어간다", [await A.inputValue("#text"), await text(A, "#poster-msg")]);
+  await A.fill("#text", "독서 골든벨 참가 신청"); await A.click("#btn-send");
+  let ps1 = await until(async () => find(await notices(), (n) => n.text === "독서 골든벨 참가 신청"));
+  const pid1 = ps1 && ps1[1].poster && ps1[1].poster.id;
+  const pst1 = pid1 && await db("GET", `v2/posters/${pid1}`);
+  ok(ps1 && ps1[1].poster.w === 400 && ps1[1].poster.h === 566 && pst1 && pst1.data.startsWith("data:image/jpeg;base64,") && pst1.until === ps1[1].expireAt && (await db("GET", `v2/posterList/${pid1}`)) === ps1[1].expireAt,
+    "보내면 공지에 포스터 번호와 크기가, posters 에 그림(JPEG)이, posterList 에 내릴 때가 한 번에 들어간다", ps1 && ps1[1]);
+  ok(await until(async () => await A.locator("#poster-preview").isHidden()) && (await text(A, "#btn-poster")) === "파일 고르기" && (await A.inputValue("#text")) === "", "보낸 뒤 포스터 칸도 비워진다");
+  ok(await until(async () => (await text(A, `#list-active tr[data-id="${ps1[0]}"] td.text`)).replace(/\s+/g, " ") === "독서 골든벨 참가 신청 포스터"), "보낸 공지 목록에 ‘포스터’ 표시가 붙는다");
+  // 크게 찍은 사진은 긴 변을 1800 으로 줄인다
+  await A.setInputFiles("#poster-file", { name: "큰 포스터.png", mimeType: "image/png", buffer: png(2480, 3508, [30, 120, 90]) });
+  await until(async () => await A.locator("#poster-preview").isVisible(), 15000);
+  ok((await A.inputValue("#text")) === "큰 포스터", "내용 칸이 비어 있으면 파일 이름");
+  await A.fill("#text", "큰 포스터 공지"); await A.click("#btn-send");
+  let ps2 = await until(async () => find(await notices(), (n) => n.text === "큰 포스터 공지"), 10000);
+  ok(ps2 && Math.max(ps2[1].poster.w, ps2[1].poster.h) === 1800 && Math.abs(ps2[1].poster.w / ps2[1].poster.h - 2480 / 3508) < .01, "큰 그림은 긴 변 1800 으로 줄이고 비율은 그대로", ps2 && ps2[1].poster);
+  // PDF: 여러 쪽이면 붙일 쪽을 고른다
+  await A.fill("#text", "");
+  await A.setInputFiles("#poster-file", { name: "방학 안내.pdf", mimeType: "application/pdf", buffer: pdf([[220, 40, 40], [40, 60, 220]]) });
+  ok(await until(async () => await A.locator("#poster-preview").isVisible(), 20000) && await A.locator("#poster-page").isVisible()
+    && (await A.evaluate(() => [...document.getElementById("poster-page").options].map((o) => o.text).join())) === "1쪽 / 2쪽,2쪽 / 2쪽" && (await A.inputValue("#text")) === "방학 안내",
+    "PDF를 고르면 첫 쪽이 그림으로 미리 보이고, 여러 쪽이면 쪽을 고르는 칸이 나온다", [await text(A, "#poster-msg"), await A.inputValue("#text")]);
+  const firstPage = await A.getAttribute("#poster-preview", "src");
+  const color = (src) => A.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(i, i.naturalWidth / 2, i.naturalHeight / 2, 1, 1, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }, src);
+  const c1 = await color(firstPage);
+  await A.selectOption("#poster-page", "2");
+  ok(await until(async () => (await A.getAttribute("#poster-preview", "src")) !== firstPage && await A.locator("#poster-preview").isVisible(), 15000), "다른 쪽을 고르면 그 쪽으로 바뀐다");
+  const c2 = await color(await A.getAttribute("#poster-preview", "src"));
+  ok(c1[0] > 150 && c1[2] < 100 && c2[2] > 150 && c2[0] < 100, "PDF 쪽의 빛깔이 그대로 그려진다 (1쪽 빨강, 2쪽 파랑)", [c1, c2]);
+  await A.click("#btn-send");
+  let ps3 = await until(async () => find(await notices(), (n) => n.text === "방학 안내"), 10000);
+  ok(ps3 && Math.max(ps3[1].poster.w, ps3[1].poster.h) === 1800 && Math.abs(ps3[1].poster.w / ps3[1].poster.h - 300 / 424) < .01, "PDF 쪽은 긴 변 1800 의 그림으로 보낸다", ps3 && ps3[1].poster);
+  // 빼기
+  await A.setInputFiles("#poster-file", { name: "뺄 것.png", mimeType: "image/png", buffer: png(100, 140) });
+  await until(async () => await A.locator("#poster-preview").isVisible());
+  await A.click("#btn-poster-off");
+  await A.fill("#text", "포스터 없이"); await A.click("#btn-send");
+  let ps4 = await until(async () => find(await notices(), (n) => n.text === "포스터 없이"));
+  ok(ps4 && !ps4[1].poster && await A.locator("#poster-preview").isHidden(), "‘빼기’를 누르면 포스터 없이 보낸다");
+  // 다시 쓰기: 지난 공지의 포스터를 다시 붙인다. 지우기: 그림도 함께 지운다
+  await A.click("#sub-notice-sent"); // 보낸 공지 목록으로
+  await A.click(`#list-active tr[data-id="${ps1[0]}"] button:has-text("내리기")`);
+  await until(async () => (await A.locator(`#list-past tr[data-id="${ps1[0]}"]`).count()) === 1);
+  await A.click(`#list-past tr[data-id="${ps1[0]}"] button:has-text("다시 쓰기")`);
+  ok(await until(async () => (await A.getAttribute("#poster-preview", "src")) === pst1.data && await A.locator("#poster-preview").isVisible()) && (await A.inputValue("#text")) === "독서 골든벨 참가 신청",
+    "다시 쓰기: 포스터도 다시 붙는다");
+  await A.click("#btn-poster-off"); await A.fill("#text", "");
+  await A.click("#sub-notice-sent");
+  await A.click(`#list-past tr[data-id="${ps1[0]}"] button:has-text("지우기")`);
+  ok(await until(async () => !(await notices())[ps1[0]] && (await db("GET", `v2/posters/${pid1}`)) === null && (await db("GET", `v2/posterList/${pid1}`)) === null), "지우기: 공지와 함께 포스터 그림도 지운다");
+  for (const q of [ps2, ps3, ps4]) await db("DELETE", `v2/classes/${code}/notices/${q[0]}`);
+  for (const q of [ps2, ps3]) { await db("DELETE", `v2/posters/${q[1].poster.id}`); await db("DELETE", `v2/posterList/${q[1].poster.id}`); }
+  await wake(A); await until(async () => (await text(A, "#n-active")) === "(1건)");
+  await A.click("#sub-notice-send");
 
   await A.selectOption("#preset-pick", { label: "○○ 교무실로 와 주세요" });
   ok((await A.inputValue("#text")) === "○○ 교무실로 와 주세요" && await A.evaluate(() => { const t = document.getElementById("text"); return t.selectionStart === 0 && t.selectionEnd === 2; }),
@@ -822,6 +904,8 @@ const overflow = (page) => page.evaluate(() => {
   console.log("지난 것 치우기");
   const old = Date.now() - 8 * 86_400_000;
   await db("PATCH", "v2", {
+    "posters/oldposter1": { data: "data:image/jpeg;base64,/9j/", until: old }, "posterList/oldposter1": old,
+    "posters/keepposter1": { data: "data:image/jpeg;base64,/9j/", until: Date.now() - 86_400_000 }, "posterList/keepposter1": Date.now() - 86_400_000,
     [`classes/${code}/notices/old1`]: { text: "8일 전에 내린 공지", showAt: old - 1000, expireAt: old },
     [`classes/${code}/notices/keep1`]: { text: "어제 내린 공지", showAt: 1, expireAt: Date.now() - 86_400_000 },
     [`acks/${code}/old1`]: 1,
@@ -838,6 +922,9 @@ const overflow = (page) => page.evaluate(() => {
   ok(Object.keys(await db("GET", "v2/auth/members")).join() === uidA, "다시 열 때 갱신 토큰으로 같은 사람으로 이어진다");
   v2 = await until(async () => { const x = await db("GET", "v2"); const k = x.classes[code]; return !k.notices.old1 && !(x.acks || {})[code]?.old1 && !k.perfs.old2 && !k.letters.old3 && !x.school.afterOff.old4 && !(x.school.afterAll || {}).old6 && !(x.school.events || {}).old5 && !x.school.day ? x : null; });
   ok(v2, "지난 수행평가·가정통신문·방과후 휴강·D-day·일과와 7일 넘은 공지가 지워진다");
+  ok(await until(async () => (await db("GET", "v2/posters/oldposter1")) === null && (await db("GET", "v2/posterList/oldposter1")) === null)
+    && (await db("GET", "v2/posters/keepposter1/until")) && (await db("GET", "v2/posterList/keepposter1")), "7일 넘게 지난 포스터 그림은 지우고, 어제 내린 것은 둔다");
+  await db("DELETE", "v2/posters/keepposter1"); await db("DELETE", "v2/posterList/keepposter1");
   v2 = v2 || await db("GET", "v2");
   ok(v2.classes[code].notices.keep1 && v2.classes[code].letters.keep2 && values(v2.classes[code].perfs).length === 1 && values(v2.school.afterOff).length === 1 && values(v2.school.afterAll).length === 1 && values(v2.school.events).length === 1, "남아야 할 것은 남는다");
 
@@ -879,7 +966,7 @@ const overflow = (page) => page.evaluate(() => {
     const D = await ctx.newPage(); watch(D, `예시(${name})`);
     await D.goto(url);
     ok(await shown(D, "#view-main") && await D.isVisible("#demo-note") && !(await D.isVisible("#view-password")), `${name}: 비밀번호 없이 바로 열리고 예시라고 알려 준다`);
-    ok((await text(D, "#n-active")) === "(3건)" && (await text(D, "#board-status")) === "칠판 켜짐" && (await text(D, "#list-active")).includes("전달됨"), `${name}: 예시 공지와 칠판 상태가 보인다`);
+    ok((await text(D, "#n-active")) === "(4건)" && (await text(D, "#board-status")) === "칠판 켜짐" && (await text(D, "#list-active")).includes("전달됨"), `${name}: 예시 공지와 칠판 상태가 보인다`);
     await D.fill("#text", "예시로 보낸 공지"); await D.click("#btn-send");
     ok(await until(async () => (await text(D, "#list-active")).includes("예시로 보낸 공지")), `${name}: 공지 보내기`);
     await D.click('#list-active tr:has-text("예시로 보낸 공지") button');
@@ -909,7 +996,7 @@ const overflow = (page) => page.evaluate(() => {
     await enter(D, "아무거나");
     ok(await shown(D, "#view-main"), `${name}: 아무 글자나 넣으면 다시 들어간다`);
     await D.reload();
-    ok(await shown(D, "#view-main") && (await text(D, "#n-active")) === "(3건)" , `${name}: 다시 열면 처음 예시로 돌아온다`);
+    ok(await shown(D, "#view-main") && (await text(D, "#n-active")) === "(4건)" , `${name}: 다시 열면 처음 예시로 돌아온다`);
     await ctx.close();
   }
 
@@ -983,7 +1070,7 @@ const overflow = (page) => page.evaluate(() => {
     const digits = async (sel) => (/\d+/.exec(await N.locator(sel).innerText()) || [""])[0];
     const pairs = [];
     for (const [c, n] of [["#c-active", "#n-active"], ["#c-perf", "#n-perf"], ["#c-letter", "#n-letter"], ["#c-bday", "#n-bday"], ["#c-photo", "#n-photo"], ["#c-after", "#n-after"], ["#c-event", "#n-event"]]) pairs.push([c, await digits(c), await digits(n)]);
-    ok(pairs.every(([, a, b]) => a === b) && pairs[0][1] === "3" && pairs.filter(([, a]) => a !== "").length >= 5, "항목 단추 옆 숫자가 제목 옆 개수와 같다 (보낸 공지 3)", pairs);
+    ok(pairs.every(([, a, b]) => a === b) && pairs[0][1] === "4" && pairs.filter(([, a]) => a !== "").length >= 5, "항목 단추 옆 숫자가 제목 옆 개수와 같다 (보낸 공지 4)", pairs);
     const perfBefore = Number(await digits("#c-perf"));
     await N.fill("#perf-subject", "기술"); await N.fill("#perf-date", ymd(5)); await submit(N, "#form-perf");
     ok(await until(async () => Number(await digits("#c-perf")) === perfBefore + 1) && (await isAt(N, "notice", "perf")) === true, "수행평가를 넣으면 항목 단추 옆 숫자가 하나 는다", await digits("#c-perf"));
@@ -991,11 +1078,12 @@ const overflow = (page) => page.evaluate(() => {
     await N.goto(`${BASE}/?demo#plan/letter`);
     ok(await until(async () => (await isAt(N, "notice", "letter")) === true), "예시 화면: 예전 주소 #plan/letter 는 ‘공지 > 가정통신문’으로 간다", await isAt(N, "notice", "letter"));
     await N.fill("#text", "개수 확인용 공지"); await N.click("#btn-send");
-    ok(await until(async () => (await digits("#c-active")) === "4") && (await isAt(N, "notice", "send")) === true, "공지를 보내면 ‘보낸 공지’ 옆 숫자가 4가 된다", await digits("#c-active"));
+    ok(await until(async () => (await digits("#c-active")) === "5") && (await isAt(N, "notice", "send")) === true, "공지를 보내면 ‘보낸 공지’ 옆 숫자가 5가 된다", await digits("#c-active"));
     await N.click("#sub-notice-sent");
-    ok(await sees(N, "#tbl-active") && (await N.locator("#list-active tr").count()) === 4 && !(await sees(N, "#text")), "보낸 공지를 누르면 표가 보이고 공지 쓰기 칸은 숨는다");
-    const tag = await N.evaluate(() => { const q = document.querySelector("#list-active .qr"), c = getComputedStyle(q), cell = getComputedStyle(q.closest("td")); return { text: q.textContent, title: q.title, row: q.closest("td").innerText.replace(/\s+/g, " "), small: parseFloat(c.fontSize) < parseFloat(cell.fontSize), boxed: parseFloat(c.borderTopWidth) >= 1, colour: c.color !== cell.color, n: document.querySelectorAll("#list-active .qr").length }; });
+    ok(await sees(N, "#tbl-active") && (await N.locator("#list-active tr").count()) === 5 && !(await sees(N, "#text")), "보낸 공지를 누르면 표가 보이고 공지 쓰기 칸은 숨는다");
+    const tag = await N.evaluate(() => { const q = document.querySelector("#list-active .qr:not(.poster-tag)"), c = getComputedStyle(q), cell = getComputedStyle(q.closest("td")); return { text: q.textContent, title: q.title, row: q.closest("td").innerText.replace(/\s+/g, " "), small: parseFloat(c.fontSize) < parseFloat(cell.fontSize), boxed: parseFloat(c.borderTopWidth) >= 1, colour: c.color !== cell.color, n: document.querySelectorAll("#list-active .qr:not(.poster-tag)").length, poster: [...document.querySelectorAll("#list-active .poster-tag")].map((e) => e.closest("td").innerText.replace(/\s+/g, " ")) }; });
     ok(tag.n === 1 && tag.text === "QR" && tag.title === "https://example.com/class-tshirt" && tag.row === "반티 사이즈 조사 QR (D-3)" && tag.small && tag.boxed && tag.colour, "예시 자료: 주소가 든 공지는 주소 대신 테두리 두른 작은 ‘QR’ 표시로 보인다", tag);
+    ok(tag.poster.join() === "독서 골든벨 참가 신청 포스터 (D-2)", "예시 자료: 포스터를 붙인 공지에는 같은 모양의 ‘포스터’ 표시", tag.poster);
 
     // 1000px: 항목 단추는 탭 아래에 한 줄로 놓이고, 묶음 이름은 보이지 않는다
     await N.click("#tabbtn-class");
@@ -1131,7 +1219,8 @@ const overflow = (page) => page.evaluate(() => {
     const W = await ctx.newPage(); watch(W, "미리보기(넓은 화면)");
     await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
     const B = inBoard(W);
-    ok(await until(async () => (await B.locator("#rows li").count()) === 3), "넓은 화면: 미리보기에 지금 보이는 공지 세 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
+    ok(await until(async () => (await B.locator("#rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
+    ok(await until(async () => await B.locator("#poster").isVisible() && /^data:image\//.test(await B.locator("#poster-img").getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 포스터 그림도 공지 판에 보인다");
     const box = await W.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const m = r("#tab-notice"), f = r(".preview-frame");
@@ -1193,7 +1282,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await P.isVisible("#btn-preview") && !(await P.isVisible("#preview")) && asked.length === 0, "휴대폰: ‘칠판 미리보기’ 단추만 보이고 알림판 화면은 아직 받지 않는다", asked);
     await P.click("#btn-preview");
     const B = inBoard(P);
-    ok(await until(async () => (await B.locator("#rows li").count()) === 3) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
+    ok(await until(async () => (await B.locator("#rows li").count()) === 4) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
     const full = await P.evaluate(() => { const r = document.querySelector("#preview").getBoundingClientRect(), f = document.querySelector(".preview-frame").getBoundingClientRect(); return { covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, ratio: f.width / f.height, inside: f.left >= 0 && f.right <= innerWidth }; });
     ok(full.covers && full.inside && Math.abs(full.ratio - 16 / 9) < .03, "휴대폰: 창이 화면을 덮고 칠판은 16:9 로 너비에 맞는다", full);
     ok(await P.isVisible(".preview-turn"), "휴대폰(세로): 가로로 돌리면 크게 보인다고 알려 준다");

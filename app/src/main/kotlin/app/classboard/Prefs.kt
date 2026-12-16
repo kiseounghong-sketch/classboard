@@ -251,6 +251,7 @@ class Prefs(ctx: Context) {
         sp.edit().remove("notices").remove("classData").remove("schoolData").remove("bannered").remove("acked").remove("className")
             .putBoolean("connected", false).apply()
         PhotoStore.clearCloud(this)
+        PhotoStore.clearPosters(this)
     }
 
     companion object {
