@@ -261,7 +261,7 @@ class AppUiTest {
             waitFor("고르자마자 받아 옴") { Meals.live(prefs) != null && Schedule.live(prefs) != null && !NeisSync.busy }
             idle()
             val state = act.findViewById<TextView>(R.id.meal_setting).text.toString()
-            assertTrue(state, state.contains("오늘 급식: 받았습니다 (중식 5가지, 석식 4가지)"))
+            assertTrue(state, state.contains("오늘 급식: 받았습니다 (점심 5가지, 저녁 4가지)"))
 
             // "지금 다시 받기": 때가 아니어도 다시 받고, 받지 못하면 까닭이 글로 남는다
             val before = asked.size
@@ -635,6 +635,7 @@ class AppUiTest {
             .put("letters", JSONObject().put("l1", JSONObject().put("text", "체험학습 동의서").put("date", today.plusDays(1).toString())))
             .put("birthdays", JSONObject().put("b1", JSONObject().put("name", "김민지").put("md", md(today))))
             .put("perfs", JSONObject().put("p1", JSONObject().put("subject", "수학").put("text", "단원 평가").put("date", today.plusDays(4).toString())))
+            .put("on", JSONObject().put("mealboth", true)) // 점심·저녁 함께 보기를 켠 반 (시험이 도는 시각과 상관없게)
             .toString()
         prefs.schoolJson = JSONObject()
             .put("afterOff", JSONObject().put("x", JSONObject().put("date", today.toString()).put("name", "영어 회화")))
@@ -653,7 +654,7 @@ class AppUiTest {
         assertEquals("긴급 철수 교무실로\n\n체육복 챙기기\n\n수행평가 제출  ${Notices.dday("2999-01-01", now)}", widgetText(v, "공지")!!.plain())
         val urgent = widgetText(v, "공지")!!.text as android.text.Spanned
         assertEquals("“긴급”은 분홍 분필 빛깔", ctx.getColor(R.color.chalk_pink), urgent.getSpans(0, 2, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
-        assertEquals("중식  혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스\n\n석식  흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", widgetText(v, "급식")!!.plain())
+        assertEquals("점심  혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스\n\n저녁  흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", widgetText(v, "급식")!!.plain())
         assertEquals("D-2  국어 독서 보고서  ${Schedule.md(today.plusDays(2))}\nD-4  수학 단원 평가  ${Schedule.md(today.plusDays(4))}", widgetText(v, "수행평가")!!.plain())
         assertEquals("D-1  체험학습 동의서  ${Schedule.md(today.plusDays(1))}", widgetText(v, "가정통신문")!!.plain())
         val dday = v.findViewById<TextView>(R.id.widget_dday)
@@ -705,20 +706,20 @@ class AppUiTest {
         assertFalse(widgetView().shown(R.id.widget_dday))
         prefs.widgetParts = ""
 
-        // "중식·석식 함께 보기"를 끈 반: 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 (하나만 보일 때는 앞에 이름이 없다)
+        // 한 끼씩 보이는 반(3.12부터 기본): 점심시간이 끝날 때까지는 점심만, 그 뒤에는 저녁만 (어느 끼니인지 앞에 적는다)
         val before = prefs.classJson
-        prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("mealboth", false)).toString()
+        prefs.classJson = JSONObject(prefs.classJson).apply { remove("on") }.toString()
         fun mealAt(h: Int, m: Int) = WidgetRows.build(ctx, prefs, today.atTime(h, m).atZone(SchoolZone).toInstant().toEpochMilli())[WidgetPart.MEAL].toString()
-        assertEquals("혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스", mealAt(13, 19).replace("\u2060", ""))
-        assertEquals("흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", mealAt(13, 20).replace("\u2060", ""))
-        assertEquals("낱말 안에서는 줄이 바뀌지 않는다", "혼\u2060합\u2060잡\u2060곡\u2060밥,", mealAt(13, 19).substringBefore(' '))
+        assertEquals("점심\u00a0\u00a0혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스", mealAt(13, 19).replace("\u2060", ""))
+        assertEquals("저녁\u00a0\u00a0흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치", mealAt(13, 20).replace("\u2060", ""))
+        assertEquals("낱말 안에서는 줄이 바뀌지 않는다", "혼\u2060합\u2060잡\u2060곡\u2060밥,", mealAt(13, 19).substringAfterLast('\u00a0').substringBefore(' '))
         prefs.classJson = before
 
         // 입력 페이지에서 끈 칸은 위젯에서도 빠진다
         prefs.classJson = JSONObject(prefs.classJson).put("on", JSONObject().put("meal", false).put("dday", false).put("letter", false)).toString()
         assertEquals(listOf(listOf("공지", "수행평가")), widgetParts(widgetView()))
 
-        // 석식이 없는 날에는 그 줄만 빠진다. 보일 것이 없는 칸은 칸째로 없다
+        // 저녁이 없는 날에는 점심만, 이름 없이. 보일 것이 없는 칸은 칸째로 없다
         prefs.classJson = ""
         Perfs.remove(prefs, Perfs.all(prefs).map { it.id }.toSet())
         Meals.save(prefs, Meals.Day(today.toString(), listOf("카레라이스"), emptyList()))

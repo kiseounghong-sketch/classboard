@@ -191,10 +191,10 @@ object WidgetRows {
             }
         }
 
-        // 급식: "중식 …", "석식 …". 중식·석식 함께 보기를 끈 반은 점심시간이 끝날 때까지 중식만, 그 뒤에는 석식만
+        // 급식: 점심시간이 끝날 때까지는 "점심 …", 그 뒤에는 "저녁 …". 점심·저녁 함께 보기를 켠 반은 둘 다
         if (shown("meal")) {
             val meals = d.optJSONObject("meals")
-            val rows = listOf("중식" to "lunch", "석식" to "dinner").mapNotNull { (label, key) ->
+            val rows = listOf("점심" to "lunch", "저녁" to "dinner").mapNotNull { (label, key) ->
                 val dishes = Cloud.strings(meals?.optJSONArray(key)).filter { it.isNotBlank() }
                 if (dishes.isEmpty()) null else Triple(label, key, dishes.joinToString(", ") { words(it.trim()) })
             }
@@ -203,8 +203,8 @@ object WidgetRows {
             if (pick.isNotEmpty()) out[WidgetPart.MEAL] = SpannableStringBuilder().apply {
                 for ((label, _, text) in pick) {
                     next(true)
-                    // 하나만 보일 때는 판 이름(급식)으로 충분하다
-                    if (pick.size > 1) paint(label, mint, bold = true).append(NBSP).append(NBSP)
+                    // 한 끼뿐인 날에는 판 이름(급식)으로 충분하다
+                    if (rows.size > 1) paint(label, mint, bold = true).append(NBSP).append(NBSP)
                     append(text)
                 }
             }

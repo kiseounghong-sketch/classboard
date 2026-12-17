@@ -734,12 +734,12 @@ const overflow = (page) => page.evaluate(() => {
     "로그인하지 않은 칠판은 사진을 넣지 못한다");
   await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
 
-  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#on-list input:checked").count()) === 13
-    && (await A.locator('#on-list input[data-on="play"], #on-list input[data-on="playhide"]').count()) === 0, "칸 켜고 끄기: 칸 13개가 모두 켜져 있고, 미니 게임은 여기에 없다");
+  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#on-list input:checked").count()) === 12
+    && (await A.locator('#on-list input[data-on="play"], #on-list input[data-on="playhide"]').count()) === 0, "칸 켜고 끄기: 칸 13개 가운데 점심·저녁 함께 보기만 꺼져 있고, 미니 게임은 여기에 없다");
   ok((await text(A, "#on-list")).includes("D-day (시험·방학·기념일)"), "D-day 칸의 이름은 ‘D-day (시험·방학·기념일)’다");
   ok((await A.locator("#play-list input").count()) === 2 && !(await A.isChecked('input[data-on="play"]')) && !(await A.isChecked('input[data-on="playhide"]'))
-    && (await text(A, "#play-list")).includes("미니 게임 칸 보이기") && (await text(A, "#play-list")).includes("수업 시간에는 미니 게임 숨기기"),
-    "미니 게임: 칸 보이기와 수업 시간에 숨기기 둘이 있고 처음에는 꺼져 있다", await text(A, "#play-list"));
+    && (await text(A, "#play-list")).includes("미니 게임 단추 보이기") && (await text(A, "#play-list")).includes("수업 시간에는 미니 게임 숨기기"),
+    "미니 게임: 단추 보이기와 수업 시간에 숨기기 둘이 있고 처음에는 꺼져 있다", await text(A, "#play-list"));
   ok((await A.locator("#c-games").innerText()) === "", "미니 게임이 꺼져 있으면 항목 단추에 ‘켜짐’이 없다");
   // 미니 게임 칸은 켜야 보인다: 켜면 true 로 적고, 끄면 지운다
   await A.check('input[data-on="play"]');
@@ -820,10 +820,11 @@ const overflow = (page) => page.evaluate(() => {
   ok(await until(async () => (await text(A, "#theme-msg")).includes("보안 규칙이 예전 것")) && (await A.inputValue("#theme-base")) === "chalk" && await shown(A, "#view-main"),
     "예전 규칙이 테마를 거절하면 규칙을 새로 붙여 넣으라고 알리고 칠판 테마로 되돌린다", await text(A, "#theme-msg"));
   await A.unroute(/\/on\.json/, noTheme);
-  await A.uncheck('input[data-on="mealboth"]');
-  ok(await until(async () => ((await cls()).on || {}).mealboth === false), "중식·석식 함께 보기 끄기: mealboth 를 false 로 적는다");
-  await until(async () => (await A.locator('input[data-on="mealboth"]').count()) === 1 && !(await A.isChecked('input[data-on="mealboth"]')));
+  ok(!(await A.isChecked('input[data-on="mealboth"]')), "점심·저녁 함께 보기는 따로 켜지 않으면 꺼져 있다 (한 끼씩 보인다)");
   await A.check('input[data-on="mealboth"]');
+  ok(await until(async () => ((await cls()).on || {}).mealboth === true), "점심·저녁 함께 보기 켜기: mealboth 를 true 로 적는다");
+  await until(async () => (await A.locator('input[data-on="mealboth"]').count()) === 1 && (await A.isChecked('input[data-on="mealboth"]')));
+  await A.uncheck('input[data-on="mealboth"]');
   await until(async () => (await cls()).on === undefined);
   ok(!(await A.locator('#on-list input[data-on="sched"]').count()) && (await A.locator('#on-list input[data-on="photo"]').count()) === 1, "학사일정 칸은 없고 앨범 사진 칸이 있다");
   await A.uncheck('input[data-on="meal"]');
@@ -1628,16 +1629,17 @@ const overflow = (page) => page.evaluate(() => {
     await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
     const B = inBoard(W);
     ok(await until(async () => (await B.locator("#rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
-    ok(await until(async () => await B.locator("#poster").isVisible() && /^data:image\//.test(await B.locator("#poster-img").getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 포스터 그림도 공지 판에 보인다");
+    ok(await until(async () => await B.locator("#rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
+    ok(await until(async () => await B.locator("#frames .frame.sheet").first().isVisible()) && await B.locator("#btn-poster").isVisible(), "미리보기: 포스터가 앨범 칸에도 걸리고 맨 아래 줄에 '포스터 크게' 단추가 있다");
     const box = await W.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const m = r("#tab-notice"), f = r(".preview-frame");
       return { beside: f.left >= m.right && f.top < 200, ratio: f.width / f.height, right: f.right, vw: innerWidth, open: getComputedStyle(document.querySelector("#btn-preview")).display, close: getComputedStyle(document.querySelector("#btn-preview-close")).display };
     });
     ok(box.beside && Math.abs(box.ratio - 16 / 9) < .03 && box.right <= box.vw && box.open === "none" && box.close === "none", "넓은 화면: 입력 칸 옆에 16:9 로 놓이고 여는 단추·닫기 단추는 없다", box);
-    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수") && await B.locator("#frame").isVisible()
+    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수") && await B.locator("#album").isVisible() && (await B.locator("#frames .frame").count()) >= 1
       && (await B.locator("#bday-names").innerText()) === "김민지" && !(await B.locator("#ac-box").isVisible()) && !(await B.locator("#btn-settings").isVisible()),
-      "미리보기: 반 이름, 긴급 공지 먼저, 앨범 사진, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
+      "미리보기: 반 이름, 긴급 공지 먼저, 앨범 칸, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
     ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
     await W.fill("#text", "미리보기에 바로 뜨는 공지"); await W.click("#btn-send");
     ok(await until(async () => (await B.locator("#rows").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");
@@ -1647,7 +1649,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => B.locator("#meal-box").isVisible()), "다시 켜면 돌아온다");
     // 테마와 놀이 칸도 고르는 대로 미리보기에 비친다
     const themeOf = () => B.locator("html").evaluate((h) => h.dataset.theme || "chalk");
-    ok((await themeOf()) === "chalk" && !(await B.locator("#play").isVisible()), "미리보기: 처음에는 칠판 테마이고 놀이 칸은 없다");
+    ok((await themeOf()) === "chalk" && !(await B.locator("#play").isVisible()) && !(await B.locator("#btn-play").isVisible()), "미리보기: 처음에는 칠판 테마이고 미니 게임 단추는 없다");
     await W.selectOption("#theme-base", "grid");
     ok(await until(async () => (await themeOf()) === "grid"), "테마를 모눈종이로 바꾸면 미리보기도 바뀐다 (themeInk)", await themeOf());
     await W.selectOption("#theme-base", "jogakbo");
@@ -1659,11 +1661,13 @@ const overflow = (page) => page.evaluate(() => {
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');
-    ok(await until(async () => B.locator("#play").isVisible()) && (await B.locator("#play-title").innerText()) === "앨범", "놀이 칸을 켜면 미리보기의 앨범 자리에 놓인다");
+    ok(await until(async () => B.locator("#btn-play").isVisible()) && !(await B.locator("#play").isVisible()), "미니 게임을 켜면 미리보기 맨 아래 줄에 단추가 생긴다(창은 닫혀 있다)");
+    await B.locator("#btn-play").click();
+    ok(await until(async () => B.locator("#play").isVisible()) && (await B.locator("#play-title").innerText()) === "낙서장" && await B.locator("#draw").isVisible(), "단추를 누르면 미리보기에서도 창이 열린다");
     await B.locator("#play-next").click();
-    ok((await B.locator("#play-title").innerText()) === "낙서장" && await B.locator("#draw").isVisible(), "미리보기에서도 넘겨 볼 수 있다");
+    ok((await B.locator("#play-title").innerText()) === "뽑기", "미리보기에서도 넘겨 볼 수 있다");
     await W.uncheck('input[data-on="play"]');
-    ok(await until(async () => !(await B.locator("#play").isVisible())), "놀이 칸을 끄면 사라진다");
+    ok(await until(async () => !(await B.locator("#play").isVisible()) && !(await B.locator("#btn-play").isVisible())), "미니 게임을 끄면 창과 단추가 사라진다");
     await W.selectOption("#theme-base", "chalk");
     ok(await until(async () => (await themeOf()) === "chalk"), "칠판 테마로 되돌린다");
     await W.selectOption("#preview-sim", "clean");

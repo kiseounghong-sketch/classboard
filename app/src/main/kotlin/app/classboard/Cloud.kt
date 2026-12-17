@@ -143,10 +143,10 @@ object Cloud {
 
     /**
      * 급식을 하나씩 보일 때 지금 보일 쪽: "lunch" 또는 "dinner". 함께 보이는 반이면 null.
-     * 입력 페이지에서 "중식·석식 함께 보기"를 끈 반만 해당한다.
+     * 3.12부터는 하나씩 보이는 것이 기본이고, 입력 페이지에서 "점심·저녁 함께 보기"를 켠 반만 함께 보인다.
      */
     fun mealNow(prefs: Prefs, now: Long): String? {
-        if (isOn(prefs, "mealboth")) return null
+        if (klass(prefs).optJSONObject("on")?.optBoolean("mealboth", false) == true) return null
         val t = java.time.Instant.ofEpochMilli(now).atZone(SchoolZone)
         return if (t.hour * 60 + t.minute < lunchEnd(prefs, t.toLocalDate())) "lunch" else "dinner"
     }

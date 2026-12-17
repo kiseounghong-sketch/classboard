@@ -389,5 +389,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "3.11"
+    const val VERSION = "3.12"
 }

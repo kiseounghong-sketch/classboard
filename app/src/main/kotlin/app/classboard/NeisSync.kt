@@ -50,6 +50,11 @@ object NeisSync {
                 try {
                     val day = Meals.fetch(school, today)
                     if (Meals.school(prefs) == school) Meals.save(prefs, day)
+                    // 급식 판에서 넘겨 볼 다음 급식일: 오늘 급식이 있는 날에만 알아본다 (급식이 없는 날에는 판이 보이지 않는다)
+                    if (!day.empty) {
+                        val next = Meals.fetchNext(school, today)
+                        if (Meals.school(prefs) == school) Meals.saveNext(prefs, today, next)
+                    }
                 } catch (e: Exception) {
                     prefs.mealsError = describe(e)
                 }

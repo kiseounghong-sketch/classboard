@@ -171,6 +171,32 @@ class MealsTest {
         assertNull(Meals.school(prefs))
     }
 
+    @Test fun nextMealDay_isTheFirstLaterDayWithMeals() {
+        // 금요일에 물으면 토·일은 급식이 없고 월요일 것이 온다
+        val asked = mutableListOf<String>()
+        Meals.http = { url -> asked += url; if ("MLSV_YMD=20261214" in url) MEALS else NO_DATA }
+        val friday = LocalDate.parse("2026-12-11")
+        val got = Meals.fetchNext(school, friday)!!
+        assertEquals("2026-12-14", got.date)
+        assertEquals(listOf("20261212", "20261213", "20261214"), asked.map { it.substringAfter("MLSV_YMD=") })
+        // 며칠 안에 급식이 없으면 null (방학)
+        Meals.http = { NO_DATA }
+        assertNull(Meals.fetchNext(school, friday))
+
+        // 적어 둔 것은 그날에만 쓴다: 다음 날에는 (그것이 오늘 급식이 되므로) 다시 알아볼 때까지 없다
+        Meals.saveSchool(prefs, school)
+        assertNull(Meals.next(prefs, at("2026-12-11T12:00:00")))
+        Meals.saveNext(prefs, friday, got)
+        assertEquals(got, Meals.next(prefs, at("2026-12-11T12:00:00")))
+        assertNull(Meals.next(prefs, at("2026-12-12T09:00:00")))
+        Meals.saveNext(prefs, friday, null)
+        assertNull("며칠 안에 급식이 없다고 적어 둔 날", Meals.next(prefs, at("2026-12-11T12:00:00")))
+        // 학교를 바꾸면 지운다
+        Meals.saveNext(prefs, friday, got)
+        Meals.saveSchool(prefs, school.copy(code = "8000002"))
+        assertNull(Meals.next(prefs, at("2026-12-11T12:00:00")))
+    }
+
     @Test fun refresh_isMoreOftenUntilTodaysMealsArrive() {
         val noon = at("2026-12-10T12:00:00")
         assertFalse("학교를 정하지 않았으면 받지 않는다", Meals.refreshDue(prefs, noon))
@@ -186,6 +212,9 @@ class MealsTest {
         assertTrue("급식이 없는 날은 3시간마다", Meals.refreshDue(prefs, noon + 3 * 3_600_000L))
 
         Meals.save(prefs, Meals.parseDay(MEALS, "2026-12-10"))
+        assertFalse(Meals.refreshDue(prefs, noon + 29 * 60_000L))
+        assertTrue("오늘 것은 받았는데 다음 급식일을 아직 모르면 30분마다", Meals.refreshDue(prefs, noon + 30 * 60_000L))
+        Meals.saveNext(prefs, LocalDate.parse("2026-12-10"), null)
         assertFalse(Meals.refreshDue(prefs, noon + 5 * 3_600_000L))
         assertTrue("받아 두었으면 6시간마다", Meals.refreshDue(prefs, noon + 6 * 3_600_000L))
         assertTrue("날짜가 바뀌면 다시 받는다", Meals.refreshDue(prefs, at("2026-12-11T00:31:00")))

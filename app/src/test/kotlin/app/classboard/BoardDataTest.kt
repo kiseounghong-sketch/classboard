@@ -94,6 +94,7 @@ class BoardDataTest {
         """.trimIndent()
         Meals.saveSchool(prefs, Meals.School("M10", "8000001", "테스트고등학교", "충청북도", "고등학교"))
         Meals.save(prefs, Meals.parseDay(MealsTest.MEALS, "2026-12-10"))
+        Meals.saveNext(prefs, LocalDate.parse("2026-12-10"), Meals.Day("2026-12-14", listOf("카레라이스", "유부장국"), emptyList()))
         val today = LocalDate.of(2026, 12, 10)
         Perfs.add(prefs, "국어", "독서 보고서 제출", today.plusDays(4), today, now = 1)
         Perfs.add(prefs, "수학", "", today.plusDays(1), today, now = 2)
@@ -120,6 +121,11 @@ class BoardDataTest {
 
         assertEquals(listOf("혼합잡곡밥", "유부된장국", "돈육보쌈", "배추김치", "쥬스"), d.getJSONObject("meals").strings("lunch"))
         assertEquals(4, d.getJSONObject("meals").getJSONArray("dinner").length())
+        // 급식 판에서 넘겨 볼 다음 급식일 (3.12): 내일이 아니면 요일로 부른다
+        val nextMeal = d.getJSONObject("meals").getJSONObject("next")
+        assertEquals("월요일", nextMeal.getString("label"))
+        assertEquals(listOf("카레라이스", "유부장국"), nextMeal.strings("lunch"))
+        assertEquals(0, nextMeal.getJSONArray("dinner").length())
 
         // 학사일정은 칸으로 넘기지 않고, 가장 가까운 시험과 방학만 머리줄 D-day 로 (두 개까지)
         assertFalse(d.has("schedule"))

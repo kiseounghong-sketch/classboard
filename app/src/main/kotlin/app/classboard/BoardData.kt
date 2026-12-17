@@ -69,7 +69,12 @@ object BoardData {
         })
 
         Meals.today(prefs, now)?.let {
-            o.put("meals", JSONObject().put("lunch", JSONArray(it.lunch)).put("dinner", JSONArray(it.dinner)))
+            val meals = JSONObject().put("lunch", JSONArray(it.lunch)).put("dinner", JSONArray(it.dinner))
+            // 다음 급식일의 급식 (3.12): 급식 판을 넘기면 보인다
+            Meals.next(prefs, now)?.let { n ->
+                meals.put("next", JSONObject().put("label", Timetable.dayLabel(today, java.time.LocalDate.parse(n.date))).put("lunch", JSONArray(n.lunch)).put("dinner", JSONArray(n.dinner)))
+            }
+            o.put("meals", meals)
         }
 
         // 학사일정(나이스, 우리 학년 것만)은 칸으로 보이지 않고, 가장 가까운 시험과 방학만 머리줄 D-day 로 쓴다

@@ -43,18 +43,18 @@ const DEFAULT_MOCK = {
 };
 // ‘우리 반 > 칸 켜고 끄기’에 나오는 칸
 const ON_KEYS = [
-  ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "중식·석식 함께 보기 (끄면 점심시간까지는 중식, 그 뒤에는 석식만)"],
+  ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "점심·저녁 함께 보기 (끄면 한 끼씩 보이고, 칠판에서 옆으로 넘겨 봅니다)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
   ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
   ["focus", "시간대별 강조 (아침에는 시간표와 공지, 점심 전에는 급식 판에 테두리)"],
 ];
 // ‘우리 반 > 미니 게임’에 나오는 것. 저장하는 이름(play, playhide, g…)은 처음 만든 때의 것 그대로다
 const PLAY_KEYS = [
-  ["play", "칠판에 미니 게임 칸 보이기"],
+  ["play", "칠판에 미니 게임 단추 보이기"],
   ["playhide", "수업 시간에는 미니 게임 숨기기 (뽑기와 타이머는 남김)"],
 ];
-const OFF_BY_DEFAULT = new Set(["play", "playhide"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
-// 미니 게임 칸에 보일 것: 뺀 것만 false 로 적는다(적혀 있지 않으면 보인다). 차례와 이름은 칠판 화면(board.html)의 GAMES 와 같다
+const OFF_BY_DEFAULT = new Set(["mealboth", "play", "playhide"]); // 적혀 있지 않으면 꺼진 것으로 보는 칸
+// 미니 게임 창에 보일 것: 뺀 것만 false 로 적는다(적혀 있지 않으면 보인다). 차례와 이름은 칠판 화면(board.html)의 GAMES 와 같다
 const GAME_KEYS = [
   ["gDraw", "낙서장"], ["gPick", "뽑기"], ["gAsk", "오늘의 질문"], ["gOmok", "오목"], ["gChess", "체스"], ["gDots", "땅따먹기"], ["gQuiz", "오늘의 퀴즈"],
   ["gBall", "숫자 야구"], ["gSpeed", "순발력"], ["gCircle", "원 그리기"], ["gBlocks", "블록 쌓기"], ["gMerge", "숫자 합치기"], ["gTimer", "타이머"],
@@ -701,6 +701,7 @@ const PREVIEW_NEXT = ["수학", "체육", "국어", "통합사회", "영어", "�
 const PREVIEW_MEALS = {
   lunch: ["현미밥", "쇠고기미역국", "닭갈비", "계란말이", "배추김치", "귤"],
   dinner: ["흰쌀밥", "김치찌개", "돈가스", "양배추샐러드", "깍두기"],
+  next: { label: "내일", lunch: ["카레라이스", "유부장국", "새우튀김", "단무지무침", "깍두기", "요구르트"], dinner: ["보리밥", "순두부찌개", "제육볶음", "상추겉절이", "배추김치"] },
 };
 
 function previewBoard() {

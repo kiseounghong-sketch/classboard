@@ -123,6 +123,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("meals", "") ?: ""
         set(v) = sp.edit().putString("meals", v).apply()
 
+    /** 오늘 다음으로 급식이 있는 날의 급식 (JSON). 알림판에서 급식을 넘겨 볼 때 쓴다. */
+    var mealsNextJson: String
+        get() = sp.getString("mealsNext", "") ?: ""
+        set(v) = sp.edit().putString("mealsNext", v).apply()
+
     var mealsTriedAt: Long
         get() = sp.getLong("mealsTriedAt", 0L)
         set(v) = sp.edit().putLong("mealsTriedAt", v).apply()

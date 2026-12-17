@@ -80,8 +80,11 @@ class MealsServiceTest {
             // 다음 박자(10초 뒤)에 또 받지는 않는다
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(25))
             Thread.sleep(200)
-            assertEquals(1, mealCalls().size)
+            // 오늘 것 한 번, 넘겨 볼 다음 급식일(내일) 것 한 번
+            val today = java.time.LocalDate.now(app.classboard.comcigan.SchoolZone)
+            assertEquals(listOf(today, today.plusDays(1)).map { it.toString().replace("-", "") }, mealCalls().map { it.substringAfter("MLSV_YMD=") })
             assertTrue(mealCalls()[0].contains("SD_SCHUL_CODE=8000001"))
+            assertEquals(today.plusDays(1).toString(), Meals.next(prefs)!!.date)
         } finally {
             controller.destroy()
         }

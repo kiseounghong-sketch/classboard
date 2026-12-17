@@ -41,11 +41,12 @@
   photoList/{id}: { w, h, at }                      앨범 사진 목록 (크기와 올린 때). 사진 자체는 /v2/photos 에 같은 {id}로
   on: { tt, dday, meal, mealboth, ac, bday, perf, letter, hide, clean, closing, photo }
       칸 켜고 끄기. 끈 것만 false 로 적는다 (없으면 켜진 것)
-      mealboth(2.7): 중식·석식 함께 보기. false 면 점심시간이 끝날 때까지는 중식만, 그 뒤에는 석식만 보인다
+      mealboth(2.7): 점심·저녁 함께 보기. true 로 적어야 켜진다(3.12부터. 그 전에는 없으면 켜진 것이었다).
+        꺼져 있으면 한 끼씩 보인다: 점심시간이 끝날 때까지는 점심, 그 뒤에는 저녁이 먼저이고 칠판에서 옆으로 넘겨 다른 끼니와 다음 급식일을 본다
       sched(학사일정 판)는 2.6에서 판을 없애 쓰지 않는다. 규칙은 예전 자료를 위해 그대로 받아 준다
-      play: 미니 게임 칸(놀이 칸). 이것만 true 로 적어야 켜진다 (없으면 꺼진 것)
+      play: 미니 게임(칠판 맨 아래 줄의 단추로 여는 창). true 로 적어야 켜진다 (없으면 꺼진 것)
       playhide(3.6): 수업 시간에는 놀이 숨기기. true 로 적어야 켜진다
-      gDraw·gPick·gAsk·gOmok·gChess·gDots·gQuiz·gBall·gSpeed·gCircle·gBlocks·gMerge·gTimer: 놀이 칸에 보일 놀이. 뺀 것만 false 로 적는다 (없으면 보인다)
+      gDraw·gPick·gAsk·gOmok·gChess·gDots·gQuiz·gBall·gSpeed·gCircle·gBlocks·gMerge·gTimer: 미니 게임 창에 보일 놀이. 뺀 것만 false 로 적는다 (없으면 보인다)
       themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다
       focus(3.11 화면): false 면 시간대별 강조(아침의 공지·시간표, 점심 전후의 급식 판 노란 테두리)를 하지 않는다. 없으면 한다
       themeAuto: false 면 시기별 테마(크리스마스, 새해, 졸업, 새 학기, 벚꽃, 감사)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다

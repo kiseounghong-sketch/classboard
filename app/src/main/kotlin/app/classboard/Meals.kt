@@ -65,6 +65,15 @@ object Meals {
         return parseDay(http(url), date.toString())
     }
 
+    /** 다음 급식일을 며칠 뒤까지 찾아볼지 (금요일에는 월요일까지 사흘). */
+    const val NEXT_DAYS = 4
+
+    /** 오늘 다음으로 급식이 있는 날의 급식(내일부터 NEXT_DAYS 일 안). 없으면 null. 급식이 있는 날을 만날 때까지 하루씩 물어본다. */
+    fun fetchNext(school: School, today: LocalDate): Day? {
+        for (d in 1..NEXT_DAYS) fetch(school, today.plusDays(d.toLong())).takeIf { !it.empty }?.let { return it }
+        return null
+    }
+
     /** 응답 한 장: 조건에 맞는 줄이 모두 몇 개인지(total)와 이번에 받은 줄. 인증키 없이는 5줄까지만 온다. */
     internal class Page(val total: Int, val rows: JSONArray)
 
@@ -158,6 +167,7 @@ object Meals {
             .put("office", s.office).put("code", s.code).put("name", s.name).put("region", s.region)
             .put("kind", s.kind).put("from", s.fromComci).toString()
         prefs.mealsJson = ""
+        prefs.mealsNextJson = ""
         prefs.mealsTriedAt = 0L
         prefs.mealsError = ""
         prefs.mealSchoolError = ""
@@ -168,6 +178,30 @@ object Meals {
     fun save(prefs: Prefs, d: Day) {
         prefs.mealsJson = JSONObject().put("date", d.date).put("lunch", JSONArray(d.lunch)).put("dinner", JSONArray(d.dinner)).toString()
         prefs.mealsError = ""
+    }
+
+    /** 오늘(today) 알아본 다음 급식일의 급식을 적어 둔다. 며칠 안에 급식이 없으면 d 는 null (알아보았다는 것만 남는다). */
+    fun saveNext(prefs: Prefs, today: LocalDate, d: Day?) {
+        val o = JSONObject().put("for", today.toString())
+        if (d != null) o.put("date", d.date).put("lunch", JSONArray(d.lunch)).put("dinner", JSONArray(d.dinner))
+        prefs.mealsNextJson = o.toString()
+    }
+
+    private fun nextStored(prefs: Prefs, today: LocalDate): JSONObject? = try {
+        JSONObject(prefs.mealsNextJson).takeIf { it.optString("for") == today.toString() }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** 다음 급식일의 급식: 오늘 나이스에서 알아본 것이 먼저고, 없으면 앱에 담아 둔 것. 없으면 null. */
+    fun next(prefs: Prefs, now: Long = prefs.now()): Day? {
+        val today = today(now)
+        nextStored(prefs, today)?.takeIf { it.has("date") }?.let { o ->
+            Day(o.optString("date"), strings(o.optJSONArray("lunch")), strings(o.optJSONArray("dinner")))
+                .takeIf { it.date > today.toString() && !it.empty }?.let { return it }
+        }
+        val kept = Seed.forSchool(prefs)?.meals ?: return null
+        return (1..NEXT_DAYS).firstNotNullOfOrNull { d -> kept[today.plusDays(d.toLong()).toString()]?.takeIf { !it.empty } }
     }
 
     private fun strings(a: JSONArray?): List<String> = if (a == null) emptyList() else List(a.length()) { a.optString(it) }
@@ -192,6 +226,7 @@ object Meals {
     /**
      * 지금 급식을 다시 받을 때인지.
      * 오늘 것이 없으면 30분마다 해 보고, 받았는데 급식이 없는 날이면 3시간마다, 받아 두었으면 6시간마다 한 번 더 확인한다.
+     * 오늘 것은 받았는데 다음 급식일을 아직 알아보지 못했으면(받다가 끊긴 때) 30분마다 다시 해 본다.
      */
     fun refreshDue(prefs: Prefs, now: Long): Boolean {
         if (school(prefs) == null) return false
@@ -199,6 +234,7 @@ object Meals {
         val interval = when {
             day == null -> 30 * 60_000L
             day.empty -> 3 * 3_600_000L
+            nextStored(prefs, today(now)) == null -> 30 * 60_000L
             else -> 6 * 3_600_000L
         }
         val tried = prefs.mealsTriedAt

@@ -112,8 +112,52 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await p.locator('#tt li.past').count() === 2, 'two periods are over');
     ok(await txt(p, '#rows') === '긴급김철수 교무실로 체육복 챙겨 오기 반티 사이즈 조사D-3', 'notices', await txt(p, '#rows'));
     ok(await txt(p, '#lunch') === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'lunch', await txt(p, '#lunch'));
-    ok(await txt(p, '#dinner') === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner');
-    ok(await txt(p, '#meal-title') === '오늘의 급식메뉴' && (await txt(p, '#meal-box .meal-list')).replace(/(중식|석식) \d+ /g, '$1 ') === '중식 혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스 석식 흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'meal panel title and both meals', await txt(p, '#meal-box'));
+    ok(await p.evaluate(() => document.querySelector('#dinner').textContent) === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner (on the next page)');
+    // 급식: 한 끼씩(칸 설정이 없으면 함께 보기는 꺼져 있다). 오전에는 점심이 먼저, 넘기면 저녁, 그다음은 앱이 준 다음 급식일
+    {
+      const M = () => p.evaluate(() => {
+        const on = document.querySelector('.meal-slide.on'), q = s => document.querySelector(s);
+        return { title: q('#meal-title').textContent, n: document.querySelectorAll('.meal-slide').length, tags: [...on.querySelectorAll('.meal-tag')].map(e => e.textContent).join(), text: [...on.querySelectorAll('p')].map(e => e.textContent).join(' / '),
+          hearts: on.querySelectorAll('.heart').length, today: !q('#meal-today').hidden, next: !q('#meal-next').hidden && !q('#meal-next').disabled, prev: !q('#meal-prev').hidden && !q('#meal-prev').disabled, h: q('#meal-box').getBoundingClientRect().height };
+      });
+      const still = () => p.evaluate(() => Promise.all([...document.querySelectorAll('.meal-slide')].flatMap(e => e.getAnimations()).map(a => a.finished)));
+      let m = await M();
+      const h0 = m.h;
+      ok(m.title === '오늘의 급식메뉴' && m.n === 3 && m.tags === '점심' && m.text === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스' && m.hearts === 1 && !m.today && !m.prev && m.next, 'meal: lunch alone in the morning, three pages', JSON.stringify(m));
+      ok((await txt(p, '#meal-box')).replace(/ \d+ /, ' ') === '오늘의 급식메뉴 점심 혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'meal: only the page on screen is read', await txt(p, '#meal-box'));
+      await p.click('#meal-next'); await still();
+      m = await M();
+      ok(m.title === '오늘의 급식메뉴' && m.tags === '저녁' && m.text === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치' && m.hearts === 1 && !m.today && Math.abs(m.h - h0) < 1, 'meal: › → dinner, same height', JSON.stringify(m));
+      await fits(p, 'meal: dinner');
+      await p.click('#meal-next'); await still();
+      m = await M();
+      ok(m.title === '월요일 급식메뉴' && m.tags === '점심' && m.text === '카레라이스, 유부장국' && m.hearts === 0 && m.today && !m.next && Math.abs(m.h - h0) < 1, 'meal: › → the next school day (no dinner that day: last page)', JSON.stringify(m));
+      await fits(p, 'meal: next day');
+      await shot(p, 'meal-next');
+      await p.click('#meal-today'); await still();
+      m = await M();
+      ok(m.title === '오늘의 급식메뉴' && m.tags === '점심' && !m.today, 'meal: 오늘 → back to lunch', JSON.stringify(m));
+      await p.click('#meal-next'); await p.click('#meal-next');
+      await p.clock.runFor(61000);
+      m = await M();
+      ok(m.title === '오늘의 급식메뉴' && m.tags === '점심', 'meal: a minute untouched → back by itself', JSON.stringify(m));
+      // 점심·저녁 함께 보기를 켠 반: 하루가 한 장
+      await p.evaluate(() => { window.__data.on = { mealboth: true }; window.boardUpdate(); });
+      m = await M();
+      ok(m.n === 2 && m.tags === '점심,저녁' && m.text === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스 / 흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치' && m.hearts === 2, 'meal: both together when the class turned it on', JSON.stringify(m));
+      await fits(p, 'meal: both');
+      await p.click('#meal-next'); await still();
+      m = await M();
+      ok(m.title === '월요일 급식메뉴' && m.tags === '점심' && m.today, 'meal: both → the next day has its lunch only', JSON.stringify(m));
+      await p.click('#meal-today');
+      await p.evaluate(() => { window.__data.on = null; window.boardUpdate(); });
+      // 다음 급식일이 없는 자료(예전 앱)에서는 오늘 것만
+      await p.evaluate(() => { window.__keepNext = window.__data.meals.next; delete window.__data.meals.next; window.boardUpdate(); });
+      m = await M();
+      ok(m.n === 2 && m.tags === '점심' && m.next, 'meal: without next-day data only today is listed', JSON.stringify(m));
+      await p.evaluate(() => { window.__data.meals.next = window.__keepNext; window.boardUpdate(); });
+      ok((await M()).n === 3, 'meal: next-day data again');
+    }
     ok(!(await vis(p, '#ac-box')) && !(await vis(p, '#bday-box')) && !(await vis(p, '#letter-box')), 'panels without data are gone');
     // 학사일정(나이스)은 칸 없이, 가장 가까운 시험과 방학만 머리줄에
     ok(await p.locator('#sched-box, #sched').count() === 0, 'no school schedule panel');
@@ -332,10 +376,10 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       window.__data.photos = [{ src: 'https://classboard.local/photo/cloud-abcd.jpg', w: 4, h: 3 }];
       window.boardUpdate();
     });
-    await p.waitForFunction(() => !document.querySelector('#frame').hidden, null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#frames .frame') && !document.querySelector('#frames').hidden, null, { timeout: 5000 }).catch(() => {});
     const al = await p.evaluate(() => {
-      const f = document.querySelector('#frame').getBoundingClientRect(), A = document.querySelector('#album').getBoundingClientRect();
-      return { album: !document.querySelector('#album').hidden, frame: !document.querySelector('#frame').hidden, inside: f.left >= A.left && f.right <= A.right && f.top >= A.top && f.bottom <= A.bottom,
+      const f = document.querySelector('#frames .frame').getBoundingClientRect(), A = document.querySelector('#album').getBoundingClientRect();
+      return { album: !document.querySelector('#album').hidden, frame: !document.querySelector('#frames').hidden && document.querySelectorAll('#frames .frame').length === 1, inside: f.left >= A.left && f.right <= A.right && f.top >= A.top && f.bottom <= A.bottom,
         main: [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || 'notice').join(), side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join() };
     });
     ok(al.album && al.frame && al.inside && al.main === 'notice,ac-box,bday-box' && al.side === 'album,meal-box', 'album top right, afterschool and birthday under the notices', JSON.stringify(al));
@@ -347,6 +391,37 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(!(await vis(p, '#album')) && await p.locator('#col-side #bday-box').count() === 1, 'a photo that does not load → original layout');
     p.errs = p.errs.filter(e => !/status of 404/.test(e)); // 일부러 없는 사진을 읽게 한 것
     await p.evaluate(() => { delete window.__data.photos; delete window.__data.after; delete window.__data.birthdays; window.boardUpdate(); });
+
+    // 포스터 공지: 앱이 받아 둔 그림(https://classboard.local/photo/poster-…)이 그 공지 줄 끝에 작은 그림으로 붙고, 앨범 칸에 걸린다. 누르면 크게
+    await p.evaluate(() => { window.__keepNotices = window.__data.notices; window.__data.notices = [{ id: 'n1', text: '반티 사이즈 조사' }, { id: 'n2', text: '체육복 챙겨 오기', poster: { src: 'https://classboard.local/photo/poster-7.jpg', w: 1200, h: 1697 } }]; window.boardUpdate(); });
+    await p.waitForFunction(() => document.querySelector('#frames .frame.sheet img') && document.querySelector('#frames .frame.sheet img').complete, null, { timeout: 5000 }).catch(() => {});
+    const po = await p.evaluate(() => {
+      const r = e => e.getBoundingClientRect(), marks = [...document.querySelectorAll('#rows .pmark')], li = marks[0] && marks[0].closest('li'), sheet = document.querySelector('#frames .frame.sheet');
+      if (!li || !sheet) return { marks: marks.length, sheet: !!sheet };
+      const m = r(marks[0]), L = r(li), f = r(sheet), A = r(document.querySelector('#album')), meal = r(document.querySelector('#meal-box'));
+      return { marks: marks.length, line: li.textContent.trim(), inLine: m.top >= L.top - 1 && m.bottom <= L.bottom + 1 && m.right <= L.right + 1 && m.left > L.left + L.width / 2,
+        hung: f.left >= A.left && f.right <= A.right && f.top >= A.top && f.bottom <= A.bottom, shape: +(f.width / f.height).toFixed(2), mealBelow: meal.top >= A.bottom - 1,
+        side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join(), low: !document.querySelector('#btn-poster').hidden };
+    });
+    ok(po.marks === 1 && po.line === '체육복 챙겨 오기' && po.inLine && po.hung && Math.abs(po.shape - .71) < .03 && po.mealBelow && po.side === 'album,meal-box' && po.low,
+      'poster: a small picture at the end of its line, the sheet hung in the album box above the meals, 포스터 크게 in the bottom row', JSON.stringify(po));
+    await fits(p, 'with a poster');
+    await shot(p, 'poster');
+    await p.click('#rows .pmark');
+    ok(await vis(p, '#poster-big') && (await p.getAttribute('#poster-big-img', 'src')).endsWith('/photo/poster-7.jpg') && !(await vis(p, '#poster-n')), 'poster: the small picture opens it large (one poster: no paging)');
+    await p.keyboard.press('Escape');
+    ok(!(await vis(p, '#poster-big')), 'poster: Esc closes it');
+    await p.click('#frames .frame.sheet');
+    ok(await vis(p, '#poster-big'), 'poster: the hung sheet opens it too');
+    await p.click('#poster-close');
+    await p.click('#btn-poster');
+    ok(await vis(p, '#poster-big'), 'poster: 포스터 크게 opens it');
+    await p.click('#poster-close');
+    ok(!(await vis(p, '#poster-big')), 'poster: 닫기');
+    await p.evaluate(() => { delete window.__data.notices[1].poster; window.boardUpdate(); });
+    await p.waitForFunction(() => document.querySelector('#album').hidden, null, { timeout: 5000 }).catch(() => {});
+    ok(!(await vis(p, '#album')) && !(await vis(p, '#btn-poster')) && await p.locator('#rows .pmark').count() === 0, 'poster gone → no album box, no button');
+    await p.evaluate(() => { window.__data.notices = window.__keepNotices; window.boardUpdate(); });
 
     // 자료를 읽지 못하면 마지막 화면을 그대로 둔다
     await p.evaluate(() => { window.__data = '{broken'; window.boardUpdate(); });
@@ -690,12 +765,16 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(l.theme === 'night' && l.panel === '#222845' && l.bulbs === 0, 'on.themeNight → 밤하늘', JSON.stringify(l));
     let skin = await skinOf(p);
     ok(skin.backdrop && skin.stars === 7 && skin.radius > 15 && skin.alpha < 1, '밤하늘 in the app page: stars behind see-through round panels, Orion in the header', JSON.stringify(skin));
-    ok(await vis(p, '#play') && (await p.locator('#play-dots i').count()) >= 4, 'on.play → the play panel is there');
-    await fits(p, 'night with the play panel');
-    for (let i = 0; i < 5 && await txt(p, '#play-title') !== '오목'; i++) await p.click('#play-next');
-    await p.click('#omok');
-    const cb = await p.locator('#view-normal .cols').boundingBox(), pb = await p.locator('#play').boundingBox();
-    ok(await txt(p, '#play-title') === '오목' && Math.abs(pb.width - cb.width) < 2 && Math.abs(pb.height - cb.height) < 2, 'the small board opens big over the notices', JSON.stringify([pb, cb]));
+    // 미니 게임: 맨 아래 줄의 단추로 여는 창. 열기 전에는 알림판이 그대로다
+    const low = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#btn-play'), c = r('#btn-cal'), z = r('#view-normal .cols'); return a.top >= z.bottom - 1 && a.right <= c.left + 1 && Math.abs((a.top + a.bottom) - (c.top + c.bottom)) < 3; });
+    ok(await vis(p, '#btn-play') && !(await vis(p, '#play')) && low && await p.getAttribute('#btn-play', 'aria-label') === '미니 게임', 'on.play → a mini-game button in the bottom row, left of the calendar button; the window is closed', String(low));
+    await fits(p, 'night with the play button');
+    await p.click('#btn-play');
+    ok(await vis(p, '#play') && await txt(p, '#play-title') === '낙서장' && (await p.locator('#play-dots i').count()) === 13 && await p.getAttribute('#btn-play', 'aria-pressed') === 'true', 'the button opens the window on 낙서장, thirteen pages');
+    await fits(p, 'night with the play window');
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '오목'; i++) await p.click('#play-next');
+    const cb = await p.locator('#view-normal .cols').boundingBox(), pb = await p.locator('#play').boundingBox(), lb = await p.locator('#btn-play').boundingBox();
+    ok(await txt(p, '#play-title') === '오목' && Math.abs(pb.width - cb.width) < 2 && Math.abs(pb.height - cb.height) < 2 && lb.y >= pb.y + pb.height - 1, 'the window covers the notices and leaves the bottom row', JSON.stringify([pb, cb, lb]));
     const ob = await p.locator('#omok').boundingBox();
     await p.mouse.click(ob.x + ob.width / 2, ob.y + ob.height / 2);
     ok(await p.locator('#omok circle[r=".43"]').count() === 1 && await txt(p, '#omok-turn') === '백 차례' && ob.width > 400, 'a stone is placed on the big board', JSON.stringify(ob));
@@ -731,9 +810,12 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(await txt(p, '#play-title') === '원 그리기' && Math.abs(cc.width - cc.height) < 1.5 && await p.evaluate(() => window.boardPlay.circle.acc >= 985), 'circle in the app page: a drawn ring is scored', await txt(p, '#circle-score'));
     await fits(p, 'big circle in the app page');
     await shot(p, 'play-circle');
-    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '체스'; i++) await p.click('#play-next');
-    await p.click('#play-prev');
-    await p.click('#play-prev'); await p.click('#play-prev'); await p.click('#play-prev');
+    // 닫았다 다시 열면 보던 놀이가 그대로 나온다
+    await p.click('#play-close');
+    ok(!(await vis(p, '#play')) && await vis(p, '#rows') && await p.getAttribute('#btn-play', 'aria-pressed') === 'false', '닫기 → the notices are back');
+    await p.click('#btn-play');
+    ok(await txt(p, '#play-title') === '원 그리기', 'opened again on the game that was on screen', await txt(p, '#play-title'));
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '낙서장'; i++) await p.click('#play-prev');
     const db = await p.locator('#draw').boundingBox();
     await p.mouse.move(db.x + 40, db.y + 40); await p.mouse.down(); await p.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 4 }); await p.mouse.up();
     ok(await txt(p, '#play-title') === '낙서장' && Math.abs(db.width / db.height - 3) < .05 && !(await p.isDisabled('#draw-clear')), 'drawing works on the big 낙서장', JSON.stringify(db));
@@ -772,7 +854,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
     p = await open(withOn({ themeWalnut: true, themeAuto: false }), D(20));
     l = await look(p);
-    ok(l.theme === 'jogakbo' && l.panel === '#35302c' && l.bulbs === 0 && !(await vis(p, '#play')), '12/20 with on.themeAuto = false: stays 조각보(themeWalnut), and no play panel unless on.play', JSON.stringify(l));
+    ok(l.theme === 'jogakbo' && l.panel === '#35302c' && l.bulbs === 0 && !(await vis(p, '#play')) && !(await vis(p, '#btn-play')), '12/20 with on.themeAuto = false: stays 조각보(themeWalnut), and no mini-game button unless on.play', JSON.stringify(l));
     skin = await skinOf(p);
     ok(!skin.backdrop && skin.stitches === 4 && skin.tones >= 3 && skin.radius < 8 && skin.gap < 9, '조각보 in the app page: dyed pieces with stitches and narrow seams', JSON.stringify(skin));
     await fits(p, 'jogakbo, real data');
@@ -780,7 +862,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
     p = await open(withOn({ themeInk: true, play: 'yes' }), D(10));
     l = await look(p);
-    ok(l.theme === 'grid' && l.panel === '#1e2630' && !(await vis(p, '#play')), 'on.themeInk → 모눈종이; a non-boolean play value does not turn the panel on', JSON.stringify(l));
+    ok(l.theme === 'grid' && l.panel === '#1e2630' && !(await vis(p, '#play')) && !(await vis(p, '#btn-play')), 'on.themeInk → 모눈종이; a non-boolean play value does not bring the button', JSON.stringify(l));
     skin = await skinOf(p);
     ok(skin.backdrop && skin.layers === 5 && skin.brackets === 8 && skin.alpha < 1, '모눈종이 in the app page: grid and ruler behind bracketed panels', JSON.stringify(skin));
     await fits(p, 'grid, real data');

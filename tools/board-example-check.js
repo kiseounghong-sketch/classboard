@@ -155,46 +155,52 @@ const addPerf = async (p, subj, text, inDays) => {
         centred: [...document.querySelectorAll('#tt .sub')].every(e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), c = e.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (c.left + c.right) / 2) < 1.5; }) };
     });
     ok(ttGeo.right < 2 && ttGeo.top < 2 && ttGeo.bottom < 2 && ttGeo.side > 0 && ttGeo.stacked && ttGeo.sameX && ttGeo.title === '오늘 시간표' && ttGeo.narrow > .1 && ttGeo.narrow < .11 && ttGeo.centred, 'timetable is a full-height column at the far right, a little under 11% of the board', JSON.stringify(ttGeo));
-    ok(/, /.test(await txt(p, '#lunch')) && /, /.test(await txt(p, '#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await txt(p, '#meal-box'));
-    // 급식 판: 가운데 정렬한 제목 "오늘의 급식메뉴", 중식·석식 이름표 아래에 메뉴
+    const tc = s => p.evaluate(s => document.querySelector(s).textContent, s); // 넘겨 둔 장의 글은 보이지 않으므로 innerText 가 아니라 textContent 로 읽는다
+    ok(/, /.test(await tc('#lunch')) && /, /.test(await tc('#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await tc('#meal-list'));
+    // 급식 판: 가운데 정렬한 제목 "오늘의 급식메뉴", 한 끼씩(지금은 점심) 이름표 아래에 메뉴
     const mealGeo = await p.evaluate(() => {
       const box = document.querySelector('#meal-box').getBoundingClientRect(), mid = (box.left + box.right) / 2;
       const centre = e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - mid); };
       // 이름표와 하트: 하트 단추의 오른쪽 안쪽 여백은 비어 보이므로 수 글자 끝까지를 잰다
       const head = i => { const a = i.querySelector('.meal-tag').getBoundingClientRect(), z = i.querySelector('.heart b').getBoundingClientRect(); return Math.abs((a.left + z.right) / 2 - mid); };
-      const shown = [...document.querySelectorAll('#meal-box .meal-item')].filter(i => !i.hidden);
+      const shown = [...document.querySelectorAll('#meal-box .meal-slide.on .meal-item')];
       return { title: document.querySelector('#meal-title').textContent, titleOff: centre(document.querySelector('#meal-title')),
         tags: shown.map(i => i.querySelector('.meal-tag').textContent).join(), off: Math.max(...shown.flatMap(i => [head(i), centre(i.querySelector('p'))])),
         titleFirst: document.querySelector('#meal-title').getBoundingClientRect().bottom <= shown[0].getBoundingClientRect().top + 1,
-        inside: shown.every(i => { const r = i.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }) };
+        inside: shown.every(i => { const r = i.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }),
+        slides: document.querySelectorAll('#meal-box .meal-slide').length, visible: [...document.querySelectorAll('#meal-box .meal-slide')].filter(s => getComputedStyle(s).visibility === 'visible').length };
     });
-    ok(mealGeo.title === '오늘의 급식메뉴' && mealGeo.titleOff < 2 && mealGeo.off < 2 && mealGeo.tags === '중식,석식' && mealGeo.titleFirst && mealGeo.inside, 'meal panel: centred title and menus', JSON.stringify(mealGeo));
+    ok(mealGeo.title === '오늘의 급식메뉴' && mealGeo.titleOff < 2 && mealGeo.off < 2 && mealGeo.tags === '점심' && mealGeo.titleFirst && mealGeo.inside && mealGeo.slides === 4 && mealGeo.visible === 1,
+      'meal panel: centred title, one meal at a time (lunch now)', JSON.stringify(mealGeo));
     {
       const was = await p.locator('input[name=sim]:checked').getAttribute('value');
-      const tags = () => p.evaluate(() => [...document.querySelectorAll('#meal-box .meal-item')].filter(i => !i.hidden).map(i => i.querySelector('.meal-tag').textContent).join());
-      await sim(p, 'break'); await sec(p, 'mealboth', false);
-      ok(await tags() === '중식' && await p.locator('#meal-box.one').count() === 1, 'one at a time: lunch before the lunch break ends', await tags());
+      const tags = () => p.evaluate(() => [...document.querySelectorAll('#meal-box .meal-slide.on .meal-tag')].map(e => e.textContent).join());
+      await sim(p, 'break');
+      ok(await tags() === '점심' && await p.locator('#meal-box.one').count() === 1, 'one at a time by default: lunch before the lunch break ends', await tags());
       await sim(p, 'after');
-      ok(await tags() === '석식', 'one at a time: dinner afterwards', await tags());
+      ok(await tags() === '저녁', 'one at a time: dinner afterwards', await tags());
       await sec(p, 'mealboth', true);
-      ok(await tags() === '중식,석식' && await p.locator('#meal-box.one').count() === 0, 'both again');
+      ok(await tags() === '점심,저녁' && await p.locator('#meal-box.one').count() === 0 && await p.locator('#meal-box .meal-slide').count() === 2, 'both together when the class turns it on (one page a day)');
+      await sec(p, 'mealboth', false);
       await sim(p, was);
     }
-    // 급식 하트: 누르면 채워지고 수가 오른다(같은 하트는 1초에 한 번), 메뉴를 두 번 누르면 큰 하트. 칠판에 남고 날이 바뀌면 0
+    // 급식 하트(오늘 급식에만): 누르면 채워지고 수가 오른다(같은 하트는 1초에 한 번), 메뉴를 두 번 누르면 큰 하트. 칠판에 남고 날이 바뀌면 0
     {
+      await sec(p, 'mealboth', true); // 두 끼가 함께 보이게 해 두고 본다
       const n = k => txt(p, `#heart-${k} b`), on = k => p.evaluate(k => document.querySelector(`#heart-${k}`).classList.contains('on'), k);
       await p.evaluate(() => localStorage.removeItem('classboard.hearts'));
       await p.evaluate(() => window.boardUpdate && window.boardUpdate());
       ok(await n('lunch') === '0' && await n('dinner') === '0' && !(await on('lunch')), 'meal hearts start at 0, outlined', await n('lunch'));
       const hb = await p.evaluate(() => { const h = document.querySelector('#heart-lunch').getBoundingClientRect(), t = document.querySelector('#meal-box .meal-tag').getBoundingClientRect(), u = document.querySelector('.board').clientWidth / 100;
         return { sameRow: Math.abs((h.top + h.bottom) / 2 - (t.top + t.bottom) / 2) < 3, right: h.left >= t.right, tall: h.height / u }; });
-      ok(hb.sameRow && hb.right && hb.tall > 1.8, 'the heart sits right of the 중식 tag, big enough to tap', JSON.stringify(hb));
+      ok(hb.sameRow && hb.right && hb.tall > 1.8, 'the heart sits right of the 점심 tag, big enough to tap', JSON.stringify(hb));
       await p.click('#heart-lunch');
       ok(await n('lunch') === '1' && await on('lunch') && await p.evaluate(() => document.querySelector('#heart-lunch').classList.contains('pop')), 'tap: filled heart pops, count 1');
       await p.click('#heart-lunch');
       ok(await n('lunch') === '1', 'tapping again at once does not count twice', await n('lunch'));
       await p.waitForTimeout(1050); await p.click('#heart-lunch');
       ok(await n('lunch') === '2', 'a second later it counts', await n('lunch'));
+      await p.locator('#dinner').scrollIntoViewIfNeeded(); // 좁은 화면에서는 저녁 메뉴가 화면 밖에 있을 수 있다
       const d = await p.locator('#dinner').boundingBox();
       await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2); await p.waitForTimeout(60); await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
       await p.waitForTimeout(400); // 커지는 움직임이 끝난 뒤에 잰다
@@ -205,20 +211,21 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(await p.locator('.heart-big').count() === 0, 'the big heart goes away');
       ok(await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.hearts'))).then(v => v.lunch === 2 && v.dinner === 1), 'hearts are kept on the board');
       await fits(p, 'meal hearts');
+      await sec(p, 'mealboth', false);
     }
-    // 글자 크기: 공지는 3cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 1.71cqw
+    // 글자 크기: 공지는 3cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 한 끼씩 보일 때 1.98cqw(함께 보일 때 1.71cqw)
     const sizes = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) / u;
       return { notice: f('#rows li'), meal: f('#lunch'), title: f('#meal-title'), fits: document.querySelector('.zone-notice').scrollHeight <= document.querySelector('.zone-notice').clientHeight + 1 }; });
-    ok(Math.abs(sizes.notice - 3) < .03 && Math.abs(sizes.meal - 1.71) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text 1.2x, meal text 0.9x', JSON.stringify(sizes));
+    ok(Math.abs(sizes.notice - 3) < .03 && Math.abs(sizes.meal - 1.98) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text 1.2x, one meal at a time a little larger', JSON.stringify(sizes));
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
     const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
     ok(order.join() === 'album,meal-box' && mainOrder.join().replace(/ dense\w*/g, '') === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
     ok(await p.locator('#sched-box, #sched').count() === 0 && !/학사일정/.test(await p.locator('#widget').innerText()), 'no school schedule panel (only the header D-days)');
-    // 앨범: 오른쪽 위 판을 채우고, 그 안 가운데에 사진 비율 그대로 액자
+    // 앨범: 오른쪽 위 판을 채우고, 그 안 가운데에 사진 비율 그대로 액자 (포스터가 없으면 사진 한 장)
     const fr = await p.evaluate(() => {
-      const f = document.querySelector('#frame'), A = document.querySelector('#album').getBoundingClientRect(), r = f.getBoundingClientRect();
-      const img = document.querySelector('#photo').getBoundingClientRect(), N = document.querySelector('.zone-notice').getBoundingClientRect();
-      return { shown: !f.hidden, fill: document.querySelector('#album').classList.contains('fill'), inside: r.left >= A.left && r.right <= A.right + .5 && r.top >= A.top && r.bottom <= A.bottom + .5,
+      const row = document.querySelector('#frames'), f = row.firstElementChild, A = document.querySelector('#album').getBoundingClientRect(), r = f.getBoundingClientRect();
+      const img = f.querySelector('img').getBoundingClientRect(), N = document.querySelector('.zone-notice').getBoundingClientRect();
+      return { shown: !row.hidden && row.children.length === 1 && f.tagName === 'FIGURE', fill: document.querySelector('#album').classList.contains('fill'), inside: r.left >= A.left && r.right <= A.right + .5 && r.top >= A.top && r.bottom <= A.bottom + .5,
         centred: Math.abs((r.left + r.right) / 2 - (A.left + A.right) / 2) < 2, top: Math.abs(A.top - N.top), ratio: img.width / img.height, big: r.width / document.querySelector('.board').clientWidth };
     });
     ok(fr.shown && fr.fill && fr.inside && fr.centred && fr.top < 2 && Math.abs(fr.ratio - 4 / 3) < .03 && fr.big > .12, 'album: framed photo top right', JSON.stringify(fr));
@@ -376,32 +383,24 @@ const addPerf = async (p, subj, text, inDays) => {
     await sec(p, 'photo', true);
     ok(await vis(p, '#album') && await p.locator('#col-main #bday-box').count() === 1, 'photo on → album again');
 
-    // 세로 사진: 앨범이 공지와 오른쪽 칸 사이에 줄 높이만큼 서고, 방과후 휴강·생일은 오른쪽 칸 그대로
-    const frameArea = () => p.evaluate(() => { const r = document.querySelector('#frame').getBoundingClientRect(); return r.width * r.height; });
-    const wideArea = await frameArea();
+    // 세로 사진: 앨범 칸은 그대로 오른쪽 위에 있고, 사진은 제 비율대로 칸 높이에 맞춰 걸린다
     await st(p, 'tallphoto');
     const tall = await p.evaluate(() => {
       const r = s => document.querySelector(s).getBoundingClientRect();
-      const a = r('#album'), f = r('#frame'), n = r('.zone-notice'), sd = r('#col-side'), img = document.querySelector('#photo');
+      const a = r('#album'), f = r('#frames > *'), img = document.querySelector('#frames img');
       return {
-        cls: document.querySelector('#album').className, order: [...document.querySelector('#view-normal .cols').children].map(e => e.id).join(),
-        side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join(), main: document.querySelectorAll('#col-main > .zone').length,
-        between: n.right <= a.left + 1 && a.right <= sd.left + 1, sameRow: Math.abs(a.top - n.top) < 2 && Math.abs(a.bottom - n.bottom) < 2,
+        order: [...document.querySelector('#view-normal .cols').children].filter(e => !e.hidden).map(e => e.id).join(),
+        side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join(), n: document.querySelectorAll('#frames > *').length,
         inside: f.left >= a.left && f.right <= a.right + 1 && f.top >= a.top && f.bottom <= a.bottom + 1,
-        ratio: f.height / f.width, natural: img.naturalHeight / img.naturalWidth, fw: f.width, aw: a.width, bw: r('.board').width,
-        ncls: document.querySelector('.zone-notice').className, scls: document.querySelector('#col-side').className,
+        ratio: f.height / f.width, natural: img.naturalHeight / img.naturalWidth, scls: document.querySelector('#col-side').className,
       };
     });
-    ok(/\btall\b/.test(tall.cls) && tall.order === 'col-main,album,col-side' && tall.side === 'ac-box,bday-box,meal-box' && tall.main === 1, 'portrait photo → album stands as its own column', JSON.stringify(tall));
-    ok(tall.between && tall.sameRow && tall.inside, 'portrait album sits between notices and the side column', JSON.stringify(tall));
-    ok(tall.ratio > 1.15 && tall.aw <= tall.bw * .24 && !/denser/.test(tall.ncls) && !/small/.test(tall.scls) && /narrow/.test(tall.scls), 'portrait frame keeps its shape, notice text not shrunk', JSON.stringify(tall));
-    ok(await frameArea() > wideArea * 1.5, 'portrait photo is shown larger than the landscape slot would allow', `${await frameArea()} vs ${wideArea}`);
+    ok(tall.order === 'col-main,col-side' && tall.side === 'album,meal-box' && tall.n === 1 && tall.inside && tall.ratio > 1.15 && tall.natural > 1.15 && !/narrow/.test(tall.scls),
+      'portrait photo: the same album box at the top right, the frame keeps its shape', JSON.stringify(tall));
     await fits(p, 'portrait photo');
     await shot('portrait-photo');
-    // 공지가 많아 글자를 줄여야 하면 세워 두지 않고 오른쪽 위 앨범 배치로 (그래도 모자라면 앨범을 접는다)
     await st(p, 'tallphoto', false);
-    ok(!/\btall\b/.test(await p.locator('#album').getAttribute('class')) && await p.locator('#col-side > #album').count() === 1 && await p.locator('#col-main #bday-box').count() === 1
-      && !(await p.locator('#col-side').getAttribute('class')).includes('narrow') && (await p.locator('#album').getAttribute('style') || '') === '', 'landscape photo → album back at the top right');
+    ok(await p.locator('#col-side > #album').count() === 1 && await p.locator('#col-main #bday-box').count() === 1 && (await p.locator('#album').getAttribute('style') || '') === '', 'landscape photo again: nothing moved');
 
     // 칸 켜고 끄기 (사진 없는 배치에서)
     await st(p, 'nophoto');
@@ -994,13 +993,13 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(width < 760 || !!k.pen, `[${width}] thanks: a wide board has room for the carnation`);
       ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] thanks: the letter in the corner, clear of the dock`, JSON.stringify(k));
       if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-thanks.png` });
-      // 큰 놀이 판도 같은 카드
+      // 미니 게임 창도 같은 카드
       await sec(p, 'play', true);
-      await p.click('#play-next'); await p.click('#play-size');
+      await p.click('#btn-play');
       const big = await p.evaluate(() => { const e = document.querySelector('#play.big'), c = e && getComputedStyle(e); return e ? (c.webkitMaskImage || c.maskImage || '') : null; });
       ok(big !== null && big.includes('svg'), `[${width}] thanks: the big play board is the same card`, String(big).slice(0, 40));
       await fits(p, 'thanks play big');
-      await p.click('#play-size');
+      await p.click('#play-close');
       await sec(p, 'play', false);
       await st(p, 'mock');
       await fits(p, 'thanks mock');
@@ -1156,11 +1155,11 @@ const addPerf = async (p, subj, text, inDays) => {
         await fits(p, `${name} short day, all 방과후 off`);
         await st(p, 'short', false); await st(p, 'acall', false);
         await sec(p, 'play', true);
-        await p.click('#play-next'); await p.click('#play-size');
+        await p.click('#btn-play');
         const big = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector('#play')); return { big: document.querySelector('#play').classList.contains('big'), alpha: (cs.backgroundColor.match(/[\d.]+/g) || []).length > 3 ? +cs.backgroundColor.match(/[\d.]+/g)[3] : 1 }; });
         ok(big.big && big.alpha === 1, `[${width}] ${name}: the big play panel is not see-through`, JSON.stringify(big));
         await fits(p, `${name} big play panel`);
-        await p.click('#play-size');
+        await p.click('#play-close');
         await sec(p, 'play', false);
         await p.click('#btn-urgent');
         const over = await p.evaluate(() => { const r = document.querySelector('#banner').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 3); return !!e.closest('#banner'); });
@@ -1305,10 +1304,10 @@ const addPerf = async (p, subj, text, inDays) => {
     }
   }
 
-  // 놀이 칸: 켠 반에만, 앨범 자리에. 넘기기, 크게·작게, 놀이 넷
+  // 미니 게임: 켠 반에만 맨 아래 줄에 단추가 생기고, 누르면 창으로 뜬다. 넘기기, 닫기, 놀이들
   console.log('[play panel]');
   for (const width of [1400, 760]) {
-    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
@@ -1318,28 +1317,34 @@ const addPerf = async (p, subj, text, inDays) => {
     const swipe = async (s, dx, dy = 0) => { const r = await box(s); const x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await p.mouse.move(x + dx, y + dy, { steps: 3 }); await p.mouse.up(); };
     const inkCount = () => p.evaluate(() => { const c = document.querySelector('#draw'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
     const far = (await box('.board')).width * .1;
-    ok(!(await vis(p, '#play')) && await vis(p, '#frame'), `[${width}] off by default: only the photo`);
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')) && await vis(p, '#frames'), `[${width}] off by default: no button, no window`);
     await sec(p, 'play', true);
-    ok(await vis(p, '#play') && await title() === '앨범' && await dots() === 'o.............' && await vis(p, '#frame') && !(await vis(p, '#play-size')) && !(await vis(p, '#play-body')), `[${width}] on: photo is the first page`, await dots());
-    const fr = await box('#frame'), hd = await box('#play-head'), al = await box('#album');
-    ok(fr.y >= al.y && fr.y + fr.height <= hd.y + 1 && fr.height > al.height * .4, `[${width}] photo sits above the play head, inside the panel`, JSON.stringify([fr, hd, al]));
-    // 손이 닿는 아래쪽: 놀이 칸은 급식 아래, 넘기기 단추는 칸의 맨 아래. 이름은 줄을 따로 차지하지 않고 왼쪽 위 빈 곳에
-    const ml = await box('#meal-box');
-    ok(al.y >= ml.y + ml.height - 1 && hd.y + hd.height >= al.y + al.height * .8, `[${width}] play zone sits below the meals, its head at the bottom`, JSON.stringify([ml, al, hd]));
-    const tl = await box('#play-title');
-    ok(tl.y < al.y + al.height * .25 && tl.x < al.x + al.width * .25 && tl.y + tl.height < hd.y, `[${width}] play title sits in the top-left corner, above the page buttons`, JSON.stringify([tl, al, hd]));
-    ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `[${width}] 방과후·생일 stay under the notices (album layout)`);
-    await fits(p, 'play photo page');
+    ok(await vis(p, '#btn-play') && !(await vis(p, '#play')) && await vis(p, '#frames') && await p.getAttribute('#btn-play', 'aria-pressed') === 'false' && await p.getAttribute('#btn-play', 'aria-label') === '미니 게임',
+      `[${width}] on: a button in the bottom row, the window stays closed`);
+    // 손이 닿는 아래쪽: 단추는 맨 아래 줄에, 달력 단추 앞에
+    const bd = await box('.board'), bp = await box('#btn-play'), bc0 = await box('#btn-cal');
+    ok(bp.y > bd.y + bd.height * .85 && bp.x + bp.width <= bc0.x + 1 && Math.abs((bp.y + bp.height / 2) - (bc0.y + bc0.height / 2)) < bp.height / 2, `[${width}] the button sits in the bottom row, just before the calendar button`, JSON.stringify([bp, bc0, bd]));
+    await fits(p, 'play button shown');
+    await p.click('#btn-play');
+    ok(await vis(p, '#play') && await title() === '낙서장' && await dots() === 'o............' && await vis(p, '#play-close') && await p.getAttribute('#btn-play', 'aria-pressed') === 'true' && await p.getAttribute('#play', 'role') === 'dialog',
+      `[${width}] the button opens the window on the first page`, await title() + ' ' + await dots());
+    // 창은 판들을 덮고 맨 아래 줄(앱·단추)은 그대로 둔다. 넘기기 단추는 창의 아래쪽에
+    const cols = await box('#view-normal .cols'), win = await box('#play'), hd = await box('#play-head');
+    ok(Math.abs(win.width - cols.width) < 2 && Math.abs(win.height - cols.height) < 2 && win.y + win.height <= bp.y + 1, `[${width}] the window covers the panels and leaves the bottom row`, JSON.stringify([win, cols, bp]));
+    ok(hd.y + hd.height >= win.y + win.height * .8, `[${width}] the page buttons sit at the bottom of the window`, JSON.stringify([hd, win]));
+    ok(await p.evaluate(() => { const r = document.querySelector('#btn-play').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(e && e.closest('#btn-play')); }), `[${width}] the button can still be pressed while the window is open`);
+    await fits(p, 'play window open');
 
-    // 낙서장. › 를 잇달아 누를 수 있게 앨범 장에서도 ‹ › 는 제자리다
-    const nav0 = [await box('#play-prev'), await box('#play-next')];
+    // 낙서장이 첫 장이다. 넘겨도 ‹ › 와 닫기는 제자리다
+    const nav0 = [await box('#play-prev'), await box('#play-next'), await box('#play-close')];
     await p.click('#play-next');
-    const nav1 = [await box('#play-prev'), await box('#play-next')];
-    ok(nav0.every((b, i) => Math.abs(b.x - nav1[i].x) < 1 && Math.abs(b.y - nav1[i].y) < 1), `[${width}] ‹ › stay put when leaving the album page`, JSON.stringify([nav0, nav1]));
+    const nav1 = [await box('#play-prev'), await box('#play-next'), await box('#play-close')];
+    await p.click('#play-prev');
+    ok(nav0.every((b, i) => Math.abs(b.x - nav1[i].x) < 1 && Math.abs(b.y - nav1[i].y) < 1), `[${width}] ‹ › and 닫기 stay put when the page turns`, JSON.stringify([nav0, nav1]));
     const cv = await box('#draw');
-    ok(await title() === '낙서장' && await dots() === '.o............' && !(await vis(p, '#frame')) && Math.abs(cv.width / cv.height - 3) < .05 && await vis(p, '#play-size'), `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
+    ok(await title() === '낙서장' && await dots() === 'o............' && Math.abs(cv.width / cv.height - 3) < .05, `[${width}] 낙서장: a 3:1 canvas`, JSON.stringify(cv));
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 낙서장 starts empty`);
-    ok(await p.evaluate(() => { const r = document.querySelector('#play-title').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id === 'draw'; }), `[${width}] 낙서장: the name sits over the canvas but touches go to the canvas`);
+    { const tl = await box('#play-title'); ok(tl.y + tl.height <= cv.y + 1 && tl.x < win.x + win.width * .25, `[${width}] 낙서장: the name sits above the canvas, top left`, JSON.stringify([tl, cv])); }
     await swipe('#draw', cv.width * .5, cv.height * .3);
     const one = await inkCount();
     ok(one > 20 && await title() === '낙서장' && !(await p.isDisabled('#draw-clear')), `[${width}] dragging on the canvas draws (and does not turn the page)`, String(one));
@@ -1348,7 +1353,6 @@ const addPerf = async (p, subj, text, inDays) => {
     await swipe('#draw', -cv.width * .3, -cv.height * .3);
     const hues = await p.evaluate(() => { const c = document.querySelector('#draw'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s.size; });
     ok(await inkCount() > one && hues >= 2, `[${width}] second stroke in another colour`, String(hues));
-    ok(await p.locator('#draw-colors button:visible').count() === 4 && !(await vis(p, '#draw-tools')) && !(await vis(p, '#draw-widths')) && !(await vis(p, '#draw-undo')) && await vis(p, '#draw-clear'), `[${width}] small 낙서장: four chalks and 지우기 only`);
     await fits(p, 'play draw');
 
     // 뽑기
@@ -1416,14 +1420,10 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await title() === '뽑기', `[${width}] swipe starting on a button turns the page`, await title());
     await p.click('#play-next');
     ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] …and does not press that button`, await txt(p, '#ask-a b'));
-    // 오목: 작은 판을 누르면 커진다
+    // 오목
     await swipe('.ask-q', -far);
-    ok(await title() === '오목' && await dots() === '....o.........' && await txt(p, '#omok-turn') === '흑 차례' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] swipe on the page → 오목`, await title());
-    await fits(p, 'play omok small');
-    await p.click('#omok');
-    const cols = await box('#view-normal .cols'), big = await box('#play');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && Math.abs(big.width - cols.width) < 2 && Math.abs(big.height - cols.height) < 2 && await txt(p, '#play-size') === '작게' && await dots() === '...o.........'
-      && await p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length) === 0, `[${width}] tapping the small board makes it big (no stone yet), photo page left out`, JSON.stringify([big, cols, await dots()]));
+    ok(await title() === '오목' && await dots() === '...o.........' && await txt(p, '#omok-turn') === '흑 차례' && await p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length) === 0, `[${width}] swipe on the page → 오목`, await title() + ' ' + await dots());
+    await fits(p, 'play omok');
     const place = async (x, y) => { const r = await box('#omok'), c = r.width / 14; await p.mouse.click(r.x + x * c, r.y + y * c); };
     const stones = () => p.evaluate(() => document.querySelectorAll('#omok circle[r=".43"]').length);
     await place(7, 7);
@@ -1504,24 +1504,18 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#chess-reset');
     await moves('e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6');
     ok(await txt(p, '#chess-turn') === '비김 (스테일메이트)', `[${width}] 체스: stalemate`, await txt(p, '#chess-turn') + ' ' + await cboard());
-    // 작은 판은 누르면 커지기만 한다
     await p.click('#chess-reset');
-    await p.click('#play-size');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await title() === '체스', `[${width}] 체스: small again`);
-    await fits(p, 'play chess small');
-    await sq('e2');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && await dotsOn() === 0, `[${width}] 체스: tapping the small board only makes it big`);
     await p.click('#play-prev');
     ok(await title() === '오목', `[${width}] 체스 → back to 오목`);
 
-    // 큰 판에서도 넘긴다. 그림은 그대로 남는다
+    // 넘겨도 누른 수와 그림은 그대로 남는다
     await swipe('#play-head', far);
-    ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] big: swipe right → previous page, counts kept`);
-    await fits(p, 'play ask big');
+    ok(await title() === '오늘의 질문' && await txt(p, '#ask-a b') === '2', `[${width}] swipe right → previous page, counts kept`);
+    await fits(p, 'play ask again');
     await p.click('#play-prev'); await p.click('#play-prev');
     const bc = await box('#draw');
-    ok(await title() === '낙서장' && Math.abs(bc.width / bc.height - 3) < .05 && bc.width > cv.width * 1.8 && await inkCount() > one, `[${width}] big 낙서장 keeps the drawing`, JSON.stringify(bc));
-    await fits(p, 'play draw big');
+    ok(await title() === '낙서장' && Math.abs(bc.width / bc.height - 3) < .05 && Math.abs(bc.width - cv.width) < 2 && await inkCount() > one, `[${width}] 낙서장 keeps the drawing`, JSON.stringify(bc));
+    await fits(p, 'play draw again');
     // 큰 낙서장의 도구: 묶음 일곱(펜, 꾸미기 펜, 지우개, 도형, 도장, 올가미, 레이저)과 거울·바탕 / 고른 묶음의 종류 / 굵기 다섯 / 빛깔 열 / 무르기·다시·지우기
     {
       const GROUP = { chalk: 'pen', fount: 'pen', brush: 'pen', pencil: 'pen', mark: 'pen', rain: 'fun', neon: 'fun', dash: 'fun', erase: 'rub', wipe: 'rub', line: 'shape', arrow: 'shape', rect: 'shape', oval: 'shape', tri: 'shape',
@@ -1671,147 +1665,165 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(p0 === '|바탕: 민무늬|false' && p1 === 'lines|바탕: 줄|true' && p2 === 'grid|바탕: 모눈|true' && (await saved()).paper === 2, `[${width}] 바탕 turns from plain to lines to a grid`, JSON.stringify([p0, p1, p2]));
       await p.click(paperBtn);
       ok(await paper() === '|바탕: 민무늬|false', `[${width}] …and back to plain`);
-      // 작게 하면 도구는 분필로 돌아간다 (작은 판에는 도구가 없다)
+      // 닫았다 열면 도구는 분필로 돌아간다
       await tool('erase'); await tool('mirror'); await p.click('#draw-widths button[data-w="3"]');
-      await p.click('#play-size'); await p.click('#play-size');
-      ok(await now() === 'chalk' && await pressed('#draw-tools button[data-t=mirror]') === 'false' && await pressed('#draw-widths button[data-w="1"]') === 'true', `[${width}] shrinking puts the chalk back`);
+      await p.click('#play-close'); await p.click('#btn-play');
+      ok(await now() === 'chalk' && await pressed('#draw-tools button[data-t=mirror]') === 'false' && await pressed('#draw-widths button[data-w="1"]') === 'true', `[${width}] closing puts the chalk back`);
     }
     await p.click('#draw-clear');
     ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 지우기`);
-    await p.click('#play-size');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o............' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
-    await fits(p, 'play small again');
+    // 닫는 길 셋: 닫기, 맨 아래 단추를 다시 누르기, Esc
+    await p.click('#play-close');
+    ok(!(await vis(p, '#play')) && await vis(p, '#frames') && await p.getAttribute('#btn-play', 'aria-pressed') === 'false', `[${width}] 닫기 → the board is back`);
+    await fits(p, 'play closed');
+    await p.click('#btn-play');
+    ok(await vis(p, '#play') && await title() === '낙서장' && await p.getAttribute('#btn-play', 'aria-pressed') === 'true', `[${width}] the button opens it on the page it was left on`, await title());
+    await p.click('#btn-play');
+    ok(!(await vis(p, '#play')), `[${width}] pressing the button again closes it`);
+    await p.click('#btn-play'); await p.keyboard.press('Escape');
+    ok(!(await vis(p, '#play')), `[${width}] Esc closes it`);
+    // 달력을 열면 창은 닫힌다. 달력에서 단추를 누르면 알림판으로 돌아와 뜬다
+    const onCal = () => p.evaluate(() => document.querySelector('.board').classList.contains('on-cal'));
+    await p.click('#btn-play'); await p.click('#btn-cal'); await p.waitForTimeout(450);
+    ok(!(await vis(p, '#play')) && await onCal(), `[${width}] opening the calendar closes the window`);
+    await p.click('#btn-play'); await p.waitForTimeout(450);
+    ok(await vis(p, '#play') && !(await onCal()), `[${width}] the button brings the board back and opens the window`);
+    await p.click('#play-close');
 
-    // 다른 화면으로 바뀌면: 큰 판은 접히고, 알림판과 함께 가려진다
-    await p.click('#play-size');
+    // 다른 화면으로 바뀌면 창은 닫히고 단추도 알림판과 함께 사라진다. 돌아오면 단추만 다시 보인다
+    await p.click('#btn-play');
+    ok(await vis(p, '#play'), `[${width}] open again before the view changes`);
     await sim(p, 'clean');
-    ok(!(await vis(p, '#play')) && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] clean view: no play panel, big one folded`);
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')), `[${width}] clean view: no window, no button`);
     await sim(p, 'class');
-    ok(!(await vis(p, '#play')), `[${width}] class time: hidden with the board`);
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')), `[${width}] class time: hidden with the board`);
     await sim(p, 'break');
-    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] break again: small panel`);
+    ok(!(await vis(p, '#play')) && await vis(p, '#btn-play'), `[${width}] break again: the button is back, the window stays closed`);
     await st(p, 'mock');
-    ok(!(await vis(p, '#play')), `[${width}] mock day: no play panel`);
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')), `[${width}] mock day: no window, no button`);
     await st(p, 'mock', false);
 
-    // 사진이 없어도 그 자리에 선다. 세로 사진은 세우지 않고 첫 장에 넣는다. 테마가 바뀌어도 들어간다
+    // 사진이 있든 없든 창은 같다 (앨범 칸과 상관없이 뜬다)
+    await p.click('#btn-play');
     await st(p, 'nophoto');
-    ok(await vis(p, '#play') && await dots() === 'o............' && await title() === '낙서장' && !(await vis(p, '#frame')), `[${width}] no photo: games only`, await dots());
+    ok(await vis(p, '#play') && (await dots()).length === 13 && await title() === '낙서장', `[${width}] no photo: the window is the same`, await dots());
     await fits(p, 'play without photo');
-    await st(p, 'nophoto', false); await st(p, 'tallphoto');
-    await p.waitForTimeout(150);
-    ok(await vis(p, '#play') && !(await p.evaluate(() => document.querySelector('#album').classList.contains('tall'))) && (await dots()).length === 14, `[${width}] portrait photo: not stood up while the play panel is on`, await dots());
-    await fits(p, 'play with a portrait photo');
-    await st(p, 'tallphoto', false);
+    await st(p, 'nophoto', false);
     await sec(p, 'photo', false);
-    ok(await vis(p, '#play') && (await dots()).length === 13, `[${width}] photo section off: games only`);
+    ok(await vis(p, '#play') && (await dots()).length === 13, `[${width}] photo section off: the window is the same`);
     await sec(p, 'photo', true);
     await p.selectOption('#theme-pick', 'xmas');
     await fits(p, 'play in xmas');
     await p.selectOption('#theme-pick', 'night');
     await fits(p, 'play in night');
     await p.selectOption('#theme-pick', '');
-    // 자리가 모자라면(수행평가가 많고 급식이 긴 날) 접히거나 그대로 들어간다: 어느 쪽이든 넘치지 않는다
+    // 끄면 창도 단추도 사라지고, 다시 켜도 누르기 전에는 닫혀 있다
     await sec(p, 'play', false);
-    const fr2 = await box('#frame');
-    ok(!(await vis(p, '#play')) && await vis(p, '#frame') && Math.abs(fr2.height - fr.height) > 2 && fr2.height > fr.height, `[${width}] turned off: the photo is back at its full size`, JSON.stringify([fr, fr2]));
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')) && await vis(p, '#frames'), `[${width}] turned off: the window closes and the button goes`);
     await fits(p, 'play off again');
     await sec(p, 'play', true);
+    ok(await vis(p, '#btn-play') && !(await vis(p, '#play')), `[${width}] turned on again: closed until the button is pressed`);
     for (let i = 0; i < 5; i++) await addPerf(p, '국어', `독서 보고서 ${i + 1}`, i + 2);
-    await fits(p, 'play with many perfs');
-    ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), `[${width}] many perfs: still not big`);
+    await fits(p, 'play button with many perfs');
+    await p.click('#btn-play');
+    await fits(p, 'play window with many perfs');
     ok(errs.length === 0, `[${width}] play: no page errors`, JSON.stringify(errs));
     await p.close();
   }
-  // 놀이 칸과 시계: 3분 동안 건드리지 않으면 작아지고 사진으로 돌아간다. 날이 바뀌면 질문과 누른 수가 새로 시작한다
+  // 미니 게임 창과 시계: 3분 동안 건드리지 않으면 저절로 닫힌다. 날이 바뀌면 질문과 누른 수가 새로 시작한다
   {
-    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const p = await b.newPage({ viewport: { width: 1400, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.clock.install({ time: new Date(2026, 11, 10, 23, 55, 10) });
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sec(p, 'play', true);
-    await p.click('#play-next'); await p.click('#play-next'); await p.click('#play-next');
+    await p.click('#btn-play');
+    await p.click('#play-next'); await p.click('#play-next');
     const q1 = await txt(p, '#ask-q');
-    await p.click('#ask-b'); await p.click('#play-size');
-    ok(await txt(p, '#play-title') === '오늘의 질문' && await txt(p, '#ask-b b') === '1' && await p.evaluate(() => document.querySelector('#play').classList.contains('big')), 'idle test: big 오늘의 질문 with one vote');
+    await p.click('#ask-b');
+    ok(await vis(p, '#play') && await txt(p, '#play-title') === '오늘의 질문' && await txt(p, '#ask-b b') === '1', 'idle test: 오늘의 질문 with one vote');
     await p.clock.runFor(2 * 60000);
-    ok(await txt(p, '#play-title') === '오늘의 질문' && await p.evaluate(() => document.querySelector('#play').classList.contains('big')), 'two minutes later: unchanged');
+    ok(await vis(p, '#play') && await txt(p, '#play-title') === '오늘의 질문', 'two minutes later: unchanged');
     await p.clock.runFor(2 * 60000);
-    ok(await txt(p, '#play-title') === '앨범' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await vis(p, '#frame'), 'after three idle minutes: small again, back on the photo', await txt(p, '#play-title'));
+    ok(!(await vis(p, '#play')) && await vis(p, '#btn-play') && await p.getAttribute('#btn-play', 'aria-pressed') === 'false' && await vis(p, '#frames'), 'after three idle minutes: the window closes by itself');
     await p.clock.runFor(2 * 60000); // 00:01 다음 날
-    await p.click('#play-next'); await p.click('#play-next'); await p.click('#play-next');
+    await p.click('#btn-play');
+    ok(await txt(p, '#play-title') === '오늘의 질문', 'opened again on the page it was left on', await txt(p, '#play-title'));
     ok(await txt(p, '#ask-b b') === '0' && await txt(p, '#ask-q') !== q1, 'next day: a new question, counts start over', await txt(p, '#ask-q'));
     ok(errs.length === 0, 'play clock: no page errors', JSON.stringify(errs));
     await p.close();
   }
-  // 수업 시간에는 놀이 숨기기(on.playhide): 수업 중에는 앨범·뽑기·타이머만, 쉬는 시간에는 모두. 기본은 꺼짐
+  // 수업 시간에는 놀이 숨기기(on.playhide): 수업 중에는 뽑기·타이머만(단추 그림도 초시계로), 쉬는 시간에는 모두. 기본은 꺼짐
   {
-    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const p = await b.newPage({ viewport: { width: 1400, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
-    // 지금 장부터 한 바퀴 넘기며 이름을 모은다. 첫 장(앨범이 있으면 앨범)부터 읽은 차례로 돌려 놓는다
+    // 창을 열고(닫혀 있으면) 지금 장부터 한 바퀴 넘기며 이름을 모은다. 첫 장부터 읽은 차례로 돌려 놓는다
+    const label = () => p.getAttribute('#btn-play', 'aria-label');
     const names = async () => {
       const out = [];
+      if (!(await vis(p, '#play'))) await p.click('#btn-play');
       for (let i = 0; i < 16; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
-      const first = out.includes('앨범') ? '앨범' : out.includes('낙서장') ? '낙서장' : '뽑기', k = Math.max(0, out.indexOf(first));
+      const first = out.includes('낙서장') ? '낙서장' : '뽑기', k = Math.max(0, out.indexOf(first));
       return out.slice(k).concat(out.slice(0, k)).join(',');
     };
-    const ALL = '앨범,낙서장,뽑기,오늘의 질문,오목,체스,땅따먹기,오늘의 퀴즈,숫자 야구,순발력,원 그리기,블록 쌓기,숫자 합치기,타이머';
+    const ALL = '낙서장,뽑기,오늘의 질문,오목,체스,땅따먹기,오늘의 퀴즈,숫자 야구,순발력,원 그리기,블록 쌓기,숫자 합치기,타이머';
     await sim(p, 'break'); await sec(p, 'play', true);
     ok(!(await p.isChecked('input[data-sec=playhide]')), 'playhide is off by default');
     await sim(p, 'class'); await p.click('#btn-show');
     ok(await names() === ALL, 'playhide off: every page during class', await names());
     await sim(p, 'break'); await sec(p, 'playhide', true);
-    ok(await names() === ALL, 'playhide on, break: every page');
-    await p.click('#play-next'); await p.click('#play-size');
-    ok(await txt(p, '#play-title') === '낙서장' && await p.evaluate(() => document.querySelector('#play').classList.contains('big')), 'big 낙서장 at break');
+    ok(await names() === ALL && await label() === '미니 게임', 'playhide on, break: every page');
+    for (let i = 0; i < 15 && await txt(p, '#play-title') !== '낙서장'; i++) await p.click('#play-next');
+    ok(await txt(p, '#play-title') === '낙서장' && await vis(p, '#play'), '낙서장 open at break');
+    const icon0 = await p.evaluate(() => document.querySelector('#btn-play svg').outerHTML);
     await sim(p, 'class'); await p.click('#btn-show');
-    ok(await txt(p, '#play-title') === '앨범' && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), 'class starts: 낙서장 closes, back to the album', await txt(p, '#play-title'));
-    ok(await names() === '앨범,뽑기,타이머' && await p.locator('#play-dots i').count() === 3, 'playhide on, class: only the album, 뽑기, 타이머', await names());
+    const icon1 = await p.evaluate(() => document.querySelector('#btn-play svg').outerHTML);
+    ok(!(await vis(p, '#play')) && await vis(p, '#btn-play') && await label() === '뽑기와 타이머' && icon1 !== icon0, 'class starts: the window closes and the button becomes the tools button', await label());
+    ok(await names() === '뽑기,타이머' && await p.locator('#play-dots i').count() === 2 && await p.getAttribute('#play', 'aria-label') === '뽑기와 타이머', 'playhide on, class: only 뽑기 and 타이머', await names());
     await fits(p, 'playhide in class');
     await st(p, 'nophoto');
-    ok(await names() === '뽑기,타이머', 'no photo: 뽑기 and 타이머', await names());
+    ok(await names() === '뽑기,타이머', 'no photo: the same two', await names());
     await st(p, 'nophoto', false);
     await sec(p, 'playhide', false);
-    ok(await names() === ALL, 'turned off again: every page during class');
+    ok(await names() === ALL && await label() === '미니 게임', 'turned off again: every page during class');
     await sec(p, 'playhide', true); await st(p, 'mock');
-    ok(!(await vis(p, '#play')), 'mock day: the mock view, no play zone');
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')), 'mock day: the mock view, no window and no button');
     await st(p, 'mock', false);
     ok(errs.length === 0, 'playhide: no page errors', JSON.stringify(errs));
     await p.close();
   }
 
-  // 놀이 칸의 오늘의 퀴즈, 순발력, 타이머 (시각을 마음대로 돌리려고 따로 연다)
+  // 미니 게임 창의 오늘의 퀴즈, 순발력, 타이머 (시각을 마음대로 돌리려고 따로 연다)
   console.log('[play: quiz, speed, timer]');
   for (const width of [1400, 760]) {
-    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.clock.install({ time: new Date(2026, 11, 15, 10, 35, 0) });
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
     await sec(p, 'play', true);
-    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    await p.click('#btn-play');
+    const title = () => txt(p, '#play-title');
     for (let i = 0; i < 15 && await title() !== '오늘의 퀴즈'; i++) await p.click('#play-next');
     // 오늘의 퀴즈
     const kind = await txt(p, '#quiz-kind');
     ok(await title() === '오늘의 퀴즈' && ['사자성어', '영단어', '상식'].includes(kind) && (await txt(p, '#quiz-q')).length > 4 && !(await vis(p, '#quiz-a')) && await vis(p, '#quiz-show'), `[${width}] 오늘의 퀴즈: a question, the answer hidden`, kind);
-    await fits(p, 'quiz small');
+    await fits(p, 'quiz');
     const [qs, nav] = [await p.locator('#quiz-show').boundingBox(), await p.locator('.play-nav').boundingBox()];
-    ok(qs.x + qs.width < nav.x && Math.abs((qs.y + qs.height / 2) - (nav.y + nav.height / 2)) < nav.height, `[${width}] 정답 보기 sits in the free left end of the page row`, JSON.stringify([qs, nav]));
+    ok(qs.y + qs.height <= nav.y + 1 && qs.y > (await p.locator('#quiz-q').boundingBox()).y, `[${width}] 정답 보기 sits under the question, above the page row`, JSON.stringify([qs, nav]));
     await p.click('#quiz-show');
     ok(await vis(p, '#quiz-a') && !(await vis(p, '#quiz-show')) && (await txt(p, '#quiz-a')).length > 1, `[${width}] 정답 보기 shows the answer`, await txt(p, '#quiz-a'));
-    await fits(p, 'quiz small, answer shown');
-    await p.click('#play-size');
-    ok(await big() && await vis(p, '#quiz-a'), `[${width}] big quiz keeps the answer open`);
-    await fits(p, 'quiz big');
-    await p.click('#play-size');
+    await fits(p, 'quiz, answer shown');
+    await p.click('#play-close'); await p.click('#btn-play');
+    ok(await title() === '오늘의 퀴즈' && await vis(p, '#quiz-a'), `[${width}] closing and opening keeps the answer open`);
     // 순발력: 불 켜지면 누르기 (숫자 야구 다음)
     for (let i = 0; i < 15 && await title() !== '순발력'; i++) await p.click('#play-next');
     ok(await title() === '순발력' && await vis(p, '#speed-menu') && await txt(p, '#speed-react-rec') === '아직 기록이 없어요', `[${width}] 순발력: two games, no records yet`);
-    await fits(p, 'speed small');
+    await fits(p, 'speed menu');
     await p.click('#speed-react');
     const light = () => txt(p, '#speed-light'), tap = s => p.locator(s).dispatchEvent('pointerdown');
-    ok(await big() && await vis(p, '#speed-light') && (await light()).startsWith('불이 켜지면'), `[${width}] starting makes the panel big, waiting for the light`, await light());
+    ok(await vis(p, '#speed-light') && (await light()).startsWith('불이 켜지면'), `[${width}] started: waiting for the light`, await light());
     await tap('#speed-light');
     ok((await light()).startsWith('너무 빨랐어요'), `[${width}] pressing before the light is too early`, await light());
     await tap('#speed-light');
@@ -1838,12 +1850,11 @@ const addPerf = async (p, subj, text, inDays) => {
     await fits(p, 'speed 1~25');
     if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-order.png` });
     await p.click('#speed-back');
-    await p.click('#play-size');
     // 타이머 (맨 끝 장)
     for (let i = 0; i < 15 && await title() !== '타이머'; i++) await p.click('#play-next');
     const num = () => txt(p, '#timer-num');
     ok(await title() === '타이머' && await num() === '00:00' && await p.isDisabled('#timer-run') && await p.isDisabled('#timer-reset'), `[${width}] 타이머: nothing running`);
-    await fits(p, 'timer small');
+    await fits(p, 'timer');
     ok(await txt(p, '.timer-side [data-min="1"]') === '+1분' && await txt(p, '.timer-side [data-min="5"]') === '+5분', `[${width}] the buttons add 1 and 5 minutes`);
     await p.click('.timer-side [data-min="5"]');
     ok(await num() === '05:00' && await txt(p, '#timer-run') === '멈춤', `[${width}] +5분 starts at once`, await num());
@@ -1870,42 +1881,55 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.clock.runFor(6 * 60000);
     ok(await txt(p, '#cover-timer') === '끝', `[${width}] time is up`, await txt(p, '#cover-timer'));
     await sim(p, 'break');
-    ok(await title() === '타이머' && await num() === '끝', `[${width}] back to the board: the timer page says 끝`, await title());
+    const mark = () => txt(p, '#btn-play-time');
+    ok(!(await vis(p, '#play')) && await mark() === '끝', `[${width}] back to the board: the window is closed and the button says 끝`, await mark());
+    await p.click('#btn-play');
+    ok(await title() === '타이머' && await num() === '끝' && await mark() === '', `[${width}] the button opens the timer page, which says 끝`, await title());
     await p.clock.runFor(61000);
     ok(await num() === '00:00' && !(await vis(p, '#cover-timer')), `[${width}] a minute later it is cleared`, await num());
-    // 타이머가 가는 동안에는 3분이 지나도 앨범으로 돌아가지 않는다
+    // 타이머가 가는 동안에는 3분이 지나도 창이 닫히지 않는다
     await p.click('.timer-side [data-min="5"]');
     await p.click('.timer-side [data-min="5"]');
     ok(await num() === '10:00', `[${width}] +5분 twice makes 10 minutes`, await num());
     await p.clock.runFor(4 * 60000);
-    ok(await title() === '타이머' && await num() === '06:00', `[${width}] a running timer keeps its page past the idle time`, await title() + ' ' + await num());
+    ok(await vis(p, '#play') && await title() === '타이머' && await num() === '06:00', `[${width}] a running timer keeps the window open past the idle time`, await num());
     for (let i = 0; i < 25; i++) await p.click('.timer-side [data-min="5"]');
     ok(await num() === '99:00', `[${width}] it stops at 99 minutes`, await num());
-    await fits(p, 'timer small, 99 minutes');
+    await fits(p, 'timer, 99 minutes');
+    // 창을 닫아 두면 남은 시간이 맨 아래 단추 옆에 보인다. 다른 놀이를 보다 닫았어도 단추는 타이머부터 연다
+    await p.click('#play-prev'); await p.click('#play-close');
+    await p.clock.runFor(2000);
+    ok(/^98:5\d$/.test(await mark()) && !(await vis(p, '#play')), `[${width}] closed: the time left shows beside the button`, await mark());
+    await fits(p, 'timer on the button');
+    { const bt = await p.locator('#btn-play').boundingBox(), cl = await p.locator('#btn-cal').boundingBox(); ok(bt.x + bt.width <= cl.x + 1, `[${width}] the wider button does not push into the calendar button`, JSON.stringify([bt, cl])); }
+    await p.click('#btn-play');
+    ok(await title() === '타이머' && /^98:5\d$/.test(await num()) && await mark() === '', `[${width}] a running timer: the button opens the timer page`, await title() + ' ' + await num());
     await p.click('#timer-reset');
     await p.clock.runFor(4 * 60000);
-    ok(await title() === '앨범', `[${width}] once stopped, the panel goes back to the photo`, await title());
+    ok(!(await vis(p, '#play')) && await mark() === '', `[${width}] once stopped, the window closes after the idle time`);
     // 기록은 이 칠판에 남는다
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
     await sec(p, 'play', true);
+    await p.click('#btn-play');
     for (let i = 0; i < 15 && await title() !== '순발력'; i++) await p.click('#play-next');
     ok(/우리 반 \d+\.\d{2}초$/.test(await txt(p, '#speed-order-rec')), `[${width}] records are kept after reopening`, await txt(p, '#speed-order-rec'));
     ok(errs.length === 0, `[${width}] quiz, speed, timer: no page errors`, JSON.stringify(errs));
     await p.close();
   }
 
-  // 놀이 칸의 땅따먹기, 숫자 야구, 블록 쌓기, 숫자 합치기. 우연(Math.random)은 정해 두거나 판을 직접 꾸며서 확인한다
+  // 미니 게임 창의 땅따먹기, 숫자 야구, 블록 쌓기, 숫자 합치기. 우연(Math.random)은 정해 두거나 판을 직접 꾸며서 확인한다
   console.log('[play: dots, baseball, blocks, merge]');
   for (const width of [1400, 760]) {
-    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.clock.install({ time: new Date(2026, 11, 15, 10, 35, 0) });
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await p.evaluate(() => localStorage.removeItem('classboard.records'));
     await sim(p, 'break');
     await sec(p, 'play', true);
-    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    await p.click('#btn-play');
+    const title = () => txt(p, '#play-title');
     const go = async t => { for (let i = 0; i < 15 && await title() !== t; i++) await p.click('#play-next'); return title(); };
     const box = s => p.locator(s).boundingBox();
     const fixRandom = () => p.evaluate(() => { window.realRandom = window.realRandom || Math.random; Math.random = () => 0; });
@@ -1913,15 +1937,14 @@ const addPerf = async (p, subj, text, inDays) => {
     const G = f => p.evaluate(f);
 
     // 땅따먹기: 체스 다음 장
-    ok(await go('땅따먹기') === '땅따먹기' && !(await big()) && await txt(p, '#dots-turn') === '노랑 차례', `[${width}] 땅따먹기: small, 노랑 first`, await txt(p, '#dots-turn'));
-    await fits(p, 'dots small');
+    ok(await go('땅따먹기') === '땅따먹기' && await txt(p, '#dots-turn') === '노랑 차례', `[${width}] 땅따먹기: 노랑 first`, await txt(p, '#dots-turn'));
+    await fits(p, 'dots');
     await p.click('#play-prev');
     ok(await title() === '체스', `[${width}] 땅따먹기 comes after 체스`);
     await p.click('#play-next');
-    await p.click('#dots');
     const lines = () => p.locator('#dots .dots-line').count(), boxes = () => p.locator('#dots .dots-box').count();
     const score = () => G(() => [...document.querySelectorAll('#dots-score span')].map(s => s.textContent).join(','));
-    ok(await big() && await lines() === 0, `[${width}] 땅따먹기: tapping the small board only makes it big`);
+    ok(await lines() === 0, `[${width}] 땅따먹기: an empty board to begin with`);
     const db = await box('#dots'), dst = await box('#dots-stage');
     const at = (x, y) => p.mouse.click(db.x + (x + .4) / 6.8 * db.width, db.y + (y + .4) / 4.8 * db.height);
     ok(Math.abs(db.width / db.height - 6.8 / 4.8) < .02 && (Math.abs(db.width - dst.width) < 2 || Math.abs(db.height - dst.height) < 2), `[${width}] 땅따먹기: the board fills the stage`, JSON.stringify([db, dst]));
@@ -1951,12 +1974,10 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await go('숫자 야구') === '숫자 야구', `[${width}] 숫자 야구 page`);
     await p.click('#play-prev');
     ok(await title() === '오늘의 퀴즈', `[${width}] 숫자 야구 comes after 오늘의 퀴즈`);
-    await p.click('#play-next'); await p.click('#play-size');
+    await p.click('#play-next');
     const slots = () => G(() => [...document.querySelectorAll('#ball-slots span')].map(s => s.textContent || '_').join(''));
-    ok(!(await big()) && !(await vis(p, '#ball-pad')) && await txt(p, '#ball-say') === '남은 기회 10', `[${width}] 숫자 야구 small: three slots, no keypad`);
-    await fits(p, 'ball small');
-    await p.click('#ball-say');
-    ok(await big() && await vis(p, '#ball-pad'), `[${width}] 숫자 야구: tapping the small one makes it big with the keypad`);
+    ok(await vis(p, '#ball-pad') && await slots() === '___' && await txt(p, '#ball-say') === '남은 기회 10', `[${width}] 숫자 야구: three slots and the keypad`, await slots());
+    await fits(p, 'ball');
     await fixRandom(); await p.click('#ball-new'); await realRandom(); // 숨긴 수는 123
     const key = d => p.click(`#ball-pad [data-d="${d}"]`), okBtn = '#ball-pad [data-act="ok"]', delBtn = '#ball-pad [data-act="del"]';
     const guess = async g => { for (const d of g) await key(d); await p.click(okBtn); };
@@ -1984,7 +2005,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await fits(p, 'ball lost');
 
     // 블록 쌓기: 순발력 다음 장
-    ok(await go('블록 쌓기') === '블록 쌓기' && await big(), `[${width}] 블록 쌓기 page (still big)`);
+    ok(await go('블록 쌓기') === '블록 쌓기', `[${width}] 블록 쌓기 page`);
     await p.click('#play-prev');
     ok(await title() === '원 그리기', `[${width}] 블록 쌓기 comes after 원 그리기`);
     await p.click('#play-next');
@@ -2036,18 +2057,20 @@ const addPerf = async (p, subj, text, inDays) => {
     ok((await B()).y === y0, `[${width}] 블록 쌓기: a paused block does not fall`);
     await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
     ok((await B()).run && await txt(p, '#blocks-run') === '멈춤', `[${width}] 블록 쌓기: tapping the board goes on`);
-    await p.click('#play-size');
-    ok(!(await big()) && !(await B()).run && !(await vis(p, '#blocks-pad')), `[${width}] 블록 쌓기: small panel pauses it, no keys`);
-    await fits(p, 'blocks small');
-    await p.click('#blocks');
-    ok(await big() && !(await B()).run, `[${width}] 블록 쌓기: tapping the small board only makes it big`);
+    await p.click('#play-close');
+    ok(!(await vis(p, '#play')) && !(await B()).run, `[${width}] 블록 쌓기: closing the window pauses it`);
+    await p.clock.runFor(2000);
+    await p.click('#btn-play');
+    ok(await title() === '블록 쌓기' && !(await B()).run && await txt(p, '#blocks-run') === '계속', `[${width}] 블록 쌓기: opened again, still paused`, await title());
+    await fits(p, 'blocks paused');
     await p.click('#blocks-run');
     await sim(p, 'class');
     ok(!(await B()).run, `[${width}] 블록 쌓기: class starts (board covered), it pauses`);
     await sim(p, 'break');
     // 판 끝까지 쌓이면 끝. 우리 반 최고 기록이 남는다
-    ok(await title() === '블록 쌓기', `[${width}] break again: still 블록 쌓기`, await title());
-    if (!(await big())) await p.click('#play-size');
+    ok(!(await vis(p, '#play')) && !(await B()).run, `[${width}] break again: the window stays closed, the game paused`);
+    await p.click('#btn-play');
+    ok(await title() === '블록 쌓기', `[${width}] opened again on 블록 쌓기`, await title());
     await p.click('#blocks-run');
     await G(() => { const b = window.boardPlay.blk; b.grid = Array(200).fill('S').map((v, i) => i % 10 === 9 ? '' : v); b.score = 1234; b.cur = { k: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], x: 4, y: -2 }; });
     await p.click('#blocks-pad [data-act="drop"]');
@@ -2096,17 +2119,13 @@ const addPerf = async (p, subj, text, inDays) => {
     await realRandom();
     await p.click('#merge-reset');
     ok(await p.locator('#merge text').count() === 2 && await txt(p, '#merge-say') === '', `[${width}] 숫자 합치기: 다시`);
-    await p.click('#play-size');
-    const before2 = await tiles();
-    await p.click('#merge');
-    ok(await big() && await tiles() === before2, `[${width}] 숫자 합치기: tapping the small board only makes it big`);
-    await p.click('#play-size');
-    await fits(p, 'merge small');
+    await fits(p, 'merge after 다시');
     // 기록은 다시 열어도 남는다
     await p.clock.resume();
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break'); await sec(p, 'play', true);
-    await go('숫자 합치기'); await p.click('#play-size');
+    await p.click('#btn-play');
+    await go('숫자 합치기');
     ok((await txt(p, '#merge-score')).includes('최고 1,000'), `[${width}] 숫자 합치기: the record is still there after reopening`, await txt(p, '#merge-score'));
     await go('블록 쌓기');
     ok((await txt(p, '#blocks-score')).includes('최고 1,234'), `[${width}] 블록 쌓기: the record is still there after reopening`, await txt(p, '#blocks-score'));
@@ -2117,23 +2136,22 @@ const addPerf = async (p, subj, text, inDays) => {
   // 원 그리기: 순발력 다음 장. 한 번에 원을 그리면 가장 잘 맞는 원을 찾아 정확도를 잰다
   console.log('[play: circle]');
   for (const width of [1400, 760]) {
-    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await p.evaluate(() => { localStorage.removeItem('classboard.records'); localStorage.removeItem('classboard.play'); });
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break'); await sec(p, 'play', true);
-    const title = () => txt(p, '#play-title'), big = () => p.evaluate(() => document.querySelector('#play').classList.contains('big'));
+    await p.click('#btn-play');
+    const title = () => txt(p, '#play-title');
     const go = async t => { for (let i = 0; i < 15 && await title() !== t; i++) await p.click('#play-next'); return title(); };
     const C = () => p.evaluate(() => { const c = window.boardPlay.circle; return { n: c.pts.length, acc: c.acc, fit: c.fit, say: document.querySelector('#circle-say').textContent, score: document.querySelector('#circle-score').textContent }; });
-    ok(await go('원 그리기') === '원 그리기' && !(await big()) && await txt(p, '#circle-score') === '정확도 –' && !(await vis(p, '#circle-reset')), `[${width}] 원 그리기: small, nothing drawn`, await txt(p, '#circle-score'));
-    await fits(p, 'circle small');
-    const mealH = async () => Math.round((await p.locator('#meal-box').boundingBox()).height), meal0 = await mealH(), small0 = await p.locator('#circle').boundingBox();
+    ok(await go('원 그리기') === '원 그리기' && await txt(p, '#circle-score') === '정확도 – 오늘 – 우리 반 –' && await p.isDisabled('#circle-reset'), `[${width}] 원 그리기: nothing drawn`, await txt(p, '#circle-score'));
+    await fits(p, 'circle');
     await p.click('#play-prev');
     ok(await title() === '순발력', `[${width}] 원 그리기 comes after 순발력`);
     await p.click('#play-next');
-    await p.click('#circle');
-    ok(await big() && (await C()).n === 0, `[${width}] 원 그리기: tapping the small board only makes it big`);
+    ok((await C()).n === 0, `[${width}] 원 그리기: an empty board to begin with`);
     const cb = await p.locator('#circle').boundingBox(), cst = await p.locator('#circle-stage').boundingBox();
     ok(Math.abs(cb.width - cb.height) < 1.5 && Math.abs(cb.height - Math.min(cst.width, cst.height)) < 2, `[${width}] 원 그리기: a square board that fills the stage`, JSON.stringify([cb, cst]));
     // 판 위에서 한 붓으로 그린다. f(t) 는 판 안의 자리(0~1)
@@ -2175,21 +2193,17 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#circle-reset');
     c = await C();
     ok(c.n === 0 && c.say === '' && await p.isDisabled('#circle-reset'), `[${width}] 지우기 clears the board`);
-    // 넘기기: 큰 판에서는 판을 밀어도 그리기다. 작은 판에서는 밀면 넘어간다
+    // 넘기기: 판을 밀면 그리기다. 창의 아래쪽 줄을 밀면 넘어간다
     const bb = await p.locator('#circle').boundingBox();
     await p.mouse.move(bb.x + bb.width * .2, bb.y + bb.height * .5); await p.mouse.down(); await p.mouse.move(bb.x + bb.width * .8, bb.y + bb.height * .5, { steps: 5 }); await p.mouse.up();
-    ok(await title() === '원 그리기' && (await C()).n > 0, `[${width}] big: dragging across the board draws, it does not turn the page`);
-    await p.click('#play-size');
-    const sb = await p.locator('#circle').boundingBox();
-    // 작게 한 바로 그때: 큰 판 크기의 놀이판이 남아 급식 판을 누르지 않는다(판들이 크게 하기 전 그대로)
-    ok(await mealH() === meal0 && Math.abs(sb.width - small0.width) < 1.5, `[${width}] back to small: the boards are laid out as before at once`, JSON.stringify([await mealH(), meal0, sb.width, small0.width]));
-    await fits(p, 'circle small again');
-    await p.mouse.move(sb.x + sb.width * .9, sb.y + sb.height * .5); await p.mouse.down(); await p.mouse.move(sb.x - sb.width, sb.y + sb.height * .5, { steps: 5 }); await p.mouse.up();
-    ok(await title() === '블록 쌓기' && !(await big()), `[${width}] small: swiping over the board turns the page`, await title());
+    ok(await title() === '원 그리기' && (await C()).n > 0, `[${width}] dragging across the board draws, it does not turn the page`);
+    { const hb = await p.locator('#play-head').boundingBox(), x = hb.x + hb.width * .3, y = hb.y + hb.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - hb.width * .15, y, { steps: 5 }); await p.mouse.up(); }
+    ok(await title() === '블록 쌓기', `[${width}] swiping along the bottom row of the window turns the page`, await title());
     // 기록은 이 칠판에 남는다
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break'); await sec(p, 'play', true);
-    await go('원 그리기'); await p.click('#play-size');
+    await p.click('#btn-play');
+    await go('원 그리기');
     ok(/우리 반 (99|100)\.\d%/.test(await txt(p, '#circle-score')), `[${width}] 원 그리기: the record is still there after reopening`, await txt(p, '#circle-score'));
     ok(errs.length === 0, `[${width}] circle: no page errors`, JSON.stringify(errs));
     await p.close();
@@ -2198,54 +2212,61 @@ const addPerf = async (p, subj, text, inDays) => {
   // 보일 놀이 고르기(on.gDraw …): 뺀 놀이는 넘겨도 나오지 않는다. 하나도 없으면 놀이 칸을 끈 것과 같다
   console.log('[play: picking games]');
   {
-    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const p = await b.newPage({ viewport: { width: 1400, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    // 창을 열고(닫혀 있으면) 한 바퀴 넘기며 이름을 모은다
     const names = async () => {
       const out = [];
+      if (!(await vis(p, '#play'))) await p.click('#btn-play');
       for (let i = 0; i < 16; i++) { const t = await txt(p, '#play-title'); if (out.includes(t)) break; out.push(t); await p.click('#play-next'); }
-      const first = out.includes('앨범') ? '앨범' : out[0], k = Math.max(0, out.indexOf(first));
+      const first = out.includes('낙서장') ? '낙서장' : out[0], k = Math.max(0, out.indexOf(first));
       return out.slice(k).concat(out.slice(0, k));
     };
     const KEYS = ['gDraw', 'gPick', 'gAsk', 'gOmok', 'gChess', 'gDots', 'gQuiz', 'gBall', 'gSpeed', 'gCircle', 'gBlocks', 'gMerge', 'gTimer'];
     await sim(p, 'break');
-    ok(!(await vis(p, '#game-picks')), 'the game row is hidden while the play zone is off');
+    ok(!(await vis(p, '#game-picks')), 'the game row is hidden while mini games are off');
     await sec(p, 'play', true);
     ok(await vis(p, '#game-picks') && await p.locator('#game-picks input').count() === 13 && await p.locator('#game-picks input:checked').count() === 13
       && (await p.evaluate(() => [...document.querySelectorAll('#game-picks input')].map(i => i.dataset.sec))).join() === KEYS.join(), 'play on: 13 games, all checked, keys in page order');
-    ok((await names()).length === 14, 'every game is shown at first');
+    ok((await names()).length === 13, 'every game is shown at first');
     for (const k of KEYS) if (!['gChess', 'gDots'].includes(k)) await sec(p, k, false);
-    ok((await names()).join() === '앨범,체스,땅따먹기' && await p.locator('#play-dots i').count() === 3, 'only 체스 and 땅따먹기 are left (and the album)', (await names()).join());
+    ok(!(await vis(p, '#play')), 'taking away the game on screen (낙서장) closes the window');
+    ok((await names()).join() === '체스,땅따먹기' && await p.locator('#play-dots i').count() === 2, 'only 체스 and 땅따먹기 are left', (await names()).join());
     await fits(p, 'picked two games');
-    await p.click('#play-next'); await p.click('#chess');
-    ok(await p.evaluate(() => document.querySelector('#play').classList.contains('big')) && await p.locator('#play-dots i').count() === 2, 'big: just the two games');
+    ok(await txt(p, '#play-title') === '체스', 'on 체스');
     await sec(p, 'gChess', false);
-    ok(await txt(p, '#play-title') === '땅따먹기' && await p.locator('#play-dots i').count() === 1, 'taking away the game being played moves on to one that is left', await txt(p, '#play-title'));
+    ok(!(await vis(p, '#play')) && await vis(p, '#btn-play'), 'taking away the game being played closes the window, the button stays');
+    await p.click('#btn-play');
+    ok(await txt(p, '#play-title') === '땅따먹기' && await p.locator('#play-dots i').count() === 1, 'the button opens the one that is left', await txt(p, '#play-title'));
     await sec(p, 'gDots', false);
-    ok(!(await vis(p, '#play')) && await vis(p, '#album') && await vis(p, '#frame') && !(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))), 'no game left: the play zone goes, the album is a plain album again');
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')) && await vis(p, '#album') && await vis(p, '#frames'), 'no game left: no window and no button, the album is untouched');
     await fits(p, 'no game left');
     await st(p, 'nophoto');
-    ok(!(await vis(p, '#album')) && !(await vis(p, '#play')), 'no game and no photo: no album box at all');
+    ok(!(await vis(p, '#album')) && !(await vis(p, '#btn-play')), 'no game and no photo: no album box, no button');
     await st(p, 'nophoto', false);
     // 타이머를 빼면 가던 타이머도 멈춘다
     await sec(p, 'gTimer', true);
-    ok((await names()).join() === '앨범,타이머', 'back with only 타이머');
-    await p.click('#play-next'); await p.click('.timer-side [data-min="5"]');
+    ok((await names()).join() === '타이머' && await p.getAttribute('#btn-play', 'aria-label') === '뽑기와 타이머', 'back with only 타이머');
+    await p.click('.timer-side [data-min="5"]');
     ok(await p.evaluate(() => /^0[45]:\d\d$/.test(document.querySelector('#timer-num').textContent)), 'timer started');
-    await sec(p, 'gTimer', false); await sec(p, 'gTimer', true);
-    await p.click('#play-next');
+    await sec(p, 'gTimer', false);
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')), 'taking 타이머 away closes the window and the button goes');
+    await sec(p, 'gTimer', true);
+    ok(!(await vis(p, '#play')) && await txt(p, '#btn-play-time') === '', 'back again: closed, nothing running beside the button');
+    await p.click('#btn-play');
     ok(await txt(p, '#timer-num') === '00:00' && await p.isDisabled('#timer-reset'), 'taking 타이머 away stops it', await txt(p, '#timer-num'));
-    // 수업 시간에 숨기기와 함께: 뽑기·타이머 가운데 고른 것만 남고, 둘 다 뺐으면 수업 시간에는 놀이 칸이 없다
+    // 수업 시간에 숨기기와 함께: 뽑기·타이머 가운데 고른 것만 남고, 둘 다 뺐으면 수업 시간에는 단추가 없다
     for (const k of KEYS) await sec(p, k, true);
     await sec(p, 'gPick', false); await sec(p, 'playhide', true);
     await sim(p, 'class'); await p.click('#btn-show');
-    ok((await names()).join() === '앨범,타이머', 'class with playhide: only 타이머 (뽑기 was taken away)', (await names()).join());
+    ok((await names()).join() === '타이머', 'class with playhide: only 타이머 (뽑기 was taken away)', (await names()).join());
     await sec(p, 'gTimer', false);
-    ok(!(await vis(p, '#play')) && await vis(p, '#frame'), 'class with playhide, no tools picked: no play zone');
+    ok(!(await vis(p, '#play')) && !(await vis(p, '#btn-play')) && await vis(p, '#frames'), 'class with playhide, no tools picked: no button');
     await sim(p, 'break');
-    ok(await vis(p, '#play') && (await names()).length === 12, 'break: the other eleven games are back', (await names()).join());
+    ok(await vis(p, '#btn-play') && (await names()).length === 11, 'break: the other eleven games are back', (await names()).join());
     await sec(p, 'play', false);
-    ok(!(await vis(p, '#game-picks')) && !(await vis(p, '#play')), 'play off: the game row hides again');
+    ok(!(await vis(p, '#game-picks')) && !(await vis(p, '#play')) && !(await vis(p, '#btn-play')), 'play off: the game row hides again');
     ok(errs.length === 0, 'picking games: no page errors', JSON.stringify(errs));
     await p.close();
   }
@@ -2435,63 +2456,94 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
-  // 포스터: 공지 판 오른쪽에 판 높이만큼 세워 두고(여러 장이면 1분마다 다음 장), 누르거나 아래 단추로 칠판 가득 본다
+  // 포스터: 그 공지 줄 끝에 작은 그림으로 붙고(공지 자리를 차지하지 않는다), 오른쪽 위 앨범 칸에 앨범 사진과 한 줄로 걸린다.
+  // 작은 그림이나 걸린 포스터를 누르거나 아래 단추를 누르면 칠판 가득 본다
   console.log('[poster notices]');
   for (const width of [1920, 1400, 760]) {
-    const p = await b.newPage({ viewport: { width, height: 1200 } });
+    const p = await b.newPage({ viewport: { width, height: 1300 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     const asked = []; p.on('request', r => asked.push(r.url()));
-    await p.clock.install({ time: new Date(2026, 11, 14, 10, 35, 0) });
+    await p.clock.install({ time: new Date(2026, 11, 14, 10, 36, 0) }); // 포스터가 걸리는 분 (세 분에 한 번은 앨범 사진 차례)
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
-    ok(!(await vis(p, '#poster')) && !(await vis(p, '#btn-poster')) && await p.locator('#view-normal .zone-notice.has-poster').count() === 0
-      && await p.locator('#rows').evaluate(e => getComputedStyle(e).marginRight) === '0px', `${width}: no poster, no room kept for one`);
-    await st(p, 'poster');
+    await st(p, 'nobday'); // 공지 여섯 줄 아래에 방과후 휴강만 있는 날: 앨범 칸이 설 자리가 있다
+    const SHAPES = [1200 / 1697, 1600 / 1200];
+    // 공지 줄과 앨범 칸의 모양
     const geo = () => p.evaluate(() => {
-      const z = document.querySelector('#view-normal .zone-notice'), r = z.getBoundingClientRect(), cs = getComputedStyle(z);
-      const inner = { l: r.left + parseFloat(cs.paddingLeft), r: r.right - parseFloat(cs.paddingRight), t: r.top + parseFloat(cs.paddingTop), b: r.bottom - parseFloat(cs.paddingBottom) };
-      const ps = document.querySelector('#poster').getBoundingClientRect(), img = document.querySelector('#poster-img');
-      return { inner, ps: { l: ps.left, r: ps.right, t: ps.top, b: ps.bottom, w: ps.width, h: ps.height }, liRight: Math.max(...[...document.querySelectorAll('#rows li')].map(li => li.getBoundingClientRect().right)),
-        src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0 };
+      const R = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+      const lis = [...document.querySelectorAll('#rows > li')], album = document.querySelector('#album'), meal = document.querySelector('#meal-box'), zone = document.querySelector('#view-normal .zone-notice');
+      const cs = getComputedStyle(album), ab = R(album);
+      return {
+        rows: lis.map(li => { const m = li.querySelector('.pmark'), i = m && m.querySelector('img'); return { li: R(li), mark: m && R(m), src: i && i.getAttribute('src'), loaded: !!i && i.complete && i.naturalWidth > 0, shape: i && i.naturalWidth / i.naturalHeight, n: m && m.dataset.poster }; }),
+        zone: R(zone), album: album.getClientRects().length ? ab : null, meal: meal.getClientRects().length ? R(meal) : null,
+        inner: { l: ab.l + parseFloat(cs.paddingLeft), r: ab.r - parseFloat(cs.paddingRight), t: ab.t + parseFloat(cs.paddingTop), b: ab.b - parseFloat(cs.paddingBottom) },
+        frames: [...document.querySelectorAll('#frames > *')].map(f => { const i = f.querySelector('img'); return { box: R(f), sheet: f.classList.contains('sheet'), n: f.dataset.poster, src: i.getAttribute('src'), loaded: i.complete && i.naturalWidth > 0, img: R(i) }; }),
+        shown: !document.querySelector('#frames').hidden,
+      };
     });
+    const g0 = await geo();
+    ok(g0.rows.every(r => !r.mark) && !(await vis(p, '#btn-poster')) && g0.frames.length === 1 && !g0.frames[0].sheet && await p.locator('#rows li.has-pic').count() === 0, `${width}: no poster: no small pictures, only the photo in the album box`, JSON.stringify(g0.frames));
+    await st(p, 'poster');
     let g = await geo();
-    ok(Math.abs(g.ps.r - g.inner.r) < 1.5 && Math.abs(g.ps.t - g.inner.t) < 1.5 && g.ps.b <= g.inner.b + 1 && g.ps.w <= (g.inner.r - g.inner.l) * .42 + 1 && g.ps.w > 20,
-      `${width}: the poster stands at the right of the notice panel, inside it, at most 42% of its width`, JSON.stringify(g));
-    ok([1200 / 1697, 1600 / 1200].some(k => Math.abs(g.ps.w / g.ps.h - k) < .02) && g.loaded, `${width}: drawn at its own shape`, g.ps.w / g.ps.h);
-    ok(g.liRight <= g.ps.l + 1, `${width}: notice lines stay left of the poster`, JSON.stringify([g.liRight, g.ps.l]));
+    const marks = g.rows.filter(r => r.mark);
+    // 작은 그림: 그 공지 줄의 오른쪽 끝에, 줄 높이 안에. 줄의 높이도 공지 판의 너비도 그대로다
+    ok(marks.length === 2 && marks.every(r => r.loaded && r.mark.t >= r.li.t - 1 && r.mark.b <= r.li.b + 1 && r.mark.r <= r.li.r + 1 && r.mark.l > r.li.l + r.li.w * .5 && r.mark.h > 8 && r.mark.w > 5), `${width}: each poster notice carries a small picture at the end of its line`, JSON.stringify(marks));
+    // 작은 그림을 잠깐 숨겨 보아도 줄 높이가 같다(그림이 줄을 키우지 않는다)
+    const bare = await p.evaluate(() => { const ms = [...document.querySelectorAll('#rows .pmark')]; ms.forEach(m => { m.style.display = 'none'; }); const h = [...document.querySelectorAll('#rows > li')].map(li => li.getBoundingClientRect().height); ms.forEach(m => { m.style.display = ''; }); return h; });
+    ok(g.rows.every((r, i) => !i || r.li.t >= g.rows[i - 1].li.b - 1) && g.rows.every((r, i) => Math.abs(r.li.h - bare[i]) < 1.5) && Math.abs(g.zone.w - g0.zone.w) < 1,
+      `${width}: the lines keep their height and the notice panel its width`, JSON.stringify([g.rows.map(r => r.li.h), bare, g.zone.w, g0.zone.w]));
+    ok(marks.every(r => { const k = r.mark.w / r.mark.h; return k > .55 && k < 1.75; }) && marks[0].src !== marks[1].src, `${width}: the small pictures are near the posters' own shapes`, JSON.stringify(marks.map(r => r.mark.w / r.mark.h)));
+    // 앨범 칸: 포스터 두 장이 같은 높이로 한 줄에, 제 모양대로. 급식은 그 아래
+    const sheets = g.frames.filter(f => f.sheet);
+    ok(g.shown && sheets.length === 2 && sheets.map(f => f.n).join() === '0,1' && sheets.every(f => f.loaded && SHAPES.some(k => Math.abs(f.box.w / f.box.h - k) < .03)), `${width}: both posters hang in the album box at their own shapes`, JSON.stringify(g.frames));
+    ok(g.frames.every(f => Math.abs(f.box.h - g.frames[0].box.h) < 1 && f.box.l >= g.inner.l - 1 && f.box.r <= g.inner.r + 1 && f.box.t >= g.inner.t - 1 && f.box.b <= g.inner.b + 1) && g.frames.every((f, i) => !i || f.box.l >= g.frames[i - 1].box.r),
+      `${width}: one row, one height, inside the box, side by side`, JSON.stringify([g.frames.map(f => f.box), g.inner]));
+    ok(sheets.every((f, i) => f.src === marks[i].src), `${width}: the hung posters are the ones marked in the notices, in order`);
+    ok(g.album && g.meal && g.meal.t >= g.album.b - 1 && Math.abs(g.album.l - g.meal.l) < 2, `${width}: the meal panel sits below the album box`, JSON.stringify([g.album, g.meal]));
+    ok(await p.evaluate(() => document.querySelector('#col-main').contains(document.querySelector('#ac-box'))), `${width}: 방과후 휴강 goes under the notices while the album box is up`);
     ok(await vis(p, '#btn-poster') && await txt(p, '#btn-poster') === '포스터 크게', `${width}: a low button opens posters large`);
     const low = await p.locator('#btn-poster').boundingBox(), board = await p.locator('.board').boundingBox();
     ok(low.y + low.height / 2 > board.y + board.height * .9, `${width}: that button sits in the bottom line`);
     await fits(p, `poster ${width}`);
     if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-poster.png` });
-    // 1분마다 다음 포스터
-    const first = g.src;
-    await p.clock.runFor(61000);
-    g = await geo();
-    ok(g.src !== first && g.loaded && [1200 / 1697, 1600 / 1200].some(k => Math.abs(g.ps.w / g.ps.h - k) < .02) && g.liRight <= g.ps.l + 1, `${width}: the next poster a minute later, still left clear`, JSON.stringify(g));
-    await fits(p, `second poster ${width}`);
-    // 크게 보기
-    await p.click('#poster');
+    // 크게 보기: 공지 줄의 작은 그림을 누르면 그 포스터가 뜬다
     const big = () => p.evaluate(() => ({ src: document.querySelector('#poster-big-img').getAttribute('src'), n: document.querySelector('#poster-n').textContent, alt: document.querySelector('#poster-big-img').alt }));
+    await p.locator('#rows .pmark').nth(1).click();
     let k = await big();
-    ok(await vis(p, '#poster-big') && k.src === g.src && /^\d \/ 2$/.test(k.n) && k.alt.length > 2 && await vis(p, '#poster-prev') && await vis(p, '#poster-next'), `${width}: tapping the poster shows that one large, with paging`, JSON.stringify(k));
+    ok(await vis(p, '#poster-big') && k.src === marks[1].src && k.n === '2 / 2' && k.alt.length > 2 && await vis(p, '#poster-prev') && await vis(p, '#poster-next'), `${width}: tapping a small picture shows that poster large, with paging`, JSON.stringify(k));
     const pb = await p.locator('#poster-big').boundingBox(), shown = await p.locator('#poster-big-img').evaluate(e => { const r = e.getBoundingClientRect(), k = Math.min(r.width / e.naturalWidth, r.height / e.naturalHeight); return { w: e.naturalWidth * k, h: e.naturalHeight * k, r }; });
     const inside = await p.locator('.board').evaluate(e => ({ width: e.clientWidth, height: e.clientHeight })); // 칠판 테두리 안쪽
     ok(Math.abs(pb.width - inside.width) < 2 && Math.abs(pb.height - inside.height) < 2 && (shown.h > inside.height * .7 || shown.w > inside.width * .9), `${width}: the large poster fills the board`, JSON.stringify([pb, inside, shown]));
     const close = await p.locator('#poster-close').boundingBox();
     ok(close.y > pb.y + pb.height * .85 && await txt(p, '#poster-close') === '닫기', `${width}: the close button is at the bottom`, JSON.stringify(close));
     if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-poster-big.png` });
-    await p.click('#poster-next');
-    const k2 = await big();
-    ok(k2.src !== k.src && k2.n !== k.n, `${width}: › shows the other poster`, JSON.stringify([k.n, k2.n]));
     await p.click('#poster-prev');
-    ok((await big()).src === k.src, `${width}: ‹ goes back`);
+    const k2 = await big();
+    ok(k2.src === marks[0].src && k2.n === '1 / 2', `${width}: ‹ shows the other poster`, JSON.stringify([k.n, k2.n]));
+    await p.click('#poster-next');
+    ok((await big()).src === k.src, `${width}: › goes back`);
     await p.keyboard.press('Escape');
     ok(!(await vis(p, '#poster-big')), `${width}: closes with Escape`);
-    await p.click('#btn-poster');
-    ok(await vis(p, '#poster-big') && (await big()).src === g.src, `${width}: the low button opens the poster now on the panel`);
+    // 걸린 포스터를 눌러도, 아래 단추를 눌러도 뜬다
+    await p.locator('#frames .sheet').nth(1).click();
+    ok(await vis(p, '#poster-big') && (await big()).src === marks[1].src, `${width}: tapping a hung poster shows that one large`);
     await p.locator('#poster-big-img').click();
     ok(!(await vis(p, '#poster-big')), `${width}: tapping the picture closes it`);
+    await p.click('#btn-poster');
+    ok(await vis(p, '#poster-big') && (await big()).src === marks[0].src, `${width}: the low button opens the first hung poster`);
+    await p.click('#poster-close');
+    ok(!(await vis(p, '#poster-big')), `${width}: 닫기 closes it`);
+    // 세 분을 지켜본다: 포스터가 걸린 분이 있고, 앨범 사진이 걸리는 분도 있다(사진이 함께 들어갈 자리가 없으면 3분에 한 번 사진 차례). 작은 그림과 단추는 내내 그대로다
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      const m = await geo();
+      seen.push(m.frames.map(f => f.sheet ? 'P' : 'A').join(''));
+      ok(m.shown && m.frames.length > 0 && m.frames.every(f => f.loaded) && m.rows.filter(r => r.mark).length === 2 && await vis(p, '#btn-poster'), `${width}: minute ${i}: something hangs, the small pictures and the button stay`, seen[i]);
+      await fits(p, `poster minute ${i} ${width}`);
+      if (!m.frames.some(f => f.sheet)) { await p.click('#btn-poster'); ok((await big()).src === marks[0].src, `${width}: photo's turn: the low button still opens the first poster`); await p.keyboard.press('Escape'); }
+      await p.clock.runFor(60000);
+    }
+    ok(seen.some(v => v.includes('P')) && seen.some(v => v.includes('A')), `${width}: over three minutes both the posters and the album photo get shown`, seen.join(' '));
     // QR코드와 포스터는 하나만 크게
     await st(p, 'qr');
     await p.click('#btn-qr');
@@ -2503,7 +2555,17 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await vis(p, '#poster-big') && !(await vis(p, '#qr-big')), `${width}: opening a poster closes the large QR code`);
     await tap('btn-qr');
     ok(await vis(p, '#qr-big') && !(await vis(p, '#poster-big')), `${width}: and the other way round`);
-    await p.click('#qr-close'); await st(p, 'qr', false);
+    await p.click('#qr-close');
+    // QR 단추가 있는 줄에도 작은 그림은 줄 안에 붙는다
+    { const m = await geo(); ok(m.rows.filter(r => r.mark).every(r => r.mark.t >= r.li.t - 1 && r.mark.b <= r.li.b + 1 && r.mark.r <= r.li.r + 1), `${width}: with QR notices too, the small pictures stay inside their lines`); await fits(p, `poster with qr ${width}`); }
+    await st(p, 'qr', false);
+    // 미니 게임 창이 떠 있어도 포스터는 그 위에 가득 뜬다
+    await sec(p, 'play', true); await p.click('#btn-play'); await tap('btn-poster');
+    ok(await vis(p, '#poster-big') && await p.evaluate(() => { const b = document.querySelector('#poster-big').getBoundingClientRect(); return document.querySelector('#poster-big').contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height * .3)); }), `${width}: a large poster covers the mini game window`);
+    await p.keyboard.press('Escape');
+    ok(!(await vis(p, '#poster-big')), `${width}: Escape closes the poster first`);
+    if (await vis(p, '#play')) await p.click('#play-close');
+    await sec(p, 'play', false);
     // 5분 동안 그대로 두면 저절로 닫힌다
     await p.click('#btn-poster');
     await p.clock.runFor(6 * 60000);
@@ -2513,12 +2575,137 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'class');
     ok(!(await vis(p, '#widget')) && !(await vis(p, '#poster-big')) && !(await vis(p, '#btn-poster')), `${width}: hidden with the board in class`);
     await p.click('#btn-show');
-    ok(await vis(p, '#poster') && await vis(p, '#btn-poster') && !(await vis(p, '#poster-big')), `${width}: showing the board brings the poster back, not the large view`);
+    ok(await p.locator('#rows .pmark:visible').count() === 2 && await vis(p, '#btn-poster') && !(await vis(p, '#poster-big')), `${width}: showing the board brings the small pictures back, not the large view`);
     await sim(p, 'break');
-    // 포스터 공지가 내려가면 자리도 돌려준다
+    // 사진이 없는 반: 포스터만 걸린다. 사진 칸을 끈 반도 포스터는 걸린다
+    await st(p, 'nophoto');
+    { const m = await geo(); ok(m.shown && m.frames.length === 2 && m.frames.every(f => f.sheet), `${width}: no album photo: the posters hang every minute`, JSON.stringify(m.frames.map(f => f.sheet))); await fits(p, `poster without photo ${width}`); }
+    await st(p, 'nophoto', false);
+    // 공지가 많아 앨범 칸이 설 자리가 없는 날(공지 여섯 줄 아래에 방과후 휴강과 생일): 앨범 칸은 접히고, 작은 그림과 아래 단추로 본다
+    await st(p, 'nobday', false);
+    { const m = await geo(); ok(!m.album && m.rows.filter(r => r.mark && r.loaded).length === 2 && await vis(p, '#btn-poster') && await p.evaluate(() => document.querySelector('#col-side').contains(document.querySelector('#bday-box')) && document.querySelector('#col-side').contains(document.querySelector('#ac-box'))),
+      `${width}: a full day: the album box folds, the small pictures and the button stay`, JSON.stringify(m.album)); }
+    await fits(p, `poster on a full day ${width}`);
+    await p.locator('#rows .pmark').first().click();
+    ok(await vis(p, '#poster-big') && (await big()).src === marks[0].src, `${width}: full day: a small picture still opens its poster`);
+    await p.keyboard.press('Escape');
+    await p.click('#btn-poster');
+    ok(await vis(p, '#poster-big') && (await big()).src === marks[0].src, `${width}: full day: the low button opens the first poster`);
+    await p.keyboard.press('Escape');
+    if (width === 1920) await p.locator('.board').screenshot({ path: `${out}/w-poster-full-day.png` });
+    // 포스터 공지가 내려가면 작은 그림도 걸린 것도 사라지고 앨범 사진만 남는다
     await st(p, 'poster', false);
-    ok(!(await vis(p, '#poster')) && !(await vis(p, '#btn-poster')) && await p.locator('#rows').evaluate(e => getComputedStyle(e).marginRight) === '0px', `${width}: gone with the notice, room given back`);
+    g = await geo();
+    ok(g.rows.every(r => !r.mark) && !(await vis(p, '#btn-poster')) && g.frames.length === 1 && !g.frames[0].sheet, `${width}: gone with the notice, the album photo alone again`, JSON.stringify(g.frames));
+    await fits(p, `poster gone ${width}`);
     ok(errs.length === 0 && asked.every(u => !/^https?:/.test(u)), `${width}: no page errors, nothing fetched`, JSON.stringify([errs, asked.filter(u => /^https?:/.test(u))]));
+    await p.close();
+  }
+  // 급식: 한 끼씩 보이고(오전에는 점심, 점심이 지나면 저녁) 옆으로 넘긴다. 내일 급식까지 이어지고, 내일로 가면 오늘 단추가 생기며,
+  // 1분 동안 건드리지 않으면 지금 끼니로 돌아온다. 넘겨도 판의 높이는 그대로다
+  console.log('[meal slides]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    const M = () => p.evaluate(() => {
+      const on = document.querySelector('.meal-slide.on'), q = s => document.querySelector(s), nav = s => q(s).hidden ? 'none' : q(s).disabled ? 'off' : 'on';
+      return { title: q('#meal-title').textContent, n: document.querySelectorAll('.meal-slide').length, seen: [...document.querySelectorAll('.meal-slide')].filter(e => getComputedStyle(e).visibility === 'visible').length,
+        tags: on ? [...on.querySelectorAll('.meal-tag')].map(e => e.textContent).join() : '', hearts: on ? on.querySelectorAll('.heart').length : -1, text: on ? [...on.querySelectorAll('p')].map(e => e.textContent).join(' / ') : '',
+        today: !q('#meal-today').hidden, prev: nav('#meal-prev'), next: nav('#meal-next'), h: q('#meal-box').getBoundingClientRect().height, cal: q('.board').classList.contains('on-cal') };
+    });
+    const box = s => p.locator(s).boundingBox();
+    // 넘길 때 새 장이 0.2초 동안 옆에서 들어온다. 그 움직임이 끝난 뒤에 잰다
+    const mfits = async n => { await p.evaluate(() => Promise.all([...document.querySelectorAll('.meal-slide')].flatMap(e => e.getAnimations()).map(a => a.finished))); await fits(p, n); };
+    const swipe = async dx => { const r = await box('#meal-list'), x = r.x + r.width / 2, y = r.y + r.height * .7; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y, { steps: 3 }); await p.mouse.move(x + dx, y, { steps: 3 }); await p.mouse.up(); };
+    const far = (await box('.board')).width * .08;
+    let m = await M();
+    const h0 = m.h, lunch = m.text, same = v => Math.abs(v - h0) < 1;
+    ok(m.title === '오늘의 급식메뉴' && m.n === 4 && m.seen === 1 && m.tags === '점심' && m.hearts === 1 && !m.today && m.prev === 'off' && m.next === 'on' && lunch.includes(', ') && !lunch.includes(' / '),
+      `[${width}] morning: today's lunch alone, more to the right`, JSON.stringify(m));
+    // ‹ › 는 제목 양옆에, 제목과 같은 줄에
+    const [pv, nx, tt, mb] = [await box('#meal-prev'), await box('#meal-next'), await box('#meal-title'), await box('#meal-box')];
+    ok(pv.x + pv.width <= tt.x + 1 && nx.x >= tt.x + tt.width - 1 && Math.abs((nx.y + nx.height / 2) - (tt.y + tt.height / 2)) < tt.height / 2 && pv.x >= mb.x && nx.x + nx.width <= mb.x + mb.width,
+      `[${width}] ‹ › sit either side of the title, inside the panel`, JSON.stringify([pv, tt, nx]));
+    ok(nx.width >= (await box('.board')).width * .017, `[${width}] the page buttons are big enough to tap`, String(nx.width));
+    await mfits('meal: lunch');
+    await p.click('#meal-next');
+    m = await M();
+    ok(m.title === '오늘의 급식메뉴' && m.tags === '저녁' && m.hearts === 1 && m.text !== lunch && !m.today && m.prev === 'on' && m.next === 'on' && m.seen === 1 && same(m.h), `[${width}] › → tonight's dinner; the panel keeps its height`, JSON.stringify(m));
+    await mfits('meal: dinner');
+    await swipe(-far);
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '점심' && m.hearts === 0 && m.today && !m.cal && same(m.h), `[${width}] swipe left → tomorrow's lunch: an 오늘 button, no heart, and the calendar stays shut`, JSON.stringify(m));
+    const td = await box('#meal-today');
+    ok(td.x >= mb.x && td.x + td.width <= mb.x + mb.width && td.y >= mb.y && td.y + td.height <= mb.y + mb.height, `[${width}] 오늘 sits inside the meal panel`, JSON.stringify([td, mb]));
+    await mfits('meal: tomorrow');
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-meal-tomorrow.png` });
+    await p.click('#meal-next');
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '저녁' && m.next === 'off' && m.today, `[${width}] the last page is tomorrow's dinner`, JSON.stringify(m));
+    await swipe(-far);
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '저녁' && !m.cal, `[${width}] swiping past the end stays there (and still does not open the calendar)`);
+    await swipe(far);
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '점심', `[${width}] swipe right → one back`);
+    await p.click('#meal-today');
+    m = await M();
+    ok(m.title === '오늘의 급식메뉴' && m.tags === '점심' && !m.today && m.prev === 'off' && m.text === lunch, `[${width}] 오늘 → back to the meal of the hour`, JSON.stringify(m));
+    // 1분 동안 건드리지 않으면 돌아온다. 판을 건드리면 1분을 다시 센다
+    await p.click('#meal-next'); await p.click('#meal-next');
+    await p.clock.runFor(40000);
+    ok((await M()).title === '내일의 급식메뉴', `[${width}] 40 seconds later: still on tomorrow`);
+    await p.mouse.click(tt.x + tt.width / 2, tt.y + tt.height / 2);
+    await p.clock.runFor(40000);
+    ok((await M()).title === '내일의 급식메뉴', `[${width}] touching the panel starts the minute again`);
+    await st(p, 'noac'); await st(p, 'noac', false);
+    ok((await M()).title === '내일의 급식메뉴', `[${width}] a redraw keeps the page it was turned to`);
+    await p.clock.runFor(25000);
+    m = await M();
+    ok(m.title === '오늘의 급식메뉴' && m.tags === '점심' && !m.today, `[${width}] a minute untouched → back by itself`, JSON.stringify(m));
+    // 하트는 넘겼다 와도 남는다
+    await p.click('#heart-lunch');
+    await p.click('#meal-next'); await p.click('#meal-prev');
+    ok(await p.evaluate(() => document.querySelector('#heart-lunch b').textContent) === '1' && (await M()).tags === '점심', `[${width}] the heart count stays after turning away and back`);
+    // 방과 후: 저녁이 먼저. 넘기면 내일 점심, 앞으로 넘기면 오늘 점심도 아직 볼 수 있다
+    await sim(p, 'after');
+    m = await M();
+    ok(m.title === '오늘의 급식메뉴' && m.tags === '저녁' && !m.today && m.prev === 'on' && m.next === 'on' && same(m.h), `[${width}] after lunch: dinner comes first`, JSON.stringify(m));
+    await p.click('#meal-next');
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '점심' && m.today, `[${width}] after lunch: › → tomorrow's lunch`, JSON.stringify(m));
+    await p.click('#meal-today');
+    ok((await M()).tags === '저녁' && (await M()).title === '오늘의 급식메뉴', `[${width}] after lunch: 오늘 → dinner again`);
+    await p.click('#meal-prev');
+    m = await M();
+    ok(m.title === '오늘의 급식메뉴' && m.tags === '점심' && m.prev === 'off' && !m.today, `[${width}] after lunch: ‹ → today's lunch can still be seen`, JSON.stringify(m));
+    await p.clock.runFor(61000);
+    ok((await M()).tags === '저녁', `[${width}] …and it goes back to dinner after a minute`);
+    await mfits('meal: after school');
+    // 점심·저녁 함께 보기(on.mealboth): 하루가 한 장
+    await sec(p, 'mealboth', true);
+    m = await M();
+    const hb = m.h;
+    ok(m.n === 2 && m.tags === '점심,저녁' && m.hearts === 2 && m.title === '오늘의 급식메뉴' && m.prev === 'off' && m.next === 'on' && !m.today, `[${width}] both together: one page a day`, JSON.stringify(m));
+    await p.click('#meal-next');
+    m = await M();
+    ok(m.title === '내일의 급식메뉴' && m.tags === '점심,저녁' && m.hearts === 0 && m.today && Math.abs(m.h - hb) < 1, `[${width}] both together: tomorrow's page, same height`, JSON.stringify(m));
+    await mfits('meal: both, tomorrow');
+    await p.click('#meal-today');
+    await sec(p, 'mealboth', false);
+    ok((await M()).n === 4 && (await M()).tags === '저녁', `[${width}] back to one at a time`);
+    // 급식 칸을 끈 반에는 판이 없다
+    await sec(p, 'meal', false);
+    ok(!(await vis(p, '#meal-box')), `[${width}] meal section off: no panel`);
+    await sec(p, 'meal', true);
+    ok(await vis(p, '#meal-box'), `[${width}] meal section on again`);
+    // 급식 판 밖에서 밀면 달력이 열린다(급식 판에서 민 것만 급식이 받는다)
+    { const z = await box('#view-normal .zone-notice'), x = z.x + z.width * .7, y = z.y + z.height * .5; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - far * 2, y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(450); }
+    ok((await M()).cal, `[${width}] a swipe outside the meal panel still opens the calendar`);
+    ok(errs.length === 0, `[${width}] meal slides: no page errors`, JSON.stringify(errs));
     await p.close();
   }
   // 금요일과 주말에도 오류 없이 열리는지

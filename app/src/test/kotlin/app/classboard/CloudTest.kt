@@ -98,6 +98,8 @@ class CloudTest {
 
     @Test fun mealsOneAtATime_followTheLunchBreak() {
         fun at(h: Int, m: Int) = LocalDateTime.of(2026, 12, 10, h, m).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+        assertEquals("따로 정하지 않은 반은 하나씩 보인다 (3.12)", "lunch", Cloud.mealNow(prefs, at(9, 0)))
+        prefs.classJson = o().put("name", "1학년 3반").put("on", o().put("mealboth", true)).toString()
         assertNull("함께 보이는 반에서는 고르지 않는다", Cloud.mealNow(prefs, at(9, 0)))
         prefs.classJson = o().put("name", "1학년 3반").put("on", o().put("mealboth", false)).toString()
         assertEquals("평소 일과: 5교시가 시작할 때", 13 * 60 + 20, Cloud.lunchEnd(prefs, today))

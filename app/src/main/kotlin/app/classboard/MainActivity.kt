@@ -365,7 +365,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         val kept = Meals.today(prefs) // 나이스에서 못 받았을 때 앱에 담아 둔 자료
         val why = prefs.mealsError.takeIf { it.isNotBlank() }
         return when {
-            day != null && !day.empty -> "오늘 급식: 받았습니다 (중식 ${day.lunch.size}가지, 석식 ${day.dinner.size}가지)."
+            day != null && !day.empty -> "오늘 급식: 받았습니다 (점심 ${day.lunch.size}가지, 저녁 ${day.dinner.size}가지)."
             day != null -> "오늘 급식: 나이스에 올라온 급식이 없습니다."
             kept != null && !kept.empty ->
                 "오늘 급식: 앱에 담아 둔 자료를 보여 줍니다(${seedMade()}에 받은 것)." + (why?.let { " 나이스에서는 받지 못했습니다($it)." } ?: "")

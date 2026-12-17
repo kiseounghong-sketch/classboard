@@ -323,7 +323,7 @@ class BoardActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeList
         /** 이 값들이 바뀌면 화면을 다시 그린다. */
         private val WATCHED = setOf(
             "notices", "connected", "className", "classCode", "timetable", "timetableNext", "comci",
-            "meals", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset", "apps",
+            "meals", "mealsNext", "schedule", "mealSchool", "classData", "schoolData", "perfs", "demo", "rev", "clockOffset", "apps",
             "photos", "photosLocal", "weather",
         )
     }
