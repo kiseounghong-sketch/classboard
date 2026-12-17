@@ -296,6 +296,7 @@ const overflow = (page) => page.evaluate(() => {
       "고치기를 누르면 ‘공지 고치기’가 열리고 보낸 내용이 입력 칸에 채워진다 (보내는 사람 칸은 없다)", [await isAt(A, "notice", "send"), await peek("#h-compose"), await peek("#btn-send"), await A.inputValue("#until"),
         await sees(A, "#edit-bar"), await sees(A, "#btn-edit-cancel"), await sees(A, "#edit-urgent-note"), await sees(A, "#by"), await A.inputValue("#text"), await A.inputValue("#when"), await A.evaluate(() => document.activeElement.id)]);
     ok((await A.locator(`#list-active ${row(n1[0])}.editing`).count()) === 1 && (await A.locator("tr.editing").count()) === 1, "표에서 고치는 줄이 표시된다");
+    ok(await A.evaluate(() => document.getElementById("poster-week-note").hidden), "고치는 동안에는 포스터를 붙이면 내리는 때가 바뀐다는 말이 빠진다 (고칠 때는 내리는 때를 건드리지 않는다)");
     await A.check("#urgent");
     ok(await sees(A, "#edit-urgent-note") && (await peek("#edit-urgent-note")).includes("알림음이 다시 울리지 않습니다") && (await peek("#btn-send")) === "고친 내용 저장" && !(await A.evaluate(() => document.getElementById("btn-send").classList.contains("warn"))),
       "고치는 동안에는 알림음이 다시 울리지 않는다고 알려 주고, 긴급을 켜도 단추가 ‘긴급으로 보내기’로 바뀌지 않는다");
@@ -307,6 +308,7 @@ const overflow = (page) => page.evaluate(() => {
       "같은 공지의 내용만 바뀐다 (번호, 띄운 때, 내리는 때, 보낸 사람은 그대로)", a1);
     ok((await db("GET", `v2/acks/${code}/${n1[0]}`)) != null && (await text(A, row(n1[0]))).includes("전달됨") && (await text(A, `${row(n1[0])} td.text`)).includes("체육복 꼭 챙겨 오기"), "전달 확인은 그대로 남고, 표의 글이 바뀐다", await text(A, row(n1[0])));
     ok((await peek("#h-compose")) === "공지 쓰기" && (await peek("#btn-send")) === "보내기" && (await A.inputValue("#text")) === "" && (await A.inputValue("#until")) === "today" && !(await editing()) && (await A.locator("tr.editing").count()) === 0, "저장한 뒤 입력 칸은 새 공지를 쓰는 모양으로 돌아간다");
+    ok(!(await A.evaluate(() => document.getElementById("poster-week-note").hidden)), "새 공지를 쓸 때는 포스터를 붙이면 내리는 때가 ‘일주일 뒤’로 바뀐다는 말이 다시 보인다");
     await wake(B);
     ok(await until(async () => (await text(B, "#list-active")).includes("체육복 꼭 챙겨 오기")), "다른 선생님 화면에도 고친 글이 보인다");
     // 취소

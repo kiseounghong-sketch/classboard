@@ -1680,6 +1680,7 @@ function syncForm() {
   const ed = state.editNotice;
   $("h-compose").textContent = ed ? "공지 고치기" : "공지 쓰기";
   $("edit-bar").hidden = $("edit-urgent-note").hidden = !ed;
+  $("poster-week-note").hidden = Boolean(ed); // 고칠 때는 포스터를 붙여도 내리는 때를 건드리지 않는다
 
   // 보내는 사람: 새 보안 규칙을 붙여 넣은 뒤에만 저장할 수 있어 그때만 보인다. 고칠 때는 처음 보낸 사람을 그대로 둔다
   $("by-label").hidden = $("by-row").hidden = !newRules() || Boolean(ed);
