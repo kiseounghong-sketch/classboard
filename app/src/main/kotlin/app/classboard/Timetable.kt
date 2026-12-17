@@ -38,7 +38,7 @@ object Timetable {
     const val CLASS_MIN = 50
 
     /** 컴시간이 교시별 시작 시각을 주지 않을 때만 쓰는 기본 시작 시각(분). */
-    private val DEFAULT_STARTS = intArrayOf(520, 580, 640, 700, 800, 860, 920)
+    internal val DEFAULT_STARTS = intArrayOf(520, 580, 640, 700, 800, 860, 920)
 
     /** 컴시간 접속기. 페이지에서 읽은 접속 정보를 한 시간 동안 기억하므로 앱 전체가 하나를 같이 쓴다. */
     @Volatile var client: ComciganClient = ComciganClient()

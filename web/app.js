@@ -45,7 +45,7 @@ const DEFAULT_MOCK = {
 const ON_KEYS = [
   ["tt", "시간표"], ["dday", "D-day (시험·방학·기념일)"], ["meal", "급식"], ["mealboth", "점심·저녁 함께 보기 (끄면 한 끼씩 보이고, 칠판에서 옆으로 넘겨 봅니다)"],
   ["ac", "방과후 휴강"], ["bday", "생일"], ["perf", "수행평가"], ["letter", "가정통신문"],
-  ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["closing", "종례 화면"], ["photo", "앨범 사진"],
+  ["hide", "수업 중 가림"], ["clean", "청소 구역 화면"], ["morning", "조회 화면 (1교시 전에 오늘·내일 공지와 오늘 시간표)"], ["closing", "종례 화면 (청소가 끝나면 오늘·내일 공지와 내일 시간표)"], ["photo", "앨범 사진"],
   ["focus", "시간대별 강조 (아침에는 시간표와 공지, 점심 전에는 급식 판에 테두리)"],
 ];
 // ‘우리 반 > 미니 게임’에 나오는 것. 저장하는 이름(play, playhide, g…)은 처음 만든 때의 것 그대로다
@@ -74,6 +74,10 @@ const PHOTO_CHARS = 340_000;  // 사진 한 장의 글자 수 상한 (규칙은 
 const POSTER_SIDE = 1800;     // 포스터는 칠판 가득 크게 보이므로 사진보다 크게 둔다 (긴 변)
 const POSTER_CHARS = 950_000; // 포스터 한 장의 글자 수 상한 (규칙은 1000000)
 const BY_MAX = 12;            // 보낸 사람 이름 길이 (규칙과 같다)
+// 보내는 사람: 칠판 공지 줄 오른쪽 끝에 작게 보인다. 고른 것은 이 기기에 기억한다
+const SENDERS = ["국어쌤", "영어쌤", "수학쌤", "사회쌤", "과학쌤", "역사쌤", "체육쌤", "음악쌤", "미술쌤", "진로쌤", "보건쌤", "영양쌤", "학생회"];
+// 공지 쓰기의 "더 넣기": 펼친 것은 이 기기에 기억한다(보낸 뒤에도 펼쳐 둔다)
+const MORE = ["urgent", "poster", "link", "due", "time"];
 const TABS = ["notice", "class", "school", "admin"];
 // 탭 안의 항목. 한 번에 하나만 보인다. 이름은 index.html 의 sub-탭-항목(단추), item-탭-항목(내용)과 주소 뒤의 #탭/항목에 쓴다
 const SUBS = {
@@ -719,16 +723,21 @@ function previewBoard() {
     next: { label: "내일", lessons: PREVIEW_NEXT },
     meals: PREVIEW_MEALS,
   };
-  // 지금 보일 공지: 긴급 먼저, 그다음 최신순
-  board.notices = kids(cls.notices)
-    .filter((n) => (Number(n.showAt) || 0) <= now && (!Number(n.expireAt) || now < Number(n.expireAt)) && str(n.text))
-    .sort((a, b) => (b.urgent === true) - (a.urgent === true) || (Number(b.showAt) || 0) - (Number(a.showAt) || 0))
-    .map((n) => {
-      const pid = posterId(n), b = { id: n.id, text: str(n.text), urgent: n.urgent === true, due: str(n.due) };
-      if (b.urgent && state.seen && (state.seen[state.code] || {})[n.id]) b.seen = true;
-      if (pid && posterData[pid]) b.poster = { src: posterData[pid], w: Number(n.poster.w) || 1, h: Number(n.poster.h) || 1 };
-      return b;
-    });
+  // 지금 보일 공지: 앱과 같은 차례(정하지 않은 것 먼저: 긴급, 최신순. 그 뒤에 정한 차례). 보낸 사람·일정 날짜·교시도 넘긴다
+  const live = (n) => !Number(n.expireAt) || now < Number(n.expireAt);
+  const boardNotice = (n) => {
+    const pid = posterId(n), b = { id: n.id, text: str(n.text), urgent: n.urgent === true, due: str(n.due), showAt: Number(n.showAt) || 0 };
+    for (const k of ["by", "date"]) if (typeof n[k] === "string" && n[k]) b[k] = n[k];
+    if (Number(n.period) > 0) b.period = Number(n.period);
+    if (hasOrder(n)) b.order = n.order;
+    if (b.urgent && state.seen && (state.seen[state.code] || {})[n.id]) b.seen = true;
+    if (pid && posterData[pid]) b.poster = { src: posterData[pid], w: Number(n.poster.w) || 1, h: Number(n.poster.h) || 1 };
+    return b;
+  };
+  board.notices = kids(cls.notices).filter((n) => (Number(n.showAt) || 0) <= now && live(n) && str(n.text)).sort(noticeOrder).map(boardNotice);
+  // 열흘 안에 뜰 예약 공지: 종례 화면의 "내일" 판에 미리 보인다
+  board.later = kids(cls.notices).filter((n) => (Number(n.showAt) || 0) > now && Number(n.showAt) <= now + 10 * DAY && live(n) && str(n.text))
+    .sort((a, b) => a.showAt - b.showAt).map(boardNotice);
   board.perfs = kids(cls.perfs).filter((p) => str(p.subject) && coming(p.date))
     .map((p) => ({ subject: str(p.subject), text: str(p.text), date: str(p.date) })).sort(byDate);
   board.letters = kids(cls.letters).filter((l) => str(l.text) && coming(l.date))
@@ -959,11 +968,39 @@ const perfPeriod = (p) => { const m = /^(\d{1,2})교시/.exec(p.text || ""); ret
 
 // ---- 공지
 
+/** 공지의 차례: 차례를 정하지 않은 공지(새로 온 것)가 먼저(긴급 먼저, 최신순), 그 뒤에 ↑↓로 정한 차례대로. 칠판과 같다 */
+const hasOrder = (n) => typeof n.order === "number" && isFinite(n.order);
+const noticeOrder = (a, b) => hasOrder(a) - hasOrder(b) || (hasOrder(a) ? a.order - b.order : (b.urgent === true) - (a.urgent === true) || (Number(b.showAt) || 0) - (Number(a.showAt) || 0)) || String(a.id).localeCompare(String(b.id));
+/** 일정 날짜·교시: "12/28(월) 1교시" */
+const eventText = (n) => (typeof n.date === "string" && ymdToMs(n.date) ? `${fmtYmd(n.date)}${Number(n.period) > 0 ? ` ${Number(n.period)}교시` : ""}` : "");
+/** 칠판에 보이는 공지의 차례를 한 칸 옮긴다: 보이는 공지 모두에 1부터 차례를 적는다 (이 반에서만) */
+async function moveNotice(list, i, d) {
+  const j = i + d;
+  if (j < 0 || j >= list.length) return;
+  const ids = list.map((n) => n.id);
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  const patch = {};
+  ids.forEach((id, k) => { patch[`${id}/order`] = k + 1; });
+  say("sent-msg", "");
+  try {
+    await api.patch(`v2/classes/${state.code}/notices`, patch);
+    await loadClass().catch(() => {});
+    renderAll();
+    const row = document.querySelector(`#list-active tr[data-id="${ids[j]}"] .move[data-d="${d}"]`);
+    if (row && !row.disabled) row.focus(); // 같은 공지를 이어서 옮길 수 있게
+  } catch (e) {
+    if (e && e.denied && await api.get("v2/staff/presets").then(() => true, () => false)) {
+      say("sent-msg", "차례를 바꾸려면 새 보안 규칙을 한 번 붙여 넣어야 합니다. 관리자에게 알려 주세요.");
+    } else if (e && e.denied) lostAccess();
+    else say("sent-msg", "차례를 바꾸지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+  }
+}
+
 function renderNotices() {
   const now = serverNow();
   const all = Object.entries(state.cls.notices || {}).map(([id, n]) => ({ id, ...n }));
   const live = (n) => !n.expireAt || now < n.expireAt;
-  const active = all.filter((n) => n.showAt <= now && live(n)).sort((a, b) => (b.urgent === true) - (a.urgent === true) || b.showAt - a.showAt);
+  const active = all.filter((n) => n.showAt <= now && live(n)).sort(noticeOrder);
   const scheduled = all.filter((n) => n.showAt > now && live(n)).sort((a, b) => a.showAt - b.showAt);
   const past = all.filter((n) => !live(n)).sort((a, b) => b.expireAt - a.expireAt).slice(0, 20);
 
@@ -971,7 +1008,7 @@ function renderNotices() {
   navCount("active", active.length);
   $("empty-active").hidden = active.length > 0;
   $("tbl-active").hidden = active.length === 0;
-  $("list-active").replaceChildren(...active.map((n) => noticeRow(n, "active")));
+  $("list-active").replaceChildren(...active.map((n, i) => noticeRow(n, "active", active, i)));
 
   $("sec-scheduled").hidden = scheduled.length === 0;
   $("n-scheduled").textContent = `(${scheduled.length}건)`;
@@ -990,17 +1027,19 @@ function renderNotices() {
 }
 
 /** 표의 한 줄: 내용 | 때 | (칠판 전달 여부) | 버튼 */
-function noticeRow(n, kind) {
+function noticeRow(n, kind, list, i) {
   const content = el("td", { class: "text" });
   if (n.urgent) content.append(el("b", { class: "warn", text: "긴급" }), " ");
   if (n.all) content.append(el("b", { class: "all", text: n.to || "모든 반" }), " ");
+  const ev = eventText(n);
+  if (ev) content.append(el("span", { class: "when-tag", text: ev }), " ");
   const { text, link } = splitLink(n.text);
   content.append(text);
   if (link) content.append(text ? " " : "", el("span", { class: "qr", title: link, text: "QR" })); // 칠판에는 주소 대신 QR코드가 보인다
   if (posterId(n)) content.append(" ", el("span", { class: "qr poster-tag", text: "포스터" })); // QR 표시와 같은 모양
   const d = dday(n.due);
   if (d && kind !== "past") content.append(" ", el("b", { text: d === "지남" ? "(마감 지남)" : `(${d})` }));
-  if (typeof n.by === "string" && n.by.trim()) content.append(" ", el("span", { class: "by", text: `${n.by.trim()} 보냄` }));
+  if (typeof n.by === "string" && n.by.trim()) content.append(" ", el("span", { class: "by", text: n.by.trim() }));
 
   const when = el("td", {
     "data-label": kind === "active" ? "내리는 때" : kind === "scheduled" ? "기간" : "내려간 때",
@@ -1010,6 +1049,10 @@ function noticeRow(n, kind) {
   });
 
   const actions = el("td");
+  if (kind === "active" && list.length > 1) { // 칠판에 보이는 차례 바꾸기
+    actions.append(el("button", { type: "button", class: "move", "data-d": "-1", text: "↑", title: "위로", "aria-label": "위로 옮기기", disabled: i === 0, onclick: () => moveNotice(list, i, -1) }), " ",
+      el("button", { type: "button", class: "move", "data-d": "1", text: "↓", title: "아래로", "aria-label": "아래로 옮기기", disabled: i === list.length - 1, onclick: () => moveNotice(list, i, 1) }), " ");
+  }
   if (kind !== "past") actions.append(editButton("공지", () => editNotice(n)), " ");
   if (kind === "active") actions.append(el("button", { type: "button", text: "내리기", onclick: () => takeDown(n) }));
   if (kind === "scheduled") actions.append(el("button", { type: "button", text: "예약 취소", onclick: () => deleteNotice(n) }));
@@ -1657,15 +1700,66 @@ function syncTargets() {
       + (unknown ? ` 반 이름에서 학년을 읽지 못한 반(${unknown}개)은 빠집니다.` : "");
 }
 
+/** 보내는 사람 단추 (없음 포함). 고른 것은 state.by */
+function renderSenders() {
+  const box = $("by-chips");
+  if (!box.childElementCount) {
+    box.replaceChildren(...[...SENDERS, ""].map((v) => el("button", { type: "button", role: "radio", "data-by": v, text: v || "없음",
+      onclick: () => { state.by = v; if (!state.editNotice) store.set("by", v || null); renderSenders(); unask(); } })));
+  }
+  for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.by === (state.by || "")));
+}
+/** "더 넣기": 펼친 칸. 기억해 둔 것(store)에, 고치는 공지에 값이 있는 칸을 더해 펼친다 */
+const moreStored = () => new Set(String(store.get("more") || "").split(",").filter((k) => MORE.includes(k)));
+function syncMore() {
+  for (const k of MORE) {
+    const open = state.more.has(k);
+    $(`more-${k}`).hidden = !open;
+    document.querySelector(`[data-more="${k}"]`).setAttribute("aria-pressed", String(open));
+  }
+}
+/** 펼친 칸을 접으면 그 칸에 넣은 것도 뺀다 (보이지 않는 것이 함께 보내지지 않게) */
+function toggleMore(k) {
+  const open = !state.more.has(k);
+  if (open) state.more.add(k); else state.more.delete(k);
+  if (!state.editNotice) {
+    const kept = moreStored();
+    if (open) kept.add(k); else kept.delete(k);
+    store.set("more", MORE.filter((x) => kept.has(x)).join(",") || null);
+  }
+  if (!open) {
+    if (k === "urgent") $("urgent").checked = false;
+    if (k === "poster") clearPoster();
+    if (k === "link") $("n-link").value = "";
+    if (k === "due") { $("due").value = ""; if ($("until").value === "due") $("until").value = "today"; }
+    if (k === "time") { $("when").value = "now"; $("when-at").value = ""; if (!state.editNotice) { $("until").value = "today"; $("until-at").value = ""; } }
+  }
+  syncMore();
+  syncForm();
+  if (open) { const f = $(`more-${k}`).querySelector("input:not([type=file]), select, button"); if (f) f.focus(); }
+}
+/** 교시 고르기: 그 학교 평소 수업 수만큼 */
+function syncPeriods() {
+  const count = ((state.school.bells || {}).normal || DEFAULT_BELLS.normal).starts.length, pick = $("n-period");
+  if (pick.options.length === count + 1) return;
+  const chosen = pick.value;
+  pick.replaceChildren(el("option", { value: "", text: "교시 없음" }), ...Array.from({ length: count }, (_, i) => el("option", { value: String(i + 1), text: `${i + 1}교시` })));
+  pick.value = +chosen <= count ? chosen : "";
+}
+
 function syncForm() {
   syncTargets();
+  syncPeriods();
+  renderSenders();
   const to = $("to").value, toMany = to !== "one";
   const urgent = $("urgent").checked;
   const later = $("when").value === "later";
   $("urgent-opts").hidden = !urgent;
   $("when-at").hidden = !later;
   if (later && !$("when-at").value) $("when-at").value = toLocalInput(Math.ceil((serverNow() + 5 * 60_000) / 600_000) * 600_000);
-  $("until").querySelector('option[value="today"]').textContent = later ? "그날 끝까지" : "오늘 끝까지";
+  // 일정 날짜를 넣었으면 "오늘 끝까지" 대신 그 날 끝까지 (그날이 지나면 내려간다)
+  const eventDay = $("n-date").value && daysTo($("n-date").value) > 0;
+  $("until").querySelector('option[value="today"]').textContent = eventDay ? "일정 날 끝까지" : later ? "그날 끝까지" : "오늘 끝까지";
   $("until").querySelector('option[value="tomorrow"]').textContent = later ? "그다음 날 끝까지" : "내일 끝까지";
 
   const dueOpt = $("until").querySelector('option[value="due"]');
@@ -1683,8 +1777,8 @@ function syncForm() {
   $("edit-bar").hidden = $("edit-urgent-note").hidden = !ed;
   $("poster-week-note").hidden = Boolean(ed); // 고칠 때는 포스터를 붙여도 내리는 때를 건드리지 않는다
 
-  // 보내는 사람: 새 보안 규칙을 붙여 넣은 뒤에만 저장할 수 있어 그때만 보인다. 고칠 때는 처음 보낸 사람을 그대로 둔다
-  $("by-label").hidden = $("by-row").hidden = !newRules() || Boolean(ed);
+  // 보내는 사람: 보낸 사람을 받는 보안 규칙(긴급 확인과 같은 때 넣었다)을 붙여 넣은 뒤에만 보인다
+  $("by-label").hidden = $("by-row").hidden = !newRules();
 
   // 두 반 넘게 보낼 때는 한 번 더 묻는다 (고치는 것은 받는 반이 정해져 있어 묻지 않는다)
   const count = targets(to).length;
@@ -1735,6 +1829,12 @@ async function send() {
   }
   const base = Math.max(showAt, now);
   const due = $("due").value;
+  // 일정 날짜·교시: 날짜 없이 교시만 고르면 오늘로 본다. 지난 날은 받지 않는다
+  const period = Number($("n-period").value) || 0;
+  let date = $("n-date").value;
+  if (!date && period) date = msToYmd(now);
+  if (date && !ymdToMs(date)) { err.textContent = "일정 날짜를 다시 골라 주세요."; $("n-date").focus(); return; }
+  if (date && daysTo(date) < 0 && !(ed && ed.date === date)) { err.textContent = "일정 날짜가 이미 지났습니다. 날짜를 다시 골라 주세요."; $("n-date").focus(); return; }
   let until;
   switch ($("until").value) {
     case "1h": until = base + 3_600_000; break;
@@ -1742,21 +1842,33 @@ async function send() {
     case "week": until = base + 7 * DAY; break;
     case "due": until = endOfDay(ymdToMs(due)); break;
     case "custom": until = parseLocal($("until-at").value); break;
-    default: until = endOfDay(base);
+    default: until = endOfDay(date && daysTo(date) > 0 ? ymdToMs(date) : base); // 일정 날짜가 있으면 그날 끝까지
   }
-  if (ed && $("until").value === "custom" && $("until-at").value === ed.untilAt) until = ed.expireAt; // 손대지 않은 내리는 때는 그대로
+  if (ed && $("until").value === "custom" && $("until-at").value === ed.untilAt) {
+    until = ed.expireAt; // 손대지 않은 내리는 때는 그대로
+    // 다만 일정 날 끝에 내려가던 공지의 날짜를 바꾸면 새 날짜 끝으로 옮긴다
+    if (ed.date && date && date !== ed.date && ed.expireAt === endOfDay(ymdToMs(ed.date))) until = endOfDay(ymdToMs(date));
+  }
   if (until == null) { err.textContent = "내릴 시각을 정해 주세요."; return; }
   if (until <= base) { err.textContent = "내리는 때가 띄우는 때보다 뒤여야 합니다."; return; }
 
   if (poster.busy) { err.textContent = "포스터를 그림으로 바꾸는 중입니다. 잠시 뒤에 다시 눌러 주세요."; return; }
   const urgent = $("urgent").checked;
-  if (ed) return saveNoticeEdit(ed, { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), bannerSec: urgent ? Number($("banner-sec").value) : null, due: due || null });
+  const by = newRules() ? String(state.by || "").slice(0, BY_MAX) : "";
+  if (ed) {
+    const fields = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), bannerSec: urgent ? Number($("banner-sec").value) : null, due: due || null };
+    if (date !== (ed.date || "")) fields.date = date || null; // 바꾼 것만 쓴다 (예전 보안 규칙에서도 다른 것은 고칠 수 있게)
+    if (period !== (ed.period || 0)) fields.period = period || null;
+    if (newRules() && by !== (ed.by || "")) fields.by = by || null;
+    return saveNoticeEdit(ed, fields);
+  }
   const notice = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), createdAt: { ".sv": "timestamp" } };
   if (urgent) notice.bannerSec = Number($("banner-sec").value);
   if (due) notice.due = due;
-  // 보낸 사람: 목록에만 보인다. 이 기기에 기억해 둔다
-  const by = $("by").value.trim().slice(0, BY_MAX);
-  if (newRules()) { store.set("by", by || null); if (by) notice.by = by; }
+  if (date) notice.date = date;
+  if (period) notice.period = period;
+  // 보낸 사람: 칠판 공지 줄 끝에 작게 보이고, 보낸 공지 목록에도 남는다
+  if (by) notice.by = by;
   // 포스터: 그림은 한 번만 두고 공지(여러 반이면 모든 반의 공지)가 번호로 가리킨다. 공지와 한꺼번에 쓰므로 하나만 쓰이는 일이 없다
   const made = poster.made, pid = made ? pushId() : null, extra = {};
   if (made) {
@@ -1800,8 +1912,11 @@ async function send() {
     await loadClass().catch(() => {});
     renderAll();
   } catch (e) {
-    // 포스터를 모르는 예전 보안 규칙이면 막힌다. 아직 들어와 있는지(다른 것은 읽히는지) 보고 규칙 때문인지 가린다
-    if (e && e.denied && made && await api.get("v2/staff/presets").then(() => true, () => false)) {
+    // 포스터·일정 날짜를 모르는 예전 보안 규칙이면 막힌다. 아직 들어와 있는지(다른 것은 읽히는지) 보고 규칙 때문인지 가린다
+    const rulesOld = e && e.denied && (made || date || period) && await api.get("v2/staff/presets").then(() => true, () => false);
+    if (rulesOld && !made) {
+      err.textContent = "날짜·교시를 넣은 공지는 새 보안 규칙을 한 번 붙여 넣어야 보낼 수 있습니다. 관리자에게 알려 주시거나, 날짜·교시를 비우고 보내 주세요.";
+    } else if (rulesOld) {
       err.textContent = "포스터를 붙인 공지는 새 보안 규칙을 한 번 붙여 넣어야 보낼 수 있습니다. 관리자에게 알려 주시거나, 포스터를 빼고 보내 주세요.";
     } else if (e && e.denied) lostAccess();
     else err.textContent = made ? "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 포스터가 크면 조금 오래 걸릴 수 있습니다." : "보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
@@ -1816,9 +1931,13 @@ function resetForm(keepText, keepLink, keepPoster) {
   if (!keepPoster) clearPoster();
   $("urgent").checked = false; $("when").value = "now"; $("when-at").value = ""; $("to").value = "one";
   $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
+  $("n-date").value = ""; $("n-period").value = "";
+  state.by = store.get("by") || "";
+  state.more = moreStored(); // 고치느라 더 펼친 칸은 접는다
   poster.week = false;
-  if (poster.file) { $("until").value = "week"; poster.week = true; } // 보내는 사이에 다음 포스터를 붙였다
+  if (poster.file) { $("until").value = "week"; poster.week = true; state.more.add("poster"); } // 보내는 사이에 다음 포스터를 붙였다
   state.sendAsk = false;
+  syncMore();
   syncForm();
 }
 
@@ -1885,12 +2004,25 @@ function editNotice(n) {
   $("until").value = "custom";
   $("until-at").value = toLocalInput(n.expireAt);
   $("due").value = n.due || "";
+  $("n-date").value = typeof n.date === "string" ? n.date : "";
+  syncPeriods();
+  $("n-period").value = Number(n.period) > 0 && $("n-period").querySelector(`option[value="${Number(n.period)}"]`) ? String(Number(n.period)) : "";
+  state.by = typeof n.by === "string" ? n.by : "";
   $("send-error").textContent = "";
   say("msg", "");
   reusePoster(n); // 붙어 있던 포스터를 불러온다 (없으면 비운다)
   poster.week = false;
+  // 넣어 둔 것이 있는 칸은 펼친다 (이 기기에 기억해 둔 펼침은 바꾸지 않는다)
+  state.more = moreStored();
+  if (n.urgent) state.more.add("urgent");
+  if (link) state.more.add("link");
+  if (posterId(n)) state.more.add("poster");
+  if (n.due) state.more.add("due");
+  if (later) state.more.add("time");
+  syncMore();
   // ticket: 이 뒤로 포스터를 바꾸거나 뺐는지 알아보는 표. whenAt·untilAt: 손대지 않은 시각은 초까지 그대로 두려고 적어 둔다
-  state.editNotice = { id: n.id, all: n.all === true, to: n.to, showAt: n.showAt, expireAt: n.expireAt, pid: posterId(n), ticket: poster.ticket, whenAt: $("when-at").value, untilAt: $("until-at").value };
+  state.editNotice = { id: n.id, all: n.all === true, to: n.to, showAt: n.showAt, expireAt: n.expireAt, pid: posterId(n), ticket: poster.ticket, whenAt: $("when-at").value, untilAt: $("until-at").value,
+    date: $("n-date").value, period: Number($("n-period").value) || 0, by: state.by };
   state.sendAsk = false;
   syncForm();
   selectTab("notice", "send");
@@ -1945,7 +2077,10 @@ async function saveNoticeEdit(ed, fields) {
     renderAll();
     say("sent-msg", ed.all ? `${ed.to || "모든 반"}(${codes.length}개 반)에서 고쳤습니다.` : isOn(state.presence) ? "고쳤습니다." : "고쳤습니다. 칠판이 켜지면 반영됩니다.");
   } catch (e) {
-    if (e && e.denied && made && await api.get("v2/staff/presets").then(() => true, () => false)) {
+    const rulesOld = e && e.denied && (made || fields.date || fields.period) && await api.get("v2/staff/presets").then(() => true, () => false);
+    if (rulesOld && !made) {
+      err.textContent = "날짜·교시는 새 보안 규칙을 한 번 붙여 넣어야 저장할 수 있습니다. 관리자에게 알려 주시거나, 날짜·교시를 비우고 저장해 주세요.";
+    } else if (rulesOld) {
       err.textContent = "포스터를 붙인 공지는 새 보안 규칙을 한 번 붙여 넣어야 저장할 수 있습니다. 관리자에게 알려 주시거나, 포스터를 빼고 저장해 주세요.";
     } else if (e && e.denied) lostAccess();
     else err.textContent = "고치지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
@@ -1960,6 +2095,11 @@ function reuse(n) {
   $("n-link").value = link;
   reusePoster(n);
   $("urgent").checked = Boolean(n.urgent);
+  if (typeof n.by === "string" && n.by) state.by = n.by;
+  if (n.urgent) state.more.add("urgent");
+  if (link) state.more.add("link");
+  if (posterId(n)) state.more.add("poster");
+  syncMore();
   syncTargets();
   const want = Object.keys(state.classes).length > 1 ? toValueOf(n) : "one";
   $("to").value = $("to").querySelector(`option[value="${want}"]:not(:disabled)`) ? want : "one";
@@ -2178,7 +2318,15 @@ function bindUi() {
   $("btn-send-cancel").addEventListener("click", () => { unask(); $("btn-send").focus(); });
   // 묻는 사이에 공지를 고치면 처음부터 다시 묻는다
   for (const type of ["input", "change"]) $("item-notice-send").addEventListener(type, unask);
-  $("by").value = store.get("by") || "";
+  state.by = store.get("by") || "";
+  state.more = moreStored();
+  for (const b of document.querySelectorAll("[data-more]")) b.addEventListener("click", () => toggleMore(b.dataset.more));
+  for (const id of ["n-date", "n-period"]) $(id).addEventListener("change", () => {
+    $("send-error").textContent = "";
+    if (id === "n-period" && $("n-period").value && !$("n-date").value) $("n-date").value = msToYmd(serverNow()); // 교시만 고르면 오늘
+    syncForm();
+  });
+  syncMore();
   // 백업
   $("btn-backup").addEventListener("click", downloadBackup);
   $("btn-restore-pick").addEventListener("click", () => $("restore-file").click());

@@ -47,6 +47,7 @@ class BoardService : Service() {
             refreshTimetableIfDue()
             refreshNeisIfDue()
             refreshPageIfDue()
+            refreshPostersIfDue()
             if (prefs.homeReturn) runCatching { HomeReturn.check(this@BoardService, prefs) } // 칠판 회사 홈 화면에 오래 머물면 알림판으로
             main.postDelayed(this, TICK_MS)
         }
@@ -151,6 +152,35 @@ class BoardService : Service() {
         }
     }
 
+    @Volatile private var postersBusy = false
+    private var postersTriedAt = 0L
+    private var postersWait = POSTER_RETRY_MS
+
+    /**
+     * 받지 못한 포스터가 있으면 1분 뒤에 다시 받아 본다 (3.13). 또 못 받으면 2분, 4분 … 30분까지 늘려 데이터를 아낀다.
+     * 전에는 반 자료가 다시 바뀔 때까지 기다려서, 처음 받을 때 인터넷이 잠깐 끊기면 그 포스터가 칠판에 끝내 붙지 않았다.
+     */
+    private fun refreshPostersIfDue() {
+        if (!prefs.configured || postersBusy) return
+        val now = System.currentTimeMillis()
+        val wanted = Notices.parse(prefs.noticesJson).filter { it.poster != null && (it.expireAt == 0L || now < it.expireAt) }
+            .sortedBy { it.showAt }.take(PhotoStore.POSTER_MAX)
+        if (wanted.none { !PhotoStore.hasPoster(prefs, it.poster!!.id) }) { postersTriedAt = now; postersWait = POSTER_RETRY_MS; return }
+        if (now - postersTriedAt < postersWait) return
+        if (postersTriedAt != 0L) postersWait = (postersWait * 2).coerceAtMost(30 * 60_000L)
+        postersTriedAt = now
+        postersBusy = true
+        val code = prefs.classCode
+        val c = RtdbClient(prefs.dbUrl)
+        try {
+            photos.execute {
+                try {
+                    if (PhotoStore.syncPosters(prefs, c, code, Notices.parse(prefs.noticesJson), System.currentTimeMillis())) prefs.bumpRevision()
+                } finally { postersBusy = false }
+            }
+        } catch (_: Exception) { postersBusy = false }
+    }
+
     /** 반 자료(공지, 수행평가, 가정통신문, 생일, 청소 구역, 칸 켜고 끄기)를 통째로 받아 저장한다. */
     private fun onClassData(c: RtdbClient, code: String, json: String) {
         if (code != prefs.classCode) return
@@ -240,7 +270,8 @@ class BoardService : Service() {
         val sig = Notices.signature(active, now) + "#" + prefs.connected + "#" + prefs.configured +
             "#" + Timetable.signature(prefs, now) + "#" + (now + 9 * 3_600_000L) / 86_400_000L +
             "#" + prefs.mealsJson.hashCode() + "#" + prefs.scheduleJson.hashCode() + "#" + Cloud.signature(prefs) +
-            "#" + prefs.perfsJson.hashCode() + "#" + prefs.textScale + "#" + Cloud.mealNow(prefs, now)
+            "#" + prefs.perfsJson.hashCode() + "#" + prefs.textScale + "#" + Cloud.mealNow(prefs, now) +
+            "#" + Cloud.periodNow(prefs, now) // "1교시" 공지가 수업 시작에 "지금!"으로 바뀐다
         if (sig != lastSignature) {
             lastSignature = sig
             NoticeWidget.refreshAll(this)
@@ -372,6 +403,7 @@ class BoardService : Service() {
         private const val TAG = "Classboard"
         private const val CHANNEL = "running"
         private const val TICK_MS = 10_000L
+        private const val POSTER_RETRY_MS = 60_000L
         private const val HEARTBEAT_MS = 60_000L
         const val ACTION_RECONFIG = "app.classboard.RECONFIG"
         const val ACTION_TEST_BANNER = "app.classboard.TEST_BANNER"
@@ -389,5 +421,5 @@ class BoardService : Service() {
 }
 
 object BuildConfigCompat {
-    const val VERSION = "3.12"
+    const val VERSION = "3.13"
 }

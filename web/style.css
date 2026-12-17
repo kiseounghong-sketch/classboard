@@ -103,6 +103,16 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 .form { display: grid; grid-template-columns: max-content 1fr; gap: .6rem .9rem; align-items: baseline; margin: .6rem 0; }
 .form .line { margin: 0; }
 .poster-line { justify-content: flex-start; }
+/* 공지 쓰기: 늘 보이는 것은 내용, 보내는 사람, 날짜·교시, 받는 반. 나머지는 "더 넣기"에서 골라 펼친다(무엇을 펼쳤는지는 이 기기에 기억한다) */
+.form .pair { display: contents; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chips button { min-height: 2.2rem; padding: 0 .8rem; background: none; border: 1px solid var(--line); color: var(--sub); }
+.chips button[aria-checked="true"], .chips button[aria-pressed="true"] { background: var(--btn); border-color: var(--butter); color: var(--ink); font-weight: bold; }
+.dateline { justify-content: flex-start; }
+.dateline input, .dateline select { flex: 0 1 auto; }
+/* 보낸 공지 목록: 일정 날짜·교시와 차례 바꾸기 */
+.list .when-tag { color: var(--sky); font-weight: bold; }
+.list .move { min-width: 2.5rem; padding: 0 .6rem; }
 .poster-line select { flex: 0 1 auto; }
 .poster-preview { display: block; max-width: min(100%, 14rem); max-height: 14rem; margin: .4rem 0 .2rem; border: 1px solid var(--line); border-radius: .3rem; background: #fff; }
 .send { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: .8rem; }

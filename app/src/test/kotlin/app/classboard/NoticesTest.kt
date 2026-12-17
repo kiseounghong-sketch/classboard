@@ -61,6 +61,69 @@ class NoticesTest {
         assertEquals(listOf("b", "a", "f"), ids)
     }
 
+    @Test fun order_newOnesFirst_thenTheOrderTheTeacherSet() {
+        // 입력 페이지에서 ↑↓로 차례를 정한 공지는 정한 차례대로, 그 뒤에 새로 온 공지는 맨 위에 (긴급 먼저, 최신순)
+        val json = """{
+            "x": {"text": "셋째로 정함", "showAt": ${now - 9_000}, "expireAt": 0, "order": 3},
+            "y": {"text": "첫째로 정함", "showAt": ${now - 8_000}, "expireAt": 0, "order": 1},
+            "z": {"text": "둘째로 정함 (긴급이어도 정한 차례)", "urgent": true, "showAt": ${now - 7_000}, "expireAt": 0, "order": 2},
+            "n": {"text": "새로 온 공지", "showAt": ${now - 1_000}, "expireAt": 0},
+            "u": {"text": "새로 온 긴급", "urgent": true, "showAt": ${now - 2_000}, "expireAt": 0},
+            "o": {"text": "차례가 숫자가 아님", "showAt": ${now - 500}, "expireAt": 0, "order": "첫째"}
+        }"""
+        assertEquals(listOf("u", "o", "n", "y", "z", "x"), Notices.active(Notices.parse(json), now).map { it.id })
+    }
+
+    @Test fun parse_readsSenderDatePeriod_andPassesSimpleExtrasThrough() {
+        val n = Notices.parse("""{"a":{"text":"한글타자챔피언십","showAt":1,"expireAt":0,"by":"  사회쌤 ","date":"2026-12-28","period":1,
+            "order":2,"tag":"행사","count":3,"flag":true,"obj":{"x":1},"bad key":"x","long":"${"가".repeat(301)}"}}""").single()
+        assertEquals("사회쌤", n.by)
+        assertEquals("2026-12-28", n.date)
+        assertEquals(1, n.period)
+        assertEquals(2.0, n.order!!, 0.0)
+        assertEquals("행사", n.extra["tag"])
+        assertEquals(3, n.extra["count"])
+        assertEquals(true, n.extra["flag"])
+        assertFalse(n.extra.containsKey("obj")) // 묶음은 넘기지 않는다
+        assertFalse(n.extra.containsKey("bad key"))
+        assertFalse(n.extra.containsKey("long"))
+
+        val bad = Notices.parse("""{"a":{"text":"x","showAt":1,"expireAt":0,"date":"12월 28일","period":11}}""").single()
+        assertEquals("", bad.date)
+        assertEquals(0, bad.period)
+        assertNull(bad.order)
+    }
+
+    @Test fun whenLabel_followsTheDay() {
+        val today = java.time.LocalDate.of(2026, 12, 3)
+        assertEquals("12월 28일 1교시", Notices.whenLabel("2026-12-28", 1, today, null))
+        assertEquals("12월 28일", Notices.whenLabel("2026-12-28", 0, today, null))
+        assertEquals("1월 2일 3교시", Notices.whenLabel("2027-01-02", 3, today, null))
+        assertEquals("내일 1교시", Notices.whenLabel("2026-12-04", 1, today, 1))
+        assertEquals("내일", Notices.whenLabel("2026-12-04", 0, today, null))
+        assertEquals("오늘 1교시", Notices.whenLabel("2026-12-03", 1, today, null))
+        assertEquals("오늘 1교시", Notices.whenLabel("2026-12-03", 1, today, 2)) // 2교시 중에는 다시 "오늘 1교시"
+        assertEquals("지금!", Notices.whenLabel("2026-12-03", 1, today, 1))
+        assertEquals("오늘", Notices.whenLabel("2026-12-03", 0, today, 1)) // 교시가 없으면 "지금!"이 되지 않는다
+        assertNull(Notices.whenLabel("", 1, today, null))
+        assertNull(Notices.whenLabel("내일", 1, today, null))
+
+        val n = Notices.parse("""{"a":{"text":"한글타자챔피언십 https://example.com/x","showAt":1,"expireAt":0,"date":"2026-12-04","period":1}}""").single()
+        assertEquals("내일 1교시 한글타자챔피언십", Notices.shown(n, today))
+        assertEquals("글만", Notices.shown(n.copy(text = "글만", date = ""), today))
+    }
+
+    @Test fun later_listsWhatShowsUpInTheNextDays() {
+        val json = """{
+            "soon": {"text": "내일 아침에 뜸", "showAt": ${now + 20 * 3_600_000L}, "expireAt": ${now + 30 * 3_600_000L}},
+            "sooner": {"text": "한 시간 뒤에 뜸", "showAt": ${now + 3_600_000}, "expireAt": 0},
+            "far": {"text": "보름 뒤", "showAt": ${now + 15 * 86_400_000L}, "expireAt": 0},
+            "now": {"text": "지금 보임", "showAt": ${now - 1}, "expireAt": 0},
+            "broken": {"text": "뜨기 전에 내려감", "showAt": ${now + 3_600_000}, "expireAt": ${now + 1_000}}
+        }"""
+        assertEquals(listOf("sooner", "soon"), Notices.later(Notices.parse(json), now).map { it.id })
+    }
+
     @Test fun scheduledNoticeAppearsAtItsTime_andLeavesAtExpiry() {
         val all = Notices.parse(json)
         assertTrue(Notices.active(all, now + 3_600_000).any { it.id == "c" })

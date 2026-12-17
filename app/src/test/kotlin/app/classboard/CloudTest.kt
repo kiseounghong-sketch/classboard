@@ -96,6 +96,56 @@ class CloudTest {
         assertTrue(Cloud.isOn(prefs, "sched"))
     }
 
+    @Test fun notices_passNewFieldsToTheBoard_andListWhatComesLater() {
+        prefs.noticesJson = o()
+            .put("a", o().put("text", "한글타자챔피언십").put("showAt", now - 1_000).put("expireAt", 0)
+                .put("by", "사회쌤").put("date", "2026-12-28").put("period", 1).put("order", 2).put("tag", "행사"))
+            .put("b", o().put("text", "내일 아침 공지").put("showAt", now + 20 * 3_600_000L).put("expireAt", 0).put("by", "학생회"))
+            .toString()
+        val d = BoardData.build(prefs, now)
+        val n = d.getJSONArray("notices").getJSONObject(0)
+        assertEquals("a", n.getString("id"))
+        assertEquals("사회쌤", n.getString("by"))
+        assertEquals("2026-12-28", n.getString("date"))
+        assertEquals(1, n.getInt("period"))
+        assertEquals(2, n.getInt("order"))
+        assertEquals("화면이 새로 쓰는 항목도 그대로 넘긴다", "행사", n.getString("tag"))
+        assertEquals("한글타자챔피언십", n.getString("text"))
+        val later = d.getJSONArray("later")
+        assertEquals(1, later.length())
+        assertEquals("내일 아침 공지", later.getJSONObject(0).getString("text"))
+        assertEquals("학생회", later.getJSONObject(0).getString("by"))
+        assertEquals(now + 20 * 3_600_000L, later.getJSONObject(0).getLong("showAt"))
+
+        prefs.noticesJson = "{}"
+        assertFalse("예약 공지가 없으면 later 를 넣지 않는다", BoardData.build(prefs, now).has("later"))
+    }
+
+    @Test fun periodNow_followsTheBells() {
+        fun at(h: Int, m: Int) = LocalDateTime.of(2026, 12, 10, h, m).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
+        // 기본 일과: 08:40부터 50분 수업, 5교시는 13:20
+        assertNull(Cloud.periodNow(prefs, at(8, 39)))
+        assertEquals(1, Cloud.periodNow(prefs, at(8, 40)))
+        assertEquals(1, Cloud.periodNow(prefs, at(9, 29)))
+        assertNull("쉬는 시간", Cloud.periodNow(prefs, at(9, 30)))
+        assertEquals(5, Cloud.periodNow(prefs, at(13, 20)))
+        assertEquals(7, Cloud.periodNow(prefs, at(15, 30)))
+        assertNull(Cloud.periodNow(prefs, at(16, 10)))
+        // 단축수업 날: 40분 수업
+        prefs.schoolJson = o().put("day", o().put("date", today.toString()).put("mode", "short")).toString()
+        assertEquals(2, Cloud.periodNow(prefs, at(9, 30)))
+        assertNull(Cloud.periodNow(prefs, at(10, 10)))
+        // 입력 페이지에서 고친 일과표
+        prefs.schoolJson = o().put("bells", o().put("normal", o()
+            .put("starts", org.json.JSONArray(listOf("09:00", "10:00"))).put("classMin", 45))).toString()
+        assertNull(Cloud.periodNow(prefs, at(8, 50)))
+        assertEquals(2, Cloud.periodNow(prefs, at(10, 44)))
+        assertNull(Cloud.periodNow(prefs, at(10, 45)))
+        // 모의고사 날에는 교시를 셈하지 않는다
+        prefs.schoolJson = o().put("day", o().put("date", today.toString()).put("mode", "mock")).toString()
+        assertNull(Cloud.periodNow(prefs, at(8, 40)))
+    }
+
     @Test fun mealsOneAtATime_followTheLunchBreak() {
         fun at(h: Int, m: Int) = LocalDateTime.of(2026, 12, 10, h, m).atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()
         assertEquals("따로 정하지 않은 반은 하나씩 보인다 (3.12)", "lunch", Cloud.mealNow(prefs, at(9, 0)))

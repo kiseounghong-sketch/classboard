@@ -465,7 +465,9 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok((await txt(q, '#closing-rows')).includes('체육복 챙겨 오기'), 'closing shows the notices');
     ok(await txt(q, '#closing-tt-label') === '내일 시간표', 'closing label', await txt(q, '#closing-tt-label'));
     ok(await txt(q, '#closing-tt') === '1교시 수학 2교시 국어 3교시 통합과학 4교시 영어 5교시 체육 6교시 한국사', 'tomorrow from the app data', await txt(q, '#closing-tt'));
-    ok(await vis(q, '#perf-box'), 'perf strip stays on the closing screen');
+    const nextOn = await vis(q, '#closing-next-box');
+    ok(nextOn ? !(await vis(q, '#bottom')) && /공지$/.test(await txt(q, '#closing-next-label')) : await vis(q, '#perf-box'),
+      'closing: with a tomorrow panel the bottom strips step aside, otherwise they stay', JSON.stringify([nextOn, nextOn && await txt(q, '#closing-next')]));
     await fits(q, 'closing');
     await shot(q, 'closing');
     await q.clock.runFor(17 * 60000); // 16:30
@@ -1064,6 +1066,27 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- 평소 화면의 오늘 공지 / 내일 공지 (앱 3.13 자료)
+  {
+    console.log('[today and tomorrow notices, break 10:35]');
+    const tmr = { id: 't1', text: '과학실에서 실험', urgent: false, seen: false, due: '', date: '2026-12-11', period: 1, by: '과학쌤' };
+    const p = await open(Object.assign({}, real, { notices: real.notices.concat([tmr]) }), T('10:35'));
+    ok(await txt(p, '.zone-notice .zone-title') === '오늘 공지' && await p.locator('#rows li').count() === 3 && !/과학실/.test(await txt(p, '#rows')), 'today panel keeps the notices of today');
+    ok(await vis(p, '#next-box') && await txt(p, '#next-label') === '내일 공지' && /^1교시\s*과학실에서 실험\s*과학쌤$/.test(await txt(p, '#next-rows')), 'tomorrow panel: the dated notice, without the word 내일', await txt(p, '#next-rows'));
+    await fits(p, 'today and tomorrow');
+    await shot(p, 'today-tomorrow');
+    await p.context().close();
+    // 오늘 공지가 없는 날: 위 칸은 한 줄로 줄고, 아래 칸이 남는 높이를 쓴다
+    const q = await open(Object.assign({}, real, { notices: [tmr] }), T('10:35'));
+    const g = await q.evaluate(() => { const a = document.querySelector('.zone-notice').getBoundingClientRect(), b = document.querySelector('#next-box').getBoundingClientRect(); return { a: a.height, b: b.height, only: document.querySelector('#col-main').classList.contains('next-only') }; });
+    ok(await txt(q, '#rows') === '오늘 공지가 없습니다' && g.only && g.b > g.a * 2, 'no notice today: a one-line today panel, the tomorrow panel takes the room', JSON.stringify(g));
+    await q.context().close();
+    // 금요일: 다음 주 공지 (요일을 붙인다)
+    const f = await open(Object.assign({}, real, { notices: [Object.assign({}, tmr, { date: '2026-12-14' })] }), '2026-12-11T10:35:00+09:00');
+    ok(await txt(f, '#next-label') === '다음 주 공지' && /^월요일 1교시\s*과학실에서 실험/.test(await txt(f, '#next-rows')), 'friday: next week, with the weekday', await txt(f, '#next-box'));
+    await f.context().close();
+  }
+
   // ---------------------------------------------------------------- 긴급 확인 단추 (앱 3.11), 시간대별 강조
   {
     const notices = [{ id: 'u1', text: '김철수 교무실로', urgent: true, seen: false, due: '' }, { id: 'u2', text: '영희도 교무실로', urgent: true, seen: true, due: '' }, { id: 'n1', text: '체육복 챙겨 오기', urgent: false, seen: false, due: '' }];
@@ -1153,7 +1176,15 @@ const vis = (p, s) => p.locator(s).first().isVisible();
   {
     console.log('[time-of-day emphasis]');
     const focused = p => p.evaluate(() => [...document.querySelectorAll('.zone.focus')].filter(e => e.getClientRects().length).map(e => e.id || (e.classList.contains('zone-notice') ? 'notice' : e.className)).sort().join());
-    const m = await open(real, T('08:20'));
+    // 조회 화면(처음에는 켜져 있다): 1교시 전에는 오늘 공지·내일 공지·오늘 시간표. 강조 테두리는 평소 화면에서만
+    const mv = await open(real, T('08:20'));
+    ok(await vis(mv, '#view-closing') && await txt(mv, '#view-tag') === '조회' && await txt(mv, '#closing-main-box .zone-title') === '오늘 공지' && await txt(mv, '#closing-tt-label') === '오늘 시간표'
+      && await focused(mv) === '', 'before the first period: the morning view (today, tomorrow, today\'s timetable), no ring', JSON.stringify([await txt(mv, '#view-tag'), await txt(mv, '#closing-tt-label'), await focused(mv)]));
+    await fits(mv, 'morning view');
+    await shot(mv, 'morning');
+    ok(mv.errs.length === 0, 'morning view: no page errors', JSON.stringify(mv.errs));
+    await mv.context().close();
+    const m = await open(Object.assign({}, real, { on: Object.assign({}, real.on, { morning: false }) }), T('08:20'));
     const ring = await m.evaluate(() => { const cs = getComputedStyle(document.querySelector('#tt-box')), probe = document.createElement('i'); probe.style.color = 'var(--butter)'; document.body.append(probe); const butter = getComputedStyle(probe).color; probe.remove(); return { same: cs.outlineColor === butter, style: cs.outlineStyle, w: parseFloat(cs.outlineWidth), off: parseFloat(cs.outlineOffset) }; });
     ok(await focused(m) === 'notice,tt-box' && ring.same && ring.style === 'solid' && ring.w >= 2 && ring.off === -ring.w, 'before the first period: the notice and timetable panels get a butter ring drawn inside the panel', JSON.stringify([await focused(m), ring]));
     await fits(m, 'morning emphasis');

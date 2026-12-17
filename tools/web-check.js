@@ -23,6 +23,8 @@ const DUMP = process.env.DUMP || null;
 const snaps = {};
 const PW1 = "교무실비밀번호1", PW2 = "새로정한비밀번호2";
 const LOOK = { locale: "ko-KR", timezoneId: "Asia/Seoul" };
+/** 공지 쓰기의 "더 넣기"(긴급, 포스터, QR 링크, 마감일, 띄우는·내리는 때)를 모두 펼쳐 둔 기기로 만든다 (처음 한 번만) */
+const OPEN_MORE = () => { try { if (!sessionStorage.getItem("moreSet")) { localStorage.setItem("classboard.v2.more", "urgent,poster,link,due,time"); sessionStorage.setItem("moreSet", "1"); } } catch (e) { /* 없으면 접힌 채로 */ } };
 
 let pass = 0, fail = 0;
 function ok(cond, name, detail) {
@@ -183,6 +185,7 @@ const overflow = (page) => page.evaluate(() => {
   // ------------------------------------------------------------ 처음 비밀번호 정하기
   console.log("비밀번호 정하기");
   const ctxA = await browser.newContext({ ...LOOK, viewport: { width: 1000, height: 900 } });
+  await ctxA.addInitScript(OPEN_MORE); // 공지 쓰기의 "더 넣기"를 모두 펼쳐 둔 기기 (접힌 처음 모습은 따로 본다)
   const A = await ctxA.newPage(); watch(A, "A");
   await A.goto(`${BASE}/?emu`);
   ok(await shown(A, "#view-password"), "처음 열면 비밀번호를 정하는 화면이 나온다");
@@ -214,6 +217,7 @@ const overflow = (page) => page.evaluate(() => {
   // ------------------------------------------------------------ 다른 기기에서 들어오기
   console.log("다른 기기에서 들어오기");
   const ctxB = await browser.newContext({ ...LOOK, viewport: { width: 1000, height: 900 } });
+  await ctxB.addInitScript(OPEN_MORE);
   const B = await ctxB.newPage(); watch(B, "B");
   await B.goto(`${BASE}/?emu`);
   ok(await shown(B, "#view-password"), "다른 기기에서는 비밀번호를 묻는다");
@@ -234,14 +238,16 @@ const overflow = (page) => page.evaluate(() => {
   ok(!(await A.isVisible("#to-row")) && !(await A.isVisible("#to-label")), "반이 하나뿐이면 받는 반 칸이 없다");
   await A.click("#btn-send");
   ok((await text(A, "#send-error")).includes("내용을 적어"), "빈 공지는 보내지 않는다");
-  ok(await A.isVisible("#by") && (await A.inputValue("#by")) === "" && (await A.getAttribute("#by", "maxlength")) === "12" && (await text(A, "#by-label")) === "보내는 사람",
-    "공지 쓰기에 ‘보내는 사람’ 칸이 있다 (비워 두어도 된다)");
-  await A.fill("#text", "체육복 챙겨 오기"); await A.fill("#by", " 홍길동 "); await A.click("#btn-send");
+  const chips = () => A.$$eval("#by-chips button", (bs) => bs.map((b) => `${b.textContent}${b.getAttribute("aria-checked") === "true" ? "*" : ""}`).join(","));
+  ok(await A.isVisible("#by-chips") && (await text(A, "#by-label")) === "보내는 사람"
+    && (await chips()) === "국어쌤,영어쌤,수학쌤,사회쌤,과학쌤,역사쌤,체육쌤,음악쌤,미술쌤,진로쌤,보건쌤,영양쌤,학생회,없음*",
+    "공지 쓰기에 ‘보내는 사람’ 단추가 있다 (처음에는 ‘없음’)", await chips());
+  await A.fill("#text", "체육복 챙겨 오기"); await A.click('#by-chips button:has-text("사회쌤")'); await A.click("#btn-send");
   ok(await until(async () => (await text(A, "#msg")).startsWith("보냈습니다")), "공지를 보냈다고 알려 준다");
   let n1 = find(await notices(), (n) => n.text === "체육복 챙겨 오기");
-  ok(n1 && n1[1].by === "홍길동" && (await A.inputValue("#by")).trim() === "홍길동" && await A.evaluate(() => localStorage.getItem("classboard.v2.by") === "홍길동"),
+  ok(n1 && n1[1].by === "사회쌤" && (await chips()).includes("사회쌤*") && await A.evaluate(() => localStorage.getItem("classboard.v2.by") === "사회쌤"),
     "보내는 사람이 공지에 들어가고, 이 기기에 기억해 둔다", n1 && n1[1]);
-  ok(((await A.locator(`tr[data-id="${n1[0]}"] td.text`).textContent()) || "").replace(/\s+/g, " ") === "체육복 챙겨 오기 홍길동 보냄", "보낸 공지 목록에 누가 보냈는지 보인다", await A.locator(`tr[data-id="${n1[0]}"] td.text`).textContent());
+  ok(((await A.locator(`tr[data-id="${n1[0]}"] td.text`).textContent()) || "").replace(/\s+/g, " ") === "체육복 챙겨 오기 사회쌤", "보낸 공지 목록에 누가 보냈는지 보인다", await A.locator(`tr[data-id="${n1[0]}"] td.text`).textContent());
   ok(n1 && n1[1].urgent === false && n1[1].showAt <= Date.now() && n1[1].expireAt === endOfDay(0) && typeof n1[1].createdAt === "number" && !("due" in n1[1]) && !("bannerSec" in n1[1]),
     "보통 공지: 지금부터 오늘 끝까지", n1 && n1[1]);
   ok((await A.inputValue("#text")) === "", "보낸 뒤 입력 칸이 비워진다");
@@ -253,8 +259,8 @@ const overflow = (page) => page.evaluate(() => {
   ok((await A.inputValue("#until")) === "due" && (await text(A, "#btn-send")) === "긴급으로 보내기", "마감일을 넣으면 내리는 때가 마감일 끝으로 바뀐다");
   await A.click("#btn-send");
   let n2 = await until(async () => find(await notices(), (n) => n.text === "김철수 교무실로 와 주세요"));
-  ok(n2 && n2[1].by === "홍길동", "다음 공지에도 기억해 둔 이름이 들어간다", n2 && n2[1].by);
-  await A.fill("#by", "");
+  ok(n2 && n2[1].by === "사회쌤", "다음 공지에도 기억해 둔 보내는 사람이 들어간다", n2 && n2[1].by);
+  await A.click('#by-chips button:has-text("없음")');
   ok(await until(async () => !(await A.isChecked("#urgent")) && (await A.inputValue("#due")) === "" && (await A.inputValue("#until")) === "today"), "보낸 뒤 긴급과 마감일 설정이 처음으로 돌아간다");
   ok(n2 && n2[1].urgent === true && n2[1].bannerSec === 300 && n2[1].due === ymd(3) && n2[1].expireAt === endOfDay(3), "긴급 공지: 띠 시간, 마감일, 마감일 끝까지", n2 && n2[1]);
 
@@ -292,9 +298,9 @@ const overflow = (page) => page.evaluate(() => {
     const b1 = await get(n1[0]);
     await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
     ok((await isAt(A, "notice", "send")) === true && (await peek("#h-compose")) === "공지 고치기" && (await peek("#btn-send")) === "고친 내용 저장" && await sees(A, "#edit-bar") && await sees(A, "#btn-edit-cancel") && await sees(A, "#edit-urgent-note")
-      && !(await sees(A, "#by")) && (await A.inputValue("#text")) === "체육복 챙겨 오기" && (await A.inputValue("#when")) === "now" && (await A.inputValue("#until")) === "custom" && await A.evaluate(() => document.activeElement.id === "text"),
-      "고치기를 누르면 ‘공지 고치기’가 열리고 보낸 내용이 입력 칸에 채워진다 (보내는 사람 칸은 없다)", [await isAt(A, "notice", "send"), await peek("#h-compose"), await peek("#btn-send"), await A.inputValue("#until"),
-        await sees(A, "#edit-bar"), await sees(A, "#btn-edit-cancel"), await sees(A, "#edit-urgent-note"), await sees(A, "#by"), await A.inputValue("#text"), await A.inputValue("#when"), await A.evaluate(() => document.activeElement.id)]);
+      && (await A.$eval('#by-chips [aria-checked="true"]', (b) => b.textContent)) === "사회쌤" && (await A.inputValue("#text")) === "체육복 챙겨 오기" && (await A.inputValue("#when")) === "now" && (await A.inputValue("#until")) === "custom" && await A.evaluate(() => document.activeElement.id === "text"),
+      "고치기를 누르면 ‘공지 고치기’가 열리고 보낸 내용과 보내는 사람이 채워진다", [await isAt(A, "notice", "send"), await peek("#h-compose"), await peek("#btn-send"), await A.inputValue("#until"),
+        await sees(A, "#edit-bar"), await sees(A, "#btn-edit-cancel"), await sees(A, "#edit-urgent-note"), await chips(), await A.inputValue("#text"), await A.inputValue("#when"), await A.evaluate(() => document.activeElement.id)]);
     ok((await A.locator(`#list-active ${row(n1[0])}.editing`).count()) === 1 && (await A.locator("tr.editing").count()) === 1, "표에서 고치는 줄이 표시된다");
     ok(await A.evaluate(() => document.getElementById("poster-week-note").hidden), "고치는 동안에는 포스터를 붙이면 내리는 때가 바뀐다는 말이 빠진다 (고칠 때는 내리는 때를 건드리지 않는다)");
     await A.check("#urgent");
@@ -304,7 +310,7 @@ const overflow = (page) => page.evaluate(() => {
     await A.fill("#text", "체육복 꼭 챙겨 오기"); await A.click("#btn-send");
     ok(await until(async () => (await peek("#sent-msg")).startsWith("고쳤습니다")) && (await isAt(A, "notice", "sent")) === true && await sees(A, "#sent-msg"), "저장하면 ‘보낸 공지’로 돌아가 고쳤다고 알려 준다", [await peek("#sent-msg"), await isAt(A, "notice", "sent")]);
     let a1 = await get(n1[0]);
-    ok(a1 && a1.text === "체육복 꼭 챙겨 오기" && a1.showAt === b1.showAt && a1.expireAt === b1.expireAt && a1.createdAt === b1.createdAt && a1.by === "홍길동" && a1.urgent === false && !("due" in a1) && !("bannerSec" in a1) && Object.keys(await notices()).length === 3,
+    ok(a1 && a1.text === "체육복 꼭 챙겨 오기" && a1.showAt === b1.showAt && a1.expireAt === b1.expireAt && a1.createdAt === b1.createdAt && a1.by === "사회쌤" && a1.urgent === false && !("due" in a1) && !("bannerSec" in a1) && Object.keys(await notices()).length === 3,
       "같은 공지의 내용만 바뀐다 (번호, 띄운 때, 내리는 때, 보낸 사람은 그대로)", a1);
     ok((await db("GET", `v2/acks/${code}/${n1[0]}`)) != null && (await text(A, row(n1[0]))).includes("전달됨") && (await text(A, `${row(n1[0])} td.text`)).includes("체육복 꼭 챙겨 오기"), "전달 확인은 그대로 남고, 표의 글이 바뀐다", await text(A, row(n1[0])));
     ok((await peek("#h-compose")) === "공지 쓰기" && (await peek("#btn-send")) === "보내기" && (await A.inputValue("#text")) === "" && (await A.inputValue("#until")) === "today" && !(await editing()) && (await A.locator("tr.editing").count()) === 0, "저장한 뒤 입력 칸은 새 공지를 쓰는 모양으로 돌아간다");
@@ -322,7 +328,7 @@ const overflow = (page) => page.evaluate(() => {
     ok((await A.inputValue("#until")) === "custom", "고치는 중에는 마감일을 넣어도 내리는 때를 저절로 바꾸지 않는다", await A.inputValue("#until"));
     await A.check("#urgent"); await A.selectOption("#banner-sec", "60"); await A.selectOption("#until", "tomorrow"); await A.click("#btn-send");
     a1 = await until(async () => { const n = await get(n1[0]); return n && n.due ? n : null; });
-    ok(a1 && a1.text === "체육복 챙겨 오기 https://example.com/pe" && a1.due === ymd(2) && a1.urgent === true && a1.bannerSec === 60 && a1.expireAt === endOfDay(1) && a1.showAt === b1.showAt && a1.createdAt === b1.createdAt && a1.by === "홍길동",
+    ok(a1 && a1.text === "체육복 챙겨 오기 https://example.com/pe" && a1.due === ymd(2) && a1.urgent === true && a1.bannerSec === 60 && a1.expireAt === endOfDay(1) && a1.showAt === b1.showAt && a1.createdAt === b1.createdAt && a1.by === "사회쌤",
       "QR 링크·마감일·긴급을 덧붙이고 내리는 때를 바꿀 수 있다 (띄운 때는 그대로)", a1);
     ok(await until(async () => (await A.locator(`#list-active ${row(n1[0])} .qr`).count()) === 1) && (await text(A, row(n1[0]))).includes("긴급"), "표에도 QR 표시와 긴급이 붙는다", await text(A, row(n1[0])));
     await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
@@ -363,7 +369,8 @@ const overflow = (page) => page.evaluate(() => {
   await A.click(`#list-past tr[data-id="${n1[0]}"] button:has-text("다시 쓰기")`);
   ok((await A.inputValue("#text")) === "체육복 챙겨 오기", "다시 쓰기: 내용이 입력 칸에 들어간다");
   ok((await isAt(A, "notice", "send")) === true && await A.evaluate(() => document.activeElement.id === "text"), "다시 쓰기를 누르면 ‘공지 쓰기’가 열리고 입력 칸에 커서가 간다", await isAt(A, "notice", "send"));
-  await A.fill("#text", "");
+  ok((await A.$eval('#by-chips [aria-checked="true"]', (b) => b.textContent)) === "사회쌤", "다시 쓰기는 보낸 사람도 그대로 가져온다");
+  await A.fill("#text", ""); await A.click('#by-chips button:has-text("없음")');
   await A.click(`#list-past tr[data-id="${n1[0]}"] button:has-text("지우기")`);
   ok(await until(async () => !(await notices())[n1[0]] && !((await db("GET", `v2/acks/${code}`)) || {})[n1[0]]), "지우기: 공지와 전달 확인이 함께 지워진다");
   await A.click(`tr[data-id="${n3[0]}"] button:has-text("예약 취소")`);
@@ -373,10 +380,11 @@ const overflow = (page) => page.evaluate(() => {
   await A.click("#sub-notice-send");
   const linkSpot = await A.evaluate(() => {
     const t = document.getElementById("text"), l = document.getElementById("n-link"), lab = document.querySelector('label[for="n-link"]');
-    const between = [...document.querySelectorAll("#item-notice-send input, #item-notice-send select, #item-notice-send textarea")].filter((e) => (t.compareDocumentPosition(e) & 4) && (e.compareDocumentPosition(l) & 4) && e.offsetWidth);
-    return { type: l.type, label: lab && lab.textContent, between: between.map((e) => e.id), below: l.getBoundingClientRect().top >= t.getBoundingClientRect().bottom, note: l.parentElement.querySelector(".note").textContent };
+    return { type: l.type, label: lab && lab.textContent, inMore: !!l.closest("#more-link"), chip: document.querySelector('[data-more="link"]').textContent,
+      shown: !!l.offsetWidth, below: l.getBoundingClientRect().top >= t.getBoundingClientRect().bottom, note: l.parentElement.querySelector(".note").textContent };
   });
-  ok(linkSpot.type === "url" && linkSpot.label === "QR 링크" && linkSpot.between.length === 0 && linkSpot.below && linkSpot.note.includes("QR코드") && linkSpot.note.includes("비워도"), "공지 쓰기: 내용 칸 바로 아래에 ‘QR 링크’ 칸과 한 줄 설명이 있다", linkSpot);
+  ok(linkSpot.type === "url" && linkSpot.label === "QR 링크" && linkSpot.inMore && linkSpot.chip === "QR 링크" && linkSpot.shown && linkSpot.below && linkSpot.note.includes("QR코드"),
+    "공지 쓰기: ‘더 넣기 > QR 링크’를 펼치면 내용 칸 아래에 ‘QR 링크’ 칸과 한 줄 설명이 있다", linkSpot);
   const countNow = async () => Object.keys(await notices()).length, before = await countNow();
   await A.fill("#text", "학교생활 설문에 참여해 주세요"); await A.fill("#n-link", "설문 주소"); await A.click("#btn-send");
   ok((await text(A, "#send-error")).includes("https://") && (await countNow()) === before && (await A.inputValue("#text")) === "학교생활 설문에 참여해 주세요", "QR 링크에 주소가 아닌 글을 넣으면 보내지 않고 알려 준다", await text(A, "#send-error"));
@@ -419,15 +427,64 @@ const overflow = (page) => page.evaluate(() => {
   for (const q of [q1, q2, q3, q4]) await db("DELETE", `v2/classes/${code}/notices/${q[0]}`);
   await wake(A); await until(async () => (await text(A, "#n-active")) === "(1건)");
 
+  // 일정 공지: 날짜·교시를 넣으면 칠판에 "12월 28일 1교시"처럼 보이다가 "내일 1교시", "오늘 1교시", "지금!"으로 바뀌고 그날 끝에 내려간다.
+  // 칠판에 보이는 공지의 차례는 보낸 공지 목록의 ↑↓로 바꾼다 (새로 보낸 공지는 맨 위)
+  console.log("일정 공지·차례");
+  {
+    const md = (n) => { const d = new Date(Date.now() + n * 86_400_000); return `${d.getMonth() + 1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
+    const ids = () => A.$$eval("#list-active tr", (trs) => trs.map((t) => t.dataset.id));
+    await A.fill("#text", "한글타자챔피언십"); await A.fill("#n-date", ymd(5)); await A.selectOption("#n-period", "1");
+    ok((await A.$eval('#until option[value="today"]', (o) => o.textContent)) === "일정 날 끝까지" && (await A.$$eval("#n-period option", (os) => os.length)) === 8,
+      "일정 날짜를 넣으면 내리는 때가 ‘일정 날 끝까지’가 된다 (교시는 평소 수업 수만큼 고른다)");
+    await A.click('#by-chips button:has-text("국어쌤")'); await A.click("#btn-send");
+    const e1 = await until(async () => find(await notices(), (n) => n.text === "한글타자챔피언십"));
+    ok(e1 && e1[1].date === ymd(5) && e1[1].period === 1 && e1[1].by === "국어쌤" && e1[1].expireAt === endOfDay(5), "일정 공지: 날짜·교시·보내는 사람이 들어가고, 그날 끝까지 보인다", e1 && e1[1]);
+    ok(await until(async () => (await A.inputValue("#n-date")) === "" && (await A.inputValue("#n-period")) === ""), "보낸 뒤 날짜·교시는 비워진다");
+    ok(await until(async () => ((await A.locator(`#list-active tr[data-id="${e1[0]}"] td.text`).textContent()) || "").replace(/\s+/g, " ") === `${md(5)} 1교시 한글타자챔피언십 국어쌤`),
+      "보낸 공지 목록에 날짜·교시와 보내는 사람이 보인다", await A.locator(`#list-active tr[data-id="${e1[0]}"] td.text`).textContent());
+    await A.fill("#text", "5교시 강당 모임"); await A.selectOption("#n-period", "5");
+    ok((await A.inputValue("#n-date")) === ymd(0), "교시만 고르면 날짜는 오늘이 된다");
+    await A.click("#btn-send");
+    const e2 = await until(async () => find(await notices(), (n) => n.text === "5교시 강당 모임"));
+    ok(e2 && e2[1].date === ymd(0) && e2[1].period === 5 && e2[1].expireAt === endOfDay(0) && e2[1].by === "국어쌤", "오늘 일정은 오늘 끝까지, 고른 보내는 사람은 다음 공지에도 들어간다", e2 && e2[1]);
+    const count0 = await countNow();
+    await A.fill("#text", "지난 일정"); await A.fill("#n-date", ymd(-1)); await A.click("#btn-send");
+    ok((await text(A, "#send-error")).includes("이미 지났습니다") && (await countNow()) === count0, "지난 날짜는 보내지 않는다", await text(A, "#send-error"));
+    await A.fill("#text", ""); await A.fill("#n-date", ""); await A.click('#by-chips button:has-text("없음")');
+
+    ok(await until(async () => JSON.stringify(await ids()) === JSON.stringify([n2[0], e2[0], e1[0]])), "칠판에 보이는 공지: 차례를 정하기 전에는 긴급 공지, 그다음 새것부터", await ids());
+    ok(await A.locator(`#list-active tr[data-id="${n2[0]}"] .move[data-d="-1"]`).isDisabled() && await A.locator(`#list-active tr[data-id="${e1[0]}"] .move[data-d="1"]`).isDisabled(),
+      "맨 위 공지는 더 올릴 수 없고 맨 아래 공지는 더 내릴 수 없다");
+    await A.click(`#list-active tr[data-id="${e1[0]}"] .move[data-d="-1"]`);
+    ok(await until(async () => JSON.stringify(await ids()) === JSON.stringify([n2[0], e1[0], e2[0]])), "↑를 누르면 한 칸 올라간다", await ids());
+    const ord = await notices();
+    ok(ord[n2[0]].order === 1 && ord[e1[0]].order === 2 && ord[e2[0]].order === 3, "차례를 바꾸면 보이는 공지 모두에 1부터 차례가 적힌다", [ord[n2[0]].order, ord[e1[0]].order, ord[e2[0]].order]);
+    await A.fill("#text", "새로 온 공지"); await A.click("#btn-send");
+    const e3 = await until(async () => find(await notices(), (n) => n.text === "새로 온 공지"));
+    ok(await until(async () => (await ids())[0] === e3[0] && JSON.stringify((await ids()).slice(1)) === JSON.stringify([n2[0], e1[0], e2[0]])), "차례를 정한 뒤에 보낸 공지는 맨 위에 온다", await ids());
+
+    await A.click(`#list-active tr[data-id="${e1[0]}"] button:has-text("고치기")`);
+    ok((await A.inputValue("#n-date")) === ymd(5) && (await A.inputValue("#n-period")) === "1" && (await A.$eval('#by-chips [aria-checked="true"]', (b) => b.textContent)) === "국어쌤",
+      "일정 공지를 고치면 날짜·교시·보내는 사람이 채워진다");
+    await A.fill("#n-date", ymd(6)); await A.selectOption("#n-period", "2"); await A.click("#btn-send");
+    const a1 = await until(async () => { const v = (await notices())[e1[0]]; return v && v.date === ymd(6) ? v : null; });
+    ok(a1 && a1.period === 2 && a1.expireAt === endOfDay(6) && a1.order === 2 && a1.by === "국어쌤" && a1.showAt === e1[1].showAt,
+      "날짜를 바꾸면 내려가는 때도 새 날짜 끝으로 옮겨 가고, 차례·보내는 사람은 그대로다", a1);
+    ok(await A.evaluate(() => localStorage.getItem("classboard.v2.by") === null), "고치느라 고른 보내는 사람은 이 기기의 기억을 바꾸지 않는다");
+    for (const e of [e1, e2, e3]) await db("DELETE", `v2/classes/${code}/notices/${e[0]}`);
+    await db("DELETE", `v2/classes/${code}/notices/${n2[0]}/order`);
+    await wake(A); await until(async () => (await text(A, "#n-active")) === "(1건)");
+  }
+
   // 포스터: 사진이나 PDF 한 쪽을 그림(JPEG)으로 바꿔 공지와 함께 보낸다. 그림은 posters/<번호> 에 한 번만 둔다
   console.log("포스터 공지");
   const posterSpot = await A.evaluate(() => {
     const lab = document.querySelector('label[for="btn-poster"]'), l = document.getElementById("n-link"), b = document.getElementById("btn-poster");
-    return { label: lab && lab.textContent, after: Boolean(l.compareDocumentPosition(b) & 4), btn: b.textContent, note: b.closest("div").parentElement.querySelector(".note").textContent,
+    return { label: lab && lab.textContent, inMore: !!b.closest("#more-poster") && document.querySelector('[data-more="poster"]').textContent === "포스터", btn: b.textContent, note: b.closest("div").parentElement.querySelector(".note").textContent,
       accept: document.getElementById("poster-file").accept, off: document.getElementById("btn-poster-off").hidden, pic: document.getElementById("poster-preview").hidden };
   });
-  ok(posterSpot.label === "포스터" && posterSpot.after && posterSpot.btn === "파일 고르기" && posterSpot.note.includes("PDF") && posterSpot.note.includes("한글 파일은 PDF로") && /\.pdf/.test(posterSpot.accept) && /image/.test(posterSpot.accept)
-    && posterSpot.off && posterSpot.pic, "공지 쓰기: QR 링크 아래에 ‘포스터’ 줄(파일 고르기, 사진·PDF, 한글은 PDF로)", posterSpot);
+  ok(posterSpot.label === "포스터" && posterSpot.inMore && posterSpot.btn === "파일 고르기" && posterSpot.note.includes("PDF") && posterSpot.note.includes("한글 파일은 PDF로") && /\.pdf/.test(posterSpot.accept) && /image/.test(posterSpot.accept)
+    && posterSpot.off && posterSpot.pic, "공지 쓰기: ‘더 넣기 > 포스터’에 파일 고르기 줄(사진·PDF, 한글은 PDF로)", posterSpot);
   await A.setInputFiles("#poster-file", { name: "안내문.hwp", mimeType: "application/x-hwp", buffer: Buffer.from("HWP Document File") });
   ok(await until(async () => (await text(A, "#poster-msg")).includes("PDF로 저장하기")) && await A.evaluate(() => document.getElementById("poster-msg").classList.contains("err")) && await A.locator("#poster-preview").isHidden(),
     "한글 파일을 고르면 붙이지 않고 PDF로 저장해서 붙이라고 알려 준다", await text(A, "#poster-msg"));
@@ -734,8 +791,9 @@ const overflow = (page) => page.evaluate(() => {
     "로그인하지 않은 칠판은 사진을 넣지 못한다");
   await db("PATCH", "v2", Object.fromEntries(Object.keys(ph.list).slice(1).flatMap((id) => [[`photos/${code}/${id}`, null], [`classes/${code}/photoList/${id}`, null]])));
 
-  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#on-list input:checked").count()) === 12
-    && (await A.locator('#on-list input[data-on="play"], #on-list input[data-on="playhide"]').count()) === 0, "칸 켜고 끄기: 칸 13개 가운데 점심·저녁 함께 보기만 꺼져 있고, 미니 게임은 여기에 없다");
+  ok((await A.locator("#on-list input").count()) === 14 && (await A.locator("#on-list input:checked").count()) === 13
+    && (await A.locator('#on-list input[data-on="play"], #on-list input[data-on="playhide"]').count()) === 0, "칸 켜고 끄기: 칸 14개 가운데 점심·저녁 함께 보기만 꺼져 있고, 미니 게임은 여기에 없다");
+  ok((await text(A, "#on-list")).includes("조회 화면") && await A.isChecked('#on-list input[data-on="morning"]'), "조회 화면 칸이 있고 처음에는 켜져 있다");
   ok((await text(A, "#on-list")).includes("D-day (시험·방학·기념일)"), "D-day 칸의 이름은 ‘D-day (시험·방학·기념일)’다");
   ok((await A.locator("#play-list input").count()) === 2 && !(await A.isChecked('input[data-on="play"]')) && !(await A.isChecked('input[data-on="playhide"]'))
     && (await text(A, "#play-list")).includes("미니 게임 단추 보이기") && (await text(A, "#play-list")).includes("수업 시간에는 미니 게임 숨기기"),
@@ -767,7 +825,7 @@ const overflow = (page) => page.evaluate(() => {
   await A.check('input[data-on="play"]');
   ok(await until(async () => (await A.isVisible("#game-box")) && (await A.locator("#game-list input").count()) === 13 && (await A.locator("#game-list input:checked").count()) === 13),
     "미니 게임 칸을 켜면 13가지가 모두 체크된 채 보인다");
-  ok((await A.locator("#on-list input").count()) === 13 && (await A.locator("#item-class-games input[data-on]").count()) === 15, "미니 게임 항목에는 칸 보이기·숨기기와 13가지만 있다");
+  ok((await A.locator("#on-list input").count()) === 14 && (await A.locator("#item-class-games input[data-on]").count()) === 15, "미니 게임 항목에는 칸 보이기·숨기기와 13가지만 있다");
   await A.uncheck('input[data-on="gBlocks"]');
   ok(await until(async () => (await db("GET", `v2/classes/${code}/on/gBlocks`)) === false), "블록 쌓기를 빼면 on/gBlocks 가 false");
   ok(await until(async () => (await A.locator('input[data-on="gBlocks"]').count()) === 1 && !(await A.isChecked('input[data-on="gBlocks"]')) && (await A.locator("#game-list input:checked").count()) === 12),
@@ -1250,7 +1308,7 @@ const overflow = (page) => page.evaluate(() => {
   await B.reload();
   ok(await shown(B, "#view-main") && !(await B.isVisible("#view-password")), "다시 열어도 비밀번호를 또 묻지 않는다");
   const kept = await B.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
-  ok(Object.keys(kept).every((k) => /^classboard\.v2\.(code|pw|rt|tab|sub)$/.test(k)) && kept["classboard.v2.pw"] === hash(PW2) && kept["classboard.v2.rt"] && !JSON.stringify(kept).includes(PW2),
+  ok(Object.keys(kept).every((k) => /^classboard\.v2\.(code|pw|rt|tab|sub|more|by)$/.test(k)) && kept["classboard.v2.pw"] === hash(PW2) && kept["classboard.v2.rt"] && !JSON.stringify(kept).includes(PW2),
     "기기에는 갱신 토큰과 비밀번호의 sha256 값만 남는다", Object.keys(kept));
   await B.click("#tabbtn-admin"); await B.click("#sub-admin-device");
   ok((await text(B, "#btn-leave")) === "로그아웃" && (await text(B, "#item-admin-device")).includes("다음에 열 때 비밀번호를 다시 묻습니다"), "관리 > 로그아웃: 단추 이름이 ‘로그아웃’이고, 다음에 비밀번호를 다시 묻는다고 적혀 있다", await text(B, "#item-admin-device"));
@@ -1321,15 +1379,27 @@ const overflow = (page) => page.evaluate(() => {
   console.log("예전 보안 규칙 (확인 기록을 읽지 못할 때)");
   {
     const ctx = await browser.newContext({ ...LOOK, viewport: { width: 1000, height: 900 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem("classboard.v2.by", "사회쌤"); } catch (e) { /* 없음 */ } }); // 다른 학교에서 쓰던 기억
     const O = await ctx.newPage();
     O.on("pageerror", (e) => problems.push(`예전 규칙: ${e}`));
     await O.route(/\/v2\/seen\.json/, (route) => route.fulfill({ status: 401, contentType: "application/json", body: '{"error":"Permission denied"}' }));
     await O.goto(`${BASE}/?emu`); await O.waitForSelector("#view-password:not([hidden])"); await enter(O, PW2); await O.waitForSelector("#view-main:not([hidden])");
-    ok(await O.locator("#by").isHidden() && await O.locator("#by-label").isHidden() && !(await O.isVisible("#top-error")), "확인 기록을 읽지 못하면 ‘보내는 사람’ 칸이 없고, 오류 안내도 뜨지 않는다");
-    await O.evaluate(() => { document.getElementById("by").value = "숨은이름"; });
+    ok(await O.locator("#by-chips").isHidden() && await O.locator("#by-label").isHidden() && !(await O.isVisible("#top-error")), "확인 기록을 읽지 못하면 ‘보내는 사람’ 칸이 없고, 오류 안내도 뜨지 않는다");
+    // 처음 연 기기: 공지 쓰기에는 내용, 날짜·교시만 보이고 긴급·포스터·QR 링크·마감일·띄우는·내리는 때는 "더 넣기"에 접혀 있다
+    await O.click("#tabbtn-notice");
+    const pressed = () => O.$$eval("[data-more]", (bs) => bs.map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`).join(","));
+    ok(await O.isVisible("#text") && await O.isVisible("#n-date") && await O.isVisible("#n-period") && !(await O.isVisible("#urgent")) && !(await O.isVisible("#btn-poster"))
+      && !(await O.isVisible("#n-link")) && !(await O.isVisible("#due")) && !(await O.isVisible("#when")) && !(await O.isVisible("#until"))
+      && (await pressed()) === "긴급,포스터,QR 링크,마감일,띄우는·내리는 때", "처음에는 공지 쓰기가 짧다: 나머지는 ‘더 넣기’에 접혀 있다", await pressed());
+    await O.click('[data-more="urgent"]');
+    ok(await O.isVisible("#urgent") && (await pressed()) === "긴급*,포스터,QR 링크,마감일,띄우는·내리는 때" && await O.evaluate(() => localStorage.getItem("classboard.v2.more") === "urgent"),
+      "‘긴급’을 누르면 긴급 칸이 펼쳐지고, 펼친 것을 이 기기에 기억한다", await pressed());
     await O.fill("#text", "예전 규칙 학교의 긴급 공지"); await O.check("#urgent"); await O.click("#btn-send");
     const no = await until(async () => find(await notices(), (n) => n.text === "예전 규칙 학교의 긴급 공지"));
     ok(no && !("by" in no[1]) && no[1].urgent === true, "그때는 보내는 사람 없이 예전 모양으로 보낸다", no && no[1]);
+    ok(await until(async () => await O.isVisible("#urgent") && !(await O.isChecked("#urgent"))), "보낸 뒤에도 펼친 칸은 그대로 두고, 넣은 것만 처음으로 돌린다");
+    await O.click('[data-more="urgent"]');
+    ok(!(await O.isVisible("#urgent")) && await O.evaluate(() => localStorage.getItem("classboard.v2.more") === null), "다시 누르면 접히고 기억도 지운다");
     await db("PUT", `v2/seen/${code}/${no[0]}`, Date.now());
     await db("PUT", `v2/acks/${code}/${no[0]}`, Date.now());
     await O.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -1591,7 +1661,7 @@ const overflow = (page) => page.evaluate(() => {
       for (const [it, label] of TREE[t]) {
         await P.click(`#sub-${t}-${it}`);
         await P.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
-        if (it === "send") { await P.check("#urgent"); await P.selectOption("#when", "later"); await P.selectOption("#until", "custom"); await P.click("#btn-preset-edit"); await P.fill("#n-link", `https://example.com/${"a".repeat(150)}`); }
+        if (it === "send") { for (const k of ["urgent", "poster", "link", "due", "time"]) if ((await P.getAttribute(`[data-more="${k}"]`, "aria-pressed")) !== "true") await P.click(`[data-more="${k}"]`); await P.check("#urgent"); await P.selectOption("#when", "later"); await P.selectOption("#until", "custom"); await P.click("#btn-preset-edit"); await P.fill("#n-link", `https://example.com/${"a".repeat(150)}`); }
         if (it === "games") { await P.check('input[data-on="play"]'); await until(() => sees(P, "#game-box")); }
         if (it === "classes") await P.click("#list-classes tr:first-child button");
         const bad = await overflow(P), chip = await chipSeen(P, t, it), here = await isAt(P, t, it);
@@ -1632,16 +1702,20 @@ const overflow = (page) => page.evaluate(() => {
     const B = inBoard(W);
     ok(await until(async () => (await B.locator("#rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
     ok(await until(async () => await B.locator("#rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
-    ok(await until(async () => await B.locator("#frames .frame.sheet").first().isVisible()) && await B.locator("#btn-poster").isVisible(), "미리보기: 포스터가 앨범 칸에도 걸리고 맨 아래 줄에 '포스터 크게' 단추가 있다");
+    // 앨범 칸은 자리가 있을 때만 선다(공지가 많은 날에는 접힌다). 서 있으면 포스터가 거기에도 걸린다
+    ok(await until(async () => await B.locator("#btn-poster").isVisible() && (await B.locator("#album").isHidden() || await B.locator("#frames .frame.sheet").first().isVisible())), "미리보기: 맨 아래 줄에 '포스터 크게' 단추가 있고, 앨범 칸이 서 있으면 포스터가 거기에도 걸린다");
     const box = await W.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const m = r("#tab-notice"), f = r(".preview-frame");
       return { beside: f.left >= m.right && f.top < 200, ratio: f.width / f.height, right: f.right, vw: innerWidth, open: getComputedStyle(document.querySelector("#btn-preview")).display, close: getComputedStyle(document.querySelector("#btn-preview-close")).display };
     });
     ok(box.beside && Math.abs(box.ratio - 16 / 9) < .03 && box.right <= box.vw && box.open === "none" && box.close === "none", "넓은 화면: 입력 칸 옆에 16:9 로 놓이고 여는 단추·닫기 단추는 없다", box);
-    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수") && await B.locator("#album").isVisible() && (await B.locator("#frames .frame").count()) >= 1
+    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수")
       && (await B.locator("#bday-names").innerText()) === "김민지" && !(await B.locator("#ac-box").isVisible()) && !(await B.locator("#btn-settings").isVisible()),
-      "미리보기: 반 이름, 긴급 공지 먼저, 앨범 칸, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
+      "미리보기: 반 이름, 긴급 공지 먼저, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
+    // 내일 띄울 예약 공지는 "내일 공지" 칸에 미리 보인다 (금요일에는 다음 주 공지만 모으므로 토요일에 띄울 것은 빠진다)
+    if (new Date().getDay() !== 5) ok((await B.locator(".zone-notice .zone-title").innerText()) === "오늘 공지" && await B.locator("#next-box").isVisible() && (await B.locator("#next-label").innerText()) === "내일 공지"
+      && (await B.locator("#next-rows").innerText()).includes("과학실"), "미리보기: 공지 칸이 오늘 공지와 내일 공지로 나뉜다", await B.locator("#next-box").innerText().catch(() => ""));
     const nf = await B.locator(".zone-notice").evaluate((z) => ({ nf: parseFloat(getComputedStyle(z).getPropertyValue("--nf")), kept: localStorage.getItem("classboard.view") }));
     ok(nf.kept === '{"notice":4}' && nf.nf > 1.7 && nf.nf <= 2.601 && !(await B.locator("#set-pop").isVisible()), "미리보기: 공지 글자는 늘 가운데 단계에서 시작한다(칠판에서 고른 단계를 따르지 않는다)", nf);
     ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
@@ -1653,7 +1727,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => B.locator("#meal-box").isVisible()), "다시 켜면 돌아온다");
     // 테마와 놀이 칸도 고르는 대로 미리보기에 비친다
     const themeOf = () => B.locator("html").evaluate((h) => h.dataset.theme || "chalk");
-    ok((await themeOf()) === "chalk" && !(await B.locator("#play").isVisible()) && !(await B.locator("#btn-play").isVisible()), "미리보기: 처음에는 칠판 테마이고 미니 게임 단추는 없다");
+    await W.uncheck("#theme-auto"); // 오늘 날짜에 따라 시기별 테마(크리스마스 등)가 저절로 나오지 않게 해 두고 본다
+    ok(await until(async () => (await themeOf()) === "chalk") && !(await B.locator("#play").isVisible()) && !(await B.locator("#btn-play").isVisible()), "미리보기: 처음에는 칠판 테마이고 미니 게임 단추는 없다", await themeOf());
     await W.selectOption("#theme-base", "grid");
     ok(await until(async () => (await themeOf()) === "grid"), "테마를 모눈종이로 바꾸면 미리보기도 바뀐다 (themeInk)", await themeOf());
     await W.selectOption("#theme-base", "jogakbo");
@@ -1674,6 +1749,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => !(await B.locator("#play").isVisible()) && !(await B.locator("#btn-play").isVisible())), "미니 게임을 끄면 창과 단추가 사라진다");
     await W.selectOption("#theme-base", "chalk");
     ok(await until(async () => (await themeOf()) === "chalk"), "칠판 테마로 되돌린다");
+    await W.check("#theme-auto");
     await W.selectOption("#preview-sim", "clean");
     ok(await until(async () => B.locator("#view-clean").isVisible()) && (await B.locator("#view-clean").innerText()).includes("교실 쓸기"), "‘청소 시간’을 고르면 청소 구역 화면");
     await W.selectOption("#preview-sim", "class");

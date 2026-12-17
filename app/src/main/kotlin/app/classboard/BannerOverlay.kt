@@ -42,7 +42,7 @@ class BannerOverlay(private val ctx: Context, private val onSeen: (Notice) -> Un
                 val v = LayoutInflater.from(ctx).inflate(R.layout.banner, box, false)
                 val text = v.findViewById<TextView>(R.id.banner_text)
                 val sp = Prefs.BANNER_SP[scale.coerceIn(0, 3)]
-                text.text = Notices.plain(n.text) // 주소는 알림판 화면에서 QR코드로 보인다
+                text.text = Notices.shown(n) // 주소는 알림판 화면에서 QR코드로 보인다. 날짜·교시가 있으면 "내일 1교시 …"
                 text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
                 v.findViewById<TextView>(R.id.banner_label).setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.55f)
                 v.findViewById<TextView>(R.id.banner_close).setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.55f)
@@ -118,8 +118,8 @@ class BannerOverlay(private val ctx: Context, private val onSeen: (Notice) -> Un
             }
             nm.notify(
                 n.id.hashCode(),
-                b.setSmallIcon(R.drawable.ic_stat_notice).setContentTitle("긴급 공지").setContentText(Notices.plain(n.text))
-                    .setStyle(Notification.BigTextStyle().bigText(Notices.plain(n.text))).setAutoCancel(true).build(),
+                b.setSmallIcon(R.drawable.ic_stat_notice).setContentTitle("긴급 공지").setContentText(Notices.shown(n))
+                    .setStyle(Notification.BigTextStyle().bigText(Notices.shown(n))).setAutoCancel(true).build(),
             )
         } catch (e: Exception) {
             Log.w("Classboard", "fallback notification failed: $e")

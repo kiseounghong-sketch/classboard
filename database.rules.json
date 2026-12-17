@@ -90,6 +90,15 @@
               "by": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
               },
+              "date": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+              },
+              "period": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+              },
+              "order": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+              },
               "poster": {
                 ".validate": "newData.hasChildren(['id', 'w', 'h']) && newData.parent().parent().parent().parent().parent().child('posters').child(newData.child('id').val()).exists()",
                 "id": {
@@ -177,7 +186,7 @@
           },
           "on": {
             "$key": {
-              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|closing|photo|focus|play|playhide|gDraw|gPick|gAsk|gOmok|gChess|gDots|gQuiz|gBall|gSpeed|gCircle|gBlocks|gMerge|gTimer|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
+              ".validate": "newData.isBoolean() && $key.matches(/^(tt|dday|meal|mealboth|sched|ac|bday|perf|letter|hide|clean|morning|closing|photo|focus|play|playhide|gDraw|gPick|gAsk|gOmok|gChess|gDots|gQuiz|gBall|gSpeed|gCircle|gBlocks|gMerge|gTimer|themeNight|themeWalnut|themeInk|themeAuto|themeGrad|themeSprout|themeBlossom|themeThanks|themeXmas|themeNewyear|themeSnow)$/)"
             }
           },
           "$other": {

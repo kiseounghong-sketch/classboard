@@ -57,16 +57,24 @@ object BoardData {
         }
 
         val seen = prefs.seen // 사람이 "확인"을 누른 긴급 공지 (Seen)
-        o.put("notices", JSONArray().apply {
-            for (n in Notices.active(Notices.parse(prefs.noticesJson), now)) {
-                val o2 = JSONObject().put("id", n.id).put("text", n.text).put("urgent", n.urgent).put("seen", n.id in seen).put("due", n.due)
-                // 포스터: 받아 둔 것만. 화면은 https://classboard.local/photo/poster-<번호>.jpg 로 읽는다
-                n.poster?.takeIf { PhotoStore.hasPoster(prefs, it.id) }?.let {
-                    o2.put("poster", JSONObject().put("src", PhotoStore.URL_PREFIX + PhotoStore.posterName(it.id)).put("w", it.w).put("h", it.h))
-                }
-                put(o2)
+        fun notice(n: Notice): JSONObject {
+            val o2 = JSONObject().put("id", n.id).put("text", n.text).put("urgent", n.urgent).put("seen", n.id in seen).put("due", n.due)
+            // 포스터: 받아 둔 것만. 화면은 https://classboard.local/photo/poster-<번호>.jpg 로 읽는다
+            n.poster?.takeIf { PhotoStore.hasPoster(prefs, it.id) }?.let {
+                o2.put("poster", JSONObject().put("src", PhotoStore.URL_PREFIX + PhotoStore.posterName(it.id)).put("w", it.w).put("h", it.h))
             }
-        })
+            // 3.13: 보낸 사람·날짜·교시·차례와 그 밖의 단순한 항목은 그대로 넘긴다 (화면만 고쳐서 새 항목을 쓸 수 있게)
+            if (n.by.isNotEmpty()) o2.put("by", n.by)
+            if (n.date.isNotEmpty()) o2.put("date", n.date)
+            if (n.period > 0) o2.put("period", n.period)
+            n.order?.let { o2.put("order", it) }
+            for ((k, v) in n.extra) if (!o2.has(k)) o2.put(k, v)
+            return o2
+        }
+        val all = Notices.parse(prefs.noticesJson)
+        o.put("notices", JSONArray().apply { for (n in Notices.active(all, now)) put(notice(n)) })
+        // 곧 뜰 예약 공지(10일 안): 종례 화면의 "내일"·"다음 주" 칸에 미리 보인다
+        Notices.later(all, now).takeIf { it.isNotEmpty() }?.let { list -> o.put("later", JSONArray().apply { for (n in list) put(notice(n)) }) }
 
         Meals.today(prefs, now)?.let {
             val meals = JSONObject().put("lunch", JSONArray(it.lunch)).put("dinner", JSONArray(it.dinner))

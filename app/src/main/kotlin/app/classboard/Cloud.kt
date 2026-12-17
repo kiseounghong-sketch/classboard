@@ -141,6 +141,26 @@ object Cloud {
         return at
     }
 
+    /** 단축수업 날의 기본 시작 시각(알림판 화면의 기본 일과표와 같다). */
+    private val SHORT_STARTS = intArrayOf(520, 570, 620, 670, 770, 820, 870)
+
+    /**
+     * 지금 수업 중인 교시(1부터). 쉬는 시간·수업 전후·모의고사 날에는 null.
+     * 입력 페이지에서 고친 일과표를 따르고, 없으면 기본 일과(평소 50분, 단축수업 40분). 알림판 화면의 교시 셈과 같다.
+     */
+    fun periodNow(prefs: Prefs, now: Long): Int? {
+        val t = java.time.Instant.ofEpochMilli(now).atZone(SchoolZone)
+        val mode = day(prefs, t.toLocalDate())
+        if (mode == "mock") return null
+        val m = t.hour * 60 + t.minute
+        val s = bells(prefs)?.optJSONObject(mode)
+        val starts = s?.optJSONArray("starts")?.let { a -> strings(a).mapNotNull { minute(it) } }?.takeIf { it.isNotEmpty() }
+            ?: (if (mode == "short") SHORT_STARTS else Timetable.DEFAULT_STARTS).toList()
+        val len = s?.optInt("classMin", 0)?.takeIf { it > 0 } ?: if (mode == "short") 40 else Timetable.CLASS_MIN
+        val k = starts.indexOfFirst { m >= it && m < it + len }
+        return if (k >= 0) k + 1 else null
+    }
+
     /**
      * 급식을 하나씩 보일 때 지금 보일 쪽: "lunch" 또는 "dinner". 함께 보이는 반이면 null.
      * 3.12부터는 하나씩 보이는 것이 기본이고, 입력 페이지에서 "점심·저녁 함께 보기"를 켠 반만 함께 보인다.

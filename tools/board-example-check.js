@@ -90,7 +90,24 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(!/감독|사감|날씨|미세먼지|시험 기간|시험 시간표|있습니다|그 밖에 \d+개|낼 것/.test(await body()), 'removed things are gone');
     // (오늘 날짜로 여는 화면이라, 두 주 안에 기념일이 있으면 그 D-day 하나가 날짜 차례로 끼어든다)
     ok(/^(\S.* D-(\d+|DAY) )?기말고사 D-\d+ (\S.* D-\d+ )?겨울방학 D-20$/.test(await txt(p, '#ddays')), 'ddays', await txt(p, '#ddays'));
-    ok(await p.locator('#rows li').count() === 4, '4 notices');
+    // 공지 칸은 "오늘 공지"와 "내일 공지"(금요일에는 "다음 주 공지") 두 칸: 내일 일정인 공지와 내일 띄울 예약 공지는 아래 칸으로 간다
+    const wk = await p.evaluate(() => new Date().getDay() === 5);
+    ok(await txt(p, '.zone-notice .zone-title') === '오늘 공지' && await p.locator('#rows li').count() === 3, 'today panel: 3 notices', await p.locator('#rows').innerText());
+    ok(await vis(p, '#next-box') && await txt(p, '#next-label') === (wk ? '다음 주 공지' : '내일 공지') && await p.locator('#next-rows li').count() === 2
+      && /체육복 챙겨 오기/.test(await txt(p, '#next-rows li:nth-child(1)')) && /아침 방송 조회/.test(await txt(p, '#next-rows li:nth-child(2)')), 'tomorrow panel: the dated notice and the scheduled one', await p.locator('#next-box').innerText());
+    // 일정 공지: 날짜·교시 앞말과 보낸 사람 (보낸 사람은 줄 오른쪽 끝에 작게). 칸 제목이 말해 주므로 "오늘"·"내일"은 빼고 쓴다
+    const wb = sel => p.evaluate(s => [...document.querySelectorAll(s)].map(li => [li.querySelector('.when') ? li.querySelector('.when').textContent : '', li.querySelector('.by') ? li.querySelector('.by').textContent : '']), sel);
+    const nrows = await wb('#rows li'), xrows = await wb('#next-rows li');
+    ok(nrows[1][0] === '3교시' && nrows[1][1] === '진로쌤' && nrows[2][0] === '' && nrows[2][1] === '학생회' && nrows[0][1] === ''
+      && xrows[0][0] === (wk ? '월요일 2교시' : '2교시') && xrows[0][1] === '체육쌤' && xrows[1][0] === (wk ? '월요일' : '') && xrows[1][1] === '학생회',
+      'notices: date and period in front, sender small at the end', JSON.stringify([nrows, xrows]));
+    const panels = await p.evaluate(() => { const n = document.querySelector('.zone-notice'), x = document.querySelector('#next-box'), f = e => parseFloat(getComputedStyle(e).fontSize), a = n.getBoundingClientRect(), b = x.getBoundingClientRect();
+      return { below: b.top >= a.bottom - 1 && Math.abs(a.left - b.left) < 1, gap: b.top - a.bottom, smaller: f(x.querySelector('li')) <= f(n.querySelector('li')) * .91,
+        colours: getComputedStyle(n.querySelector('.zone-title')).color !== getComputedStyle(x.querySelector('.zone-title')).color, fits: x.scrollHeight <= x.clientHeight + 1 }; });
+    ok(panels.below && panels.gap > 4 && panels.smaller && panels.colours && panels.fits, 'two panels, one under the other; tomorrow in a different colour and not bigger', JSON.stringify(panels));
+    const byGeo = await p.evaluate(() => { const li = document.querySelectorAll('#rows li')[1], b = li.querySelector('.by').getBoundingClientRect(), r = li.getBoundingClientRect(), u = document.querySelector('.board').clientWidth / 100;
+      return { right: r.right - b.right, small: parseFloat(getComputedStyle(li.querySelector('.by')).fontSize) < parseFloat(getComputedStyle(li).fontSize) * .7 }; });
+    ok(byGeo.right < 2 && byGeo.small, 'sender sits at the right end in small type', JSON.stringify(byGeo));
     ok(await txt(p, '#ac-box .zone-title') === '방과후 휴강' && await txt(p, '#ac-text') === '영어 회화' && !(await vis(p, '#ac-keep')), 'afterschool: cancelled only', await txt(p, '#ac-box'));
     // 즐겨찾는 앱: 알림판 아래 가운데, 알림판과 겹치지 않는다
     const dock = await p.evaluate(() => {
@@ -217,6 +234,10 @@ const addPerf = async (p, subj, text, inDays) => {
     const sizes = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) / u;
       return { notice: f('#rows li'), meal: f('#lunch'), title: f('#meal-title'), fits: document.querySelector('.zone-notice').scrollHeight <= document.querySelector('.zone-notice').clientHeight + 1 }; });
     ok(Math.abs(sizes.notice - 2.6) < .03 && Math.abs(sizes.meal - 1.98) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text at the middle step (2.6), one meal at a time a little larger', JSON.stringify(sizes));
+    // 공지가 많은 날(예시는 오늘 3건, 내일 2건에 생일까지)에는 앨범 칸이 접힌다. 내일 공지가 없는 날에는 앨범 칸이 선다
+    ok(await p.evaluate(() => document.querySelector('#album').hidden && !!document.querySelector('#frames').dataset.small), 'busy day: the album folds', await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join()));
+    await st(p, 'notmr', true);
+    ok(!(await vis(p, '#next-box')) && await p.locator('#rows li').count() === 3, 'no tomorrow notices: the tomorrow panel goes away');
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
     const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
     ok(order.join() === 'album,meal-box' && mainOrder.join().replace(/ (dense\w*|snug)/g, '') === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
@@ -234,6 +255,7 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(geo.bdayH < 9, 'birthday panel is compact', JSON.stringify(geo));
     const todayLine = await p.evaluate(() => { const e = document.querySelector('#bday-today'); return e.hidden ? null : e.getClientRects().length && Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); });
     ok(todayLine === null || todayLine === 1, 'birthday greeting on one line', String(todayLine));
+    await st(p, 'notmr', false);
     await fits(p, 'normal');
     await shot('normal');
 
@@ -273,12 +295,21 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(await vis(p, '#view-normal') && !(await vis(p, '#btn-swap')), 'clean switched off');
     await sec(p, 'clean', true);
 
-    // 종례: 전달사항 + 내일 시간표 + 아래 줄은 평소 그대로
+    // 종례: 오늘 공지(오늘 일정이었던 공지는 뺀다) + 내일 공지(금요일에는 다음 주) + 다음 등교일 시간표. 아래 줄은 내일 공지 판에 든다
     await sim(p, 'closing');
+    const friday = await p.evaluate(() => new Date().getDay() === 5);
     ok(await txt(p, '#time') === '16:20' && await vis(p, '#view-closing') && await txt(p, '#view-tag') === '종례', 'closing view at 16:20');
-    ok(await p.locator('#closing-rows li').count() === 4, 'closing notices');
+    ok(await txt(p, '#closing-main-box .zone-title') === '오늘 공지' && await p.locator('#closing-rows li').count() === 2 && !/진로 특강|체육복/.test(await txt(p, '#closing-rows')),
+      "closing: today's notices without today's finished event and without tomorrow's", await txt(p, '#closing-rows'));
+    ok(await vis(p, '#closing-next-box') && await txt(p, '#closing-next-label') === (friday ? '다음 주 공지' : '내일 공지') && /체육복 챙겨 오기/.test(await txt(p, '#closing-next')) && /아침 방송 조회/.test(await txt(p, '#closing-next')),
+      'closing: tomorrow (next week on Friday) gets its own panel', await txt(p, '#closing-next'));
+    const nextWhen = await p.evaluate(() => [...document.querySelectorAll('#closing-next li')].map(li => (li.querySelector('.when') || { textContent: '' }).textContent));
+    ok(friday ? nextWhen.every(w => /^[월화수목금]요일/.test(w)) : nextWhen.every(w => !w.startsWith('내일')), 'closing: rows in the tomorrow panel drop the word 내일 (the title says it)', JSON.stringify(nextWhen));
+    const titles = await p.evaluate(() => { const f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize), c = s => getComputedStyle(document.querySelector(s)).color;
+      return { big: f('#closing-main-box .zone-title') > f('#closing-tt-label') * 1.2, apart: c('#closing-main-box .zone-title') !== c('#closing-next-label') }; });
+    ok(titles.big && titles.apart, 'closing: the two notice panels have large titles in different colours', JSON.stringify(titles));
     ok(await p.locator('#due').count() === 0, 'no "due" list');
-    ok(await vis(p, '#bottom') && await p.locator('#perf li').count() === 3 && await p.locator('#letter li').count() === 2 && await vis(p, '#btn-add'), 'bottom strips stay on closing');
+    ok(!(await vis(p, '#bottom')), 'closing: perfs and letters go to the tomorrow panel, so the bottom strips step aside');
     ok(/ 시간표$/.test(await txt(p, '#closing-tt-label')) && await p.locator('#closing-tt li').count() === 7, 'tomorrow timetable');
     await fits(p, 'closing');
     await shot('closing');
@@ -292,6 +323,26 @@ const addPerf = async (p, subj, text, inDays) => {
     await sec(p, 'closing', false);
     ok(await vis(p, '#view-normal'), 'closing switched off');
     await sec(p, 'closing', true);
+
+    // 조회: 1교시 전에는 오늘 공지(오늘 일정 포함) + 내일 공지 + 오늘 시간표(바뀐 수업 표시)
+    await sim(p, 'morning');
+    ok(await txt(p, '#time') === '08:20' && await vis(p, '#view-closing') && await txt(p, '#view-tag') === '조회' && await txt(p, '#btn-swap') === '평소 화면 보기', 'morning view at 08:20');
+    const mrows = await p.evaluate(() => [...document.querySelectorAll('#closing-rows li')].map(li => li.innerText.replace(/\s+/g, ' ')));
+    ok(await txt(p, '#closing-main-box .zone-title') === '오늘 공지' && mrows.length === 3 && mrows.some(t => /^3교시\s*진로 특강/.test(t)) && !mrows.some(t => /오늘 3교시|체육복/.test(t)),
+      "morning: today's notices with today's event, its 오늘 dropped", JSON.stringify(mrows));
+    ok(await vis(p, '#closing-next-box') && /체육복 챙겨 오기/.test(await txt(p, '#closing-next')), 'morning: the tomorrow panel too');
+    ok(await txt(p, '#closing-tt-label') === '오늘 시간표' && await p.locator('#closing-tt li').count() === 7 && (await txt(p, '#closing-tt li:nth-child(5)')).replace(/\s+/g, ' ') === '5교시 음악 바뀜', "morning: today's timetable with the changed lesson", await txt(p, '#closing-tt li:nth-child(5)'));
+    await fits(p, 'morning');
+    await shot('morning');
+    await p.click('#btn-swap');
+    ok(await vis(p, '#view-normal') && await txt(p, '#btn-swap') === '조회 화면 보기', 'morning → normal');
+    await p.click('#btn-swap');
+    await sec(p, 'morning', false);
+    ok(await vis(p, '#view-normal'), 'morning switched off');
+    await sec(p, 'morning', true);
+    await sim(p, 'break');
+    ok(await vis(p, '#view-normal'), 'after the first period begins: the normal view');
+    await sim(p, 'closing');
 
     // 단축수업
     await st(p, 'short');
@@ -375,10 +426,12 @@ const addPerf = async (p, subj, text, inDays) => {
     await sim(p, 'break');
     ok(await vis(p, '#view-normal') && !(await vis(p, '#day-tag')) && await p.locator('#tt li').count() === 7, 'mock off');
 
-    // 앨범 칸을 끄면 원래 배치로: 방과후 휴강·생일이 오른쪽 위로 돌아간다
+    // 앨범 칸을 끄면 원래 배치로: 방과후 휴강·생일이 오른쪽 위로 돌아간다 (앨범 칸이 서도록 내일 공지가 없는 날로 본다)
+    await st(p, 'notmr', true);
+    ok(await vis(p, '#album'), 'no tomorrow notices: the album stands');
     await sec(p, 'photo', false);
     ok(!(await vis(p, '#album')) && (await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join())) === 'ac-box,bday-box,meal-box'
-      && await p.locator('#col-main > .zone').count() === 1 && await p.locator('#meal-box.fill').count() === 1, 'photo off → original layout');
+      && await p.locator('#col-main > .zone').count() === 2 && await p.locator('#meal-box.fill').count() === 1, 'photo off → original layout');
     await fits(p, 'no photo');
     await sec(p, 'photo', true);
     ok(await vis(p, '#album') && await p.locator('#col-main #bday-box').count() === 1, 'photo on → album again');
@@ -402,6 +455,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await st(p, 'tallphoto', false);
     ok(await p.locator('#col-side > #album').count() === 1 && await p.locator('#col-main #bday-box').count() === 1 && (await p.locator('#album').getAttribute('style') || '') === '', 'landscape photo again: nothing moved');
 
+    await st(p, 'notmr', false);
     // 칸 켜고 끄기 (사진 없는 배치에서)
     await st(p, 'nophoto');
     ok(!(await vis(p, '#album')) && await p.locator('#col-side #ac-box').count() === 1, 'no photos → original layout');
@@ -1311,6 +1365,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
+    await st(p, 'notmr'); // 앨범 칸이 서 있는 날 (내일 공지 칸이 없다)
     const title = () => txt(p, '#play-title');
     const dots = () => p.evaluate(() => [...document.querySelectorAll('#play-dots i')].map(i => i.classList.contains('on') ? 'o' : '.').join(''));
     const box = s => p.locator(s).boundingBox();
@@ -1736,6 +1791,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.clock.install({ time: new Date(2026, 11, 10, 23, 55, 10) });
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await st(p, 'notmr'); // 앨범 칸이 서 있는 날 (내일 공지 칸이 없다)
     await sec(p, 'play', true);
     await p.click('#btn-play');
     await p.click('#play-next'); await p.click('#play-next');
@@ -2215,6 +2271,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const p = await b.newPage({ viewport: { width: 1400, height: 1200 } });
     const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await st(p, 'notmr'); // 앨범 칸이 서 있는 날 (내일 공지 칸이 없다)
     // 창을 열고(닫혀 있으면) 한 바퀴 넘기며 이름을 모은다
     const names = async () => {
       const out = [];
@@ -2381,7 +2438,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const btn = row.locator('button.qr');
       ok(await p.locator('#rows button.qr').count() === 1 && await btn.count() === 1, `${width}: a notice with an address gets one QR code`);
       const rowText = await txt(p, '#rows li.has-qr');
-      ok(/^반티 사이즈 조사 ?D-\d+$/.test(rowText) && !/http|example/.test(await txt(p, '#rows')), `${width}: the address itself is not written out`, rowText);
+      ok(/^반티 사이즈 조사 ?D-\d+ 학생회$/.test(rowText) && !/http|example/.test(await txt(p, '#rows')), `${width}: the address itself is not written out`, rowText);
       const bb = await btn.boundingBox(), after = { h: (await row.boundingBox()).height, zone: await p.locator('#view-normal .zone-notice').getAttribute('class'), size: await p.locator('#rows li').first().evaluate(e => getComputedStyle(e).fontSize), text: await txt(p, '#rows li >> nth=0') };
       ok(Math.abs(bb.width - bb.height) < 1.5 && bb.width > 0, `${width}: the QR code is square`, JSON.stringify(bb));
       ok(Math.abs(after.h - before.h) < 1 && after.zone === before.zone && after.size === before.size && after.text === before.text, `${width}: the QR code fits in the line and does not shrink the other notices`, JSON.stringify([before, after]));
@@ -2467,6 +2524,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
     await st(p, 'nobday'); // 공지 여섯 줄 아래에 방과후 휴강만 있는 날: 앨범 칸이 설 자리가 있다
+    await st(p, 'notmr'); // 내일 공지 칸이 없는 날
     const SHAPES = [1200 / 1697, 1600 / 1200];
     // 공지 줄과 앨범 칸의 모양
     const geo = () => p.evaluate(() => {
@@ -2610,6 +2668,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
+    await st(p, 'notmr'); // 내일 공지 칸이 없는 날: 오늘 공지 세 줄과 앨범 칸
     const N = () => p.evaluate(() => {
       const q = s => document.querySelector(s), B = q('.board').getBoundingClientRect(), u = q('.board').clientWidth / 100, z = q('.zone-notice'), lis = [...document.querySelectorAll('#rows li')];
       const pop = q('#set-pop'), R = e => e.getBoundingClientRect(), btn = q('#btn-settings');
@@ -2621,7 +2680,7 @@ const addPerf = async (p, subj, text, inDays) => {
         low: R(btn).top > B.top + B.height * .9 && R(btn).left < B.left + B.width * .2, saved: localStorage.getItem('classboard.view') };
     });
     let n = await N();
-    ok(n.size === 2.6 && n.fits && n.album && n.rows === 4 && n.lines === 'false,true,true,true', `[${width}] notices start at the middle size with a thin line between them (none above the first)`, JSON.stringify(n));
+    ok(n.size === 2.6 && n.fits && n.album && n.rows === 3 && n.lines === 'false,true,true', `[${width}] notices start at the middle size with a thin line between them (none above the first)`, JSON.stringify(n));
     ok(!n.pop && n.open === 'false' && n.low && n.saved === null, `[${width}] the settings button sits at the bottom left, nothing open, nothing stored`, JSON.stringify(n));
     await p.click('#btn-settings');
     n = await N();
@@ -2631,11 +2690,11 @@ const addPerf = async (p, subj, text, inDays) => {
     // 크게 한 번: 앨범 칸이 있는 예시에서는 한 단계까지만 줄여 넣는다(2.9 → 2.70). 고른 단계는 저장된다
     await p.click('#size-up');
     n = await N();
-    ok(n.on === '00010' && n.size > 2.6 && n.size <= 2.9 && n.fits && n.album && n.saved === '{"notice":3}' && n.pop, `[${width}] one step larger: bigger text, the album box stays, the choice is stored`, JSON.stringify(n));
-    // 크게 한 번 더: 가장 큰 단계. 앨범 칸을 접고 고른 크기 그대로 보인다
+    ok(n.on === '00010' && n.size > 2.6 && n.size <= 2.9 && n.fits && (n.album || width < 1000) && n.saved === '{"notice":3}' && n.pop, `[${width}] one step larger: bigger text, the album box stays (on a narrow screen it may fold), the choice is stored`, JSON.stringify(n));
+    // 크게 한 번 더: 가장 큰 단계. 고른 크기 그대로 보인다(자리가 모자라면 앨범 칸을 접는다)
     await p.click('#size-up');
     n = await N();
-    ok(n.on === '00001' && n.size === 3.2 && n.fits && !n.album && n.up && !n.down && n.saved === '{"notice":4}', `[${width}] the largest step folds the album box to keep the chosen size`, JSON.stringify(n));
+    ok(n.on === '00001' && n.size === 3.2 && n.fits && n.up && !n.down && n.saved === '{"notice":4}', `[${width}] the largest step keeps the chosen size`, JSON.stringify(n));
     await fits(p, `largest notices ${width}`);
     if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/size-largest.png` });
     ok(!(await p.locator('#size-up').isEnabled()), `[${width}] no step past the largest`);
@@ -2664,6 +2723,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 다시 열어도 고른 단계가 남아 있다 (이 칠판에만)
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     await sim(p, 'break');
+    await st(p, 'notmr');
     n = await N();
     ok(n.size === 2.3 && n.saved === '{"notice":1}' && !n.pop, `[${width}] the chosen step survives a reload`, JSON.stringify(n));
     await p.click('#btn-settings');
@@ -2672,16 +2732,16 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.locator('.zone-notice .zone-title').click();
     n = await N();
     ok(n.size === 2.6 && n.saved === '{"notice":2}', `[${width}] back to the middle step`, JSON.stringify(n));
-    // 공지가 여섯(QR·포스터 공지): 앨범 칸을 접고 가운데 크기 그대로. 줄 끝의 QR코드와 작은 그림은 줄 안에 있다
+    // 공지가 다섯(QR·포스터 공지): 앨범 칸을 접고 가운데 크기 그대로. 줄 끝의 QR코드와 작은 그림은 줄 안에 있다
     await st(p, 'qr'); await st(p, 'poster');
     n = await N();
     const inRow = await p.evaluate(() => [...document.querySelectorAll('#rows .qr, #rows .pmark')].every(m => { const a = m.getBoundingClientRect(), l = m.closest('li').getBoundingClientRect(); return a.top >= l.top - 1 && a.bottom <= l.bottom + 1; }));
-    ok(n.rows === 6 && n.size === 2.6 && n.fits && !n.album && inRow, `[${width}] six notices: the album box folds, the text keeps its size, marks stay inside their rows`, JSON.stringify(n));
-    await fits(p, `six notices ${width}`);
+    ok(n.rows === 5 && n.size === 2.6 && n.fits && !n.album && inRow, `[${width}] five notices: the album box folds, the text keeps its size, marks stay inside their rows`, JSON.stringify(n));
+    await fits(p, `five notices ${width}`);
     // 종례 화면의 전달사항은 같은 단계에서 조금 더 크다(1.12배)
     await p.clock.setFixedTime(new Date(2026, 11, 10, 16, 20, 0)); await sim(p, 'closing');
     const closing = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, z = document.querySelector('.closing-main'); return { shown: !document.getElementById('view-closing').hidden, size: +(parseFloat(getComputedStyle(z.querySelector('.rows li')).fontSize) / u).toFixed(2), fits: z.scrollHeight <= z.clientHeight + 1 }; });
-    ok(closing.shown && Math.abs(closing.size - 2.91) < .02 && closing.fits, `[${width}] closing view: the same step, a little larger`, JSON.stringify(closing));
+    ok(closing.shown && closing.size > 2.65 && closing.size <= 2.92 && closing.fits, `[${width}] closing view: the same step, a little larger (it gives a little back when the tomorrow panel sits beside it)`, JSON.stringify(closing));
     await fits(p, `closing notices ${width}`);
     // 수업 중 가려진 동안에도 설정 단추는 남는다
     await sim(p, 'class');
@@ -2850,9 +2910,11 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.click('#btn-close');
     ok(!(await vis(p, '#banner')) && await pills('rows') === '긴급 ✓*' && !(await vis(p, '#btn-seen')), `[${width}] confirming on the banner ticks the notice as well`, await pills('rows'));
 
-    // 시간대별 강조
+    // 시간대별 강조 (아침 강조는 조회 화면을 끈 반의 평소 화면에서 본다)
     ok(await focused() === '', `[${width}] an ordinary break: no panel is ringed`, await focused());
     await sim(p, 'morning');
+    ok(await vis(p, '#view-closing') && await focused() === '', `[${width}] before the first period the morning view shows, with no ring`, await focused());
+    await sec(p, 'morning', false);
     ok(await txt(p, '#time') === '08:20' && await focused() === 'notice,tt-box', `[${width}] before the first period: notices and timetable are ringed`, JSON.stringify([await txt(p, '#time'), await focused()]));
     await fits(p, 'morning emphasis');
     if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-focus-morning.png` });
@@ -2879,6 +2941,7 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(await focused() === 'notice,tt-box' && ring.same && ring.style === 'solid' && ring.w >= 2, `[${width}] ${theme}: the ring is drawn in that theme's butter`, JSON.stringify([await focused(), ring]));
       await fits(p, `${theme}, morning emphasis`);
     }
+    await sec(p, 'morning', true);
     ok(errs.length === 0, `[${width}] urgent confirm and emphasis: no page errors`, JSON.stringify(errs));
     await p.close();
   }

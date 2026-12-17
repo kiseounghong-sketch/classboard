@@ -97,23 +97,18 @@
             <textarea id="text" rows="3" maxlength="300" placeholder="칠판에 보일 내용" aria-label="칠판에 보일 내용"></textarea>
 
             <div class="form">
-              <label for="n-link">QR 링크</label>
-              <div>
-                <input id="n-link" type="url" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false">
-                <div class="note">설문이나 신청서 주소를 넣으면 칠판에 QR코드로 보입니다. 비워도 됩니다.</div>
+              <span id="by-label" hidden>보내는 사람</span>
+              <div id="by-row" hidden>
+                <div class="chips" id="by-chips" role="radiogroup" aria-labelledby="by-label"></div>
               </div>
 
-              <label for="btn-poster">포스터</label>
+              <label for="n-date">날짜·교시</label>
               <div>
-                <div class="line poster-line">
-                  <button type="button" id="btn-poster">파일 고르기</button>
-                  <select id="poster-page" aria-label="PDF에서 붙일 쪽" hidden></select>
-                  <button type="button" id="btn-poster-off" hidden>빼기</button>
+                <div class="line dateline">
+                  <input id="n-date" type="date" aria-label="일정 날짜">
+                  <select id="n-period" aria-label="교시"><option value="">교시 없음</option></select>
                 </div>
-                <input type="file" id="poster-file" accept="image/*,.pdf,application/pdf,.hwp,.hwpx" class="sr" tabindex="-1" aria-hidden="true">
-                <img id="poster-preview" class="poster-preview" alt="붙인 포스터" hidden>
-                <div id="poster-msg" role="status"></div>
-                <div class="note">사진이나 PDF를 붙이면 칠판 공지 옆에 작게 보이고, 누르면 크게 보입니다. <span id="poster-week-note">붙이면 내리는 때가 ‘일주일 뒤’로 바뀝니다(바꿀 수 있습니다).</span> 한글 파일은 PDF로 저장해서 붙여 주세요.</div>
+                <div class="note">일정을 알리는 공지면 넣어 주세요. 칠판에 ‘12월 28일 1교시’로 보이다가 전날에는 ‘내일 공지’ 칸으로 옮겨 가고, 그날에는 ‘오늘 공지’ 칸에, 그 교시에는 ‘지금!’으로 보이고, 그날이 지나면 내려갑니다.</div>
               </div>
 
               <label for="to" id="to-label" hidden>받는 반</label>
@@ -124,54 +119,86 @@
                 <div class="note" id="to-note" hidden></div>
               </div>
 
-              <span></span>
-              <div>
-                <label><input type="checkbox" id="urgent"> <b class="warn">긴급</b>으로 보내기</label>
-                <span id="urgent-opts" hidden>
-                  <label for="banner-sec">띠가 떠 있는 시간</label>
-                  <select id="banner-sec">
-                    <option value="60">1분</option>
-                    <option value="180" selected>3분</option>
-                    <option value="300">5분</option>
-                    <option value="600">10분</option>
+              <span id="more-label">더 넣기</span>
+              <div class="chips more" id="more-chips" role="group" aria-labelledby="more-label">
+                <button type="button" data-more="urgent" aria-pressed="false">긴급</button>
+                <button type="button" data-more="poster" aria-pressed="false">포스터</button>
+                <button type="button" data-more="link" aria-pressed="false">QR 링크</button>
+                <button type="button" data-more="due" aria-pressed="false">마감일</button>
+                <button type="button" data-more="time" aria-pressed="false">띄우는·내리는 때</button>
+              </div>
+
+              <div class="pair" id="more-urgent" hidden>
+                <span></span>
+                <div>
+                  <label><input type="checkbox" id="urgent"> <b class="warn">긴급</b>으로 보내기</label>
+                  <span id="urgent-opts" hidden>
+                    <label for="banner-sec">띠가 떠 있는 시간</label>
+                    <select id="banner-sec">
+                      <option value="60">1분</option>
+                      <option value="180" selected>3분</option>
+                      <option value="300">5분</option>
+                      <option value="600">10분</option>
+                    </select>
+                  </span>
+                  <div class="note">긴급 공지는 화면 위쪽에 큰 띠로 뜨고 알림음이 한 번 울립니다.</div>
+                  <div class="note" id="edit-urgent-note" hidden>이미 보낸 공지는 고쳐도 알림음이 다시 울리지 않습니다. 다시 알리려면 새 공지로 보내 주세요.</div>
+                </div>
+              </div>
+
+              <div class="pair" id="more-poster" hidden>
+                <label for="btn-poster">포스터</label>
+                <div>
+                  <div class="line poster-line">
+                    <button type="button" id="btn-poster">파일 고르기</button>
+                    <select id="poster-page" aria-label="PDF에서 붙일 쪽" hidden></select>
+                    <button type="button" id="btn-poster-off" hidden>빼기</button>
+                  </div>
+                  <input type="file" id="poster-file" accept="image/*,.pdf,application/pdf,.hwp,.hwpx" class="sr" tabindex="-1" aria-hidden="true">
+                  <img id="poster-preview" class="poster-preview" alt="붙인 포스터" hidden>
+                  <div id="poster-msg" role="status"></div>
+                  <div class="note">사진이나 PDF를 붙이면 칠판 공지 옆에 작게 보이고, 누르면 크게 보입니다. <span id="poster-week-note">붙이면 내리는 때가 ‘일주일 뒤’로 바뀝니다(바꿀 수 있습니다).</span> 한글 파일은 PDF로 저장해서 붙여 주세요.</div>
+                </div>
+              </div>
+
+              <div class="pair" id="more-link" hidden>
+                <label for="n-link">QR 링크</label>
+                <div>
+                  <input id="n-link" type="url" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false">
+                  <div class="note">설문이나 신청서 주소를 넣으면 칠판에 QR코드로 보입니다.</div>
+                </div>
+              </div>
+
+              <div class="pair" id="more-due" hidden>
+                <label for="due">마감일</label>
+                <div>
+                  <input id="due" type="date">
+                  <div class="note">칠판에 D-3처럼 남은 날이 보입니다.</div>
+                </div>
+              </div>
+
+              <div class="pair" id="more-time" hidden>
+                <label for="when">띄우는 때</label>
+                <div>
+                  <select id="when">
+                    <option value="now">지금 바로</option>
+                    <option value="later">예약</option>
                   </select>
-                </span>
-                <div class="note">긴급 공지는 화면 위쪽에 큰 띠로 뜨고 알림음이 한 번 울립니다.</div>
-                <div class="note" id="edit-urgent-note" hidden>이미 보낸 공지는 고쳐도 알림음이 다시 울리지 않습니다. 다시 알리려면 새 공지로 보내 주세요.</div>
-              </div>
+                  <input id="when-at" type="datetime-local" hidden aria-label="띄울 시각">
+                </div>
 
-              <label for="when">띄우는 때</label>
-              <div>
-                <select id="when">
-                  <option value="now">지금 바로</option>
-                  <option value="later">예약</option>
-                </select>
-                <input id="when-at" type="datetime-local" hidden aria-label="띄울 시각">
-              </div>
-
-              <label for="until">내리는 때</label>
-              <div>
-                <select id="until">
-                  <option value="today">오늘 끝까지</option>
-                  <option value="1h">1시간 뒤</option>
-                  <option value="tomorrow">내일 끝까지</option>
-                  <option value="week">일주일 뒤</option>
-                  <option value="due" disabled>마감일 끝까지</option>
-                  <option value="custom">직접 정하기</option>
-                </select>
-                <input id="until-at" type="datetime-local" hidden aria-label="내릴 시각">
-              </div>
-
-              <label for="due">마감일</label>
-              <div>
-                <input id="due" type="date">
-                <div class="note">넣으면 칠판에 D-3처럼 표시됩니다. 비워도 됩니다.</div>
-              </div>
-
-              <label for="by" id="by-label" hidden>보내는 사람</label>
-              <div id="by-row" hidden>
-                <input id="by" maxlength="12" placeholder="예: 홍길동" autocomplete="off" class="short">
-                <div class="note">보낸 공지 목록에 누가 보냈는지 남습니다. 칠판에는 나오지 않습니다. 이 기기에 기억해 둡니다.</div>
+                <label for="until">내리는 때</label>
+                <div>
+                  <select id="until">
+                    <option value="today">오늘 끝까지</option>
+                    <option value="1h">1시간 뒤</option>
+                    <option value="tomorrow">내일 끝까지</option>
+                    <option value="week">일주일 뒤</option>
+                    <option value="due" disabled>마감일 끝까지</option>
+                    <option value="custom">직접 정하기</option>
+                  </select>
+                  <input id="until-at" type="datetime-local" hidden aria-label="내릴 시각">
+                </div>
               </div>
             </div>
 

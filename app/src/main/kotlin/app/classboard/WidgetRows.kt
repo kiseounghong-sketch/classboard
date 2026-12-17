@@ -179,15 +179,21 @@ object WidgetRows {
 
         // 공지: 한 건에 한 단락. 긴급은 앞에 분홍 "긴급", 마감이 있으면 뒤에 노란 D-숫자.
         // 주소가 든 공지는 주소를 빼고 "QR"을 붙인다 (QR코드는 알림판 화면에서 보인다)
+        // 날짜·교시가 있는 공지(3.13)는 앞에 "내일 1교시"·"지금!"처럼, 보낸 사람은 뒤에 흐리게
         val notices = list(d.optJSONArray("notices"))
+        val periodNow = Cloud.periodNow(prefs, now)
         if (notices.isNotEmpty()) out[WidgetPart.NOTICE] = SpannableStringBuilder().apply {
             for (n in notices) {
                 next(true)
                 if (n.optBoolean("urgent")) paint("긴급", pink, bold = true).append(" ")
+                Notices.whenLabel(n.optString("date"), n.optInt("period"), today, periodNow)?.let {
+                    paint(words(it), if (it == "지금!") butter else mint, bold = true).append(" ")
+                }
                 val text = n.optString("text").trim()
                 append(words(Notices.plain(text)))
                 if (Notices.link(text) != null) append(" ").paint("QR", mint, bold = true)
                 Notices.dday(n.optString("due"), now)?.let { append("  ").paint(it, butter, bold = true) }
+                n.optString("by").trim().takeIf { it.isNotEmpty() }?.let { append("  ").paint(words(it), soft) }
             }
         }
 

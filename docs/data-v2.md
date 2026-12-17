@@ -28,18 +28,20 @@
 ```
 /v2/classes/{code}
   name: "1학년 3반"                                  40자까지
-  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all?, to?, by? }
+  notices/{id}: { text, urgent?, showAt, expireAt, due?, bannerSec?, createdAt?, all?, to?, by?, date?, period?, order? }
     (all: 입력 페이지에서 여러 반("모든 반" 또는 학년 묶음)으로 보낸 공지. 그 반들에 같은 {id}로 들어가고, 내리기·지우기도 그 반들에서 함께 한다)
     (to: 학년 묶음으로 보낸 공지의 받는 반 이름, 예: "1·2학년". 20자까지. 없으면 "모든 반". 학년은 반 이름 앞의 숫자에서 읽는다("1학년 3반", "1-3").
      예전 보안 규칙이 to 를 거부하면 입력 페이지가 to 없이 다시 보낸다)
-    (by: 보낸 사람 이름, 12자까지. 입력 페이지의 보낸 공지에만 보이고 칠판은 쓰지 않는다. 입력 페이지는 /v2/seen 을 읽을 수 있을 때(= 최신 규칙)만 보낸다)
+    (date: 일정 날 "YYYY-MM-DD", period: 그날 교시 1~10. 칠판은 "12월 28일 1교시"를 앞에 붙이고, 전날에는 "내일", 그날에는 "오늘", 그 교시 동안에는 "지금!"으로 쓴다)
+    (order: 칠판에 보이는 차례 0~1000. 입력 페이지의 ↑↓가 보이는 공지 모두에 1부터 적는다. 없는 공지(새로 보낸 것)는 긴급, 띄운 때 늦은 차례로 맨 위에 온다)
+    (by: 보내는 사람, 12자까지. 입력 페이지는 국어쌤·영어쌤…학생회 가운데 고른 것을 적고, 칠판은 공지 줄 오른쪽 끝에 작게 쓴다. 입력 페이지는 /v2/seen 을 읽을 수 있을 때(= 최신 규칙)만 보낸다)
       text 300자까지, showAt·expireAt·createdAt 은 밀리초 시각, due 는 "YYYY-MM-DD", bannerSec 은 10~3600
   perfs/{id}:     { subject, text?, date }           수행평가. subject 12자, text 40자, date "YYYY-MM-DD"
   letters/{id}:   { text, date }                     가정통신문. text 60자, date 는 내는 날
   birthdays/{id}: { name, md }                       name 20자, md 는 "MM-DD"
   zones: "교실 쓸기: 1~5번\n복도: 6~10번"            청소 구역. 한 줄에 "구역: 맡은 사람". 600자까지
   photoList/{id}: { w, h, at }                      앨범 사진 목록 (크기와 올린 때). 사진 자체는 /v2/photos 에 같은 {id}로
-  on: { tt, dday, meal, mealboth, ac, bday, perf, letter, hide, clean, closing, photo }
+  on: { tt, dday, meal, mealboth, ac, bday, perf, letter, hide, clean, morning, closing, photo, ... }
       칸 켜고 끄기. 끈 것만 false 로 적는다 (없으면 켜진 것)
       mealboth(2.7): 점심·저녁 함께 보기. true 로 적어야 켜진다(3.12부터. 그 전에는 없으면 켜진 것이었다).
         꺼져 있으면 한 끼씩 보인다: 점심시간이 끝날 때까지는 점심, 그 뒤에는 저녁이 먼저이고 칠판에서 옆으로 넘겨 다른 끼니와 다음 급식일을 본다

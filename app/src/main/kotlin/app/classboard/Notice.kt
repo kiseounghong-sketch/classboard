@@ -1,10 +1,16 @@
 package app.classboard
 
+import app.classboard.comcigan.SchoolZone
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.TimeZone
 
-/** 공지 한 건. 시간은 모두 epoch 밀리초, due 는 "YYYY-MM-DD" (없으면 빈 문자열). poster 는 붙인 포스터 그림 (없으면 null). */
+/**
+ * 공지 한 건. 시간은 모두 epoch 밀리초, due 는 "YYYY-MM-DD" (없으면 빈 문자열). poster 는 붙인 포스터 그림 (없으면 null).
+ * 3.13: date·period 는 공지가 알리는 일의 날짜와 교시(없으면 ""·0), order 는 입력 페이지에서 정한 차례(없으면 null),
+ * by 는 보낸 사람("사회쌤"). extra 는 그 밖의 단순한 항목(글·숫자·참거짓)으로, 알림판 화면에 그대로 넘긴다:
+ * 화면에 새 항목을 보이게 할 때 앱을 다시 설치하지 않아도 되도록.
+ */
 data class Notice(
     val id: String,
     val text: String,
@@ -14,6 +20,11 @@ data class Notice(
     val due: String,
     val bannerSec: Int,
     val poster: Poster? = null,
+    val by: String = "",
+    val date: String = "",
+    val period: Int = 0,
+    val order: Double? = null,
+    val extra: Map<String, Any> = emptyMap(),
 )
 
 /** 공지에 붙인 포스터 그림: /v2/posters/{id}/data 에 있다. w, h 는 그림의 크기(비율을 알려고 쓴다). */
@@ -42,6 +53,23 @@ object Notices {
         return if (POSTER_ID.matches(id) && w > 0 && h > 0) Poster(id, w, h) else null
     }
 
+    /** 화면에 그대로 넘기는 단순한 항목: 이름이 짧고, 값이 글(300자까지)·숫자·참거짓인 것. */
+    private val EXTRA_KEY = Regex("^[A-Za-z][A-Za-z0-9_]{0,23}$")
+    private const val EXTRA_MAX = 24
+    private fun extras(o: JSONObject): Map<String, Any> {
+        val out = LinkedHashMap<String, Any>()
+        for (k in o.keys()) {
+            if (out.size >= EXTRA_MAX) break
+            if (!EXTRA_KEY.matches(k)) continue
+            when (val v = o.opt(k)) {
+                is String -> if (v.length <= 300) out[k] = v
+                is Boolean -> out[k] = v
+                is Number -> if (v.toDouble().isFinite()) out[k] = v
+            }
+        }
+        return out
+    }
+
     private fun parseNow(json: String): List<Notice> {
         val root = try { JSONObject(json) } catch (e: Exception) { return emptyList() }
         val out = ArrayList<Notice>()
@@ -59,6 +87,11 @@ object Notices {
                     due = o.optString("due", ""),
                     bannerSec = o.optInt("bannerSec", 180).coerceIn(10, 3600),
                     poster = poster(o.optJSONObject("poster")),
+                    by = o.optString("by", "").trim().take(12),
+                    date = o.optString("date", "").trim().takeIf { DUE_FORMAT.matches(it) }.orEmpty(),
+                    period = o.optInt("period", 0).takeIf { it in 1..10 } ?: 0,
+                    order = (o.opt("order") as? Number)?.toDouble()?.takeIf { it.isFinite() },
+                    extra = extras(o),
                 )
             )
         }
@@ -87,13 +120,46 @@ object Notices {
     /** 주소를 뺀 공지 글 (주소가 없으면 그대로). */
     fun plain(text: String): String = link(text)?.second ?: text
 
+    /** 긴급 띠에 쓰는 글: 날짜·교시가 있으면 앞에 "내일 1교시"처럼 붙이고, 주소는 뺀다. */
+    fun shown(n: Notice, today: java.time.LocalDate = java.time.LocalDate.now(SchoolZone)): String =
+        listOfNotNull(whenLabel(n.date, n.period, today, null), plain(n.text)).joinToString(" ")
+
     fun isActive(n: Notice, now: Long): Boolean =
         n.showAt <= now && (n.expireAt == 0L || now < n.expireAt)
 
-    /** 지금 화면에 보여야 하는 공지: 긴급 먼저, 그다음 최신순. */
+    /**
+     * 공지의 차례: 입력 페이지에서 차례를 정하지 않은 공지(새로 온 것)가 먼저, 그 안에서는 긴급 먼저·최신순.
+     * 그다음 차례를 정한 공지가 정한 차례대로. 알림판 화면(board.html 의 byOrder)과 입력 페이지도 같은 차례다.
+     */
+    val ORDER: Comparator<Notice> = compareBy<Notice> { it.order != null }
+        .thenBy { it.order ?: 0.0 }
+        .thenByDescending { if (it.order == null) it.urgent else false }
+        .thenByDescending { if (it.order == null) it.showAt else 0L }
+        .thenBy { it.id }
+
+    /** 지금 화면에 보여야 하는 공지 ([ORDER] 차례). */
     fun active(all: List<Notice>, now: Long): List<Notice> =
-        all.filter { isActive(it, now) }
-            .sortedWith(compareByDescending<Notice> { it.urgent }.thenByDescending { it.showAt }.thenBy { it.id })
+        all.filter { isActive(it, now) }.sortedWith(ORDER)
+
+    /** 곧 뜰 예약 공지: [days] 일 안에 띄울 것, 띄우는 순서대로. 종례 화면의 "내일"·"다음 주" 칸에 쓴다. */
+    fun later(all: List<Notice>, now: Long, days: Int = 10): List<Notice> =
+        all.filter { it.showAt > now && it.showAt <= now + days * 86_400_000L && (it.expireAt == 0L || it.expireAt > it.showAt) }
+            .sortedWith(compareBy<Notice> { it.showAt }.thenBy { it.id })
+
+    /**
+     * 공지가 알리는 일의 날짜·교시를 오늘에 맞춰 쓴 앞말: "지금!", "오늘 1교시", "내일", "12월 28일 1교시".
+     * 날짜가 없으면 null. [periodNow] 는 지금 수업 중인 교시(없으면 null). 알림판 화면(board.html 의 whenLabel)과 같은 규칙이다.
+     */
+    fun whenLabel(date: String, period: Int, today: java.time.LocalDate, periodNow: Int?): String? {
+        val d = try { java.time.LocalDate.parse(date) } catch (_: Exception) { return null }
+        val p = if (period in 1..10) " ${period}교시" else ""
+        return when {
+            d == today && period in 1..10 && periodNow == period -> "지금!"
+            d == today -> "오늘$p"
+            d == today.plusDays(1) -> "내일$p"
+            else -> "${d.monthValue}월 ${d.dayOfMonth}일$p"
+        }
+    }
 
     /** 지금 긴급 띠를 띄워야 하는 공지인지 (이미 띄운 적 있는지는 호출하는 쪽에서 확인). */
     fun shouldBanner(n: Notice, now: Long): Boolean =
@@ -121,5 +187,5 @@ object Notices {
 
     /** 화면을 다시 그려야 하는지 판단하는 요약 문자열. */
     fun signature(active: List<Notice>, now: Long): String =
-        active.joinToString("|") { "${it.id}:${it.text.hashCode()}:${it.urgent}:${dday(it.due, now) ?: ""}" }
+        active.joinToString("|") { "${it.id}:${it.text.hashCode()}:${it.urgent}:${dday(it.due, now) ?: ""}:${it.date}:${it.period}:${it.order}:${it.by}" }
 }
