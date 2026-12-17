@@ -154,7 +154,7 @@ const addPerf = async (p, subj, text, inDays) => {
         title: document.querySelector('#tt-title').textContent, narrow: box.width / document.querySelector('.board').clientWidth,
         centred: [...document.querySelectorAll('#tt .sub')].every(e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), c = e.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (c.left + c.right) / 2) < 1.5; }) };
     });
-    ok(ttGeo.right < 2 && ttGeo.top < 2 && ttGeo.bottom < 2 && ttGeo.side > 0 && ttGeo.stacked && ttGeo.sameX && ttGeo.title === '오늘 시간표' && ttGeo.narrow < .12 && ttGeo.centred, 'timetable is a full-height column at the far right', JSON.stringify(ttGeo));
+    ok(ttGeo.right < 2 && ttGeo.top < 2 && ttGeo.bottom < 2 && ttGeo.side > 0 && ttGeo.stacked && ttGeo.sameX && ttGeo.title === '오늘 시간표' && ttGeo.narrow > .1 && ttGeo.narrow < .11 && ttGeo.centred, 'timetable is a full-height column at the far right, a little under 11% of the board', JSON.stringify(ttGeo));
     ok(/, /.test(await txt(p, '#lunch')) && /, /.test(await txt(p, '#dinner')) && await p.locator('#meal-box li').count() === 0, 'meals written inline', await txt(p, '#meal-box'));
     // 급식 판: 가운데 정렬한 제목 "오늘의 급식메뉴", 중식·석식 이름표 아래에 메뉴
     const mealGeo = await p.evaluate(() => {
@@ -1522,33 +1522,50 @@ const addPerf = async (p, subj, text, inDays) => {
     const bc = await box('#draw');
     ok(await title() === '낙서장' && Math.abs(bc.width / bc.height - 3) < .05 && bc.width > cv.width * 1.8 && await inkCount() > one, `[${width}] big 낙서장 keeps the drawing`, JSON.stringify(bc));
     await fits(p, 'play draw big');
-    // 큰 낙서장의 도구: 펜 다섯, 지우개·도형 셋·거울, 도장 다섯 / 굵기 넷과 바탕 / 빛깔 열 / 무르기·지우기
+    // 큰 낙서장의 도구: 묶음 일곱(펜, 꾸미기 펜, 지우개, 도형, 도장, 올가미, 레이저)과 거울·바탕 / 고른 묶음의 종류 / 굵기 다섯 / 빛깔 열 / 무르기·다시·지우기
     {
-      const tool = t => p.click(`#draw-tools button[data-t=${t}]`), pressed = s => p.getAttribute(s, 'aria-pressed');
-      const drag = async pts => { const r = await box('#draw'); await p.mouse.move(r.x + r.width * pts[0][0], r.y + r.height * pts[0][1]); await p.mouse.down(); for (const [x, y] of pts.slice(1)) await p.mouse.move(r.x + r.width * x, r.y + r.height * y, { steps: 6 }); await p.mouse.up(); };
-      // 칸의 (x, y) 둘레에 그려진 것이 있는지 (비율 자리)
-      const inked = (x, y) => p.evaluate(([x, y]) => { const c = document.querySelector('#draw'), g = c.getContext('2d'), r = Math.max(2, Math.round(c.width * .004)); const d = g.getImageData(Math.round(x * c.width) - r, Math.round(y * c.height) - r, 2 * r + 1, 2 * r + 1).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; }, [x, y]);
+      const GROUP = { chalk: 'pen', fount: 'pen', brush: 'pen', pencil: 'pen', mark: 'pen', rain: 'fun', neon: 'fun', dash: 'fun', erase: 'rub', wipe: 'rub', line: 'shape', arrow: 'shape', rect: 'shape', oval: 'shape', tri: 'shape',
+        star: 'stamp', heart: 'stamp', flower: 'stamp', smile: 'stamp', spark: 'stamp', lasso: 'lasso', laser: 'laser' };
+      const pressed = s => p.getAttribute(s, 'aria-pressed');
+      const tool = async t => { if (t === 'mirror') return p.click('#draw-tools button[data-t=mirror]'); await p.click(`#draw-tools button[data-g=${GROUP[t]}]`); if (t !== 'lasso' && t !== 'laser') await p.click(`#draw-vars button[data-t=${t}]`); };
+      const now = () => p.evaluate(() => window.boardPlay.inkPad.st.tool);
+      const drag = async (pts, hold = 0) => { const r = await box('#draw'); await p.mouse.move(r.x + r.width * pts[0][0], r.y + r.height * pts[0][1]); await p.mouse.down(); for (const [x, y] of pts.slice(1)) await p.mouse.move(r.x + r.width * x, r.y + r.height * y, { steps: 6 }); if (hold) await p.waitForTimeout(hold); await p.mouse.up(); };
+      // 칸의 (x, y) 둘레에 그려진 것이 있는지 (비율 자리). 겹(top)에 그려진 것은 sel 로 본다
+      const inked = (x, y, sel = '#draw') => p.evaluate(([x, y, sel]) => { const c = document.querySelector(sel), g = c.getContext('2d'), r = Math.max(2, Math.round(c.width * .004)); const d = g.getImageData(Math.round(x * c.width) - r, Math.round(y * c.height) - r, 2 * r + 1, 2 * r + 1).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; }, [x, y, sel]);
       const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('classboard.play')));
-      ok(await p.locator('#draw-tools button:visible').count() === 15 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10 && await vis(p, '#draw-undo'), `[${width}] big 낙서장 opens the toolbox`);
-      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-widths button[data-w="1"]') === 'true' && await pressed('#draw-tools button[data-t=mirror]') === 'false', `[${width}] starts with the chalk at the usual width`);
-      ok(await p.evaluate(() => [...document.querySelectorAll('#draw-tools button, #draw-widths button, #draw-colors button')].every(b => (b.getAttribute('aria-label') || '').length > 1)), `[${width}] every tool has a name for screen readers`);
+      const count = async () => (await saved()).ink.length;
+      ok(await p.locator('#draw-tools button:visible').count() === 9 && await p.locator('#draw-vars button:visible').count() === 5 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10
+        && await vis(p, '#draw-undo') && await vis(p, '#draw-redo'), `[${width}] big 낙서장 opens the toolbox`);
+      ok(await now() === 'chalk' && await pressed('#draw-tools button[data-g=pen]') === 'true' && await pressed('#draw-vars button[data-t=chalk]') === 'true' && await pressed('#draw-widths button[data-w="1"]') === 'true' && await pressed('#draw-tools button[data-t=mirror]') === 'false',
+        `[${width}] starts with the chalk at the usual width`);
+      ok(await p.evaluate(() => [...document.querySelectorAll('#draw-tools button, #draw-vars button, #draw-widths button, #draw-colors button, .draw-acts button')].every(b => (b.getAttribute('aria-label') || b.textContent || '').length > 1)), `[${width}] every tool has a name for screen readers`);
       const side = await box('.draw-side'), dr = await box('#draw'), hd2 = await box('#play-head');
       ok(side.x >= dr.x + dr.width && side.y + side.height <= hd2.y + 1 && (await box('.draw-acts')).y > (await box('#draw-tools')).y, `[${width}] tools stand beside the canvas, the buttons at the bottom`, JSON.stringify([side, dr]));
+      const topBox = await box('#draw-top');
+      ok(Math.abs(topBox.x - dr.x) < 1 && Math.abs(topBox.y - dr.y) < 1 && Math.abs(topBox.width - dr.width) < 1 && Math.abs(topBox.height - dr.height) < 1, `[${width}] the live layer lies exactly over the canvas`, JSON.stringify([topBox, dr]));
       await p.click('#draw-clear');
-      // 펜 종류마다 그려진다
-      for (const [i, t] of ['chalk', 'mark', 'rain', 'neon', 'dash'].entries()) {
-        const before = await inkCount();
-        await tool(t); await drag([[.05, .12 + i * .17], [.3, .12 + i * .17]]);
-        ok(await pressed(`#draw-tools button[data-t=${t}]`) === 'true' && await inkCount() > before + 20 && await inked(.18, .12 + i * .17) === (t !== 'dash' || await inked(.18, .12 + i * .17)), `[${width}] pen ${t} draws`);
+      // 펜 종류마다 그려진다. 묶음 단추를 누르면 둘째 줄에 그 묶음의 종류가 펼쳐지고, 묶음 단추는 마지막에 쓴 것의 그림이 된다
+      const pens = ['chalk', 'fount', 'brush', 'pencil', 'mark', 'rain', 'neon', 'dash'];
+      for (const [i, t] of pens.entries()) {
+        const before = await inkCount(), y = .07 + i * .12;
+        await tool(t); await drag([[.05, y], [.3, y]]);
+        ok(await now() === t && await pressed(`#draw-vars button[data-t=${t}]`) === 'true' && await inkCount() > before + 20 && (t === 'dash' || await inked(.18, y)), `[${width}] pen ${t} draws`);
       }
-      const kinds = (await saved()).ink.map(k => k.t || 'chalk').join();
-      ok(kinds === 'chalk,mark,rain,neon,dash', `[${width}] strokes remember their pen`, kinds);
-      // 굵기
+      const ink0 = (await saved()).ink, kinds = ink0.map(k => k.t || 'chalk').join();
+      ok(kinds === pens.join(), `[${width}] strokes remember their pen`, kinds);
+      ok(ink0[1].v.length === ink0[1].p.length / 2 && ink0[2].v.length === ink0[2].p.length / 2 && /^[1-9]+$/.test(ink0[1].v) && ink0[0].v === undefined, `[${width}] 만년필 and 붓 keep a width for every point`, JSON.stringify([ink0[1].v, ink0[2].v]));
+      ok(await p.getAttribute('#draw-tools button[data-g=fun]', 'data-now') === 'dash' && await p.getAttribute('#draw-tools button[data-g=pen]', 'data-now') === 'mark' && await p.locator('#draw-vars button:visible').count() === 3,
+        `[${width}] a group button shows the kind used last; the second row lists that group's kinds`);
+      // 굵기: 무르기와 다시 하기
       await tool('chalk');
-      await p.click('#draw-widths button[data-w="0"]'); await drag([[.36, .1], [.36, .3]]); const thin = await inkCount();
+      await p.click('#draw-widths button[data-w="4"]'); await drag([[.36, .1], [.36, .3]]); const thin = await inkCount();
       await p.click('#draw-undo'); const base = await inkCount();
+      ok(base < thin && !(await p.isDisabled('#draw-redo')), `[${width}] 무르기 takes the last stroke back`);
+      await p.click('#draw-redo');
+      ok(await inkCount() === thin && await p.isDisabled('#draw-redo'), `[${width}] 다시 하기 brings it back`);
+      await p.click('#draw-undo');
       await p.click('#draw-widths button[data-w="3"]'); await drag([[.36, .1], [.36, .3]]); const thick = await inkCount();
-      ok(thick - base > (thin - base) * 3 && (await saved()).ink.slice(-1)[0].w === 3, `[${width}] thicker pen leaves more ink, 무르기 takes the last stroke back`, JSON.stringify([base, thin, thick]));
+      ok(thick - base > (thin - base) * 4 && (await saved()).ink.slice(-1)[0].w === 3 && await p.isDisabled('#draw-redo'), `[${width}] thicker pen leaves more ink (and a new stroke forgets what was undone)`, JSON.stringify([base, thin, thick]));
       await p.click('#draw-widths button[data-w="1"]');
       // 도형: 네모는 테두리만, 직선은 두 점 사이
       await tool('rect'); await drag([[.42, .1], [.5, .22], [.56, .5]]);
@@ -1557,44 +1574,110 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(await inked(.49, .6) && !(await inked(.5, .9)), `[${width}] 직선 runs straight between the ends`);
       await tool('oval'); await drag([[.6, .1], [.7, .5]]);
       ok(await inked(.65, .1) && await inked(.6, .3) && !(await inked(.65, .3)) && !(await inked(.6, .1)), `[${width}] 동그라미 is an outline inside its box`);
+      await tool('tri'); await drag([[.6, .6], [.7, .92]]);
+      ok(await inked(.65, .6) && await inked(.65, .92) && !(await inked(.6, .6)) && !(await inked(.65, .8)), `[${width}] 세모 stands on its base with the point at the top`);
+      await tool('arrow'); await drag([[.74, .92], [.74, .62]]);
+      ok(await inked(.74, .78) && (await inked(.728, .68) || await inked(.722, .7)), `[${width}] 화살표 has a head at the far end`);
+      const n0 = await count();
+      await p.mouse.click(dr.x + dr.width * .5, dr.y + dr.height * .35);
+      ok(await count() === n0 && !(await inked(.5, .35)), `[${width}] a tap with a shape tool leaves nothing behind`);
       // 도장: 누른 자리에 하나, 굵기를 키우면 도장도 커진다
       const b0 = await inkCount();
-      await tool('heart'); await p.mouse.click(dr.x + dr.width * .78, dr.y + dr.height * .25);
+      await tool('heart'); await p.mouse.click(dr.x + dr.width * .82, dr.y + dr.height * .22);
       const b1 = await inkCount();
-      await p.click('#draw-widths button[data-w="3"]'); await tool('star'); await p.mouse.click(dr.x + dr.width * .9, dr.y + dr.height * .3);
+      await p.click('#draw-widths button[data-w="3"]'); await tool('star'); await p.mouse.click(dr.x + dr.width * .92, dr.y + dr.height * .3);
       const b2 = await inkCount();
-      ok(b1 > b0 && await inked(.78, .25) && b2 - b1 > (b1 - b0) * 2 && await inked(.9, .3), `[${width}] stamps land where tapped, bigger at a bigger width`, JSON.stringify([b0, b1, b2]));
-      for (const t of ['flower', 'smile', 'spark']) { await tool(t); await p.mouse.click(dr.x + dr.width * .8, dr.y + dr.height * .75); }
+      ok(b1 > b0 && await inked(.82, .22) && b2 - b1 > (b1 - b0) * 2 && await inked(.92, .3), `[${width}] stamps land where tapped, bigger at a bigger width`, JSON.stringify([b0, b1, b2]));
+      for (const t of ['flower', 'smile', 'spark']) { await tool(t); await p.mouse.click(dr.x + dr.width * .84, dr.y + dr.height * .75); }
       await p.click('#draw-widths button[data-w="1"]');
+      await fits(p, 'play draw big, full toolbox');
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-draw.png` });
+      await p.click('#draw-clear');
+      ok(await inkCount() === 0 && !(await p.isDisabled('#draw-undo')), `[${width}] 지우기 empties the pad but can be undone`);
+      await p.click('#draw-undo');
+      ok(await inkCount() === b2 + 0 || await inkCount() > b2, `[${width}] …무르기 brings the whole drawing back`);
+      await p.click('#draw-clear');
       // 거울: 왼쪽에 그으면 오른쪽에도
       await tool('chalk'); await tool('mirror');
-      ok(await pressed('#draw-tools button[data-t=mirror]') === 'true' && await pressed('#draw-tools button[data-t=chalk]') === 'true' && await p.evaluate(() => document.querySelector('#draw').classList.contains('axis')), `[${width}] 거울 is a switch beside the pens, with a centre line`);
+      ok(await pressed('#draw-tools button[data-t=mirror]') === 'true' && await now() === 'chalk' && await p.evaluate(() => document.querySelector('#draw').classList.contains('axis')), `[${width}] 거울 is a switch beside the pens, with a centre line`);
       ok(!(await inked(.955, .75)), `[${width}] (nothing at the mirrored spot yet)`);
       await drag([[.045, .7], [.045, .8]]);
       ok(await inked(.045, .75) && await inked(.955, .75) && (await saved()).ink.slice(-1)[0].m === 1, `[${width}] a mirrored stroke shows on both sides`);
       await tool('mirror');
-      // 지우개: 지나간 자리가 비고, 빛깔을 고르면 분필로 돌아온다
+      // 부분 지우개: 지나간 자리만 비고, 빛깔을 고르면 펜으로 돌아온다
       await tool('erase'); await drag([[.045, .6], [.045, .9]]);
-      ok(!(await inked(.045, .75)) && await inked(.955, .75), `[${width}] 지우개 clears what it passes over (only this side: the mirror is off)`);
+      ok(!(await inked(.045, .75)) && await inked(.955, .75) && (await saved()).ink.slice(-1)[0].t === 'erase', `[${width}] 부분 지우개 clears what it passes over (only this side: the mirror is off)`);
       await p.click('#draw-colors button:nth-child(7)');
-      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-colors button:nth-child(7)') === 'true', `[${width}] picking a colour puts the eraser down`);
+      ok(await now() === 'chalk' && await pressed('#draw-colors button:nth-child(7)') === 'true', `[${width}] picking a colour puts the eraser down`);
+      await p.click('#draw-colors button:nth-child(1)');
+      // 획 지우개: 닿은 줄을 통째로 지운다 (지우개 줄을 남기지 않는다)
+      await p.click('#draw-clear');
+      await drag([[.1, .2], [.3, .2]]); await drag([[.1, .5], [.3, .5]]);
+      await tool('wipe'); await drag([[.2, .1], [.2, .3]]);
+      const w1 = (await saved()).ink;
+      ok(w1.length === 1 && !w1.some(k => k.t === 'erase' || k.t === 'wipe') && !(await inked(.12, .2)) && !(await inked(.28, .2)) && await inked(.2, .5), `[${width}] 획 지우개 removes the whole stroke it touches and nothing else`, JSON.stringify(w1.map(k => k.t || 'chalk')));
+      await p.click('#draw-undo');
+      ok(await count() === 2 && await inked(.12, .2), `[${width}] …and 무르기 brings that stroke back`);
+      // 올가미: 둘러서 고르고, 끌어서 옮기고, 손잡이로 키우고, 빛깔·굵기를 바꾸고, 하나 더 만들고, 지운다
+      await tool('lasso');
+      ok(await p.locator('#draw-vars button:visible').count() === 2 && await p.isDisabled('#draw-vars button[data-act=copy]') && await p.isDisabled('#draw-vars button[data-act=del]'), `[${width}] 올가미: 하나 더·지우기 wait until something is picked`);
+      await drag([[.06, .1], [.34, .1], [.34, .32], [.06, .32], [.06, .1]]);
+      const sel = () => p.evaluate(() => { const s = window.boardPlay.inkPad.st.sel; return s ? { n: s.items.length, box: s.box.map(v => +v.toFixed(3)) } : null; });
+      const s1 = await sel();
+      ok(s1 && s1.n === 1 && Math.abs(s1.box[0] - .1) < .01 && Math.abs(s1.box[2] - .3) < .01 && !(await p.isDisabled('#draw-vars button[data-act=copy]')) && await inked(.2, .2, '#draw-top') && !(await inked(.2, .2)) && await inked(.2, .5),
+        `[${width}] 올가미 picks the stroke it circles (lifted onto the live layer), not the one outside`, JSON.stringify(s1));
+      await drag([[.2, .2], [.5, .75]]);
+      const s2 = await sel(), moved = (await saved()).ink;
+      ok(s2 && Math.abs(s2.box[0] - .4) < .012 && moved.length === 2 && Math.abs(moved.find(k => k.p[1] > .6).p[0] - .4) < .012 && await inked(.5, .75, '#draw-top') && !(await inked(.2, .2, '#draw-top')), `[${width}] dragging inside the frame moves it (saved at the new place)`, JSON.stringify(s2));
+      await drag([[s2.box[2], s2.box[3]], [Math.min(.98, s2.box[2] + .2), s2.box[3] + .02]]);
+      const s3 = await sel();
+      ok(s3 && s3.box[2] - s3.box[0] > (s2.box[2] - s2.box[0]) * 1.5, `[${width}] dragging the corner handle makes it bigger`, JSON.stringify([s2, s3]));
+      await p.click('#draw-colors button:nth-child(3)'); await p.click('#draw-widths button[data-w="2"]');
+      const picked = (await saved()).ink.find(k => k.p[1] > .6);
+      ok(picked.c === 2 && picked.w === 2 && await now() === 'lasso' && (await sel()).n === 1, `[${width}] a colour or width pressed while something is picked changes what is picked`, JSON.stringify(picked));
+      await p.click('#draw-vars button[data-act=copy]');
+      ok(await count() === 3 && (await sel()).n === 1, `[${width}] 하나 더 makes a copy and picks the copy`);
+      await p.click('#draw-vars button[data-act=del]');
+      ok(await count() === 2 && await sel() === null && await p.isDisabled('#draw-vars button[data-act=del]'), `[${width}] 지우기 removes what is picked`);
+      await p.mouse.click(dr.x + dr.width * .2, dr.y + dr.height * .5);
+      ok((await sel()) && (await sel()).n === 1, `[${width}] a tap with the 올가미 picks the stroke under it`);
+      await p.mouse.click(dr.x + dr.width * .8, dr.y + dr.height * .15);
+      ok(await sel() === null && await inked(.2, .5), `[${width}] a tap on nothing puts it back down`);
+      await p.click('#draw-colors button:nth-child(1)'); await p.click('#draw-widths button[data-w="1"]');
+      // 긋고 그대로 멈추면 반듯해진다: 조금 흔들린 줄은 직선으로, 닫힌 꼴은 동그라미로
+      await p.click('#draw-clear'); await tool('chalk');
+      await drag([[.1, .2], [.16, .215], [.22, .19], [.28, .21], [.34, .2], [.4, .205]], 900);
+      const h1 = (await saved()).ink[0];
+      ok(h1.p.length === 4 && !h1.t && Math.abs(h1.p[0] - .1) < .01 && Math.abs(h1.p[2] - .4) < .01, `[${width}] holding still at the end of a wobbly line straightens it (same pen)`, JSON.stringify(h1));
+      const ringPts = []; for (let i = 0; i <= 20; i++) ringPts.push([.7 + .08 * Math.cos(i / 20 * Math.PI * 2), .5 + .24 * Math.sin(i / 20 * Math.PI * 2)]);
+      await drag(ringPts, 900);
+      const h2 = (await saved()).ink[1];
+      ok(h2.t === 'oval' && h2.p.length === 4 && Math.abs(h2.p[0] - .62) < .015 && Math.abs(h2.p[2] - .78) < .015, `[${width}] holding still after closing a loop makes a clean 동그라미`, JSON.stringify(h2));
+      await drag([[.1, .6], [.16, .615], [.22, .59], [.28, .61], [.34, .6], [.4, .605]]);
+      ok((await saved()).ink[2].p.length > 4, `[${width}] without the pause a stroke stays as drawn`);
+      // 레이저 포인터: 지나간 자리가 잠깐 빛나고 사라진다. 아무것도 남기지 않는다
+      await tool('laser');
+      const n1 = await count(), i1 = await inkCount();
+      { const r = await box('#draw'); await p.mouse.move(r.x + r.width * .5, r.y + r.height * .3); await p.mouse.down(); await p.mouse.move(r.x + r.width * .6, r.y + r.height * .3, { steps: 5 }); await p.waitForTimeout(80); }
+      const lit = await inked(.6, .3, '#draw-top');
+      await p.mouse.up(); await p.waitForTimeout(1300);
+      ok(lit && !(await inked(.6, .3, '#draw-top')) && !(await inked(.55, .3, '#draw-top')) && await count() === n1 && await inkCount() === i1, `[${width}] 레이저 glows where it points, fades, and saves nothing`, String(lit));
       // 바탕: 민무늬 → 줄 → 모눈 → 민무늬. 그림이 아니라 칸의 바탕이라 지우기와 상관없다
-      const paper = () => p.evaluate(() => [document.querySelector('#draw').className, document.querySelector('#draw-widths button:nth-child(5)').getAttribute('aria-label'), getComputedStyle(document.querySelector('#draw')).backgroundImage.includes('gradient')].join('|'));
-      const p0 = await paper(); await p.click('#draw-widths button:nth-child(5)');
-      const p1 = await paper(); await p.click('#draw-widths button:nth-child(5)');
+      const paperBtn = '#draw-tools button[data-paper]';
+      const paper = () => p.evaluate(sel => [document.querySelector('#draw').className, document.querySelector(sel).getAttribute('aria-label'), getComputedStyle(document.querySelector('#draw')).backgroundImage.includes('gradient')].join('|'), paperBtn);
+      const p0 = await paper(); await p.click(paperBtn);
+      const p1 = await paper(); await p.click(paperBtn);
       const p2 = await paper();
       ok(p0 === '|바탕: 민무늬|false' && p1 === 'lines|바탕: 줄|true' && p2 === 'grid|바탕: 모눈|true' && (await saved()).paper === 2, `[${width}] 바탕 turns from plain to lines to a grid`, JSON.stringify([p0, p1, p2]));
-      await fits(p, 'play draw big, full toolbox');
-      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-play-draw.png` });
-      await p.click('#draw-widths button:nth-child(5)');
+      await p.click(paperBtn);
       ok(await paper() === '|바탕: 민무늬|false', `[${width}] …and back to plain`);
       // 작게 하면 도구는 분필로 돌아간다 (작은 판에는 도구가 없다)
       await tool('erase'); await tool('mirror'); await p.click('#draw-widths button[data-w="3"]');
       await p.click('#play-size'); await p.click('#play-size');
-      ok(await pressed('#draw-tools button[data-t=chalk]') === 'true' && await pressed('#draw-tools button[data-t=mirror]') === 'false' && await pressed('#draw-widths button[data-w="1"]') === 'true', `[${width}] shrinking puts the chalk back`);
+      ok(await now() === 'chalk' && await pressed('#draw-tools button[data-t=mirror]') === 'false' && await pressed('#draw-widths button[data-w="1"]') === 'true', `[${width}] shrinking puts the chalk back`);
     }
     await p.click('#draw-clear');
-    ok(await inkCount() === 0 && await p.isDisabled('#draw-undo'), `[${width}] 지우기`);
+    ok(await inkCount() === 0 && await p.isDisabled('#draw-clear'), `[${width}] 지우기`);
     await p.click('#play-size');
     ok(!(await p.evaluate(() => document.querySelector('#play').classList.contains('big'))) && await p.evaluate(() => document.querySelector('#album').contains(document.querySelector('#play'))) && await dots() === '.o............' && await txt(p, '#play-size') === '크게', `[${width}] 작게 → back in the album panel`, await dots());
     await fits(p, 'play small again');
@@ -2522,6 +2605,151 @@ const addPerf = async (p, subj, text, inDays) => {
       await fits(p, `${theme}, morning emphasis`);
     }
     ok(errs.length === 0, `[${width}] urgent confirm and emphasis: no page errors`, JSON.stringify(errs));
+    await p.close();
+  }
+
+  // ---- 학급 달력: 알림판을 옆으로 밀거나 맨 아래 줄 오른쪽의 달력 단추로 연다. 맨 아래 줄(설정·앱)은 그대로 ----
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    console.log(`[class calendar, width ${width}]`);
+    await sim(p, 'break');
+    const box = s => p.locator(s).boundingBox();
+    const onCal = () => p.evaluate(() => document.querySelector('.board').classList.contains('on-cal'));
+    const settle = () => p.waitForTimeout(450); // 옆으로 밀려 들어오는 동안
+    const view = () => p.evaluate(() => document.querySelector('.board').scrollIntoView({ block: 'center' })); // 마우스로 누를 자리가 화면 안에 있게
+    const rel = s => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), B = document.querySelector('.board').getBoundingClientRect(); return [r.left - B.left, r.top - B.top, r.width, r.height].map(v => Math.round(v * 10) / 10).join(); }, s); // 칠판 안에서의 자리
+    // 그 장이 칠판 안에 다 들어와 보이는지
+    const seen = s => p.evaluate(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), B = document.querySelector('.board').getBoundingClientRect(); return getComputedStyle(e).visibility === 'visible' && r.left >= B.left - 1 && r.right <= B.right + 1; }, s);
+    const saved = (key = 'classboard.cal.2026-12') => p.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+    const inkCount = () => p.evaluate(() => { const c = document.querySelector('#cal-ink'); if (!c.width) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+    const drag = async (sel, pts, hold = 0) => { await view(); const r = await box(sel); await p.mouse.move(r.x + r.width * pts[0][0], r.y + r.height * pts[0][1]); await p.mouse.down(); for (const [x, y] of pts.slice(1)) await p.mouse.move(r.x + r.width * x, r.y + r.height * y, { steps: 6 }); if (hold) await p.waitForTimeout(hold); await p.mouse.up(); };
+    const spot = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), c = r(document.getElementById('btn-cal')), B = r(document.querySelector('.board')), w = r(document.getElementById('widget')), d = r(document.getElementById('dock')); return { low: c.top >= w.bottom - 1 && c.bottom <= B.bottom + 1, right: c.right <= B.right && c.left > B.left + B.width * .8, clear: c.left >= d.right - 1 }; });
+    ok(await vis(p, '#btn-cal') && await p.getAttribute('#btn-cal', 'aria-label') === '학급 달력' && !(await onCal()) && !(await seen('#cal')) && await seen('#widget') && spot.low && spot.right && spot.clear,
+      `[${width}] starts on the notice board; the calendar button sits at the bottom right, clear of the apps`, JSON.stringify(spot));
+    await fits(p, 'notice board with the calendar button');
+    const dock0 = await rel('#dock'), set0 = await rel('.foot-start');
+    await p.click('#btn-cal'); await settle();
+    const dock1 = await rel('#dock'), set1 = await rel('.foot-start');
+    ok(await onCal() && await seen('#cal') && !(await seen('#widget')) && await p.getAttribute('#btn-cal', 'aria-label') === '알림판으로 돌아가기', `[${width}] the button slides the calendar in and the notice board out`);
+    ok(await vis(p, '#dock') && dock0 === dock1 && set0 === set1, `[${width}] the bottom row (apps) stays exactly where it was`, JSON.stringify([dock0, dock1]));
+    // 달력 칸: 월요일부터, 토·일은 좁게, 오늘 표시
+    const grid = await p.evaluate(() => { const c = [...document.querySelectorAll('.cal-day')], w = i => c[i].getBoundingClientRect().width; return { n: c.length, first: c[0].textContent, out: c[0].classList.contains('out'), sat: c[5].classList.contains('sat'), sun: c[6].classList.contains('sun'), wide: w(0), narrow: w(5), today: (document.querySelector('.cal-day.today .num') || {}).textContent, week: document.querySelector('.cal-week').textContent }; });
+    ok(await txt(p, '#cal-title') === '2026년 12월' && grid.n === 35 && grid.first === '30' && grid.out && grid.sat && grid.sun && grid.today === '10' && grid.week === '월화수목금토일' && grid.wide > grid.narrow * 1.5,
+      `[${width}] December 2026: five weeks from Monday, weekends narrower, today marked`, JSON.stringify(grid));
+    const tags = await p.evaluate(() => { const o = {}; for (const c of document.querySelectorAll('.cal-day:not(.out)')) for (const t of c.querySelectorAll('.tag')) o[`${c.querySelector('.num').textContent} ${t.className.replace('tag ', '')}`] = t.textContent; return o; });
+    ok(tags['10 bday'] === '김민지 생일' && tags['13 bday'] === '이서준 생일' && tags['25 anniv'] === '크리스마스' && tags['30 event'] === '겨울방학' && Object.keys(tags).some(k => k.endsWith(' perf')) && Object.keys(tags).some(k => k.endsWith(' letter')),
+      `[${width}] the day cells name what the board knows (birthdays, an anniversary, a school event, 수행평가, 가정통신문)`, JSON.stringify(tags));
+    const lay = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), B = r(document.querySelector('.board')), bar = r(document.querySelector('.cal-bar')), d = r(document.getElementById('dock')), wrap = r(document.getElementById('cal-wrap')), ink = r(document.getElementById('cal-ink')), top = r(document.getElementById('cal-top'));
+      const kids = [...document.querySelectorAll('.cal-bar *')].map(r).filter(x => x.width);
+      return { inside: kids.every(x => x.left >= bar.left - 1 && x.right <= bar.right + 1 && x.top >= bar.top - 1 && x.bottom <= bar.bottom + 1), above: bar.bottom <= d.top + 1, low: bar.top > B.top + B.height * .7, over: [ink, top].every(c => Math.abs(c.left - wrap.left) < 1 && Math.abs(c.top - wrap.top) < 1 && Math.abs(c.width - wrap.width) < 1 && Math.abs(c.height - wrap.height) < 1), tall: wrap.height / B.height };
+    });
+    ok(lay.inside && lay.above && lay.low && lay.over && lay.tall > .6, `[${width}] the tool bar sits low, above the apps, nothing spilling; the writing layers cover the grid`, JSON.stringify(lay));
+    ok(await p.locator('#cal-tools button').count() === 6 && await p.locator('#cal-vars button').count() === 5 && await p.locator('#cal-widths button').count() === 5 && await p.locator('#cal-colors button').count() === 10
+      && await p.getAttribute('#cal-widths button[data-w="0"]', 'aria-pressed') === 'true' && await p.locator('#cal-tools button[data-g=fun]').count() === 0, `[${width}] the same writing tools as the 낙서장 (without the party pens), starting with a fine pen`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.cal-bar button')].every(b => (b.getAttribute('aria-label') || b.textContent || '').length > 1)), `[${width}] every calendar button has a name`);
+    // 글씨: 쓰면 그 달의 것으로 이 칠판에 남는다
+    ok(await inkCount() === 0 && await saved() === null && await p.isDisabled('#cal-clear'), `[${width}] an empty calendar to begin with`);
+    await drag('#cal-ink', [[.3, .3], [.33, .26], [.36, .32], [.39, .27]]);
+    const one = await inkCount(), s1 = await saved();
+    ok(one > 20 && s1.ink.length === 1 && s1.ink[0].p.every(Number.isInteger) && s1.ink[0].p.every(v => v >= 0 && v <= 10000) && s1.ink[0].w === 0, `[${width}] writing on the calendar is saved for that month in whole numbers`, JSON.stringify(s1).slice(0, 200));
+    await p.click('#cal-tools button[data-g=shape]'); await p.click('#cal-vars button[data-t=oval]'); await drag('#cal-ink', [[.5, .45], [.6, .6]]);
+    await p.click('#cal-tools button[data-g=pen]'); await p.click('#cal-vars button[data-t=mark]'); await p.click('#cal-colors button[data-c="1"]'); await p.click('#cal-widths button[data-w="1"]'); await drag('#cal-ink', [[.1, .72], [.25, .72]]);
+    await p.click('#cal-tools button[data-g=stamp]'); await drag('#cal-ink', [[.8, .5], [.8, .5]]);
+    await p.click('#cal-tools button[data-g=pen]'); await p.click('#cal-vars button[data-t=chalk]'); await p.click('#cal-colors button[data-c="0"]'); await p.click('#cal-widths button[data-w="0"]');
+    await drag('#cal-ink', [[.1, .15], [.14, .16], [.18, .145], [.22, .155], [.26, .15]], 900);
+    const s2 = await saved();
+    ok(s2.ink.map(k => k.t || 'chalk').join() === 'chalk,oval,mark,star,chalk' && s2.ink[4].p.length === 4 && await inkCount() > one, `[${width}] shapes, the highlighter, stamps and hold-to-straighten work on the calendar too`, s2.ink.map(k => `${k.t || 'chalk'}:${k.p.length}`).join());
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-cal.png` });
+    await p.click('#cal-undo');
+    ok((await saved()).ink.length === 4 && !(await p.isDisabled('#cal-redo')), `[${width}] 무르기 on the calendar`);
+    await p.click('#cal-redo');
+    const full = await inkCount();
+    ok((await saved()).ink.length === 5, `[${width}] 다시 하기 on the calendar`);
+    // 달 넘기기: 글씨는 달마다 따로
+    await p.click('#cal-next');
+    ok(await txt(p, '#cal-title') === '2027년 1월' && await inkCount() === 0 && await p.locator('.cal-day').count() === 35 && await p.locator('.cal-day.today').count() === 0 && await p.isDisabled('#cal-undo') && !(await p.isDisabled('#cal-today')), `[${width}] next month: its own empty page (and nothing to undo from the other month)`);
+    await drag('#cal-ink', [[.5, .5], [.6, .55]]);
+    ok((await saved('classboard.cal.2027-01')).ink.length === 1 && (await saved()).ink.length === 5, `[${width}] January's writing is kept apart from December's`);
+    await p.click('#cal-today');
+    ok(await txt(p, '#cal-title') === '2026년 12월' && await inkCount() === full && await p.isDisabled('#cal-today'), `[${width}] "이번 달" comes back to this month with its writing`);
+    for (let i = 0; i < 6; i++) await p.click('#cal-prev');
+    ok(await txt(p, '#cal-title') === '2026년 6월' && await p.isDisabled('#cal-prev') && await p.locator('.cal-day').count() === 35, `[${width}] back as far as six months`, await txt(p, '#cal-title'));
+    await p.click('#cal-today');
+    // 모두 지우기는 한 번 더 눌러야 지운다
+    await p.click('#cal-clear');
+    ok(await txt(p, '#cal-clear') === '한 번 더' && (await saved()).ink.length === 5, `[${width}] 모두 지우기 asks once more first`);
+    await p.clock.runFor(3200);
+    ok(await txt(p, '#cal-clear') === '모두 지우기' && (await saved()).ink.length === 5, `[${width}] …and forgets the question after a moment`);
+    await p.click('#cal-clear'); await p.click('#cal-clear');
+    ok(await inkCount() === 0 && await saved() === null && await p.isDisabled('#cal-clear'), `[${width}] pressed twice, the month's writing is gone (and its storage with it)`);
+    await p.click('#cal-undo');
+    ok((await saved()).ink.length === 5 && await inkCount() === full, `[${width}] …and 무르기 still brings it back`);
+    // 다시 열어도 남아 있다. 여섯 달보다 오래된 달의 글씨는 지운다
+    await p.evaluate(() => { localStorage.setItem('classboard.cal.2026-01', '{"ink":[{"c":0,"p":[1,1,2,2]}]}'); localStorage.setItem('classboard.cal.2026-08', '{"ink":[{"c":0,"p":[1,1,2,2]}]}'); });
+    await p.click('#btn-cal'); await settle(); await p.waitForTimeout(300);
+    ok(!(await onCal()) && await seen('#widget') && !(await seen('#cal')) && await p.evaluate(() => document.querySelector('#cal-ink').width === 0 && document.querySelector('#cal-top').width === 0), `[${width}] back on the notice board the calendar's drawing layers are released`);
+    await p.reload(); await p.evaluate(() => document.fonts.ready); await sim(p, 'break');
+    await p.click('#btn-cal'); await settle();
+    ok(await inkCount() === full && await saved('classboard.cal.2026-01') === null && (await saved('classboard.cal.2026-08')).ink.length === 1, `[${width}] after a reload the writing is still there; months older than six are dropped`);
+    await p.click('#btn-cal'); await settle();
+    // 옆으로 밀기: 알림판에서 왼쪽으로 밀면 달력, 달력의 요일 줄에서 오른쪽으로 밀면 알림판
+    const B = await box('.board'), far = B.width * .2;
+    const swipe = async (sel, dx, dy = 0) => { await view(); const r = await box(sel), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await p.mouse.move(x + dx, y + dy, { steps: 3 }); await p.mouse.up(); };
+    await swipe('#head', -B.width * .06);
+    ok(!(await onCal()), `[${width}] a short nudge does not turn the page`);
+    await swipe('#head', far);
+    ok(!(await onCal()), `[${width}] swiping right on the notice board does nothing (the calendar is to the right)`);
+    await swipe('#head', -far, far * .8);
+    ok(!(await onCal()), `[${width}] a slanted drag is not a swipe`);
+    await swipe('#head', -far); await settle();
+    ok(await onCal() && await seen('#cal'), `[${width}] swiping left on the notice board opens the calendar`);
+    await swipe('#cal-ink', far);
+    ok(await onCal(), `[${width}] dragging on the grid writes; it does not turn the page`);
+    await p.click('#cal-undo');
+    await swipe('.cal-week', far); await settle();
+    ok(!(await onCal()) && await seen('#widget'), `[${width}] swiping right on the weekday row goes back`);
+    // 수업 중 가림이 켜지면 달력도 닫히고 단추도 숨는다. 오래 건드리지 않으면 알림판으로 돌아간다
+    await p.click('#btn-cal'); await settle();
+    await sim(p, 'class'); await settle();
+    ok(!(await onCal()) && !(await vis(p, '#btn-cal')) && await vis(p, '#btn-show'), `[${width}] covered in class: the calendar closes and its button hides`);
+    await p.click('#btn-show');
+    ok(await vis(p, '#btn-cal'), `[${width}] shown again: the calendar button is back`);
+    await sim(p, 'break');
+    await p.click('#btn-cal'); await settle();
+    await p.evaluate(() => { window.boardPlay.cal.touched = Date.now() - 9 * 60000; });
+    await sim(p, 'lunch');
+    ok(await onCal(), `[${width}] nine minutes untouched: still on the calendar`);
+    await p.evaluate(() => { window.boardPlay.cal.touched = Date.now() - 11 * 60000; });
+    await sim(p, 'break'); await settle();
+    ok(!(await onCal()), `[${width}] ten minutes untouched: back to the notice board`);
+    // 테마마다 열린다
+    for (const theme of ['night', 'jogakbo', 'grid', 'xmas', 'newyear']) {
+      await p.selectOption('#theme-pick', theme);
+      await p.click('#btn-cal'); await settle();
+      const look = await p.evaluate(() => { const g = getComputedStyle(document.querySelector('.cal-grid')), probe = document.createElement('i'); probe.style.color = 'var(--panel)'; document.querySelector('.board').append(probe); const panel = getComputedStyle(probe).color; probe.remove(); return { same: g.backgroundColor === panel, n: document.querySelectorAll('.cal-day').length }; });
+      ok(await onCal() && look.same && look.n === 35 && await inkCount() === full, `[${width}] ${theme}: the calendar wears the theme and keeps the writing`, JSON.stringify(look));
+      if (width === 1400 && theme === 'night') await p.locator('.board').screenshot({ path: `${out}/w-cal-night.png` });
+      await p.click('#btn-cal'); await settle();
+    }
+    ok(errs.length === 0, `[${width}] class calendar: no page errors`, JSON.stringify(errs));
+    await p.close();
+  }
+  {
+    // 좁은 화면(390): 칠판이 옆으로 밀리는 화면이라 누르기는 화면 안에서 직접 한다. 열리고, 도구 줄이 들어맞는지만 본다
+    const p = await b.newPage({ viewport: { width: 390, height: 1000 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await p.evaluate(() => document.getElementById('btn-cal').click()); await p.waitForTimeout(450);
+    const lay = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), bar = r(document.querySelector('.cal-bar')), d = r(document.getElementById('dock')), B = r(document.querySelector('.board')), c = r(document.getElementById('cal'));
+      const kids = [...document.querySelectorAll('.cal-bar *')].map(r).filter(x => x.width);
+      return { on: document.querySelector('.board').classList.contains('on-cal'), inside: kids.every(x => x.left >= bar.left - 1 && x.right <= bar.right + 1 && x.top >= bar.top - 1 && x.bottom <= bar.bottom + 1), above: bar.bottom <= d.top + 1, in: c.left >= B.left && c.right <= B.right, n: document.querySelectorAll('.cal-day').length, ink: document.getElementById('cal-ink').width };
+    });
+    ok(lay.on && lay.inside && lay.above && lay.in && lay.n === 35 && lay.ink > 0 && errs.length === 0, '[390] the calendar opens and its tool bar fits', JSON.stringify([lay, errs]));
     await p.close();
   }
 

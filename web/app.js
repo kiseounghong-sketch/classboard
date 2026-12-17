@@ -398,6 +398,7 @@ const state = {
   })(),
   classes: {},     // { 반 코드: 반 이름 }
   code: null,      // 지금 보고 있는 반
+  editNotice: null, // 고치는 중인 보낸 공지 { id, all, to, showAt, expireAt, pid, … }. 없으면 새 공지를 쓰는 중
   cls: {},         // 그 반의 자료
   acks: {},        // 그 반 공지의 전달 표시
   seen: null,      // 긴급 공지를 칠판에서 "확인"한 때 { 반 코드: { 공지 번호: 시각 } }. 예전 보안 규칙이면 읽히지 않아 null
@@ -896,6 +897,55 @@ function navCount(name, n) {
   if (c) c.textContent = n ? String(n) : "";
 }
 const removeButton = (label, onclick) => el("button", { type: "button", text: "지우기", "aria-label": `${label} 지우기`, onclick });
+const editButton = (label, onclick) => el("button", { type: "button", text: "고치기", "aria-label": `${label} 고치기`, onclick });
+
+// ---- 고치기: 표의 한 줄을 위의 넣는 칸으로 불러와 고친 뒤 같은 자리에 저장한다 (지우고 다시 넣지 않아도 되게)
+const edits = {}; // 넣는 칸(form) → 고치는 중인 줄 { id, … }
+const isEditing = (formId, id) => Boolean(edits[formId] && edits[formId].id === id);
+/** 넣는 칸의 단추를 "추가"와 "고친 내용 저장"으로 바꾸고, 고치는 동안에만 "고치기 취소"를 둔다 */
+function syncEdit(formId) {
+  const form = $(formId), on = Boolean(edits[formId]), btn = form.querySelector("button:not([type])");
+  if (!btn.dataset.add) btn.dataset.add = btn.textContent;
+  btn.textContent = on ? "고친 내용 저장" : btn.dataset.add;
+  let cancel = form.querySelector(".edit-cancel");
+  if (on && !cancel) {
+    cancel = el("button", { type: "button", class: "edit-cancel", text: "고치기 취소", onclick: () => { editEnd(formId, true); renderAll(); } });
+    btn.after(" ", cancel);
+  }
+  if (cancel) cancel.hidden = !on;
+  form.classList.toggle("editing", on);
+}
+function editStart(formId, item, fill, msgId) {
+  edits[formId] = item;
+  fill(item);
+  syncEdit(formId);
+  say(msgId, "");
+  renderAll(); // 표에서 고치는 줄을 표시한다
+  const form = $(formId), first = form.querySelector('input:not([type="date"])');
+  form.scrollIntoView({ block: "nearest" });
+  if (first) { first.focus(); first.select(); }
+}
+/** 고치기를 끝낸다. clear: 넣는 칸도 비운다(취소했을 때) */
+function editEnd(formId, clear) {
+  if (!edits[formId]) return;
+  delete edits[formId];
+  if (clear) {
+    const form = $(formId);
+    for (const i of form.querySelectorAll("input")) i.value = "";
+    for (const sel of form.querySelectorAll("select")) {
+      if (sel.querySelector('option[value=""]')) sel.value = "";
+      else if (sel.id === "after-kind") { sel.value = "one"; sel.dispatchEvent(new Event("change")); }
+    }
+    const msg = form.querySelector('[role="status"]');
+    if (msg) say(msg.id, "");
+  }
+  syncEdit(formId);
+}
+/** 고치던 줄이 그사이 지워졌으면(다른 선생님이 지웠거나 반을 바꿨다) 고치기를 거둔다. 적어 둔 것은 새로 추가할 수 있게 남긴다 */
+function editCheck(formId, obj) {
+  const cur = edits[formId];
+  if (cur && !(cur.ids || [cur.id]).some((id) => (obj || {})[id])) editEnd(formId);
+}
 /** 날짜가 붙은 목록의 첫 칸: "12/14(월) D-3". 사흘 안이면 굵게 */
 function dateCell(label, ymd) {
   const days = daysTo(ymd);
@@ -929,6 +979,13 @@ function renderNotices() {
   $("sec-past").hidden = past.length === 0;
   $("n-past").textContent = `(${past.length}건)`;
   $("list-past").replaceChildren(...past.map((n) => noticeRow(n, "past")));
+
+  // 고치던 공지가 그사이 내려갔거나 지워졌으면 고치기를 거둔다. 적어 둔 내용은 새 공지로 보낼 수 있게 남긴다
+  const ed = state.editNotice;
+  if (ed && ![...active, ...scheduled].some((n) => n.id === ed.id)) {
+    endNoticeEdit();
+    $("send-error").textContent = "고치던 공지가 그사이 내려갔습니다. 적어 둔 내용은 새 공지로 보낼 수 있습니다.";
+  }
 }
 
 /** 표의 한 줄: 내용 | 때 | (칠판 전달 여부) | 버튼 */
@@ -952,6 +1009,7 @@ function noticeRow(n, kind) {
   });
 
   const actions = el("td");
+  if (kind !== "past") actions.append(editButton("공지", () => editNotice(n)), " ");
   if (kind === "active") actions.append(el("button", { type: "button", text: "내리기", onclick: () => takeDown(n) }));
   if (kind === "scheduled") actions.append(el("button", { type: "button", text: "예약 취소", onclick: () => deleteNotice(n) }));
   if (kind === "past") {
@@ -959,7 +1017,7 @@ function noticeRow(n, kind) {
       el("button", { type: "button", text: "지우기", onclick: () => deleteNotice(n) }));
   }
 
-  const row = el("tr", { class: `notice${kind === "past" ? " past" : ""}`, "data-id": n.id }, content, when);
+  const row = el("tr", { class: `notice${kind === "past" ? " past" : ""}${state.editNotice && state.editNotice.id === n.id ? " editing" : ""}`, "data-id": n.id }, content, when);
   if (kind !== "past") {
     const got = Boolean(state.acks[n.id]);
     const cell = el("td", { "data-label": "칠판", text: got ? (kind === "scheduled" ? "받아 둠" : "전달됨") : isOn(state.presence) ? "전달 중" : "꺼져 있음" });
@@ -1009,15 +1067,28 @@ function renderPlan() {
     pick.replaceChildren(el("option", { value: "", text: "교시 없음" }), ...Array.from({ length: count }, (_, i) => el("option", { value: String(i + 1), text: `${i + 1}교시` })));
     pick.value = +chosen <= count ? chosen : "";
   }
+  editCheck("form-perf", state.cls.perfs);
+  editCheck("form-letter", state.cls.letters);
   // 가까운 날부터, 같은 날은 교시 차례로(교시가 없는 것은 그 뒤에)
   const perfs = byDate(state.cls.perfs).sort((a, b) => String(a.date).localeCompare(String(b.date)) || perfPeriod(a) - perfPeriod(b));
-  fillTable("perf", perfs.map((p) => el("tr", {},
+  // 고치기: 내용 앞의 "3교시"는 교시 칸으로 돌려놓는다
+  const fillPerf = (p) => {
+    const m = /^(\d{1,2})교시\s*/.exec(p.text || ""), has = m && pick.querySelector(`option[value="${+m[1]}"]`);
+    $("perf-subject").value = p.subject; $("perf-date").value = p.date;
+    pick.value = has ? String(+m[1]) : "";
+    $("perf-text").value = has ? p.text.slice(m[0].length) : p.text || "";
+  };
+  fillTable("perf", perfs.map((p) => el("tr", { class: isEditing("form-perf", p.id) && "editing" },
     dateCell("날짜", p.date), el("td", { text: p.subject }), el("td", { class: "text", text: p.text || "" }),
-    el("td", {}, removeButton(`${p.subject} ${p.text || ""}`, () => removeItem(`v2/classes/${state.code}/perfs/${p.id}`, "perf-msg", loadClass))))));
-  fillTable("letter", byDate(state.cls.letters).map((l) => el("tr", {},
+    el("td", {}, editButton(`${p.subject} ${p.text || ""}`, () => editStart("form-perf", p, fillPerf, "perf-msg")), " ",
+      removeButton(`${p.subject} ${p.text || ""}`, () => removeItem(`v2/classes/${state.code}/perfs/${p.id}`, "perf-msg", loadClass))))));
+  const fillLetter = (l) => { $("letter-text").value = l.text; $("letter-date").value = l.date; };
+  fillTable("letter", byDate(state.cls.letters).map((l) => el("tr", { class: isEditing("form-letter", l.id) && "editing" },
     dateCell("내는 날", l.date), el("td", { class: "text", text: l.text }),
-    el("td", {}, removeButton(l.text, () => removeItem(`v2/classes/${state.code}/letters/${l.id}`, "letter-msg", loadClass))))));
-  for (const id of ["perf-date", "letter-date"]) $(id).min = today();
+    el("td", {}, editButton(l.text, () => editStart("form-letter", l, fillLetter, "letter-msg")), " ",
+      removeButton(l.text, () => removeItem(`v2/classes/${state.code}/letters/${l.id}`, "letter-msg", loadClass))))));
+  // 지난 날짜는 새로 넣을 수 없다. 고치는 중에는 그 줄의 날짜(지난 날일 수 있다)까지는 둘 수 있다
+  for (const [id, form] of [["perf-date", "form-perf"], ["letter-date", "form-letter"]]) $(id).min = edits[form] && edits[form].date < today() ? edits[form].date : today();
 }
 
 // ---- 우리 반
@@ -1028,10 +1099,13 @@ function foldLabel() {
 }
 
 function renderClass() {
+  editCheck("form-bday", state.cls.birthdays);
   const bdays = Object.entries(state.cls.birthdays || {}).map(([id, b]) => ({ id, ...b })).sort((a, b) => String(a.md).localeCompare(String(b.md)) || String(a.name).localeCompare(String(b.name), "ko"));
-  fillTable("bday", bdays.map((b) => el("tr", {},
+  const fillBday = (b) => { $("bday-name").value = b.name; $("bday-month").value = b.md.slice(0, 2); $("bday-day").value = b.md.slice(3); };
+  fillTable("bday", bdays.map((b) => el("tr", { class: isEditing("form-bday", b.id) && "editing" },
     el("td", { class: "when", text: `${+b.md.slice(0, 2)}월 ${+b.md.slice(3)}일` }), el("td", { text: b.name }),
-    el("td", {}, removeButton(b.name, () => removeItem(`v2/classes/${state.code}/birthdays/${b.id}`, "bday-msg", loadClass))))));
+    el("td", {}, editButton(b.name, () => editStart("form-bday", b, fillBday, "bday-msg")), " ",
+      removeButton(b.name, () => removeItem(`v2/classes/${state.code}/birthdays/${b.id}`, "bday-msg", loadClass))))));
   $("n-bday").textContent = bdays.length ? `(${bdays.length}명)` : "";
   // 넣은 생일은 접어 둔다(한 반이 다 들어가면 길다). 눌러서 펼친다
   $("bday-list").hidden = !bdays.length;
@@ -1274,7 +1348,10 @@ function renderSchool() {
   $("btn-day-clear").hidden = !day;
   if (!$("day-date").value) $("day-date").value = now;
   if (!$("after-date").value) $("after-date").value = now;
-  for (const id of ["day-date", "after-date", "after-end", "event-date"]) $(id).min = now;
+  for (const id of ["day-date", "after-end"]) $(id).min = now;
+  for (const [id, form] of [["after-date", "form-after"], ["event-date", "form-event"]]) $(id).min = edits[form] && edits[form].date < now ? edits[form].date : now;
+  editCheck("form-event", state.school.events);
+  if (edits["form-after"]) editCheck("form-after", state.school[edits["form-after"].kind]);
 
   // 강좌 하나 휴강과 전체 휴강을 한 표에 날짜순으로. 전체 휴강인 날에는 그날도 하는 강좌를 함께 적는다
   const afters = [
@@ -1293,14 +1370,24 @@ function renderSchool() {
     const when = span ? `${fmtYmd(a.date)} ~ ${fmtYmd(a.end)}` : fmtYmd(a.date);
     const remove = () => saveThen("after-msg", () => (a.ids.length === 1 ? api.del(`v2/school/${a.kind}/${a.ids[0]}`)
       : api.patch(`v2/school/${a.kind}`, Object.fromEntries(a.ids.map((id) => [id, null])))), loadSchool, "지웠습니다.");
-    return el("tr", {},
+    const label = span ? `${when} ${a.kind === "afterAll" ? "전체 휴강" : a.label}` : a.label;
+    // 고치기: 묶인 날(기간)을 통째로 넣는 칸에 돌려놓는다
+    const fill = () => {
+      $("after-date").value = a.date; $("after-end").value = span ? a.end : "";
+      $("after-kind").value = a.kind === "afterAll" ? "all" : "one";
+      $("after-kind").dispatchEvent(new Event("change"));
+      $("after-name").value = a.kind === "afterAll" ? a.keep || "" : a.name;
+    };
+    return el("tr", { class: isEditing("form-after", a.ids[0]) && "editing" },
       el("td", { class: `when${live ? " soon" : ""}`, "data-label": span ? "기간" : "날짜", text: live && !span ? `오늘 ${when}` : when }),
       el("td", { class: "text", text: a.text }),
-      el("td", {}, removeButton(span ? `${when} ${a.kind === "afterAll" ? "전체 휴강" : a.label}` : a.label, remove)));
+      el("td", {}, editButton(label, () => editStart("form-after", { id: a.ids[0], ids: a.ids, kind: a.kind, date: a.date }, fill, "after-msg")), " ", removeButton(label, remove)));
   }));
-  fillTable("event", byDate(state.school.events).map((e) => el("tr", {},
+  const fillEvent = (e) => { $("event-name").value = e.name; $("event-date").value = e.date; };
+  fillTable("event", byDate(state.school.events).map((e) => el("tr", { class: isEditing("form-event", e.id) && "editing" },
     dateCell("날짜", e.date), el("td", { class: "text", text: e.name }),
-    el("td", {}, removeButton(e.name, () => removeItem(`v2/school/events/${e.id}`, "event-msg", loadSchool))))));
+    el("td", {}, editButton(e.name, () => editStart("form-event", e, fillEvent, "event-msg")), " ",
+      removeButton(e.name, () => removeItem(`v2/school/events/${e.id}`, "event-msg", loadSchool))))));
 
   // 고치는 중인 표는 다시 그리지 않는다
   const editing = (id) => $(id).contains(document.activeElement);
@@ -1551,6 +1638,16 @@ function syncTargets() {
   }
   if (total <= 1) sel.value = "one";
   $("to-label").hidden = $("to-row").hidden = total <= 1;
+  // 보낸 공지를 고치는 중: 받는 반은 그대로다 (바꾸려면 내리고 새로 보낸다)
+  const ed = state.editNotice;
+  sel.disabled = Boolean(ed);
+  if (ed) {
+    const want = toValueOf(ed);
+    sel.value = sel.querySelector(`option[value="${want}"]`) ? want : "one";
+    $("to-note").hidden = false;
+    $("to-note").textContent = ed.all ? `받는 반은 바꿀 수 없습니다. 고친 내용은 이 공지를 받은 반(${ed.to || "모든 반"}) 모두에 반영됩니다.` : "받는 반은 바꿀 수 없습니다.";
+    return;
+  }
   const to = sel.value, n = targets(to).length;
   const unknown = Object.values(state.classes || {}).filter((name) => !gradeOf(name)).length;
   $("to-note").hidden = to === "one";
@@ -1579,12 +1676,17 @@ function syncForm() {
   $("until-at").hidden = !custom;
   if (custom && !$("until-at").value) $("until-at").value = toLocalInput(endOfDay(serverNow()));
 
-  // 보내는 사람: 새 보안 규칙을 붙여 넣은 뒤에만 저장할 수 있어 그때만 보인다
-  $("by-label").hidden = $("by-row").hidden = !newRules();
+  // 보낸 공지를 고치는 중인지: 제목과 단추가 바뀌고, 고치기 취소가 보인다
+  const ed = state.editNotice;
+  $("h-compose").textContent = ed ? "공지 고치기" : "공지 쓰기";
+  $("edit-bar").hidden = $("edit-urgent-note").hidden = !ed;
 
-  // 두 반 넘게 보낼 때는 한 번 더 묻는다
+  // 보내는 사람: 새 보안 규칙을 붙여 넣은 뒤에만 저장할 수 있어 그때만 보인다. 고칠 때는 처음 보낸 사람을 그대로 둔다
+  $("by-label").hidden = $("by-row").hidden = !newRules() || Boolean(ed);
+
+  // 두 반 넘게 보낼 때는 한 번 더 묻는다 (고치는 것은 받는 반이 정해져 있어 묻지 않는다)
   const count = targets(to).length;
-  if (count < 2) state.sendAsk = false;
+  if (count < 2 || ed) state.sendAsk = false;
   const ask = state.sendAsk;
   $("send-ask").hidden = $("btn-send-cancel").hidden = !ask;
   if (ask) {
@@ -1592,9 +1694,9 @@ function syncForm() {
       + `${urgent ? " 반마다 알림음이 울립니다." : ""} 맞으면 한 번 더 눌러 주세요.`;
   }
   const btn = $("btn-send");
-  btn.textContent = ask ? (later ? "정말 예약하기" : "정말 보내기")
+  btn.textContent = ed ? "고친 내용 저장" : ask ? (later ? "정말 예약하기" : "정말 보내기")
     : (toMany ? `${targetName(to)}에 ` : "") + (later ? "예약하기" : urgent ? "긴급으로 보내기" : "보내기");
-  btn.classList.toggle("warn", urgent);
+  btn.classList.toggle("warn", urgent && !ed);
 }
 /** 한 번 더 묻던 것을 거둔다 (취소했거나, 묻는 사이에 공지를 고쳤다) */
 function unask() {
@@ -1619,12 +1721,15 @@ async function send() {
     if (text.length > TEXT_MAX) { err.textContent = `내용과 주소를 합쳐 ${TEXT_MAX}자까지 보낼 수 있습니다 (지금 ${text.length}자). 내용을 줄이거나 짧은 주소를 넣어 주세요.`; $("text").focus(); return; }
   }
 
+  const ed = state.editNotice; // 보낸 공지를 고치는 중이면 그 공지
   const now = serverNow();
-  let showAt = now - 10_000; // "지금 바로": 칠판 시계가 몇 초 느려도 곧바로 뜨도록 살짝 과거로 둔다
+  // "지금 바로": 칠판 시계가 몇 초 느려도 곧바로 뜨도록 살짝 과거로 둔다. 이미 떠 있는 공지를 고칠 때는 띄운 때를 그대로 둔다(순서가 바뀌지 않게)
+  let showAt = ed && ed.showAt <= now ? ed.showAt : now - 10_000;
   if ($("when").value === "later") {
     const t = parseLocal($("when-at").value);
     if (t == null) { err.textContent = "띄울 시각을 정해 주세요."; return; }
-    if (t > now) showAt = t;
+    if (ed && ed.showAt > now && $("when-at").value === ed.whenAt) showAt = ed.showAt; // 손대지 않은 예약 시각은 그대로
+    else if (t > now) showAt = t;
   }
   const base = Math.max(showAt, now);
   const due = $("due").value;
@@ -1637,11 +1742,13 @@ async function send() {
     case "custom": until = parseLocal($("until-at").value); break;
     default: until = endOfDay(base);
   }
+  if (ed && $("until").value === "custom" && $("until-at").value === ed.untilAt) until = ed.expireAt; // 손대지 않은 내리는 때는 그대로
   if (until == null) { err.textContent = "내릴 시각을 정해 주세요."; return; }
   if (until <= base) { err.textContent = "내리는 때가 띄우는 때보다 뒤여야 합니다."; return; }
 
   if (poster.busy) { err.textContent = "포스터를 그림으로 바꾸는 중입니다. 잠시 뒤에 다시 눌러 주세요."; return; }
   const urgent = $("urgent").checked;
+  if (ed) return saveNoticeEdit(ed, { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), bannerSec: urgent ? Number($("banner-sec").value) : null, due: due || null });
   const notice = { text, urgent, showAt: Math.round(showAt), expireAt: Math.round(until), createdAt: { ".sv": "timestamp" } };
   if (urgent) notice.bannerSec = Number($("banner-sec").value);
   if (due) notice.due = due;
@@ -1761,7 +1868,91 @@ async function reusePoster(n) {
   say("poster-msg", "");
   syncPoster();
 }
+// ---- 보낸 공지 고치기: 공지 쓰기 칸으로 불러와 고친 뒤 같은 공지에 덮어쓴다.
+// 칠판에서는 그 자리에서 내용만 바뀐다(번호가 같아 긴급 알림음이 다시 울리거나 "전달됨"이 지워지지 않는다)
+function editNotice(n) {
+  const now = serverNow(), later = n.showAt > now;
+  state.editNotice = null;
+  const { text, link } = splitLink(n.text); // 주소는 QR 링크 칸으로 돌려놓는다
+  $("text").value = text;
+  $("n-link").value = link;
+  $("urgent").checked = n.urgent === true;
+  if (n.urgent && $("banner-sec").querySelector(`option[value="${Number(n.bannerSec)}"]`)) $("banner-sec").value = String(Number(n.bannerSec));
+  $("when").value = later ? "later" : "now";
+  $("when-at").value = later ? toLocalInput(n.showAt) : "";
+  $("until").value = "custom";
+  $("until-at").value = toLocalInput(n.expireAt);
+  $("due").value = n.due || "";
+  $("send-error").textContent = "";
+  say("msg", "");
+  reusePoster(n); // 붙어 있던 포스터를 불러온다 (없으면 비운다)
+  poster.week = false;
+  // ticket: 이 뒤로 포스터를 바꾸거나 뺐는지 알아보는 표. whenAt·untilAt: 손대지 않은 시각은 초까지 그대로 두려고 적어 둔다
+  state.editNotice = { id: n.id, all: n.all === true, to: n.to, showAt: n.showAt, expireAt: n.expireAt, pid: posterId(n), ticket: poster.ticket, whenAt: $("when-at").value, untilAt: $("until-at").value };
+  state.sendAsk = false;
+  syncForm();
+  selectTab("notice", "send");
+  renderNotices(); // 표에서 고치는 줄을 표시한다
+  $("text").focus();
+  window.scrollTo(0, 0);
+}
+/** 고치기를 끝낸다 (저장했거나, 취소했거나, 고치던 공지가 사라졌다). 적어 둔 것은 건드리지 않는다 */
+function endNoticeEdit() {
+  if (!state.editNotice) return;
+  state.editNotice = null;
+  syncForm();
+}
+function cancelNoticeEdit() {
+  if (!state.editNotice) return;
+  endNoticeEdit();
+  resetForm();
+  $("send-error").textContent = "";
+  selectTab("notice", "sent");
+  renderNotices();
+}
+async function saveNoticeEdit(ed, fields) {
+  const err = $("send-error"), btn = $("btn-send"), extra = {};
+  // 포스터: 손대지 않았으면 그대로(내리는 때만 맞춘다), 바꿨으면 새 그림을 두고 예전 것은 지운다, 뺐으면 지운다
+  const touched = poster.ticket !== ed.ticket, made = touched ? poster.made : null, pid = made ? pushId() : null;
+  if (touched) {
+    fields.poster = made ? { id: pid, w: made.w, h: made.h } : null;
+    if (made) { extra[`posters/${pid}`] = { data: made.data, until: fields.expireAt }; extra[`posterList/${pid}`] = fields.expireAt; }
+    if (ed.pid) { extra[`posters/${ed.pid}`] = null; extra[`posterList/${ed.pid}`] = null; }
+  } else if (ed.pid && fields.expireAt !== ed.expireAt) {
+    extra[`posters/${ed.pid}/until`] = fields.expireAt; extra[`posterList/${ed.pid}`] = fields.expireAt;
+  }
+  btn.disabled = true;
+  try {
+    // 그사이 지워진 공지를 되살리지 않는다
+    if ((await api.get(`v2/classes/${state.code}/notices/${ed.id}/showAt`)) == null) {
+      endNoticeEdit();
+      await loadClass().catch(() => {});
+      renderAll();
+      err.textContent = "고치던 공지가 그사이 지워졌습니다. 적어 둔 내용은 새 공지로 보낼 수 있습니다.";
+      return;
+    }
+    // 여러 반에 보낸 공지는 받은 반 모두에서 함께 고친다. 하나라도 막히면 아무 반에도 쓰이지 않는다
+    const codes = await copiesOf(ed), patch = { ...extra };
+    for (const c of codes) for (const [k, v] of Object.entries(fields)) patch[`classes/${c}/notices/${ed.id}/${k}`] = v;
+    await api.patch("v2", patch);
+    if (made) posterData[pid] = made.data;
+    endNoticeEdit();
+    resetForm();
+    await loadClass().catch(() => {});
+    selectTab("notice", "sent");
+    renderAll();
+    say("sent-msg", ed.all ? `${ed.to || "모든 반"}(${codes.length}개 반)에서 고쳤습니다.` : isOn(state.presence) ? "고쳤습니다." : "고쳤습니다. 칠판이 켜지면 반영됩니다.");
+  } catch (e) {
+    if (e && e.denied && made && await api.get("v2/staff/presets").then(() => true, () => false)) {
+      err.textContent = "포스터를 붙인 공지는 새 보안 규칙을 한 번 붙여 넣어야 저장할 수 있습니다. 관리자에게 알려 주시거나, 포스터를 빼고 저장해 주세요.";
+    } else if (e && e.denied) lostAccess();
+    else err.textContent = "고치지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+  } finally {
+    btn.disabled = false;
+  }
+}
 function reuse(n) {
+  endNoticeEdit(); // 다시 쓰기는 새 공지다
   const { text, link } = splitLink(n.text); // 주소는 QR 링크 칸으로 돌려놓는다
   $("text").value = text;
   $("n-link").value = link;
@@ -1781,16 +1972,19 @@ function reuse(n) {
 /** 이름과 날짜를 받아 목록에 한 줄 넣는 꼴이 같아서 한곳에서 처리한다. */
 function addDated(formId, msgId, path, build, reload, done) {
   on(formId, async () => {
-    const item = build();
+    const cur = edits[formId]; // 고치는 중이면 그 줄
+    const item = build(cur);
     if (typeof item === "string") return say(msgId, item, true);
     const inputs = [...$(formId).querySelectorAll('input:not([type="date"])')], typed = inputs.map((i) => i.value);
-    const ok = await saveThen(msgId, () => api.post(path(), item), reload, "추가했습니다.");
+    const ok = await saveThen(msgId, () => (cur ? api.put(`${path()}/${cur.id}`, item) : api.post(path(), item)), reload, cur ? "고쳤습니다." : "추가했습니다.");
     // 글 칸을 비운다. 저장하는 사이에 다음 것을 쓰기 시작한 칸은 그대로 둔다
     if (ok) inputs.forEach((input, i) => { if (input.value === typed[i]) input.value = ""; });
+    if (ok && cur && edits[formId] === cur) { editEnd(formId); renderAll(); }
     if (ok && done) done();
   });
 }
-const futureDate = (id) => { const v = $(id).value; return !ymdToMs(v) ? "날짜를 골라 주세요." : v < today() ? "지난 날짜는 넣을 수 없습니다." : null; };
+// keep: 고치는 줄의 원래 날짜. 지난 날이어도 그대로 둘 수는 있다
+const futureDate = (id, keep) => { const v = $(id).value; return !ymdToMs(v) ? "날짜를 골라 주세요." : v < today() && v !== keep ? "지난 날짜는 넣을 수 없습니다." : null; };
 
 /** "김철수 3/14", "이영희 2009.11.02", "박지호\t5월 21일" 같은 줄에서 이름과 월-일을 꺼낸다. */
 function parseBirthdayLine(line) {
@@ -1954,6 +2148,9 @@ function bindUi() {
     state.code = e.target.value;
     store.set("code", state.code);
     state.cls = {}; state.acks = {}; state.presence = null; state.zonesDirty = false; state.moved = "";
+    // 다른 반으로 옮기면 고치던 것은 거둔다 (그 반의 공지·일정이 아니다)
+    for (const f of ["form-perf", "form-letter", "form-bday"]) editEnd(f, true);
+    if (state.editNotice) { endNoticeEdit(); resetForm(); $("send-error").textContent = ""; }
     renderAll();
     await run("top-error", loadClass, "불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
     renderAll();
@@ -1975,6 +2172,7 @@ function bindUi() {
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-edit-cancel").addEventListener("click", cancelNoticeEdit);
   $("btn-send-cancel").addEventListener("click", () => { unask(); $("btn-send").focus(); });
   // 묻는 사이에 공지를 고치면 처음부터 다시 묻는다
   for (const type of ["input", "change"]) $("item-notice-send").addEventListener(type, unask);
@@ -2014,18 +2212,18 @@ function bindUi() {
   });
 
   // 일정
-  addDated("form-perf", "perf-msg", () => `v2/classes/${state.code}/perfs`, () => {
+  addDated("form-perf", "perf-msg", () => `v2/classes/${state.code}/perfs`, (cur) => {
     // 교시를 고르면 내용 앞에 "3교시 "로 붙여 넣는다. 칠판과 위젯은 내용을 그대로 보이면 되고, 칠판의 등록 창도 같은 모양으로 넣는다
     const subject = $("perf-subject").value.trim(), lead = $("perf-period").value ? `${$("perf-period").value}교시 ` : "";
     const text = `${lead}${$("perf-text").value.trim()}`.trim();
     if (!subject) return "과목을 적어 주세요.";
     if (text.length > PERF_TEXT_MAX) return `교시를 넣으면 내용은 ${PERF_TEXT_MAX - lead.length}자까지 적을 수 있습니다.`;
-    return futureDate("perf-date") || (text ? { subject, text, date: $("perf-date").value } : { subject, date: $("perf-date").value });
+    return futureDate("perf-date", cur && cur.date) || (text ? { subject, text, date: $("perf-date").value } : { subject, date: $("perf-date").value });
   }, loadClass, () => { $("perf-period").value = ""; });
-  addDated("form-letter", "letter-msg", () => `v2/classes/${state.code}/letters`, () => {
+  addDated("form-letter", "letter-msg", () => `v2/classes/${state.code}/letters`, (cur) => {
     const text = $("letter-text").value.trim();
     if (!text) return "낼 것을 적어 주세요.";
-    return futureDate("letter-date") || { text, date: $("letter-date").value };
+    return futureDate("letter-date", cur && cur.date) || { text, date: $("letter-date").value };
   }, loadClass);
 
   // 우리 반
@@ -2082,8 +2280,9 @@ function bindUi() {
   // 끝나는 날까지 고르면 그 사이 날마다 하나씩 넣는다(자료 모양은 하루짜리와 같다). 이미 들어 있는 날은 건너뛴다
   on("form-after", async () => {
     const fail = (t) => say("after-msg", t, true);
+    const cur = edits["form-after"]; // 고치는 중이면 그 줄(묶인 날 모두)
     const start = $("after-date").value, end = $("after-end").value || start, all = afterAll();
-    const problem = futureDate("after-date");
+    const problem = futureDate("after-date", cur && cur.date);
     if (problem) return fail(problem);
     if (end < start) return fail("끝나는 날이 시작하는 날보다 앞입니다.");
     const days = [];
@@ -2099,25 +2298,35 @@ function bindUi() {
       if (!typed.trim()) return fail("휴강인 강좌 이름을 적어 주세요.");
       item = { name: typed.trim() };
     }
-    const have = new Set(Object.values(state.school[kind] || {}).filter((a) => all || a.name === item.name).map((a) => a.date));
+    // 이미 들어 있는 날은 건너뛴다. 고치는 줄 자신의 날은 지우고 다시 넣으므로 세지 않는다
+    const mine = new Set(cur && cur.kind === kind ? cur.ids : []);
+    const have = new Set(Object.entries(state.school[kind] || {}).filter(([id, a]) => !mine.has(id) && (all || a.name === item.name)).map(([, a]) => a.date));
     const fresh = days.filter((d) => !have.has(d));
     if (!fresh.length) {
       return fail(days.length > 1 ? "그 기간은 이미 모두 들어 있습니다."
-        : all ? "그날은 이미 전체 휴강으로 넣었습니다. 고치려면 아래 표에서 지우고 다시 넣어 주세요." : "그날 그 강좌는 이미 들어 있습니다.");
+        : all ? "그날은 이미 전체 휴강으로 넣었습니다. 아래 표에서 그 줄의 고치기를 눌러 주세요." : "그날 그 강좌는 이미 들어 있습니다.");
     }
     const stamp = Date.now().toString(36); // 여러 날은 한 번에 적는다 (중간에 끊겨 일부만 들어가지 않게)
     const many = Object.fromEntries(fresh.map((date, i) => [`-R${stamp}${pad(i)}`, { date, ...item }]));
     const skipped = days.length - fresh.length;
-    const ok = await saveThen("after-msg", () => (fresh.length === 1 ? api.post(`v2/school/${kind}`, { date: fresh[0], ...item }) : api.patch(`v2/school/${kind}`, many)), loadSchool,
-      fresh.length === 1 && !skipped ? "추가했습니다." : `${fresh.length}일을 추가했습니다.${skipped ? ` 이미 있던 ${skipped}일은 그대로 두었습니다.` : ""}`);
+    const ok = await saveThen("after-msg", () => {
+      if (cur) { // 예전 날을 지우는 것과 새로 넣는 것을 한 번에: 하나만 되는 일이 없다
+        const patch = Object.fromEntries(cur.ids.map((id) => [`${cur.kind}/${id}`, null]));
+        for (const [id, v] of Object.entries(many)) patch[`${kind}/${id}`] = v;
+        return api.patch("v2/school", patch);
+      }
+      return fresh.length === 1 ? api.post(`v2/school/${kind}`, { date: fresh[0], ...item }) : api.patch(`v2/school/${kind}`, many);
+    }, loadSchool, cur ? `고쳤습니다.${skipped ? ` 이미 있던 ${skipped}일은 그대로 두었습니다.` : ""}`
+      : fresh.length === 1 && !skipped ? "추가했습니다." : `${fresh.length}일을 추가했습니다.${skipped ? ` 이미 있던 ${skipped}일은 그대로 두었습니다.` : ""}`);
     if (!ok) return;
+    if (cur && edits["form-after"] === cur) { editEnd("form-after"); renderAll(); }
     if ($("after-name").value === typed) $("after-name").value = "";
     $("after-end").value = "";
   });
-  addDated("form-event", "event-msg", () => "v2/school/events", () => {
+  addDated("form-event", "event-msg", () => "v2/school/events", (cur) => {
     const name = $("event-name").value.trim();
     if (!name) return "이름을 적어 주세요.";
-    return futureDate("event-date") || { name, date: $("event-date").value };
+    return futureDate("event-date", cur && cur.date) || { name, date: $("event-date").value };
   }, loadSchool);
   $("btn-bell-add").addEventListener("click", () => {
     for (const k of ["normal", "short"]) {

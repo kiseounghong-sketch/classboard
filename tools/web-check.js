@@ -95,10 +95,16 @@ async function reveal(page, sel, click, wait) {
   const loc = page.locator(sel).first();
   if (wait) await loc.waitFor({ state: "attached", timeout: 8000 }).catch(() => {});
   if (!(await loc.count())) return;
-  const where = await loc.evaluate((e) => {
-    const panel = e.closest('[role="tabpanel"]'), item = e.closest(".item");
-    return { tab: panel && panel.hidden ? panel.id.replace("tab-", "tabbtn-") : null, sub: item && item.hidden ? item.id.replace("item-", "sub-") : null };
-  }).catch(() => null);
+  // 저장이 끝나 목록을 다시 그리는 사이에 잡은 것은 이미 떼어 낸 조각이다(그 조각에는 탭도 항목도 없다). 새로 그린 것으로 다시 본다
+  let where = null;
+  for (let i = 0; i < 20 && !where; i++) {
+    where = await page.locator(sel).first().evaluate((e) => {
+      if (!e.isConnected) return null;
+      const panel = e.closest('[role="tabpanel"]'), item = e.closest(".item");
+      return { tab: panel && panel.hidden ? panel.id.replace("tab-", "tabbtn-") : null, sub: item && item.hidden ? item.id.replace("item-", "sub-") : null };
+    }).catch(() => null);
+    if (!where) await sleep(50);
+  }
   if (!where) return;
   if (where.tab) await click(`#${where.tab}`);
   if (where.sub) await click(`#${where.sub}`);
@@ -278,7 +284,77 @@ const overflow = (page) => page.evaluate(() => {
     && (await text(A, `tr[data-id="${n1[0]}"]`)).includes("전달됨"), "확인한 긴급 공지는 ‘전달됨’ 대신 ‘확인 시각’으로 보인다", await text(A, `tr[data-id="${n2[0]}"]`));
   ok((await board(`v2/seen/${code}/${n2[0]}`, { ".sv": "timestamp" })) === 401 && (await db("GET", `v2/seen/${code}/${n2[0]}`)) === seenAt, "확인은 한 번만 남는다 (처음 누른 시각)");
 
-  await A.click(`tr[data-id="${n1[0]}"] button`);
+  // 고치기: 보낸 공지를 입력 칸으로 불러와 같은 공지를 고친다. 번호·띄운 때·보낸 사람·전달 확인은 그대로다(그래서 알림음이 다시 울리지 않는다)
+  console.log("공지 고치기");
+  {
+    const row = (id) => `tr[data-id="${id}"]`, get = async (id) => (await notices())[id];
+    const peek = (sel) => A.locator(sel).first().textContent(), editing = () => A.evaluate(() => !document.getElementById("edit-bar").hidden);
+    const b1 = await get(n1[0]);
+    await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
+    ok((await isAt(A, "notice", "send")) === true && (await peek("#h-compose")) === "공지 고치기" && (await peek("#btn-send")) === "고친 내용 저장" && await sees(A, "#edit-bar") && await sees(A, "#btn-edit-cancel") && await sees(A, "#edit-urgent-note")
+      && !(await sees(A, "#by")) && (await A.inputValue("#text")) === "체육복 챙겨 오기" && (await A.inputValue("#when")) === "now" && (await A.inputValue("#until")) === "custom" && await A.evaluate(() => document.activeElement.id === "text"),
+      "고치기를 누르면 ‘공지 고치기’가 열리고 보낸 내용이 입력 칸에 채워진다 (보내는 사람 칸은 없다)", [await isAt(A, "notice", "send"), await peek("#h-compose"), await peek("#btn-send"), await A.inputValue("#until"),
+        await sees(A, "#edit-bar"), await sees(A, "#btn-edit-cancel"), await sees(A, "#edit-urgent-note"), await sees(A, "#by"), await A.inputValue("#text"), await A.inputValue("#when"), await A.evaluate(() => document.activeElement.id)]);
+    ok((await A.locator(`#list-active ${row(n1[0])}.editing`).count()) === 1 && (await A.locator("tr.editing").count()) === 1, "표에서 고치는 줄이 표시된다");
+    await A.check("#urgent");
+    ok(await sees(A, "#edit-urgent-note") && (await peek("#edit-urgent-note")).includes("알림음이 다시 울리지 않습니다") && (await peek("#btn-send")) === "고친 내용 저장" && !(await A.evaluate(() => document.getElementById("btn-send").classList.contains("warn"))),
+      "고치는 동안에는 알림음이 다시 울리지 않는다고 알려 주고, 긴급을 켜도 단추가 ‘긴급으로 보내기’로 바뀌지 않는다");
+    await A.uncheck("#urgent");
+    await A.fill("#text", "체육복 꼭 챙겨 오기"); await A.click("#btn-send");
+    ok(await until(async () => (await peek("#sent-msg")).startsWith("고쳤습니다")) && (await isAt(A, "notice", "sent")) === true && await sees(A, "#sent-msg"), "저장하면 ‘보낸 공지’로 돌아가 고쳤다고 알려 준다", [await peek("#sent-msg"), await isAt(A, "notice", "sent")]);
+    let a1 = await get(n1[0]);
+    ok(a1 && a1.text === "체육복 꼭 챙겨 오기" && a1.showAt === b1.showAt && a1.expireAt === b1.expireAt && a1.createdAt === b1.createdAt && a1.by === "홍길동" && a1.urgent === false && !("due" in a1) && !("bannerSec" in a1) && Object.keys(await notices()).length === 3,
+      "같은 공지의 내용만 바뀐다 (번호, 띄운 때, 내리는 때, 보낸 사람은 그대로)", a1);
+    ok((await db("GET", `v2/acks/${code}/${n1[0]}`)) != null && (await text(A, row(n1[0]))).includes("전달됨") && (await text(A, `${row(n1[0])} td.text`)).includes("체육복 꼭 챙겨 오기"), "전달 확인은 그대로 남고, 표의 글이 바뀐다", await text(A, row(n1[0])));
+    ok((await peek("#h-compose")) === "공지 쓰기" && (await peek("#btn-send")) === "보내기" && (await A.inputValue("#text")) === "" && (await A.inputValue("#until")) === "today" && !(await editing()) && (await A.locator("tr.editing").count()) === 0, "저장한 뒤 입력 칸은 새 공지를 쓰는 모양으로 돌아간다");
+    await wake(B);
+    ok(await until(async () => (await text(B, "#list-active")).includes("체육복 꼭 챙겨 오기")), "다른 선생님 화면에도 고친 글이 보인다");
+    // 취소
+    await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
+    await A.fill("#text", "버릴 글"); await A.click("#btn-edit-cancel");
+    ok((await isAt(A, "notice", "sent")) === true && (await A.inputValue("#text")) === "" && (await peek("#h-compose")) === "공지 쓰기" && !(await editing()) && (await get(n1[0])).text === "체육복 꼭 챙겨 오기" && (await A.locator("tr.editing").count()) === 0,
+      "고치기 취소: 아무것도 바뀌지 않고 ‘보낸 공지’로 돌아간다", await isAt(A, "notice", "sent"));
+    // QR 링크, 마감일, 긴급, 내리는 때
+    await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
+    await A.fill("#text", "체육복 챙겨 오기"); await A.fill("#n-link", "https://example.com/pe"); await A.fill("#due", ymd(2));
+    ok((await A.inputValue("#until")) === "custom", "고치는 중에는 마감일을 넣어도 내리는 때를 저절로 바꾸지 않는다", await A.inputValue("#until"));
+    await A.check("#urgent"); await A.selectOption("#banner-sec", "60"); await A.selectOption("#until", "tomorrow"); await A.click("#btn-send");
+    a1 = await until(async () => { const n = await get(n1[0]); return n && n.due ? n : null; });
+    ok(a1 && a1.text === "체육복 챙겨 오기 https://example.com/pe" && a1.due === ymd(2) && a1.urgent === true && a1.bannerSec === 60 && a1.expireAt === endOfDay(1) && a1.showAt === b1.showAt && a1.createdAt === b1.createdAt && a1.by === "홍길동",
+      "QR 링크·마감일·긴급을 덧붙이고 내리는 때를 바꿀 수 있다 (띄운 때는 그대로)", a1);
+    ok(await until(async () => (await A.locator(`#list-active ${row(n1[0])} .qr`).count()) === 1) && (await text(A, row(n1[0]))).includes("긴급"), "표에도 QR 표시와 긴급이 붙는다", await text(A, row(n1[0])));
+    await A.click(`#list-active ${row(n1[0])} button:has-text("고치기")`);
+    ok((await A.inputValue("#text")) === "체육복 챙겨 오기" && (await A.inputValue("#n-link")) === "https://example.com/pe" && (await A.inputValue("#due")) === ymd(2) && await A.isChecked("#urgent") && (await A.inputValue("#banner-sec")) === "60",
+      "다시 고치기를 누르면 주소는 QR 링크 칸에, 마감일·긴급·띠 시간도 그대로 채워진다", [await A.inputValue("#text"), await A.inputValue("#n-link"), await A.inputValue("#banner-sec")]);
+    await A.fill("#n-link", ""); await A.fill("#due", ""); await A.uncheck("#urgent"); await A.selectOption("#until", "today"); await A.click("#btn-send");
+    a1 = await until(async () => { const n = await get(n1[0]); return n && n.urgent === false ? n : null; });
+    ok(a1 && JSON.stringify(a1) === JSON.stringify(b1), "덧붙인 것을 모두 빼면 처음 보낸 것과 똑같아진다 (마감일·띠 시간 칸도 남지 않는다)", [a1, b1]);
+    // 예약된 공지: 손대지 않은 예약 시각은 그대로, 바꾸면 바뀐다
+    const b3 = await get(n3[0]);
+    await A.click(`#list-scheduled ${row(n3[0])} button:has-text("고치기")`);
+    ok((await A.inputValue("#when")) === "later" && (await A.inputValue("#when-at")) === `${ymd(1)}T08:00` && (await A.inputValue("#text")) === "내일 1교시는 과학실" && (await peek("#btn-send")) === "고친 내용 저장", "예약된 공지도 고칠 수 있다: 예약 시각이 채워진다");
+    await A.fill("#text", "내일 1교시는 과학실 (실험복)"); await A.click("#btn-send");
+    let a3 = await until(async () => { const n = await get(n3[0]); return n && n.text.includes("실험복") ? n : null; });
+    ok(a3 && a3.showAt === b3.showAt && a3.expireAt === b3.expireAt && !("by" in a3) && await until(async () => (await text(A, "#list-scheduled")).includes("실험복")), "예약 시각을 손대지 않으면 그대로 두고 글만 바뀐다", a3);
+    await A.click(`#list-scheduled ${row(n3[0])} button:has-text("고치기")`);
+    await A.fill("#text", "내일 1교시는 과학실"); await A.fill("#when-at", `${ymd(1)}T09:00`); await A.click("#btn-send");
+    a3 = await until(async () => { const n = await get(n3[0]); return n && n.showAt !== b3.showAt ? n : null; });
+    ok(a3 && a3.showAt === new Date(`${ymd(1)}T09:00`).getTime() && a3.expireAt === b3.expireAt && a3.text === "내일 1교시는 과학실" && await until(async () => (await text(A, "#list-scheduled")).includes("내일 09:00부터")), "예약 시각을 바꿀 수 있다", a3);
+    // 고치는 사이에 지워진 공지는 되살리지 않는다
+    await A.click("#sub-notice-send");
+    await A.fill("#text", "곧 지워질 공지"); await A.click("#btn-send");
+    const gone = await until(async () => find(await notices(), (n) => n.text === "곧 지워질 공지"));
+    await A.click("#sub-notice-sent");
+    await A.click(`#list-active ${row(gone[0])} button:has-text("고치기")`);
+    await db("DELETE", `v2/classes/${code}/notices/${gone[0]}`);
+    await A.fill("#text", "곧 지워질 공지 (고침)"); await A.click("#btn-send");
+    ok(await until(async () => (await peek("#send-error")).includes("그사이 지워졌습니다")) && !(await get(gone[0])) && (await isAt(A, "notice", "send")) === true && (await peek("#h-compose")) === "공지 쓰기" && !(await editing())
+      && (await A.inputValue("#text")) === "곧 지워질 공지 (고침)" && Object.keys(await notices()).length === 3, "고치는 사이에 지워진 공지는 되살리지 않고, 적어 둔 글은 남겨 둔다", [await peek("#send-error"), await isAt(A, "notice", "send")]);
+    await A.fill("#text", ""); await A.selectOption("#until", "today");
+    await A.click("#sub-notice-sent");
+  }
+
+  await A.click(`tr[data-id="${n1[0]}"] button:has-text("내리기")`);
   ok(await until(async () => Math.abs(((await notices())[n1[0]] || {}).expireAt - Date.now()) < 5000), "내리기: 내리는 때가 지금으로 바뀐다");
   ok(await until(async () => (await A.locator("#list-past").innerText().catch(() => "")) !== "" || (await A.locator("#list-past tr").count()) === 1), "내린 공지는 지난 공지로 간다");
   await A.click("#sec-past summary");
@@ -411,6 +487,53 @@ const overflow = (page) => page.evaluate(() => {
   await A.fill("#text", "포스터 없이"); await A.click("#btn-send");
   let ps4 = await until(async () => find(await notices(), (n) => n.text === "포스터 없이"));
   ok(ps4 && !ps4[1].poster && await A.locator("#poster-preview").isHidden(), "‘빼기’를 누르면 포스터 없이 보낸다");
+  // 포스터 공지 고치기: 손대지 않은 포스터는 그대로(내리는 때만 맞춘다), 바꾸면 새 그림을 두고 예전 것은 지운다, 빼면 지운다
+  {
+    const row = (id) => `tr[data-id="${id}"]`, get = async (id) => (await notices())[id];
+    const posterOf = async (id) => ({ pic: await db("GET", `v2/posters/${id}`), at: await db("GET", `v2/posterList/${id}`) });
+    await A.click("#sub-notice-sent");
+    await A.click(`#list-active ${row(ps1[0])} button:has-text("고치기")`);
+    ok(await until(async () => (await A.getAttribute("#poster-preview", "src")) === pst1.data && await A.locator("#poster-preview").isVisible()) && (await A.inputValue("#text")) === "독서 골든벨 참가 신청" && (await A.inputValue("#until")) === "custom",
+      "포스터 공지 고치기: 붙어 있던 포스터가 미리 보인다");
+    await A.fill("#text", "독서 골든벨 참가 신청 (3학년 제외)"); await A.click("#btn-send");
+    let e1 = await until(async () => { const n = await get(ps1[0]); return n && n.text.includes("제외") ? n : null; });
+    let p1 = await posterOf(pid1);
+    ok(e1 && JSON.stringify(e1.poster) === JSON.stringify(ps1[1].poster) && e1.expireAt === ps1[1].expireAt && p1.pic && p1.pic.data === pst1.data && p1.pic.until === ps1[1].expireAt && p1.at === ps1[1].expireAt && Object.keys(await db("GET", "v2/posters")).length === 3,
+      "글만 고치면 포스터는 그대로다 (그림을 다시 올리지 않는다)", e1);
+    await A.click(`#list-active ${row(ps1[0])} button:has-text("고치기")`);
+    await until(async () => await A.locator("#poster-preview").isVisible());
+    await A.fill("#text", "독서 골든벨 참가 신청"); await A.selectOption("#until", "tomorrow"); await A.click("#btn-send");
+    e1 = await until(async () => { const n = await get(ps1[0]); return n && n.expireAt === endOfDay(1) ? n : null; });
+    p1 = await posterOf(pid1);
+    ok(e1 && e1.text === "독서 골든벨 참가 신청" && JSON.stringify(e1.poster) === JSON.stringify(ps1[1].poster) && p1.pic.until === endOfDay(1) && p1.at === endOfDay(1) && p1.pic.data === pst1.data, "내리는 때를 바꾸면 포스터가 지워질 때도 함께 바뀐다", [e1, p1.at]);
+    // 포스터가 없던 공지에 붙이고, 다른 그림으로 바꾸고, 뺀다
+    await A.click(`#list-active ${row(ps4[0])} button:has-text("고치기")`);
+    ok(await A.locator("#poster-preview").isHidden() && (await A.inputValue("#text")) === "포스터 없이", "포스터 없는 공지를 고칠 때는 포스터 칸이 비어 있다");
+    await A.setInputFiles("#poster-file", { name: "붙일 것.png", mimeType: "image/png", buffer: png(200, 280, [60, 160, 90]) });
+    await until(async () => await A.locator("#poster-preview").isVisible());
+    ok((await A.inputValue("#text")) === "포스터 없이" && (await A.inputValue("#until")) === "custom", "고치는 중에 포스터를 붙여도 내용과 내리는 때는 그대로 둔다", [await A.inputValue("#text"), await A.inputValue("#until")]);
+    await A.click("#btn-send");
+    let e4 = await until(async () => { const n = await get(ps4[0]); return n && n.poster ? n : null; });
+    const pidA = e4 && e4.poster.id, pA = pidA && await posterOf(pidA);
+    ok(e4 && e4.poster.w === 200 && e4.poster.h === 280 && e4.expireAt === ps4[1].expireAt && pA.pic && pA.pic.data.startsWith("data:image/jpeg;base64,") && pA.pic.until === e4.expireAt && pA.at === e4.expireAt
+      && await until(async () => (await text(A, `#list-active ${row(ps4[0])} td.text`)).replace(/\s+/g, " ") === "포스터 없이 포스터"), "보낸 공지에 포스터를 붙일 수 있다", e4);
+    await A.click(`#list-active ${row(ps4[0])} button:has-text("고치기")`);
+    await until(async () => await A.locator("#poster-preview").isVisible());
+    await A.setInputFiles("#poster-file", { name: "바꿀 것.png", mimeType: "image/png", buffer: png(300, 200, [160, 90, 200]) });
+    await until(async () => (await A.getAttribute("#poster-preview", "src")) !== pA.pic.data);
+    await A.click("#btn-send");
+    e4 = await until(async () => { const n = await get(ps4[0]); return n && n.poster && n.poster.id !== pidA ? n : null; });
+    const pidB = e4 && e4.poster.id, pB = pidB && await posterOf(pidB), oldA = await posterOf(pidA);
+    ok(e4 && e4.poster.w === 300 && e4.poster.h === 200 && pB.pic && pB.at === e4.expireAt && oldA.pic === null && oldA.at === null, "다른 그림으로 바꾸면 새 그림이 들어가고 예전 그림은 지워진다", [e4, oldA]);
+    await A.click(`#list-active ${row(ps4[0])} button:has-text("고치기")`);
+    await until(async () => await A.locator("#poster-preview").isVisible());
+    await A.click("#btn-poster-off"); await A.click("#btn-send");
+    e4 = await until(async () => { const n = await get(ps4[0]); return n && !n.poster ? n : null; });
+    const oldB = await posterOf(pidB);
+    ok(e4 && JSON.stringify(e4) === JSON.stringify(ps4[1]) && oldB.pic === null && oldB.at === null && Object.keys(await db("GET", "v2/posters")).length === 3, "포스터를 빼면 그림도 지워지고 공지는 처음 모양으로 돌아간다", [e4, oldB]);
+    ok(await until(async () => (await text(A, `#list-active ${row(ps4[0])} td.text`)).replace(/\s+/g, " ") === "포스터 없이"), "표에서도 ‘포스터’ 표시가 빠진다");
+    await A.click("#sub-notice-send");
+  }
   // 다시 쓰기: 지난 공지의 포스터를 다시 붙인다. 지우기: 그림도 함께 지운다
   await A.click("#sub-notice-sent"); // 보낸 공지 목록으로
   await A.click(`#list-active tr[data-id="${ps1[0]}"] button:has-text("내리기")`);
@@ -456,7 +579,7 @@ const overflow = (page) => page.evaluate(() => {
   await A.fill("#perf-subject", "수학"); await A.fill("#perf-date", ymd(-1)); await submit(A, "#form-perf"); await sleep(400);
   ok(values((await cls()).perfs).length === 2, "지난 날짜의 수행평가는 들어가지 않는다");
   await A.fill("#perf-subject", "");
-  await A.click('#list-perf tr:has-text("영어") button');
+  await A.click('#list-perf tr:has-text("영어") button:has-text("지우기")');
   ok(await until(async () => values((await cls()).perfs).length === 1), "수행평가 지우기");
   // 교시: 고르면 내용 앞에 "3교시 "로 붙여 넣는다(자료 모양은 그대로). 같은 날은 교시 차례로, 교시가 없는 것은 그 뒤에 보인다
   ok((await A.locator("#perf-period option").allInnerTexts()).join() === "교시 없음,1교시,2교시,3교시,4교시,5교시,6교시,7교시" && (await A.inputValue("#perf-period")) === "", "교시는 평소 수업 수만큼 고르고, 처음에는 ‘교시 없음’");
@@ -471,13 +594,68 @@ const overflow = (page) => page.evaluate(() => {
   await A.fill("#perf-subject", "체육"); await A.fill("#perf-text", "가".repeat(38)); await A.selectOption("#perf-period", "3"); await submit(A, "#form-perf");
   ok(await until(async () => (await text(A, "#perf-msg")).includes("내용은 36자까지")) && values((await cls()).perfs).length === 3, "교시를 붙여 40자를 넘으면 넣지 않고 알려 준다", await text(A, "#perf-msg"));
   await A.fill("#perf-subject", ""); await A.fill("#perf-text", ""); await A.selectOption("#perf-period", "");
-  await A.click('#list-perf tr:has-text("영어") button');
+  await A.click('#list-perf tr:has-text("영어") button:has-text("지우기")');
   ok(await until(async () => values((await cls()).perfs).length === 2), "교시를 넣은 수행평가 지우기");
-  await A.click('#list-perf tr:has-text("수학") button');
+  await A.click('#list-perf tr:has-text("수학") button:has-text("지우기")');
   ok(await until(async () => values((await cls()).perfs).length === 1), "교시를 넣은 수행평가 지우기 (둘째)");
   await A.fill("#letter-text", "수학여행 참가 동의서"); await A.fill("#letter-date", ymd(4)); await submit(A, "#form-letter");
   c = await until(async () => { const x = await cls(); return values(x.letters).length === 1 ? x : null; });
   ok(c && JSON.stringify(values(c.letters)[0]) === JSON.stringify({ date: ymd(4), text: "수학여행 참가 동의서" }), "가정통신문: 낼 것, 내는 날", c && c.letters);
+
+  // 고치기: 표의 줄을 위의 넣는 칸으로 불러와 같은 줄을 고친다 (지우고 다시 넣지 않아도 된다)
+  console.log("수행평가·가정통신문 고치기");
+  {
+    const add = (form) => A.locator(`${form} button:not([type=button])`).textContent(), cancel = (form) => sees(A, `${form} .edit-cancel`);
+    const pid = Object.keys((await cls()).perfs)[0], lid = Object.keys((await cls()).letters)[0];
+    ok((await A.locator("#list-perf tr button").allInnerTexts()).join() === "고치기,지우기" && (await A.getAttribute('#list-perf tr button:has-text("고치기")', "aria-label")) === "국어 독서 보고서 제출 고치기", "표의 줄마다 ‘고치기’와 ‘지우기’가 있다");
+    await A.click('#list-perf tr:has-text("국어") button:has-text("고치기")');
+    ok((await A.inputValue("#perf-subject")) === "국어" && (await A.inputValue("#perf-text")) === "독서 보고서 제출" && (await A.inputValue("#perf-date")) === ymd(2) && (await A.inputValue("#perf-period")) === ""
+      && (await add("#form-perf")) === "고친 내용 저장" && await cancel("#form-perf") && (await A.locator("#list-perf tr.editing").count()) === 1 && await A.evaluate(() => document.getElementById("form-perf").classList.contains("editing") && document.activeElement.id === "perf-subject"),
+      "수행평가 고치기: 그 줄이 넣는 칸에 채워지고 단추가 ‘고친 내용 저장’으로 바뀐다", [await A.inputValue("#perf-subject"), await add("#form-perf")]);
+    await A.fill("#perf-text", "독서 보고서 초안"); await A.selectOption("#perf-period", "3"); await A.fill("#perf-date", ymd(5)); await submit(A, "#form-perf");
+    c = await until(async () => { const x = await cls(); return x.perfs[pid] && x.perfs[pid].date === ymd(5) ? x : null; });
+    ok(c && Object.keys(c.perfs).join() === pid && JSON.stringify(c.perfs[pid]) === JSON.stringify({ date: ymd(5), subject: "국어", text: "3교시 독서 보고서 초안" }), "같은 줄이 바뀐다 (새 줄이 생기지 않는다)", c && c.perfs);
+    ok(await until(async () => (await text(A, "#perf-msg")).includes("고쳤습니다")) && (await add("#form-perf")) === "추가" && !(await cancel("#form-perf")) && (await A.locator("#list-perf tr.editing").count()) === 0
+      && (await A.inputValue("#perf-subject")) === "" && (await A.inputValue("#perf-period")) === "" && (await text(A, "#list-perf")).includes("D-5"), "저장하면 넣는 칸이 처음 모양으로 돌아가고 표가 바뀐다", [await text(A, "#perf-msg"), await add("#form-perf")]);
+    // 다시 고치기: 내용 앞의 "3교시"는 교시 칸으로 돌아온다. 취소하면 그대로다
+    await A.click('#list-perf tr:has-text("국어") button:has-text("고치기")');
+    ok((await A.inputValue("#perf-period")) === "3" && (await A.inputValue("#perf-text")) === "독서 보고서 초안", "내용 앞의 교시는 교시 칸으로 나뉘어 채워진다", [await A.inputValue("#perf-period"), await A.inputValue("#perf-text")]);
+    await A.fill("#perf-text", "버릴 글"); await A.click("#form-perf .edit-cancel");
+    ok((await add("#form-perf")) === "추가" && !(await cancel("#form-perf")) && (await A.inputValue("#perf-subject")) === "" && (await A.inputValue("#perf-text")) === "" && (await A.inputValue("#perf-period")) === "" && (await A.locator("#list-perf tr.editing").count()) === 0
+      && (await cls()).perfs[pid].text === "3교시 독서 보고서 초안", "고치기 취소: 넣는 칸을 비우고 아무것도 바꾸지 않는다");
+    // 고치는 중에도 지난 날짜로는 옮길 수 없다. 과목을 비우면 저장하지 않는다
+    await A.click('#list-perf tr:has-text("국어") button:has-text("고치기")');
+    await A.fill("#perf-date", ymd(-1)); await submit(A, "#form-perf");
+    await sleep(400);
+    ok((await cls()).perfs[pid].date === ymd(5) && (await add("#form-perf")) === "고친 내용 저장" && (await A.getAttribute("#perf-date", "min")) === ymd(0), "고칠 때도 지난 날짜로는 옮길 수 없다", (await cls()).perfs);
+    await A.fill("#perf-text", "독서 보고서 제출"); await A.selectOption("#perf-period", ""); await A.fill("#perf-date", ymd(2)); await submit(A, "#form-perf");
+    c = await until(async () => { const x = await cls(); return x.perfs[pid].date === ymd(2) ? x : null; });
+    ok(c && JSON.stringify(c.perfs) === JSON.stringify({ [pid]: { date: ymd(2), subject: "국어", text: "독서 보고서 제출" } }), "교시를 빼고 처음대로 되돌릴 수 있다", c && c.perfs);
+    await until(async () => (await add("#form-perf")) === "추가");
+    // 이미 지난 날짜의 줄: 날짜를 그대로 둔 채 글만 고칠 수 있다
+    await db("PUT", `v2/classes/${code}/perfs/past1`, { subject: "미술", text: "어제 낸 것", date: ymd(-1) });
+    await wake(A); await until(async () => (await text(A, "#list-perf")).includes("미술"));
+    await A.click('#list-perf tr:has-text("미술") button:has-text("고치기")');
+    ok((await A.getAttribute("#perf-date", "min")) === ymd(-1) && (await A.inputValue("#perf-date")) === ymd(-1), "지난 날짜의 줄을 고칠 때는 날짜 칸이 그 날짜까지 열린다", await A.getAttribute("#perf-date", "min"));
+    await A.fill("#perf-text", "어제 낸 것 (늦게 내도 됨)"); await submit(A, "#form-perf");
+    ok(await until(async () => ((await cls()).perfs.past1 || {}).text === "어제 낸 것 (늦게 내도 됨)") && (await cls()).perfs.past1.date === ymd(-1), "지난 날짜는 그대로 둔 채 글만 고칠 수 있다", (await cls()).perfs);
+    ok(await until(async () => (await A.getAttribute("#perf-date", "min")) === ymd(0)), "저장한 뒤 날짜 칸은 다시 오늘부터다", await A.getAttribute("#perf-date", "min"));
+    // 고치는 사이에 다른 선생님이 지운 줄: 고치기를 거두고 적어 둔 것은 남긴다
+    await A.click('#list-perf tr:has-text("미술") button:has-text("고치기")');
+    await db("DELETE", `v2/classes/${code}/perfs/past1`);
+    await wake(A);
+    ok(await until(async () => (await add("#form-perf")) === "추가") && !(await cancel("#form-perf")) && (await A.inputValue("#perf-subject")) === "미술" && !(await text(A, "#list-perf")).includes("미술"), "고치던 줄이 그사이 지워지면 고치기를 거둔다 (적어 둔 것은 남는다)", await add("#form-perf"));
+    await A.fill("#perf-subject", ""); await A.fill("#perf-text", ""); await A.fill("#perf-date", ymd(2));
+    // 가정통신문
+    await A.click('#list-letter tr:has-text("수학여행") button:has-text("고치기")');
+    ok((await A.inputValue("#letter-text")) === "수학여행 참가 동의서" && (await A.inputValue("#letter-date")) === ymd(4) && (await add("#form-letter")) === "고친 내용 저장" && (await add("#form-perf")) === "추가", "가정통신문 고치기: 그 줄이 채워진다 (수행평가 칸은 그대로)");
+    await A.fill("#letter-text", "수학여행 참가 동의서와 여권 사본"); await A.fill("#letter-date", ymd(6)); await submit(A, "#form-letter");
+    c = await until(async () => { const x = await cls(); return x.letters[lid].date === ymd(6) ? x : null; });
+    ok(c && JSON.stringify(c.letters) === JSON.stringify({ [lid]: { date: ymd(6), text: "수학여행 참가 동의서와 여권 사본" } }) && await until(async () => (await add("#form-letter")) === "추가"), "가정통신문도 같은 줄이 바뀐다", c && c.letters);
+    await A.click('#list-letter tr:has-text("수학여행") button:has-text("고치기")');
+    await A.fill("#letter-text", "수학여행 참가 동의서"); await A.fill("#letter-date", ymd(4)); await submit(A, "#form-letter");
+    ok(await until(async () => JSON.stringify((await cls()).letters) === JSON.stringify({ [lid]: { date: ymd(4), text: "수학여행 참가 동의서" } })) && await until(async () => (await add("#form-letter")) === "추가"), "가정통신문을 처음대로 되돌렸다");
+  }
 
   // ------------------------------------------------------------ 우리 반
   console.log("우리 반");
@@ -501,6 +679,22 @@ const overflow = (page) => page.evaluate(() => {
   ok(await until(async () => (await text(A, "#bday-toggle")) === "넣은 생일 보기 (4명)") && !(await A.isVisible("#tbl-bday")), "넣은 생일은 접혀 있고 몇 명인지만 보인다", await text(A, "#bday-toggle"));
   await A.click("#bday-toggle");
   ok(await until(async () => (await text(A, "#bday-toggle")) === "접기") && await A.isVisible("#tbl-bday") && (await A.locator("#list-bday tr").count()) === 4, "펼치면 목록이 나오고 단추는 접기가 된다");
+  // 생일 고치기: 이름과 날짜를 같은 줄에서 바꾼다
+  {
+    const bid = find((await cls()).birthdays, (b) => b.name === "박지호")[0];
+    await A.click('#list-bday tr:has-text("박지호") button:has-text("고치기")');
+    ok((await A.inputValue("#bday-name")) === "박지호" && (await A.inputValue("#bday-month")) === "05" && (await A.inputValue("#bday-day")) === "21" && (await A.locator("#form-bday button:not([type=button])").textContent()) === "고친 내용 저장"
+      && (await A.locator("#list-bday tr.editing").count()) === 1 && await A.isVisible("#tbl-bday"), "생일 고치기: 이름과 월·일이 채워진다");
+    await A.fill("#bday-name", "박지후"); await A.selectOption("#bday-day", "22"); await submit(A, "#form-bday");
+    ok(await until(async () => JSON.stringify((await cls()).birthdays[bid]) === JSON.stringify({ md: "05-22", name: "박지후" })) && values((await cls()).birthdays).length === 4
+      && await until(async () => (await A.locator('#list-bday tr:has-text("박지후")').innerText()).includes("5월 22일")) && await A.isVisible("#tbl-bday"), "같은 줄의 이름과 날짜가 바뀌고, 목록은 펼친 채로 둔다", (await cls()).birthdays);
+    await A.click('#list-bday tr:has-text("박지후") button:has-text("고치기")');
+    await A.selectOption("#bday-month", "02"); await A.selectOption("#bday-day", "31"); await submit(A, "#form-bday");
+    ok(await until(async () => (await text(A, "#bday-msg")).includes("2월에는 31일이 없습니다")) && (await cls()).birthdays[bid].md === "05-22", "고칠 때도 없는 날짜는 받지 않는다");
+    await A.fill("#bday-name", "박지호"); await A.selectOption("#bday-month", "05"); await A.selectOption("#bday-day", "21"); await submit(A, "#form-bday");
+    ok(await until(async () => JSON.stringify((await cls()).birthdays[bid]) === JSON.stringify({ md: "05-21", name: "박지호" })) && await until(async () => (await A.locator("#form-bday button:not([type=button])").textContent()) === "추가") && values((await cls()).birthdays).length === 4, "생일을 처음대로 되돌렸다");
+    await until(async () => (await A.inputValue("#bday-name")) === "");
+  }
   await A.click('#list-bday tr:has-text("최민수") button:has-text("지우기")');
   ok(await until(async () => values((await cls()).birthdays).length === 3) && await until(async () => (await A.locator("#list-bday tr").count()) === 3) && await A.isVisible("#tbl-bday"), "펼친 채로 지울 수 있고, 지운 뒤에도 펼쳐 둔다");
   await A.click("#bday-toggle");
@@ -686,7 +880,7 @@ const overflow = (page) => page.evaluate(() => {
   s = await until(async () => { const x = await school(); return values(x.afterAll).length === 2 ? x : null; });
   ok(s && values(s.afterAll).some((a) => JSON.stringify(a) === JSON.stringify({ date: ymd(3) })), "하는 강좌 없이 전체 휴강", s && s.afterAll);
   const allRow = A.locator("#list-after tr", { hasText: "전체 휴강" }).last();
-  await allRow.locator("button").click();
+  await allRow.locator('button:has-text("지우기")').click();
   ok(await until(async () => values((await school()).afterAll).length === 1), "전체 휴강 지우기");
   await A.selectOption("#after-kind", "one");
   ok((await A.getAttribute("#after-name", "placeholder")) === "휴강인 강좌 이름" && await A.evaluate(() => document.getElementById("after-name").required), "강좌 하나만으로 되돌리면 원래 칸");
@@ -718,10 +912,10 @@ const overflow = (page) => page.evaluate(() => {
     // 하루 떨어진 것은 따로, 지우면 묶인 날이 모두 지워진다
     await A.fill("#after-date", ymd(8)); await A.fill("#after-end", ""); await A.fill("#after-name", "바둑"); await submit(A, "#form-after");
     ok(await until(async () => await rows("바둑").count() === 2) && (await offs("바둑")).length === 7, "하루 건너뛴 날은 다른 줄이다", await text(A, "#list-after"));
-    await rows("바둑").first().locator("button").click();
+    await rows("바둑").first().locator('button:has-text("지우기")').click();
     ok(await until(async () => (await offs("바둑")).join() === ymd(8)) && await until(async () => await rows("바둑").count() === 1), "기간 줄을 지우면 그 기간의 날이 모두 지워진다", await offs("바둑"));
-    await rows("바둑").locator("button").click();
-    await rows("서예").locator("button").click();
+    await rows("바둑").locator('button:has-text("지우기")').click();
+    await rows("서예").locator('button:has-text("지우기")').click();
     ok(await until(async () => values((await school()).afterOff).length === 1), "기간으로 넣은 것을 모두 지웠다", (await school()).afterOff);
     // 전체 휴강도 기간으로: 이미 전체 휴강인 날은 건너뛴다
     await A.selectOption("#after-kind", "all");
@@ -732,15 +926,63 @@ const overflow = (page) => page.evaluate(() => {
     // 하는 강좌가 다른 날(2일 뒤)이 사이에 끼어 있어 줄이 셋으로 나뉜다: 1일 뒤 / 2일 뒤(하는 강좌) / 3~5일 뒤
     const plain = A.locator("#list-after tr").filter({ has: A.locator('td.text:text-is("전체 휴강")') });
     ok(await until(async () => await plain.count() === 2) && (await plain.last().innerText()).replace(/\s+/g, " ").includes(`${md(3)} ~ ${md(5)}`), "글이 다른 날은 묶지 않는다", await text(A, "#list-after"));
-    await plain.last().locator("button").click();
+    await plain.last().locator('button:has-text("지우기")').click();
     ok(await until(async () => values((await school()).afterAll).length === 2), "전체 휴강 기간 지우기");
-    await plain.first().locator("button").click();
+    await plain.first().locator('button:has-text("지우기")').click();
     ok(await until(async () => values((await school()).afterAll).length === 1), "전체 휴강을 처음대로 되돌렸다");
     await A.selectOption("#after-kind", "one");
   }
   await A.fill("#event-name", "기말고사"); await A.fill("#event-date", ymd(9)); await submit(A, "#form-event");
   s = await until(async () => { const x = await school(); return values(x.events).length === 1 ? x : null; });
   ok(s && JSON.stringify(values(s.events)[0]) === JSON.stringify({ date: ymd(9), name: "기말고사" }) && await until(async () => (await text(A, "#list-event")).includes("D-9")), "시험 D-day", s && s.events);
+
+  // 고치기: 방과후 휴강(하루, 기간, 전체 휴강)과 시험·방학 날짜
+  console.log("방과후 휴강·시험 날짜 고치기");
+  {
+    const add = (form) => A.locator(`${form} button:not([type=button])`).textContent();
+    const offs = async (name) => values((await school()).afterOff).filter((a) => a.name === name).map((a) => a.date).sort();
+    const rows = (name) => A.locator("#list-after tr", { hasText: name });
+    const before = JSON.stringify([values((await school()).afterOff), values((await school()).afterAll), (await school()).events]);
+    // 하루짜리를 기간으로 늘리고 이름도 바꾼다
+    await A.click("#sub-school-after");
+    await rows("영어 회화").locator('button:has-text("고치기")').click();
+    ok((await A.inputValue("#after-kind")) === "one" && (await A.inputValue("#after-name")) === "영어 회화" && (await A.inputValue("#after-date")) === ymd(0) && (await A.inputValue("#after-end")) === "" && (await add("#form-after")) === "고친 내용 저장"
+      && (await A.locator("#list-after tr.editing").count()) === 1, "방과후 휴강 고치기: 그 줄이 넣는 칸에 채워진다");
+    await A.fill("#after-name", "영어 회화반"); await A.fill("#after-end", ymd(2)); await submit(A, "#form-after");
+    ok(await until(async () => (await offs("영어 회화반")).join() === [0, 1, 2].map(ymd).join()) && (await offs("영어 회화")).length === 0 && values((await school()).afterOff).length === 3
+      && await until(async () => (await text(A, "#after-msg")).includes("고쳤습니다")) && await until(async () => (await add("#form-after")) === "추가") && await until(async () => await rows("영어 회화반").count() === 1),
+      "하루짜리를 기간으로 늘리고 이름을 바꾼다 (예전 날은 지워지고 새 날이 들어간다)", (await school()).afterOff);
+    ok(values((await school()).afterOff).every((a) => Object.keys(a).sort().join() === "date,name"), "고친 것도 날짜와 이름뿐이다");
+    // 기간 줄을 고치면 끝나는 날이 채워진다. 전체 휴강으로 바꿀 수도 있다
+    await rows("영어 회화반").locator('button:has-text("고치기")').click();
+    ok((await A.inputValue("#after-date")) === ymd(0) && (await A.inputValue("#after-end")) === ymd(2) && (await A.inputValue("#after-name")) === "영어 회화반", "기간 줄을 고칠 때는 시작과 끝이 모두 채워진다");
+    await A.selectOption("#after-kind", "all"); await A.fill("#after-date", ymd(6)); await A.fill("#after-end", ymd(7)); await A.fill("#after-name", "코딩 기초"); await submit(A, "#form-after");
+    s = await until(async () => { const x = await school(); return values(x.afterAll).length === 3 ? x : null; });
+    ok(s && !s.afterOff && values(s.afterAll).filter((a) => a.keep === "코딩 기초").map((a) => a.date).sort().join() === [6, 7].map(ymd).join(), "강좌 휴강을 전체 휴강으로 바꿔 고칠 수 있다 (예전 줄은 지워진다)", s);
+    // 전체 휴강 줄을 강좌 하나의 하루짜리로 되돌린다
+    await A.locator("#list-after tr", { hasText: "하는 강좌: 코딩 기초" }).locator('button:has-text("고치기")').click();
+    ok((await A.inputValue("#after-kind")) === "all" && (await A.inputValue("#after-name")) === "코딩 기초" && (await A.inputValue("#after-date")) === ymd(6) && (await A.inputValue("#after-end")) === ymd(7)
+      && (await A.getAttribute("#after-name", "placeholder")).includes("그래도 하는 강좌"), "전체 휴강 줄을 고칠 때는 ‘전체 휴강’과 하는 강좌가 채워진다");
+    await A.selectOption("#after-kind", "one"); await A.fill("#after-date", ymd(0)); await A.fill("#after-end", ""); await A.fill("#after-name", "영어 회화"); await submit(A, "#form-after");
+    ok(await until(async () => (await offs("영어 회화")).join() === ymd(0) && values((await school()).afterAll).length === 1) && await until(async () => (await add("#form-after")) === "추가"), "처음대로 되돌렸다 (강좌 하나, 오늘 하루)", [(await school()).afterOff, (await school()).afterAll]);
+    // 취소: 넣는 칸을 비우고 ‘강좌 하나만’으로 돌려놓는다
+    await A.locator("#list-after tr", { hasText: "하는 강좌: 수학 심화" }).locator('button:has-text("고치기")').click();
+    await A.click("#form-after .edit-cancel");
+    ok((await A.inputValue("#after-kind")) === "one" && (await A.inputValue("#after-name")) === "" && (await add("#form-after")) === "추가" && (await A.getAttribute("#after-name", "placeholder")) === "휴강인 강좌 이름" && (await A.locator("#list-after tr.editing").count()) === 0,
+      "고치기 취소: 넣는 칸을 비우고 ‘강좌 하나만’으로 돌려놓는다");
+    // 시험·방학 날짜
+    const eid = Object.keys((await school()).events)[0];
+    await A.click('#list-event tr:has-text("기말고사") button:has-text("고치기")');
+    ok((await A.inputValue("#event-name")) === "기말고사" && (await A.inputValue("#event-date")) === ymd(9) && (await add("#form-event")) === "고친 내용 저장", "시험·방학 날짜 고치기: 그 줄이 채워진다");
+    await A.fill("#event-name", "2학기 기말고사"); await A.fill("#event-date", ymd(12)); await submit(A, "#form-event");
+    ok(await until(async () => JSON.stringify((await school()).events) === JSON.stringify({ [eid]: { date: ymd(12), name: "2학기 기말고사" } })) && await until(async () => (await text(A, "#list-event")).includes("D-12")) && await until(async () => (await add("#form-event")) === "추가"),
+      "같은 줄의 이름과 날짜가 바뀐다", (await school()).events);
+    await A.click('#list-event tr:has-text("기말고사") button:has-text("고치기")');
+    await A.fill("#event-name", "기말고사"); await A.fill("#event-date", ymd(9)); await submit(A, "#form-event");
+    ok(await until(async () => JSON.stringify((await school()).events) === JSON.stringify({ [eid]: { date: ymd(9), name: "기말고사" } })) && await until(async () => (await add("#form-event")) === "추가"), "시험 날짜를 처음대로 되돌렸다");
+    await A.fill("#after-date", ymd(0));
+    ok(JSON.stringify([values((await school()).afterOff), values((await school()).afterAll), (await school()).events]) === before, "고치기 시험 뒤의 자료는 시험 앞과 같다", [(await school()).afterOff, (await school()).afterAll]);
+  }
 
   await A.click("#sub-school-bells");
   ok((await isAt(A, "school", "bells")) === true && await sees(A, "#tbl-bells") && (await A.locator("#tab-school details").count()) === 0, "수업 시각은 접어 둔 칸이 아니라 항목으로 열린다", await isAt(A, "school", "bells"));
@@ -810,6 +1052,24 @@ const overflow = (page) => page.evaluate(() => {
   ok((await board(`v2/seen/${code2}/${ga[0]}`, { ".sv": "timestamp" })) === 200, "다른 반의 칠판도 확인을 쓴다");
   await wake(A);
   ok(await until(async () => (await text(A, seenRow)).includes("확인 2/2반")) && (await A.locator(`${seenRow} .wait`).count()) === 0, "모든 반이 확인하면 아직인 반 줄이 없다", await text(A, seenRow));
+  // 모든 반 공지 고치기: 받은 반 모두에서 함께 바뀌고, 받는 반은 바꿀 수 없다. 확인 기록과 전달 확인은 그대로 남는다
+  {
+    const seenBefore = JSON.stringify(await db("GET", "v2/seen"));
+    await A.click('#list-active tr.notice:has-text("전체 조회") button:has-text("고치기")');
+    ok(await A.isDisabled("#to") && (await A.inputValue("#to")) === "all" && (await A.locator("#to-note").textContent()).includes("받는 반은 바꿀 수 없습니다") && (await A.locator("#to-note").textContent()).includes("모든 반")
+      && await A.isChecked("#urgent") && (await A.locator("#btn-send").textContent()) === "고친 내용 저장" && await A.locator("#send-ask").isHidden(), "모든 반 공지를 고칠 때 받는 반은 잠겨 있다", await A.locator("#to-note").textContent());
+    await A.fill("#text", "오늘 7교시 뒤 전체 조회"); await A.click("#btn-send");
+    const [ea, eb] = await until(async () => { const r = await both("오늘 7교시 뒤 전체 조회"); return r[0] && r[1] ? r : null; }) || [];
+    ok(ea && eb && ea[0] === ga[0] && eb[0] === ga[0] && ea[1].showAt === ga[1].showAt && eb[1].showAt === gb[1].showAt && ea[1].expireAt === ga[1].expireAt && ea[1].all === true && eb[1].all === true && ea[1].urgent === true && ea[1].bannerSec === ga[1].bannerSec
+      && ea[1].createdAt === ga[1].createdAt, "한 번 눌러(다시 묻지 않고) 받은 반 모두에서 같은 공지가 바뀐다", [ea, eb]);
+    ok(await until(async () => (await A.locator("#sent-msg").innerText()) === "모든 반(2개 반)에서 고쳤습니다.") && JSON.stringify(await db("GET", "v2/seen")) === seenBefore && await until(async () => (await text(A, seenRow)).includes("확인 2/2반")),
+      "모든 반에서 고쳤다고 알려 주고, 칠판의 확인 기록은 그대로 남는다", await A.locator("#sent-msg").innerText());
+    ok(!(await A.isDisabled("#to")) && (await A.inputValue("#to")) === "one", "저장한 뒤 받는 반은 다시 고를 수 있다");
+    await A.click('#list-active tr.notice:has-text("전체 조회") button:has-text("고치기")');
+    await A.fill("#text", "오늘 6교시 뒤 전체 조회"); await A.click("#btn-send");
+    await until(async () => { const r = await both("오늘 6교시 뒤 전체 조회"); return r[0] && r[1]; });
+    await until(async () => (await A.locator("#h-compose").textContent()) === "공지 쓰기");
+  }
   await A.click('tr.notice:has-text("전체 조회") button:has-text("내리기")');
   ok(await until(async () => { const [a, b] = await both("오늘 6교시 뒤 전체 조회"); return a && b && Math.abs(a[1].expireAt - Date.now()) < 5000 && Math.abs(b[1].expireAt - Date.now()) < 5000; }), "모든 반 공지를 내리면 모든 반에서 내려간다");
   ok(await until(async () => (await A.locator("#sent-msg").innerText()) === "모든 반에서 내렸습니다.") && await sees(A, "#sent-msg"), "모든 반에서 내렸다고 그 자리(보낸 공지)에서 알려 준다");
@@ -1115,7 +1375,7 @@ const overflow = (page) => page.evaluate(() => {
     ok((await text(D, "#n-active")) === "(4건)" && (await text(D, "#board-status")) === "칠판 켜짐" && (await text(D, "#list-active")).includes("전달됨"), `${name}: 예시 공지와 칠판 상태가 보인다`);
     await D.fill("#text", "예시로 보낸 공지"); await D.click("#btn-send");
     ok(await until(async () => (await text(D, "#list-active")).includes("예시로 보낸 공지")), `${name}: 공지 보내기`);
-    await D.click('#list-active tr:has-text("예시로 보낸 공지") button');
+    await D.click('#list-active tr:has-text("예시로 보낸 공지") button:has-text("내리기")');
     ok(await until(async () => !(await text(D, "#list-active")).includes("예시로 보낸 공지")), `${name}: 공지 내리기`);
     await D.click("#sub-notice-perf"); await D.fill("#perf-subject", "과학"); await D.fill("#perf-date", ymd(1)); await submit(D, "#form-perf");
     ok(await until(async () => (await text(D, "#list-perf")).includes("과학")), `${name}: 수행평가 추가`);

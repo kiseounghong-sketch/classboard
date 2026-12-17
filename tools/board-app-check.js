@@ -227,25 +227,42 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         const btns = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect());
         const icons = [...d.querySelectorAll('img')].map(i => i.getBoundingClientRect());
         const sb = document.getElementById('btn-seen').getBoundingClientRect(); // 오른쪽 끝의 "긴급 확인"
-        const res = { n: icons.length, inBoard: r.left >= B.left && r.right <= B.right, clear: btns.every(b => b.right <= r.left), seenClear: sb.left >= r.right && sb.right <= B.right && sb.width > 0, oneRow: new Set(icons.map(i => Math.round(i.top))).size === 1,
+        const cb = document.getElementById('btn-cal').getBoundingClientRect(); // 그 오른쪽의 학급 달력 단추
+        const res = { n: icons.length, inBoard: r.left >= B.left && r.right <= B.right, clear: btns.every(b => b.right <= r.left), seenClear: sb.left >= r.right && sb.right <= cb.left && cb.right <= B.right && sb.width > 0 && cb.width > 0, oneRow: new Set(icons.map(i => Math.round(i.top))).size === 1,
           iconsInside: [...d.querySelectorAll('button')].every((b, i) => icons[i].right <= b.getBoundingClientRect().right + 1), size: icons[0].width / B.width * 100, square: icons.every(i => Math.abs(i.width - i.height) < 1) };
         for (const id of ['btn-settings', 'btn-home', 'btn-swap', 'btn-hide', 'btn-qr', 'btn-seen']) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
         document.getElementById('btn-swap').textContent = swapText;
         return res;
       });
-      // 모든 단추가 한꺼번에 뜨는 일은 없지만, 그때에도 겹치지 않고 아이콘만 조금 작아진다
-      ok(t.n === 10 && t.inBoard && t.clear && t.seenClear && t.oneRow && t.iconsInside && t.size > 2.2 && t.square, 'ten favourite apps stay in one row between every left-hand button and the urgent-confirm button (icons shrink a little, nothing overlaps)', JSON.stringify(t));
+      // 모든 단추가 한꺼번에 뜨는 일은 없지만("종례 화면 보기"와 "다시 가리기"는 서로 다른 때에 뜬다), 그때에도 겹치지 않고 아이콘만 작아진다
+      ok(t.n === 10 && t.inBoard && t.clear && t.seenClear && t.oneRow && t.iconsInside && t.size > 1.7 && t.square, 'ten favourite apps stay in one row between every left-hand button and the urgent-confirm and calendar buttons (icons shrink a little, nothing overlaps)', JSON.stringify(t));
       // 흔한 경우(설정, 원래 홈, QR 크게, 긴급 확인)에는 아이콘이 제 크기다
       const usual = await p.evaluate(() => {
         const ids = ['btn-settings', 'btn-home', 'btn-qr', 'btn-seen'];
         for (const id of ids) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
         const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect(), i = d.querySelector('img').getBoundingClientRect();
         const sb = document.getElementById('btn-seen').getBoundingClientRect(), left = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect()).filter(b => b.width);
-        const res = { size: i.width / B.width * 100, clear: left.every(b => b.right <= r.left) && sb.left >= r.right && sb.right <= B.right };
+        const cb = document.getElementById('btn-cal').getBoundingClientRect();
+        const res = { size: i.width / B.width * 100, clear: left.every(b => b.right <= r.left) && sb.left >= r.right && sb.right <= cb.left && cb.width > 0 && cb.right <= B.right };
         for (const id of ids) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
         return res;
       });
-      ok(usual.size > 3.3 && usual.clear, 'with the usual buttons (settings, home, QR, urgent confirm) ten icons keep their full size', JSON.stringify(usual));
+      ok(usual.size > 3.3 && usual.clear, 'with the usual buttons (settings, home, QR, urgent confirm, calendar) ten icons keep their full size', JSON.stringify(usual));
+      // 실제로 가장 붐비는 때: 위의 단추에 "종례 화면 보기"나 "다시 가리기" 하나가 더 뜬다
+      for (const extra of ['btn-swap', 'btn-hide']) {
+        const busy = await p.evaluate(extra => {
+          const ids = ['btn-settings', 'btn-home', 'btn-qr', 'btn-seen', extra];
+          for (const id of ids) { const b = document.getElementById(id); b.dataset.was = b.hidden ? '1' : ''; b.hidden = false; }
+          const sw = document.getElementById('btn-swap'), swapText = sw.textContent; sw.textContent = '종례 화면 보기';
+          const d = document.querySelector('#dock'), B = document.querySelector('.board').getBoundingClientRect(), r = d.getBoundingClientRect(), i = d.querySelector('img').getBoundingClientRect();
+          const sb = document.getElementById('btn-seen').getBoundingClientRect(), cb = document.getElementById('btn-cal').getBoundingClientRect(), left = [...document.querySelectorAll('.foot-start .small-btn')].map(b => b.getBoundingClientRect()).filter(b => b.width);
+          const res = { size: i.width / B.width * 100, clear: left.every(b => b.right <= r.left) && sb.left >= r.right && sb.right <= cb.left && cb.right <= B.right };
+          for (const id of ids) { const b = document.getElementById(id); b.hidden = b.dataset.was === '1'; }
+          sw.textContent = swapText;
+          return res;
+        }, extra);
+        ok(busy.size > 2.6 && busy.clear, `the busiest real row (usual buttons + ${extra}): ten icons stay a good size`, JSON.stringify(busy));
+      }
       await p.evaluate(() => { window.__apps = window.__keep; window.__data.appsKey = window.__apps.map(x => x.pkg).join(','); window.boardUpdate(); });
     }
     await p.click('#dock button:has-text("발표 자료")');
@@ -511,6 +528,23 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       }
     }
 
+    // 시간표 칸(화면의 10.6%): 네 글자 과목은 보통 글자로 한 줄, 띄어쓰기 없이 다섯 글자가 넘으면 작은 글자로 한 줄, 띄어 쓴 이름은 낱말에서 줄을 바꾼다
+    {
+      const q = await open(Object.assign({}, many, { lessons: ['국어', '통합사회', 'English', '생활과윤리', '진로와 직업', '통합과학', '창의적 체험활동'].map(sub => ({ sub })) }), T('10:35'));
+      const tt = await q.evaluate(() => {
+        const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u'));
+        return { box: document.getElementById('tt-box').getBoundingClientRect().width / (u * 100),
+          subs: [...document.querySelectorAll('#tt .sub')].map(e => {
+            const g = document.createRange(); g.selectNodeContents(e);
+            return [e.textContent, e.classList.contains('long'), new Set([...g.getClientRects()].map(r => Math.round(r.top))).size, +(parseFloat(getComputedStyle(e).fontSize) / u).toFixed(2)];
+          }) };
+      });
+      ok(tt.box > .1 && tt.box < .11 && JSON.stringify(tt.subs) === JSON.stringify([['국어', false, 1, 1.9], ['통합사회', false, 1, 1.9], ['English', false, 1, 1.9], ['생활과윤리', true, 1, 1.5], ['진로와 직업', false, 2, 1.9], ['통합과학', false, 1, 1.9], ['창의적 체험활동', false, 2, 1.9]]),
+        'narrower timetable column: four letters at full size, five unbroken letters smaller on one line', JSON.stringify(tt));
+      await fits(q, 'long subjects in the narrow column');
+      await q.context().close();
+    }
+
     // 화면 자판이 올라와 높이만 줄어든 때에는 화면을 다시 짜지 않는다
     const p = await open(real, T('10:35'));
     const before = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--h').trim());
@@ -704,14 +738,26 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.mouse.move(db.x + 40, db.y + 40); await p.mouse.down(); await p.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 4 }); await p.mouse.up();
     ok(await txt(p, '#play-title') === '낙서장' && Math.abs(db.width / db.height - 3) < .05 && !(await p.isDisabled('#draw-clear')), 'drawing works on the big 낙서장', JSON.stringify(db));
     // 큰 낙서장의 도구가 앱 화면에서도 다 보이고(판 안에 들어가고) 쓰인다
-    ok(await p.locator('#draw-tools button:visible').count() === 15 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10, 'the toolbox opens on the big 낙서장');
-    await p.click('#draw-tools button[data-t=flower]'); await p.click('#draw-widths button[data-w="3"]'); await p.click('#draw-colors button:nth-child(8)');
+    ok(await p.locator('#draw-tools button:visible').count() === 9 && await p.locator('#draw-vars button:visible').count() === 5 && await p.locator('#draw-widths button:visible').count() === 5 && await p.locator('#draw-colors button:visible').count() === 10, 'the toolbox opens on the big 낙서장: tool groups, the kinds of the chosen group, widths, colours');
+    await p.click('#draw-tools button[data-g=stamp]'); await p.click('#draw-vars button[data-t=flower]'); await p.click('#draw-widths button[data-w="3"]'); await p.click('#draw-colors button:nth-child(8)');
     await p.mouse.click(db.x + db.width * .7, db.y + db.height * .5);
-    await p.click('#draw-tools button[data-t=neon]'); await p.click('#draw-tools button[data-t=mirror]');
+    await p.click('#draw-tools button[data-g=fun]'); await p.click('#draw-vars button[data-t=neon]'); await p.click('#draw-tools button[data-t=mirror]');
     await p.mouse.move(db.x + db.width * .1, db.y + db.height * .7); await p.mouse.down(); await p.mouse.move(db.x + db.width * .3, db.y + db.height * .4, { steps: 5 }); await p.mouse.up();
-    await p.click('#draw-widths button:nth-child(5)'); await p.click('#draw-widths button:nth-child(5)');
+    await p.click('#draw-tools button[data-paper]'); await p.click('#draw-tools button[data-paper]');
     const kept = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('classboard.play')); return [s.ink.length, s.ink[1].t, s.ink[1].w, s.ink[1].c, s.ink[2].t, s.ink[2].m, s.paper, document.querySelector('#draw').className]; });
     ok(JSON.stringify(kept) === JSON.stringify([3, 'flower', 3, 7, 'neon', 1, 2, 'grid axis']), 'stamp, pen kind, width, colour, mirror and paper are kept', JSON.stringify(kept));
+    // 만년필은 빠르기에 따라 굵기가 달라지고, 올가미로 고른 것은 옮겨진다
+    await p.click('#draw-tools button[data-t=mirror]'); await p.click('#draw-tools button[data-g=pen]'); await p.click('#draw-vars button[data-t=fount]');
+    await p.mouse.move(db.x + db.width * .45, db.y + db.height * .2); await p.mouse.down(); await p.mouse.move(db.x + db.width * .5, db.y + db.height * .25, { steps: 8 }); await p.mouse.move(db.x + db.width * .6, db.y + db.height * .2, { steps: 2 }); await p.mouse.up();
+    const fo = await p.evaluate(() => { const k = JSON.parse(localStorage.getItem('classboard.play')).ink[3]; return [k.t, typeof k.v, k.v && k.v.length === k.p.length / 2, k.p[0]]; });
+    ok(fo[0] === 'fount' && fo[1] === 'string' && fo[2], 'the fountain pen keeps a width for every point', JSON.stringify(fo));
+    await p.click('#draw-tools button[data-g=lasso]');
+    await p.mouse.click(db.x + db.width * .5, db.y + db.height * .25);
+    ok(await p.evaluate(() => (window.boardPlay.inkPad.st.sel || { items: [] }).items.length) === 1 && await p.locator('#draw-vars button[data-act=del]:visible').count() === 1, 'the lasso picks the stroke that was tapped');
+    await p.mouse.move(db.x + db.width * .5, db.y + db.height * .25); await p.mouse.down(); await p.mouse.move(db.x + db.width * .5, db.y + db.height * .45, { steps: 4 }); await p.mouse.up();
+    ok(await p.evaluate(x0 => { const k = JSON.parse(localStorage.getItem('classboard.play')).ink[3]; return k.p[0] === x0 && k.p[1] > .3; }, fo[3]), 'dragging the picked stroke moves it', JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.play')).ink[3].p.slice(0, 4))));
+    await p.click('#draw-undo'); await p.click('#draw-undo');
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('classboard.play')).ink.length) === 3 && !(await p.isDisabled('#draw-redo')), 'two 무르기: the move and the fountain-pen stroke are taken back');
     await fits(p, 'big 낙서장 with its tools in the app page');
     await shot(p, 'play-draw');
     await p.click('#draw-undo');
@@ -983,6 +1029,55 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const sat = await open(Object.assign({}, real, { lessons: [] }), T('08:20'));
     ok(await focused(sat) === '', 'a day without lessons: no ring', await focused(sat));
     await sat.context().close();
+  }
+
+  // ---------------------------------------------------------------- 학급 달력: 옆으로 넘기면 나오고, 칠판 펜으로 쓴 것은 이 칠판에 남는다
+  {
+    const apps = [{ pkg: 'com.example.web', label: '인터넷', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#8ad"/></svg>') }];
+    const p = await open(real, T('10:35'));
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, apps);
+    console.log('[class calendar in the app page]');
+    const onCal = () => p.evaluate(() => document.querySelector('.board').classList.contains('on-cal'));
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('classboard.cal.2026-12')));
+    const rect = s => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }, s);
+    const spot = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), c = r(document.getElementById('btn-cal')), B = r(document.querySelector('.board')), d = r(document.getElementById('dock')); return { low: c.top > B.height * .9, right: c.right <= B.right && c.left > B.width * .85, clear: c.left >= d.right, size: c.height / B.width * 100 }; });
+    ok(await vis(p, '#btn-cal') && !(await onCal()) && spot.low && spot.right && spot.clear && spot.size > 2.4, 'the calendar button sits at the bottom right of the board, big enough for a finger', JSON.stringify(spot));
+    const dock0 = await rect('#dock'), foot0 = await rect('.foot-start');
+    // 손가락으로 왼쪽으로 민다
+    const swipe = async (sel, dx) => { const r = await p.locator(sel).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(450); };
+    await swipe('#head', -500);
+    ok(await onCal() && await vis(p, '#cal') && await txt(p, '#cal-title') === '2026년 12월', 'swiping left opens this month');
+    ok(await rect('#dock') === dock0 && await rect('.foot-start') === foot0 && await vis(p, '#dock'), 'the bottom row (settings, apps) does not move', JSON.stringify([dock0, await rect('#dock')]));
+    const lay = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), B = r(document.querySelector('.board')), c = r(document.getElementById('cal')), bar = r(document.querySelector('.cal-bar')), d = r(document.getElementById('dock')), wrap = r(document.getElementById('cal-wrap'));
+      const kids = [...document.querySelectorAll('.cal-bar *')].map(r).filter(x => x.width), btn = [...document.querySelectorAll('.cal-bar button')].map(r).filter(x => x.width);
+      return { inBoard: c.left >= 0 && c.right <= B.right && c.top >= 0, inside: kids.every(x => x.left >= bar.left - 1 && x.right <= bar.right + 1 && x.top >= bar.top - 1 && x.bottom <= bar.bottom + 1), above: bar.bottom <= d.top + 1, low: bar.top > B.height * .7, tall: wrap.height / B.height, finger: Math.min(...btn.map(x => Math.min(x.width, x.height))) / B.width * 100,
+        days: document.querySelectorAll('.cal-day').length, today: (document.querySelector('.cal-day.today .num') || {}).textContent, clip: [...document.querySelectorAll('.cal-day')].every(x => x.scrollHeight <= x.clientHeight + 1) };
+    });
+    ok(lay.inBoard && lay.inside && lay.above && lay.low && lay.tall > .6 && lay.finger > 1.5 && lay.days === 35 && lay.today === '10' && lay.clip, 'the month fills the board; the tool bar sits low above the apps and nothing spills', JSON.stringify(lay));
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'the calendar adds nothing to scroll');
+    const tags = await p.evaluate(() => [...document.querySelectorAll('.cal-day:not(.out) .tag')].map(t => t.className.replace('tag ', '')));
+    ok(tags.length > 0, 'days are labelled from the app data', JSON.stringify(tags));
+    const ink = await p.locator('#cal-ink').boundingBox();
+    await p.mouse.move(ink.x + ink.width * .3, ink.y + ink.height * .3); await p.mouse.down(); await p.mouse.move(ink.x + ink.width * .36, ink.y + ink.height * .34, { steps: 6 }); await p.mouse.up();
+    const s1 = await saved();
+    ok(s1 && s1.ink.length === 1 && s1.ink[0].p.every(Number.isInteger), 'writing with the board pen is kept on this board, by month', JSON.stringify(s1).slice(0, 160));
+    await shot(p, 'cal');
+    // 새 자료가 와서 다시 그려져도 달력과 글씨는 그대로
+    await p.evaluate(() => window.boardUpdate());
+    ok(await onCal() && (await saved()).ink.length === 1 && await p.evaluate(() => { const c = document.getElementById('cal-ink'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }), 'a redraw keeps the calendar open with its writing');
+    await p.click('#cal-next');
+    ok(await txt(p, '#cal-title') === '2027년 1월' && await p.isDisabled('#cal-clear'), 'the next month is its own page');
+    await p.click('#cal-today');
+    await swipe('.cal-week', 500); await p.waitForTimeout(300); // 닫히고 조금 뒤에 그리는 판을 놓는다
+    ok(!(await onCal()) && await vis(p, '#widget') && await p.evaluate(() => document.getElementById('cal-ink').width === 0), 'swiping right on the weekday row goes back (and frees the drawing layers)');
+    await fits(p, 'notice board after the calendar');
+    // 수업 중 가림: 달력도 닫히고 단추도 숨는다
+    await p.click('#btn-cal'); await p.waitForTimeout(450);
+    ok(await onCal(), 'the button opens it too');
+    await p.clock.runFor(12 * 60000); await p.waitForTimeout(450); // 10:47: 3교시 시작 5분 뒤
+    ok(!(await onCal()) && !(await vis(p, '#btn-cal')), 'covered in class: the calendar closes and its button hides', JSON.stringify([await onCal(), await vis(p, '#btn-cal')]));
+    ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'calendar: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
   }
 
   await b.close();

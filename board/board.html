@@ -412,7 +412,10 @@
     position: relative; aspect-ratio: 16 / 9; min-width: 720px; overflow: hidden;
     background: var(--bg); border: 10px solid #10150f; border-radius: 14px;
     color: var(--ink);
+    /* 칠판은 손이나 마우스로 미는 화면이다. 글자가 골라지면 그다음 밀기가 "고른 글 끌기"가 되어 넘겨지지 않는다 */
+    -webkit-user-select: none; user-select: none;
   }
+  .board input, .board textarea { -webkit-user-select: text; user-select: text; }
   /* 맨 아래 줄: 왼쪽에 누르는 것(설정, 평소 화면 보기, 다시 가리기)과 상태 글(평소에는 비어 있다), 가운데에 즐겨찾는 앱.
      칠판이 커서 위쪽은 손이 닿기 어려우므로, 누르는 것은 모두 화면 아래쪽에 둔다 */
   .foot {
@@ -424,9 +427,9 @@
   .foot-start > *, .dock { pointer-events: auto; }
   .foot-start .small-btn { flex: none; padding: .6cqw 1.6cqw; }
   /* 맨 아래 줄 오른쪽 끝: 아직 확인하지 않은 긴급 공지가 있을 때만 나오는 "긴급 확인" */
-  .foot-end { grid-column: 3; justify-self: end; display: flex; min-width: 0; }
+  .foot-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: .8cqw; min-width: 0; }
   .foot-end > * { pointer-events: auto; }
-  .board .foot-end .small-btn { padding: .6cqw 1.8cqw; background: var(--pink); color: var(--on-pink); font-weight: bold; }
+  .board #btn-seen { padding: .6cqw 1.8cqw; background: var(--pink); color: var(--on-pink); font-weight: bold; }
   .home-label { flex: 1 1 auto; min-width: 0; color: var(--past); font-size: 1.2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dock { grid-column: 2; min-width: 0; display: flex; gap: .4cqw; padding: .35cqw; background: var(--panel); border-radius: 99cqw; }
   .dock button { flex: 0 1 auto; min-width: 0; }
@@ -486,7 +489,7 @@
   /* 몸통: 왼쪽에 평소·모의고사·청소·종례 화면과 맨 아래 판, 오른쪽 끝에 시간표를 세로로 (평소 화면에서만) */
   .body { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
   .main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
-  .tt-box { flex: 0 0 11cqw; display: flex; flex-direction: column; padding: .85cqw .5cqw .5cqw; --c: var(--sub); text-align: center; }
+  .tt-box { flex: 0 0 9.6cqw; display: flex; flex-direction: column; padding: .85cqw .5cqw .5cqw; --c: var(--sub); text-align: center; }
   .tt-box > .zone-title { white-space: nowrap; }
   .tt-box.next { --c: var(--butter); } /* 마지막 교시가 끝나면 다음 등교일 시간표 */
   .tt { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -495,6 +498,7 @@
   .tt .no { display: block; font-size: var(--s); color: var(--sub); white-space: nowrap; }
   .tt .chg { color: var(--sky); }
   .tt .sub { display: block; word-break: keep-all; overflow-wrap: anywhere; }
+  .tt .sub.long { font-size: var(--s); letter-spacing: -.03em; } /* 띄어쓰기 없이 다섯 글자가 넘는 과목은 작게 써서 한 줄에 */
   .tt .at { display: block; font-size: var(--s); color: var(--sub); }
   .tt.dense .sub { font-size: var(--s); }
   .tt.dense li { line-height: 1.05; }
@@ -507,8 +511,9 @@
      앨범 사진이 있는 날에는 방과후 휴강과 생일이 공지 아래로 내려가고, 그 자리(오른쪽 위)에 앨범이 들어간다 */
   .cols { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
   .cols > * { min-width: 0; }
-  /* 공지 칸이 넓다: 오른쪽 칸(급식·미니 게임)은 공지 칸의 0.55배쯤(1.82 : 1). 공지에 포스터가 붙을 자리를 위해 오른쪽 칸을 1/6쯤 줄였다(예전 1.35 : 1) */
-  .col-main { flex: 1.82 1 0; display: flex; flex-direction: column; gap: var(--gap); }
+  /* 공지 칸이 넓다: 오른쪽 칸(급식·미니 게임)은 공지 칸의 0.53배쯤(1.87 : 1). 공지에 포스터가 붙을 자리를 위해 오른쪽 칸을 1/6쯤 줄였고(예전 1.35 : 1),
+     시간표 칸을 줄여 남은 너비도 모두 공지 칸에 주었다(오른쪽 칸 너비는 그대로) */
+  .col-main { flex: 1.87 1 0; display: flex; flex-direction: column; gap: var(--gap); }
   .col-main > .zone-notice { flex: 1 1 0; min-height: 0; }
   .col-main > .side-row { flex: 0 0 auto; padding: .85cqw 1.4cqw; }
   /* 앨범: 오른쪽 위 판 안에 사진 비율 그대로 액자처럼(fit). 판이 너무 작아지면 앨범을 접고 원래 배치로 돌아간다 */
@@ -576,25 +581,86 @@
   .play-colors { display: grid; grid-template-columns: repeat(2, auto); gap: .4cqw; justify-content: center; }
   .play-colors button { width: 1.9cqw; height: 1.9cqw; padding: 0; border-radius: 50%; border: .28cqw solid transparent; background-clip: padding-box; }
   .play-colors button[aria-pressed="true"] { border-color: var(--ink); }
-  /* 낙서장의 도구: 큰 판에서만 편다. 펜 다섯 가지 / 지우개·도형·거울 / 도장 다섯 가지 / 굵기와 바탕 / 빛깔 열 가지가 다섯 칸짜리 한 틀에 놓인다.
-     작은 판에서는 빛깔 넷과 지우기만 남는다 */
-  .draw-grid { display: grid; grid-template-columns: repeat(5, 2.7cqw); gap: .45cqw; }
-  .draw-grid button { width: 2.7cqw; height: 2.7cqw; padding: 0; display: grid; place-items: center; border-radius: .75cqw; border: .2cqw solid transparent; background: var(--bg); color: var(--ink); }
-  .draw-grid button[aria-pressed="true"] { border-color: var(--butter); color: var(--butter); }
-  .draw-grid svg { width: 1.75cqw; height: 1.75cqw; display: block; }
-  .draw-grid .dot { display: block; border-radius: 50%; background: currentColor; }
-  .draw-grid button:nth-child(1) .dot { width: .4cqw; height: .4cqw; }
-  .draw-grid button:nth-child(2) .dot { width: .75cqw; height: .75cqw; }
-  .draw-grid button:nth-child(3) .dot { width: 1.15cqw; height: 1.15cqw; }
-  .draw-grid button:nth-child(4) .dot { width: 1.7cqw; height: 1.7cqw; }
+  /* 필기 도구 틀(낙서장의 큰 판과 학급 달력이 함께 쓴다): 네모 단추들. 묶음 단추에는 종류가 더 있다는 귀퉁이 표시 */
+  .ink-grid { display: grid; grid-template-columns: repeat(5, 2.7cqw); gap: .45cqw; align-content: start; }
+  .ink-grid button, .ink-btn { position: relative; width: 2.7cqw; height: 2.7cqw; padding: 0; display: grid; place-items: center; border-radius: .75cqw; border: .2cqw solid transparent; background: var(--bg); color: var(--ink); }
+  .ink-grid button[aria-pressed="true"] { border-color: var(--butter); color: var(--butter); }
+  .ink-grid button:disabled, .ink-btn:disabled { opacity: .4; }
+  .ink-grid svg, .ink-btn svg { width: 1.75cqw; height: 1.75cqw; display: block; }
+  .ink-grid button.more::after { content: ""; position: absolute; right: .22cqw; bottom: .22cqw; border: .26cqw solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: .7; }
+  .ink-grid .dot { display: block; border-radius: 50%; background: currentColor; }
+  .ink-grid button:nth-child(1) .dot { width: .28cqw; height: .28cqw; }
+  .ink-grid button:nth-child(2) .dot { width: .5cqw; height: .5cqw; }
+  .ink-grid button:nth-child(3) .dot { width: .85cqw; height: .85cqw; }
+  .ink-grid button:nth-child(4) .dot { width: 1.25cqw; height: 1.25cqw; }
+  .ink-grid button:nth-child(5) .dot { width: 1.75cqw; height: 1.75cqw; }
+  .ink-top { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ink-wrap { position: relative; flex: none; line-height: 0; }
+  .draw-vars { min-height: 2.7cqw; } /* 둘째 줄: 고른 묶음의 종류. 비어도 자리는 남겨서 아래 단추들이 오르내리지 않는다 */
   .draw-acts { display: flex; gap: .45cqw; }
   .draw-acts .small-btn { flex: 1 1 0; }
-  .play:not(.big) .draw-grid, .play:not(.big) #draw-undo, .play:not(.big) #draw-colors button:nth-child(n + 5) { display: none; }
+  .play:not(.big) .ink-grid, .play:not(.big) .draw-acts .ink-btn, .play:not(.big) #draw-colors button:nth-child(n + 5) { display: none; }
   .play:not(.big) .draw-acts { flex-direction: column; }
   .play.big .draw-side { gap: .8cqw; min-width: 0; }
   .play.big .draw-side .play-colors { grid-template-columns: repeat(5, 2.7cqw); gap: .45cqw; justify-content: start; }
   .play.big .draw-side .play-colors button { width: 2.7cqw; height: 2.7cqw; }
   .play.big .draw-acts .small-btn { padding: .6cqw 0; }
+  /* 학급 달력: 알림판 옆 장. 맨 아래 줄(앱)은 그대로 두고 그 위만 옆으로 밀려 바뀐다 */
+  .widget, .cal { transition: transform .34s cubic-bezier(.3, .7, .2, 1); }
+  .cal {
+    position: absolute; left: 1.6cqw; right: 1.6cqw; top: 1.2cqw; bottom: 5.4cqw;
+    display: flex; flex-direction: column; gap: .5cqw; font-size: var(--s); line-height: 1.2;
+    transform: translateX(104%); visibility: hidden; transition: transform .34s cubic-bezier(.3, .7, .2, 1), visibility 0s .34s;
+    -webkit-user-select: none; user-select: none;
+  }
+  .board.on-cal .cal { transform: none; visibility: visible; transition: transform .34s cubic-bezier(.3, .7, .2, 1); }
+  .board.on-cal .widget { transform: translateX(-104%); visibility: hidden; transition: transform .34s cubic-bezier(.3, .7, .2, 1), visibility 0s .34s; }
+  @media (prefers-reduced-motion: reduce) { .widget, .cal, .board.on-cal .widget, .board.on-cal .cal { transition: none; } }
+  .app .widget, .app .cal { touch-action: pan-y; } /* 옆으로 미는 손짓을 화면이 가져가지 않게 */
+  .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .56fr)); }
+  .cal-week { flex: none; text-align: center; color: var(--sub); font-size: 1.3cqw; }
+  .cal-week span:nth-child(6) { color: var(--sky); }
+  .cal-week span:nth-child(7) { color: var(--pink); }
+  .cal-wrap { position: relative; flex: 1 1 0; min-height: 0; }
+  .cal-grid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--panel); border-radius: var(--r); overflow: hidden; }
+  .cal-day { min-width: 0; min-height: 0; overflow: hidden; display: flex; align-items: flex-start; gap: .45cqw; padding: .32cqw .5cqw; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .cal-day:nth-child(7n) { border-right: 0; }
+  .cal-day:nth-last-child(-n + 7) { border-bottom: 0; }
+  .cal-day.sat, .cal-day.sun { background: rgba(0, 0, 0, .13); }
+  .cal-day .num { flex: none; min-width: 1.9cqw; padding: 0 .3cqw; border-radius: 99cqw; text-align: center; font-weight: bold; line-height: 1.3; }
+  .cal-day.sat .num { color: var(--sky); }
+  .cal-day.sun .num { color: var(--pink); }
+  .cal-day.out .num { color: var(--past); font-weight: normal; }
+  .cal-day.today { box-shadow: inset 0 0 0 .22cqw var(--butter); }
+  .cal-day.today .num { background: var(--butter); color: var(--on-butter); }
+  .cal-day .tags { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding-top: .16cqw; font-size: 1.1cqw; line-height: 1.32; }
+  .cal-day .tag { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sub); }
+  .cal-day .tag.event { color: var(--butter); }
+  .cal-day .tag.anniv { color: var(--pink); }
+  .cal-day .tag.perf { color: var(--sky); }
+  .cal-day .tag.letter { color: var(--mint); }
+  .cal-day .tag.bday { color: var(--lav); }
+  .cal-wrap canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: var(--r); }
+  #cal-ink { touch-action: none; cursor: crosshair; }
+  /* 달력의 도구 줄: 손이 닿기 쉽게 아래에. 왼쪽부터 도구, 그 종류, 굵기, 빛깔, 무르기·지우기, 오른쪽 끝에 달 넘기기 */
+  .cal-bar { flex: none; display: flex; align-items: center; gap: 1.3cqw; padding: .5cqw .9cqw; background: var(--panel); border-radius: var(--r); }
+  .cal-bar .ink-grid { grid-template-columns: repeat(3, 2.5cqw); gap: .35cqw; }
+  .cal-bar .ink-grid button, .cal-bar .ink-btn { width: 2.5cqw; height: 2.5cqw; }
+  .cal-bar .ink-grid svg, .cal-bar .ink-btn svg { width: 1.6cqw; height: 1.6cqw; }
+  .cal-bar .cal-vars { min-height: 5.35cqw; min-width: 8.2cqw; }
+  .cal-bar .play-colors { grid-template-columns: repeat(5, 2.5cqw); gap: .35cqw; }
+  .cal-bar .play-colors button { width: 2.5cqw; height: 2.5cqw; }
+  .cal-acts { display: grid; grid-template-columns: repeat(2, 2.5cqw); gap: .35cqw; justify-content: start; }
+  .cal-acts .small-btn { grid-column: 1 / -1; justify-self: start; height: 2.5cqw; padding: 0 1cqw; font-size: 1.25cqw; }
+  .cal-acts .small-btn:disabled { opacity: .45; }
+  .cal-acts .small-btn.sure { background: var(--pink); color: var(--on-pink); font-weight: bold; }
+  .cal-nav { margin-left: auto; display: flex; align-items: center; gap: .5cqw; }
+  .cal-nav .cal-title { min-width: 13.5cqw; text-align: center; font-size: var(--l); font-weight: bold; white-space: nowrap; }
+  .cal-nav .step { width: 3.2cqw; height: 3.2cqw; padding: 0; border: 0; border-radius: 99cqw; background: var(--panel-2); color: var(--ink); font-size: var(--l); line-height: 1; }
+  .cal-nav .step:disabled, .cal-nav .small-btn:disabled { opacity: .4; }
+  .cal-nav .small-btn { margin-left: .6cqw; padding: .6cqw 1.4cqw; }
+  .board .icon-btn { padding: .5cqw 1.1cqw; display: grid; place-items: center; }
+  .board .icon-btn svg { width: 1.9cqw; height: 1.9cqw; display: block; }
   /* 뽑기 */
   .pick-num { position: relative; font-size: 6cqw; font-weight: bold; line-height: 1; color: var(--butter); }
   /* 돌아가는 동안: 숫자가 위에서 툭툭 내려오며 바뀐다(흰 글씨). 두근두근(hold): 멈출 듯 떨린다. 뽑힌 번호(hit): 노랗게 튀어나오고
@@ -1056,13 +1122,15 @@
                 </div>
                 <div class="play-body" id="play-body">
                   <div class="play-page" data-page="draw" hidden>
-                    <div class="play-stage"><canvas id="draw" aria-label="낙서장"></canvas></div>
+                    <div class="play-stage"><div class="ink-wrap"><canvas id="draw" aria-label="낙서장"></canvas><canvas class="ink-top" id="draw-top" aria-hidden="true"></canvas></div></div>
                     <div class="play-side draw-side">
-                      <div class="draw-grid" id="draw-tools" role="group" aria-label="펜과 도구"></div>
-                      <div class="draw-grid" id="draw-widths" role="group" aria-label="굵기와 바탕"></div>
+                      <div class="ink-grid draw-grid" id="draw-tools" role="group" aria-label="펜과 도구"></div>
+                      <div class="ink-grid draw-grid draw-vars" id="draw-vars" role="group" aria-label="도구 종류"></div>
+                      <div class="ink-grid draw-grid" id="draw-widths" role="group" aria-label="굵기"></div>
                       <div class="play-colors" id="draw-colors" role="group" aria-label="빛깔"></div>
                       <div class="draw-acts">
-                        <button type="button" class="small-btn" id="draw-undo">무르기</button>
+                        <button type="button" class="ink-btn" id="draw-undo" aria-label="무르기"></button>
+                        <button type="button" class="ink-btn" id="draw-redo" aria-label="다시 하기"></button>
                         <button type="button" class="small-btn" id="draw-clear">지우기</button>
                       </div>
                     </div>
@@ -1288,6 +1356,31 @@
       </div>
     </div>
 
+    <div class="cal" id="cal">
+    <div class="cal-week" aria-hidden="true"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+    <div class="cal-wrap" id="cal-wrap">
+      <div class="cal-grid" id="cal-grid"></div>
+      <canvas id="cal-ink" aria-label="달력에 글씨 쓰기"></canvas>
+      <canvas class="ink-top" id="cal-top" aria-hidden="true"></canvas>
+    </div>
+    <div class="cal-bar">
+      <div class="ink-grid" id="cal-tools" role="group" aria-label="펜과 도구"></div>
+      <div class="ink-grid cal-vars" id="cal-vars" role="group" aria-label="도구 종류"></div>
+      <div class="ink-grid" id="cal-widths" role="group" aria-label="굵기"></div>
+      <div class="play-colors" id="cal-colors" role="group" aria-label="빛깔"></div>
+      <div class="cal-acts">
+        <button type="button" class="ink-btn" id="cal-undo" aria-label="무르기"></button>
+        <button type="button" class="ink-btn" id="cal-redo" aria-label="다시 하기"></button>
+        <button type="button" class="small-btn" id="cal-clear">모두 지우기</button>
+      </div>
+      <div class="cal-nav">
+        <button type="button" class="step" id="cal-prev" aria-label="이전 달">‹</button>
+        <span class="cal-title" id="cal-title" aria-live="polite"></span>
+        <button type="button" class="step" id="cal-next" aria-label="다음 달">›</button>
+        <button type="button" class="small-btn" id="cal-today">이번 달</button>
+      </div>
+    </div>
+    </div>
     <p class="cover-timer" id="cover-timer" role="timer" hidden></p>
     <button class="small-btn show-btn" id="btn-show" hidden>알림판 보기</button>
 
@@ -1351,7 +1444,7 @@
         <span class="home-label" id="home-label">칠판 홈 화면 (예시)</span>
       </span>
       <nav class="dock" id="dock" aria-label="즐겨찾는 앱" hidden></nav>
-      <span class="foot-end"><button class="small-btn" id="btn-seen" hidden>긴급 확인</button></span>
+      <span class="foot-end"><button class="small-btn" id="btn-seen" hidden>긴급 확인</button><button type="button" class="small-btn icon-btn" id="btn-cal" aria-label="학급 달력"></button></span>
     </div>
   </div>
 </div>
@@ -1366,7 +1459,8 @@
   <li>모의고사 날에는 화면 아래에 재적, 응시, 결시 칸이 생깁니다. 칠판 펜이나 손가락으로 칸에 바로 쓰고, 칸마다 "지우기"로 지웁니다. 쓴 것은 그날 동안 남고 다음 날에는 비워집니다. 이 예시에서는 마우스로 써 볼 수 있습니다.</li>
   <li>앨범 사진이 있으면 오른쪽 위에 액자처럼 놓이고, 방과후 휴강과 생일은 공지 아래로 내려갑니다. 사진이 없거나(위쪽 "사진 없음") 급식 메뉴가 길어 자리가 모자라면 원래 배치로 돌아갑니다. 입력 페이지에서 올린 사진과 칠판 앱 설정에서 고른 사진이 3분마다 돌아가며 나오고, 이 예시의 사진은 그림으로 대신했습니다.</li>
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 아이콘으로 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
-  <li>위쪽 "미니 게임 칸"을 켜면 급식 아래에 미니 게임 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목 같은 미니 게임으로 넘어갑니다. 낙서장을 크게 하면 펜(분필, 형광펜, 무지개, 네온, 점선), 굵기, 색, 도형, 도장, 거울 그리기, 바탕 무늬를 고를 수 있습니다. 미니 게임 칸을 켜면 위쪽에 "보일 게임" 줄이 생기고, 체크를 뺀 것은 빠집니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끄고, 보일 게임도 반마다 고릅니다.</li>
+  <li>위쪽 "미니 게임 칸"을 켜면 급식 아래에 미니 게임 칸이 놓입니다(앨범 사진도 이 칸의 첫 장으로 함께 내려옵니다). 칸 아래쪽의 ‹ › 를 누르거나 칸 안에서 옆으로 밀면 앨범, 낙서장, 뽑기, 오늘의 질문, 오목 같은 미니 게임으로 넘어갑니다. 낙서장을 크게 하면 펜(분필, 만년필, 붓펜, 연필, 형광펜)과 꾸미기 펜, 지우개 두 가지(부분, 획), 올가미(둘러서 옮기기·크기·복제·빛깔 바꾸기), 도형, 도장, 레이저 포인터, 굵기, 색, 거울 그리기, 바탕 무늬를 고를 수 있고 무르기와 다시 하기가 됩니다. 펜으로 긋고 그대로 잠깐 멈추면 직선·동그라미·네모로 반듯해집니다. 미니 게임 칸을 켜면 위쪽에 "보일 게임" 줄이 생기고, 체크를 뺀 것은 빠집니다. "크게"를 누르면 공지 자리까지 덮는 큰 판이 되고, 3분 동안 건드리지 않으면 작아져 앨범으로 돌아갑니다. 입력 페이지에서 반마다 켜고 끄고, 보일 게임도 반마다 고릅니다.</li>
+  <li>알림판을 왼쪽으로 밀거나 맨 아래 줄 오른쪽 끝의 달력 단추를 누르면 학급 달력이 나옵니다. 맨 아래 줄(설정, 앱)은 그대로 있습니다. 달력에는 낙서장과 같은 필기 도구로 글씨를 쓸 수 있고, 쓴 것은 달마다 그 칠판에만 남습니다. 날짜 칸에는 기념일, 머리줄의 D-day 일정, 수행평가, 가정통신문 제출일, 생일이 작게 적힙니다. 수업 중에는 알림판과 함께 가려지고, 10분 동안 건드리지 않으면 알림판으로 돌아갑니다.</li>
   <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
@@ -2007,6 +2101,11 @@
   }
 
   // ---- 시간표: 수업 중에는 지금 교시, 쉬는 시간에는 다음 교시에 테두리를 두른다 ----
+  // 시간표 칸은 네 글자 과목이 넉넉히 들어가는 너비다. 띄어쓰기 없이 그보다 긴 이름은 작은 글자로 쓴다(한글 1, 영문·숫자 0.56으로 센다)
+  const ttSub = sub => {
+    const long = String(sub).split(/\s+/).some(w => [...w].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1 : .56), 0) > 4.6);
+    return el("span", long ? "sub long" : "sub", sub);
+  };
   function renderTimetable(now) {
     const ps = periods(), timed = data.day !== "normal"; // 평소와 시각이 다른 날에는 시작 시각을 붙인다
     // 마지막 교시가 끝나면(수업이 없는 날에는 처음부터) 다음 등교일 시간표를 보인다
@@ -2019,7 +2118,7 @@
     if (next) {
       tt.replaceChildren(...next.lessons.map((sub, k) => {
         const li = el("li");
-        li.append(el("span", "no", `${k + 1}교시`), el("span", "sub", sub || "–"));
+        li.append(el("span", "no", `${k + 1}교시`), ttSub(sub || "–"));
         return li;
       }));
       return;
@@ -2030,7 +2129,7 @@
       const no = el("span", "no", p.no);
       if (p.changed) no.append(" ", el("b", "chg", "바뀜"));
       if (p.no) li.append(no);
-      li.append(el("span", "sub", p.sub));
+      li.append(ttSub(p.sub));
       if (timed) li.append(el("span", "at", hm(p.start)));
       return li;
     }));
@@ -2370,6 +2469,8 @@
     widget.hidden = hide;
     btnShow.hidden = !hide;
     btnHide.hidden = !(i >= 0 && shownFor === i);
+    btnCal.hidden = hide; // 수업 중 가림이 켜지면 달력도 함께 가린다
+    if (hide) calShow(false);
     qrShow(); // 가려지면 QR코드도 닫는다
     posterShow();
     seenShow();
@@ -2398,7 +2499,7 @@
   // 맨 아래 줄 왼쪽에 보이는 것이 있으면 알림판 아래를 그만큼 비워 둔다
   function footState() {
     const start = document.querySelector(".foot-start");
-    const any = !$("btn-seen").hidden || [...start.children].some(e => !e.hidden && (e.tagName === "BUTTON" || e.textContent.trim()));
+    const any = !$("btn-seen").hidden || !btnCal.hidden || [...start.children].some(e => !e.hidden && (e.tagName === "BUTTON" || e.textContent.trim()));
     document.querySelector(".board").classList.toggle("has-foot", any);
   }
   btnShow.addEventListener("click", () => { shownFor = classAt(nowMin()); render(); btnHide.focus(); });
@@ -2495,6 +2596,7 @@
     fit();
     fitHead();
     syncPlay();
+    calSync();
     timerShow(); // 가려 둔 화면의 타이머도
     renderDeco();
     renderSnow();
@@ -2514,11 +2616,13 @@
   const gameKey = g => "g" + g[0].toUpperCase() + g.slice(1);
   const playList = () => { const quiet = data.on.playhide === true && lessonNow(); return GAMES.map(g => g[0]).filter(g => data.on[gameKey(g)] !== false && (!quiet || TOOLS.includes(g))); };
   const playOn = () => data.on.play === true && playList().length > 0;
-  // 낙서장 빛깔: 앞의 여섯은 테마의 색분필, 뒤의 넷은 꾸미기용 쨍한 빛깔. 작은 판에서는 앞의 넷만 보인다
+  // 필기 빛깔: 앞의 여섯은 테마의 색분필, 뒤의 넷은 꾸미기용 쨍한 빛깔. 낙서장의 작은 판에서는 앞의 넷만 보인다
   const CHALKS = ["--ink", "--butter", "--pink", "--sky", "--mint", "--lav", "#f3a25c", "#ef7d6c", "#7fa8ea", "#b9d96a"];
   const CHALK_NAMES = ["흰색", "노랑", "분홍", "하늘색", "연두", "보라", "주황", "빨강", "파랑", "풀색"];
-  // 낙서장 도구. 한 줄(획)은 { c 빛깔, w 굵기 0~3, t 도구, m 거울, p 점들 } 로 저장한다. 예전 줄({ c, p })은 보통 굵기의 분필로 그린다
-  const PEN_W = [.004, .008, .014, .024], STAMP_W = [.045, .065, .095, .14]; // 칸 너비에 대한 비율: 펜 굵기, 도장 크기
+  // 필기 도구(낙서장과 학급 달력이 함께 쓴다). 한 줄(획)은 { c 빛깔, w 굵기, t 도구, m 거울, p 점들, v 점마다의 굵기(만년필·붓) } 로 저장한다.
+  // 예전 줄({ c, p })은 보통 굵기의 분필로 그린다. 굵기 번호 0~3 은 예전 그대로이고 4 가 가장 가늘다
+  const PEN_W = [.004, .008, .014, .024, .0022], STAMP_W = [.045, .065, .095, .14, .03]; // 칸 너비에 대한 비율: 펜 굵기, 도장 크기
+  const W_ORDER = [4, 0, 1, 2, 3], W_NAMES = ["아주 가늘게", "가늘게", "보통 굵기", "굵게", "아주 굵게"];
   const svg = body => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
   const WAVE = "M3 15c3-9 6-9 8-2s5 6 10-5";
@@ -2531,19 +2635,44 @@
     spark: [["M12 1c.8 6.2 4.8 10.2 11 11-6.2.8-10.2 4.8-11 11-.8-6.2-4.8-10.2-11-11 6.2-.8 10.2-4.8 11-11z"]],
   };
   const stampIcon = t => svg(STAMPS[t].map(([d, cut]) => `<path d="${d}" stroke="none" style="fill:${cut ? "var(--bg)" : "currentColor"}"/>`).join(""));
-  const DRAW_TOOLS = [
-    ["chalk", "분필", svg(`<path d="${WAVE}"/>`)],
-    ["mark", "형광펜", svg(`<path d="M4 16L20 8" stroke-width="8" opacity=".5"/>`)],
-    ["rain", "무지개 펜", svg(`<path d="M3 18a9 9 0 0 1 18 0" stroke="#ef7d6c"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0" stroke="#f2d88f"/><path d="M10 18a2 2 0 0 1 4 0" stroke="#7fa8ea"/>`)],
-    ["neon", "네온 펜", svg(`<path d="${WAVE}" stroke-width="7" opacity=".3"/><path d="${WAVE}" stroke-width="1.8"/>`)],
-    ["dash", "점선", svg(`<path d="M3 12h18" stroke-dasharray="3.5 4.3"/>`)],
-    ["erase", "지우개", svg(`<path d="M9 19.5 3.9 14.4a2 2 0 0 1 0-2.8l7.7-7.7a2 2 0 0 1 2.8 0l5.7 5.7a2 2 0 0 1 0 2.8L13 19.5zM8.3 8.2l7.5 7.5M13 19.5h8"/>`)],
-    ["line", "직선", svg(`<path d="M5 19L19 5"/><path d="${ring(5, 19, 1.3)}${ring(19, 5, 1.3)}" fill="currentColor"/>`)],
-    ["rect", "네모", svg(`<path d="M4 6.5h16v11H4z"/>`)],
-    ["oval", "동그라미", svg(`<path d="${ring(12, 12, 8)}"/>`)],
-    ["mirror", "거울처럼 양쪽에 그리기", svg(`<path d="M12 3v18" stroke-dasharray="2 3"/><path d="M8.5 8l-5 4 5 4zM15.5 8l5 4-5 4z" fill="currentColor" stroke-width="1.4"/>`)],
-    ["star", "별 도장", stampIcon("star")], ["heart", "하트 도장", stampIcon("heart")], ["flower", "꽃 도장", stampIcon("flower")], ["smile", "웃음 도장", stampIcon("smile")], ["spark", "반짝 도장", stampIcon("spark")],
+  const ERASER = "M9 19.5 3.9 14.4a2 2 0 0 1 0-2.8l7.7-7.7a2 2 0 0 1 2.8 0l5.7 5.7a2 2 0 0 1 0 2.8L13 19.5zM8.3 8.2l7.5 7.5M13 19.5h8";
+  // 도구마다: [이름, 그림]
+  const INK = {
+    chalk: ["분필", svg(`<path d="${WAVE}"/>`)],
+    fount: ["만년필", svg(`<path d="M12 2.5 18.5 11 12 21.5 5.5 11zM12 21.5V13"/><path d="${ring(12, 11, 1.5)}" fill="currentColor"/>`)],
+    brush: ["붓펜", svg(`<path d="M9.8 14.2 19.6 3.4l1.3 1.3-10 10.6"/><path d="M4 20.5c2.6 0 4.6-1.2 4.6-3.3 0-1.4-1.1-2.3-2.3-2.3-2.4 0-1.3 3.6-2.3 5.6z" fill="currentColor"/>`)],
+    pencil: ["연필", svg(`<path d="M4 20l1-4.6L16.4 4l3.6 3.6L8.6 19zM14 6.4l3.6 3.6"/>`)],
+    mark: ["형광펜", svg(`<path d="M4 16L20 8" stroke-width="8" opacity=".5"/>`)],
+    rain: ["무지개 펜", svg(`<path d="M3 18a9 9 0 0 1 18 0" stroke="#ef7d6c"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0" stroke="#f2d88f"/><path d="M10 18a2 2 0 0 1 4 0" stroke="#7fa8ea"/>`)],
+    neon: ["네온 펜", svg(`<path d="${WAVE}" stroke-width="7" opacity=".3"/><path d="${WAVE}" stroke-width="1.8"/>`)],
+    dash: ["점선", svg(`<path d="M3 12h18" stroke-dasharray="3.5 4.3"/>`)],
+    erase: ["부분 지우개", svg(`<path d="${ERASER}"/>`)],
+    wipe: ["획 지우개 (닿은 줄을 통째로)", svg(`<path d="${WAVE}" opacity=".5"/><path d="M7.5 6.5l9 11M16.5 6.5l-9 11" stroke-width="2.8"/>`)],
+    line: ["직선", svg(`<path d="M5 19L19 5"/><path d="${ring(5, 19, 1.3)}${ring(19, 5, 1.3)}" fill="currentColor"/>`)],
+    arrow: ["화살표", svg(`<path d="M5 19L19 5M10.5 5H19v8.5"/>`)],
+    rect: ["네모", svg(`<path d="M4 6.5h16v11H4z"/>`)],
+    oval: ["동그라미", svg(`<path d="${ring(12, 12, 8)}"/>`)],
+    tri: ["세모", svg(`<path d="M12 4.5 20.5 19h-17z"/>`)],
+    star: ["별 도장", stampIcon("star")], heart: ["하트 도장", stampIcon("heart")], flower: ["꽃 도장", stampIcon("flower")], smile: ["웃음 도장", stampIcon("smile")], spark: ["반짝 도장", stampIcon("spark")],
+    lasso: ["올가미 (둘러서 고르기)", svg(`<path d="${ring(12, 10, 7.5)}" stroke-dasharray="3.2 3.4"/><path d="M8.5 16.5c-1.2 2.2-.4 3.8 1.8 4.6"/>`)],
+    laser: ["레이저 포인터", svg(`<path d="${ring(12, 12, 3.2)}" fill="currentColor"/><path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2M5.3 5.3l2.2 2.2M16.5 16.5l2.2 2.2M18.7 5.3l-2.2 2.2M7.5 16.5l-2.2 2.2" stroke-width="1.8"/>`)],
+  };
+  const INK_UNDO = svg(`<path d="M9 6.5 4.5 11 9 15.5M5 11h9.5a5 5 0 0 1 0 10H12"/>`), INK_REDO = svg(`<path d="M15 6.5l4.5 4.5-4.5 4.5M19 11H9.5a5 5 0 0 0 0 10H12"/>`);
+  const INK_COPY = svg(`<path d="M9 9h10.5v10.5H9zM5 15V4.5h10.5"/>`), INK_DEL = svg(`<path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 10.5v6M13.5 10.5v6" stroke-width="2"/>`);
+  const INK_MIRROR = svg(`<path d="M12 3v18" stroke-dasharray="2 3"/><path d="M8.5 8l-5 4 5 4zM15.5 8l5 4-5 4z" fill="currentColor" stroke-width="1.4"/>`);
+  const CAL_ICON = svg(`<path d="M4.5 6.5h15v13h-15zM4.5 11h15M8.5 4v4M15.5 4v4"/>`), BOARD_ICON = svg(`<path d="M3.5 5h17v11.5h-17zM9 20h6M12 16.5V20"/>`);
+  // 도구 묶음: 맨 윗줄에는 묶음마다 단추 하나(마지막에 쓴 것의 그림), 그 아래 줄에 그 묶음의 종류가 펼쳐진다
+  const INK_GROUPS = [
+    ["pen", "펜", ["chalk", "fount", "brush", "pencil", "mark"]],
+    ["fun", "꾸미기 펜", ["rain", "neon", "dash"]],
+    ["rub", "지우개", ["erase", "wipe"]],
+    ["shape", "도형", ["line", "arrow", "rect", "oval", "tri"]],
+    ["stamp", "도장", ["star", "heart", "flower", "smile", "spark"]],
+    ["lasso", "올가미", ["lasso"]],
+    ["laser", "레이저 포인터", ["laser"]],
   ];
+  const SHAPES = INK_GROUPS[3][2], VAR_PENS = ["fount", "brush"], FREE_PENS = ["chalk", "fount", "brush", "pencil", "mark", "rain", "neon", "dash"];
+  const HOLD_MS = 600, LASER_MS = 900, INK_UNDO_MAX = 40;
   const PAPERS = [["", "바탕: 민무늬", svg(`<path d="M4 4h16v16H4z"/>`)], ["lines", "바탕: 줄", svg(`<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16" stroke-width="1.8"/>`)],
     ["grid", "바탕: 모눈", svg(`<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" stroke-width="1.8"/>`)]];
   // 오늘의 질문: 둘 중 하나 고르기. 날마다 하나씩 차례로 나온다
@@ -2559,7 +2688,8 @@
     ["겨울 간식은 무엇인가요?", "호빵", "군고구마"], ["하루가 더 생긴다면?", "푹 자기", "놀러 가기"], ["노래방에서 나는?", "먼저 부르기", "듣는 쪽"],
     ["급식에 한 번 더 나왔으면 하는 것은?", "돈가스", "떡볶이"], ["책은 어떻게 읽나요?", "종이책", "전자책"], ["눈이 오면 하고 싶은 것은?", "눈싸움", "눈사람"],
   ];
-  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, shown: null, stones: [], won: null, quiz: "", tool: "chalk", w: 1, mirror: false };
+  const play = { page: "", pages: [], big: false, photo: false, touched: 0, color: 0, shown: null, stones: [], won: null, quiz: "" };
+  let inkPad = null, inkCal = null; // 필기 엔진: 낙서장, 학급 달력
   let playSaved = { date: "", n: 30, ink: [], paper: 0, picked: [], votes: [0, 0], best: {} };
   function playSave() { try { if (tallyStore) tallyStore.setItem(PLAY_KEY, JSON.stringify(playSaved)); } catch (e) { /* 가득 찼으면 화면에만 남는다 */ } }
   function playLoad() {
@@ -2576,16 +2706,17 @@
       votes: same && Array.isArray(s.votes) ? [Math.max(0, +s.votes[0] || 0), Math.max(0, +s.votes[1] || 0)] : [0, 0],
       best: same && s.best && typeof s.best === "object" ? cleanBest(s.best) : {} }; // 순발력의 오늘 최고 기록
     play.shown = null;
+    if (inkPad) inkPad.forget();
     if (ok && !same) playSave(); // 지난날 것은 지운다
   }
   // 작게(앨범 자리) ↔ 크게(공지와 오른쪽 칸을 덮는다)
   function playSize(big) {
     play.big = big;
-    if (!big) { play.tool = "chalk"; play.w = 1; play.mirror = false; } // 작은 판에는 도구가 없으므로 분필로 돌아간다
+    if (!big) inkPad.reset(); // 작은 판에는 도구가 없으므로 분필로 돌아간다
     $("play").classList.toggle("big", big);
     (big ? document.querySelector("#view-normal .cols") : $("album")).append($("play"));
     // 작게 할 때: 큰 판 크기로 그려 둔 놀이판이 작은 칸 밖으로 넘쳐 판 크기를 재는 데 끼어들지 않게 접어 둔다(그 장을 그릴 때 다시 맞춘다)
-    if (!big) for (const n of document.querySelectorAll("#play .play-stage > canvas, #play .play-stage > svg")) n.style.width = n.style.height = "0px";
+    if (!big) for (const n of document.querySelectorAll("#play .play-stage > canvas, #play .play-stage > svg, #draw")) n.style.width = n.style.height = "0px";
   }
   function playGo(step) {
     const i = play.pages.indexOf(play.page);
@@ -2646,42 +2777,56 @@
     return true;
   }
 
-  // 낙서장
+  // ---- 필기 엔진: 낙서장과 학급 달력이 함께 쓴다 ----
+  // 바탕 그림(base)에는 다 그은 줄만 두고, 긋는 중인 줄·올가미로 고른 줄·레이저는 그 위 겹(top)에 그린다. 줄이 많아도 긋는 동안 느려지지 않는다
   const chalk = (cs, c) => { const v = CHALKS[c] || CHALKS[0]; return v[0] === "#" ? v : cs.getPropertyValue(v).trim() || "#f2eee3"; };
   const stampPaths = {};
-  // 줄 하나를 그린다. flip 이면 좌우를 뒤집어(거울) 그린다
-  function inkOne(g, k, w, h, dpr, col, bg, flip) {
-    const s = k.p, t = k.t || "chalk", wi = k.w >= 0 && k.w < PEN_W.length ? Math.floor(k.w) : 1;
-    const X = i => (flip ? 1 - s[i] : s[i]) * w, Y = i => s[i + 1] * h;
-    const lw = Math.max((wi ? 2 : 1.2) * dpr, w * PEN_W[wi]);
+  const widthOf = k => k.w >= 0 && k.w < PEN_W.length ? Math.floor(k.w) : 1;
+  const segDist = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
+  // 줄 하나를 그린다. flip 이면 좌우를 뒤집어(거울) 그린다. U 는 점이 저장된 단위(낙서장 1, 달력 10000), wk 는 굵기 배율
+  function inkOne(g, k, w, h, dpr, col, bg, flip, U, wk) {
+    const s = k.p, n = s.length, t = k.t || "chalk", wi = widthOf(k);
+    const X = i => (flip ? 1 - s[i] / U : s[i] / U) * w, Y = i => s[i + 1] / U * h;
+    const lw = Math.max((wi === 4 ? .8 : wi ? 2 : 1.2) * dpr, w * PEN_W[wi] * wk);
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.setLineDash([]);
     g.strokeStyle = g.fillStyle = col; g.lineWidth = lw;
     if (STAMPS[t]) { // 도장: 누른 자리에 하나
-      const paths = stampPaths[t] || (stampPaths[t] = STAMPS[t].map(([d, cut]) => [new Path2D(d), cut])), z = w * STAMP_W[wi] / 24;
+      const paths = stampPaths[t] || (stampPaths[t] = STAMPS[t].map(([d, cut]) => [new Path2D(d), cut])), z = w * STAMP_W[wi] * wk / 24;
       g.save(); g.translate(X(0), Y(0)); g.scale(z, z); g.translate(-12, -12);
       for (const [path, cut] of paths) { g.fillStyle = cut ? bg : col; g.fill(path); }
       g.restore();
       return;
     }
-    if (t === "line" || t === "rect" || t === "oval") { // 도형: 누른 곳에서 뗀 곳까지
-      if (s.length < 4) return;
+    if (SHAPES.includes(t)) { // 도형: 누른 곳에서 뗀 곳까지
+      if (n < 4) return;
       const x0 = X(0), y0 = Y(0), x1 = X(2), y1 = Y(2);
       g.beginPath();
-      if (t === "line") { g.moveTo(x0, y0); g.lineTo(x1, y1); }
+      if (t === "line" || t === "arrow") {
+        g.moveTo(x0, y0); g.lineTo(x1, y1);
+        if (t === "arrow") { // 끝에 화살촉
+          const a = Math.atan2(y1 - y0, x1 - x0), L = Math.min(Math.hypot(x1 - x0, y1 - y0) * .45, Math.max(lw * 4, 10 * dpr));
+          g.moveTo(x1 - L * Math.cos(a - .5), y1 - L * Math.sin(a - .5)); g.lineTo(x1, y1); g.lineTo(x1 - L * Math.cos(a + .5), y1 - L * Math.sin(a + .5));
+        }
+      }
       else if (t === "rect") g.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      else if (t === "tri") { g.moveTo((x0 + x1) / 2, y0); g.lineTo(x1, y1); g.lineTo(x0, y1); g.closePath(); }
       else g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
       g.stroke();
       return;
     }
-    const trace = () => {
-      g.beginPath();
-      g.moveTo(X(0), Y(0));
-      if (s.length === 2) g.lineTo(X(0) + .1, Y(0));
-      for (let i = 2; i < s.length; i += 2) g.lineTo(X(i), Y(i));
-    };
+    if (VAR_PENS.includes(t)) { // 만년필·붓: 천천히 그으면 굵고 빨리 그으면 가늘다(점마다 1~9). 붓은 처음과 끝이 뾰족하다
+      const v = k.v || "", m = n / 2, big = t === "brush";
+      const f = j => { const d = +v[j] || 5; return big ? (.5 + d * .22) * Math.min(1, (j + 1.5) / 4, (m - j + .5) / 4) : .35 + d * .13; };
+      if (m === 1) { g.beginPath(); g.arc(X(0), Y(0), Math.max(.6 * dpr, lw * f(0) / 2), 0, 7); g.fill(); return; }
+      for (let j = 1; j < m; j++) {
+        g.lineWidth = Math.max(.7 * dpr, lw * (f(j - 1) + f(j)) / 2);
+        g.beginPath(); g.moveTo(X(2 * j - 2), Y(2 * j - 2)); g.lineTo(X(2 * j), Y(2 * j)); g.stroke();
+      }
+      return;
+    }
     if (t === "rain") { // 무지개: 그은 길이를 따라 빛깔이 돈다
       let far = 0;
-      for (let i = 0; i < s.length; i += 2) {
+      for (let i = 0; i < n; i += 2) {
         const j = Math.max(0, i - 2), x0 = X(j), y0 = Y(j), x1 = X(i) + (i ? 0 : .1), y1 = Y(i);
         g.strokeStyle = `hsl(${Math.round(far / w * 1500) % 360}, 82%, 70%)`;
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
@@ -2689,7 +2834,14 @@
       }
       return;
     }
-    trace();
+    // 그 밖의 펜: 점 사이를 둥글게 잇는다
+    g.beginPath();
+    g.moveTo(X(0), Y(0));
+    if (n === 2) g.lineTo(X(0) + .1, Y(0));
+    else {
+      for (let i = 2; i < n - 2; i += 2) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 2)) / 2, (Y(i) + Y(i + 2)) / 2);
+      g.lineTo(X(n - 2), Y(n - 2));
+    }
     if (t === "erase") { g.globalCompositeOperation = "destination-out"; g.lineWidth = lw * 3; g.stroke(); }
     else if (t === "mark") { g.globalAlpha = .4; g.lineWidth = lw * 3.2; g.stroke(); }
     else if (t === "neon") { // 흐린 빛을 두 겹 깔고 가운데에 흰 심
@@ -2698,103 +2850,413 @@
       g.globalAlpha = 1; g.lineWidth = lw * .8; g.strokeStyle = "#fffdf5"; g.stroke();
     }
     else if (t === "dash") { g.setLineDash([lw * 2.2, lw * 2.6]); g.stroke(); }
+    else if (t === "pencil") { // 연필: 흐린 줄에 가는 심
+      g.globalAlpha = .45; g.lineWidth = lw * .8; g.stroke();
+      g.globalAlpha = .6; g.lineWidth = Math.max(.7 * dpr, lw * .3); g.stroke();
+    }
     else g.stroke();
   }
-  function drawInk() {
-    const c = $("draw"), stage = c.parentElement, W = stage.clientWidth, H = stage.clientHeight, dpr = window.devicePixelRatio || 1;
-    if (!W || !H) return;
-    const cw = Math.floor(Math.min(W, H * 3)), ch = Math.floor(cw / 3);
-    c.style.width = `${cw}px`; c.style.height = `${ch}px`;
-    const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const g = c.getContext("2d"), cs = getComputedStyle(c), bg = cs.getPropertyValue("--bg").trim() || "#26322d";
-    g.clearRect(0, 0, w, h);
-    g.lineCap = g.lineJoin = "round";
-    for (const k of playSaved.ink) {
-      if (!k.p.length) continue;
-      const col = chalk(cs, k.c);
-      inkOne(g, k, w, h, dpr, col, bg, false);
-      if (k.m) inkOne(g, k, w, h, dpr, col, bg, true);
+  // 줄의 뼈대(0~1 자리의 점들): 지우개와 올가미가 닿았는지 볼 때 쓴다
+  function inkBones(k, U) {
+    const s = k.p, P = [];
+    if (SHAPES.includes(k.t) && s.length >= 4) {
+      const x0 = s[0] / U, y0 = s[1] / U, x1 = s[2] / U, y1 = s[3] / U;
+      if (k.t === "line" || k.t === "arrow") return [[x0, y0], [x1, y1]];
+      if (k.t === "rect") return [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+      if (k.t === "tri") return [[(x0 + x1) / 2, y0], [x1, y1], [x0, y1], [(x0 + x1) / 2, y0]];
+      for (let i = 0; i <= 24; i++) { const a = i / 12 * Math.PI; P.push([(x0 + x1) / 2 + Math.cos(a) * (x1 - x0) / 2, (y0 + y1) / 2 + Math.sin(a) * (y1 - y0) / 2]); }
+      return P;
     }
-    g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.setLineDash([]);
-    const paper = PAPERS[playSaved.paper] || PAPERS[0];
-    c.className = [paper[0], play.mirror ? "axis" : ""].filter(Boolean).join(" ");
-    $("draw-clear").disabled = $("draw-undo").disabled = !playSaved.ink.length;
-    for (const b of $("draw-colors").children) b.setAttribute("aria-pressed", String(+b.dataset.c === play.color));
-    for (const b of $("draw-tools").children) b.setAttribute("aria-pressed", String(b.dataset.t === "mirror" ? play.mirror : b.dataset.t === play.tool));
-    for (const b of $("draw-widths").children) {
-      if (b.dataset.w) { b.setAttribute("aria-pressed", String(+b.dataset.w === play.w)); continue; }
-      b.setAttribute("aria-pressed", String(playSaved.paper > 0)); b.setAttribute("aria-label", paper[1]);
-      if (b.dataset.paper !== String(playSaved.paper)) { b.innerHTML = paper[2]; b.dataset.paper = playSaved.paper; }
-    }
+    for (let i = 0; i + 1 < s.length; i += 2) P.push([s[i] / U, s[i + 1] / U]);
+    return P;
   }
-  const drawPick = fn => () => { fn(); play.touched = Date.now(); drawInk(); };
-  $("draw-colors").replaceChildren(...CHALKS.map((v, i) => {
-    const b = el("button");
-    b.type = "button"; b.dataset.c = i; b.style.backgroundColor = v[0] === "#" ? v : `var(${v})`;
-    b.setAttribute("aria-label", CHALK_NAMES[i]);
-    b.addEventListener("click", drawPick(() => { play.color = i; if (play.tool === "erase") play.tool = "chalk"; })); // 빛깔을 고르면 지우개는 내려놓는다
-    return b;
-  }));
-  $("draw-tools").replaceChildren(...DRAW_TOOLS.map(([t, name, icon]) => {
-    const b = el("button");
-    b.type = "button"; b.dataset.t = t; b.innerHTML = icon;
-    b.setAttribute("aria-label", name);
-    b.addEventListener("click", drawPick(() => { if (t === "mirror") play.mirror = !play.mirror; else play.tool = t; }));
-    return b;
-  }));
-  $("draw-widths").replaceChildren(...["가늘게", "보통 굵기", "굵게", "아주 굵게"].map((name, i) => {
-    const b = el("button");
-    b.type = "button"; b.dataset.w = i; b.append(el("i", "dot"));
-    b.setAttribute("aria-label", name);
-    b.addEventListener("click", drawPick(() => { play.w = i; }));
-    return b;
-  }), (() => { // 다섯째 칸: 바탕을 민무늬 → 줄 → 모눈 차례로 바꾼다
-    const b = el("button");
-    b.type = "button";
-    b.addEventListener("click", drawPick(() => { playLoad(); playSaved.paper = (playSaved.paper + 1) % PAPERS.length; playSave(); }));
-    return b;
-  })());
-  {
-    const c = $("draw"), live = new Map();
-    const round = v => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
-    const spot = e => { const r = c.getBoundingClientRect(); return [round((e.clientX - r.left) / r.width), round((e.clientY - r.top) / r.height)]; };
+  const inLoop = (L, x, y) => { let hit = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[i], b = L[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit; } return hit; };
+  // o: base·top 그림판, bar 단추 자리들, groups 도구 묶음, get/put/save 줄 목록 읽기·바꾸기·저장, size() 그림판 크기, touch() 만졌음을 알림
+  function makeInk(o) {
+    const base = o.base, top = o.top, U = o.unit || 1, wk = o.wk || 1, bar = o.bar, groups = o.groups, live = new Map();
+    const st = { tool: "chalk", w: o.w0 === undefined ? 1 : o.w0, c: 0, mirror: false, sel: null, undo: [], redo: [], last: {} };
+    let cw = 0, ch = 0, dpr = 1, trail = [], raf = 0, shownGroup = "", pens = 0, sure = 0;
+    const enc = v => { v = Math.min(1, Math.max(0, v)); return U === 1 ? Math.round(v * 1000) / 1000 : Math.round(v * U); };
+    const spot = e => { const r = base.getBoundingClientRect(); return [(e.clientX - r.left) / (r.width || 1), (e.clientY - r.top) / (r.height || 1)]; };
+    const groupOf = t => groups.find(gp => gp[2].includes(t)) || groups[0];
+    const look = () => { const c = getComputedStyle(base); return [c, c.getPropertyValue(o.bgVar || "--bg").trim() || "#26322d"]; };
+    function paintOne(g, k, c, bg) {
+      const col = chalk(c, k.c);
+      inkOne(g, k, base.width, base.height, dpr, col, bg, false, U, wk);
+      if (k.m) inkOne(g, k, base.width, base.height, dpr, col, bg, true, U, wk);
+    }
+    const calm = g => { g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.setLineDash([]); };
+    function paintBase() {
+      if (!base.width) return;
+      const g = base.getContext("2d"), [c, bg] = look();
+      g.clearRect(0, 0, base.width, base.height);
+      g.lineCap = g.lineJoin = "round";
+      for (const k of o.get()) if (k.p.length && !(st.sel && st.sel.set.has(k))) paintOne(g, k, c, bg);
+      for (const lv of live.values()) if (lv.k && lv.k.t === "erase") paintOne(g, lv.k, c, bg); // 지우는 중인 줄
+      calm(g);
+    }
+    // 고른 줄을 옮기거나 늘린 자리로 바꾼 것
+    const warp = (k, sel) => Object.assign({}, k, { p: k.p.map((v, i) => { const a = sel.box[i % 2], d = i % 2 ? sel.dy : sel.dx; return enc((v / U - a) * sel.sc + a + d); }) });
+    function paintTop() {
+      if (!top.width) return;
+      const g = top.getContext("2d"), [c, bg] = look(), W = top.width, H = top.height, sel = st.sel;
+      g.clearRect(0, 0, W, H);
+      g.lineCap = g.lineJoin = "round";
+      if (sel) {
+        const moved = sel.dx || sel.dy || sel.sc !== 1;
+        for (const k of sel.items) paintOne(g, moved ? warp(k, sel) : k, c, bg);
+        calm(g);
+        const [x0, y0, x1, y1] = sel.box, padX = 8 * dpr, fx = (x0 + sel.dx) * W - padX, fy = (y0 + sel.dy) * H - padX, fw = (x1 - x0) * sel.sc * W + 2 * padX, fh = (y1 - y0) * sel.sc * H + 2 * padX;
+        g.strokeStyle = g.fillStyle = c.getPropertyValue("--butter").trim() || "#f2d88f";
+        g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 5 * dpr]); g.strokeRect(fx, fy, fw, fh); g.setLineDash([]);
+        g.beginPath(); g.arc(fx + fw, fy + fh, 7 * dpr, 0, 7); g.fill(); // 오른쪽 아래 손잡이: 끌면 커지고 작아진다
+      }
+      for (const lv of live.values()) {
+        if (lv.k && lv.k.t !== "erase") paintOne(g, lv.k, c, bg);
+        if (lv.loop && lv.loop.length > 1) { // 올가미로 두르는 중
+          calm(g);
+          g.strokeStyle = c.getPropertyValue("--butter").trim() || "#f2d88f"; g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 5 * dpr]);
+          g.beginPath(); lv.loop.forEach(([x, y], i) => i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H)); g.stroke();
+        }
+      }
+      calm(g);
+      const now = performance.now(); // 레이저: 지나간 자리가 잠깐 빛나다 사라진다. 저장하지 않는다
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b = trail[i];
+        if (!a || !b) continue;
+        const al = Math.max(0, 1 - (now - b[2]) / LASER_MS);
+        for (const [alpha, wide, col] of [[.3, 10, "#ff5a4d"], [1, 3, "#fff1ec"]]) {
+          g.globalAlpha = al * alpha; g.strokeStyle = col; g.lineWidth = wide * dpr;
+          g.beginPath(); g.moveTo(a[0] * W, a[1] * H); g.lineTo(b[0] * W, b[1] * H); g.stroke();
+        }
+      }
+      g.globalAlpha = 1;
+      for (const lv of live.values()) if (lv.laser) { // 누르고 있는 동안에는 점이 남는다
+        g.fillStyle = "#ff5a4d"; g.globalAlpha = .35; g.beginPath(); g.arc(lv.at[0] * W, lv.at[1] * H, 11 * dpr, 0, 7); g.fill();
+        g.globalAlpha = 1; g.beginPath(); g.arc(lv.at[0] * W, lv.at[1] * H, 5 * dpr, 0, 7); g.fill();
+      }
+      calm(g);
+    }
+    function glow() {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const now = performance.now();
+        trail = trail.filter((p, i) => !p || now - p[2] < LASER_MS || (trail[i + 1] && now - trail[i + 1][2] < LASER_MS));
+        while (trail.length && !trail[0]) trail.shift();
+        if (!trail.some(Boolean)) trail = [];
+        paintTop();
+        if (trail.length) glow();
+      });
+    }
+    // 줄 목록을 바꾸고 저장한다. 무르기용으로 바꾸기 전 목록을 남긴다(줄은 고치지 않고 새로 만들므로 목록만 남기면 된다)
+    function commit(next, before) {
+      st.undo.push(before || o.get());
+      if (st.undo.length > INK_UNDO_MAX) st.undo.shift();
+      st.redo = [];
+      let cut = 0;
+      while (cut < next.length && next[cut].t === "erase") cut++; // 맨 앞의 지우개 줄은 지울 것이 없다
+      if (next.length - cut > o.max) cut = next.length - o.max;
+      o.put(cut ? next.slice(cut) : next);
+      o.save();
+      return cut > 0;
+    }
+    function pick(items) { // 올가미로 고른 줄들
+      let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+      for (const k of items) {
+        const half = STAMPS[k.t] ? STAMP_W[widthOf(k)] * wk / 2 : 0;
+        for (const [x, y] of inkBones(k, U)) { x0 = Math.min(x0, x - half); x1 = Math.max(x1, x + half); y0 = Math.min(y0, y - half * cw / ch); y1 = Math.max(y1, y + half * cw / ch); }
+      }
+      st.sel = items.length ? { items, set: new Set(items), box: [Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1)], dx: 0, dy: 0, sc: 1 } : null;
+      paintBase(); paintTop(); sync();
+    }
+    function change(fn) { // 고른 줄들을 fn 으로 바꾼다(null 을 돌려주면 지운다)
+      if (!st.sel) return;
+      const before = o.get(), kept = [], next = [];
+      for (const k of before) {
+        if (!st.sel.set.has(k)) { next.push(k); continue; }
+        const made = fn(k);
+        if (made) { next.push(made); kept.push(made); }
+      }
+      commit(next, before);
+      pick(kept);
+    }
+    // 그 자리(픽셀) 가까이에 줄이 지나가는지
+    function near(k, px, py, r) {
+      if (!k.p.length || k.t === "erase") return false;
+      const wi = widthOf(k), half = STAMPS[k.t] ? STAMP_W[wi] * wk * cw / 2 : cw * PEN_W[wi] * wk * (k.t === "mark" ? 1.6 : .5), b = inkBones(k, U);
+      for (const flip of k.m ? [0, 1] : [0]) {
+        const X = i => (flip ? 1 - b[i][0] : b[i][0]) * cw, Y = i => b[i][1] * ch;
+        if (b.length === 1 && Math.hypot(X(0) - px, Y(0) - py) < r + half) return true;
+        for (let i = 1; i < b.length; i++) if (segDist(px, py, X(i - 1), Y(i - 1), X(i), Y(i)) < r + half) return true;
+      }
+      return false;
+    }
+    const reach = () => Math.max(12, cw * .012);
+    function wipeAt(x, y) { // 획 지우개: 닿은 줄을 통째로 지운다
+      const cur = o.get(), r = reach(), next = cur.filter(k => !near(k, x * cw, y * ch, r));
+      if (next.length !== cur.length) { o.put(next); paintBase(); }
+    }
+    // 한자리에 멈춰 있으면 방금 그은 줄을 반듯하게 고친다: 곧은 줄은 직선으로, 닫힌 꼴은 동그라미나 네모로
+    function snap(lv) {
+      const k = lv.k, s = k.p, n = s.length / 2;
+      lv.hold = 0;
+      if (n < 6 || !live.size || lv.snapped) return;
+      const px = i => s[2 * i] / U * cw, py = i => s[2 * i + 1] / U * ch, least = Math.max(24, cw * .03);
+      let len = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, area = 0, dev = 0;
+      for (let i = 0; i < n; i++) {
+        const x = px(i), y = py(i), j = (i + 1) % n;
+        if (i) len += Math.hypot(x - px(i - 1), y - py(i - 1));
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        area += x * py(j) - px(j) * y;
+        dev = Math.max(dev, segDist(x, y, px(0), py(0), px(n - 1), py(n - 1)));
+      }
+      const chord = Math.hypot(px(n - 1) - px(0), py(n - 1) - py(0));
+      if (chord > least && len < chord * 1.15 && dev < chord * .07) { // 곧은 줄: 펜은 그대로 두고 처음과 끝만 남긴다
+        k.p = [s[0], s[1], s[s.length - 2], s[s.length - 1]];
+        if (k.v !== undefined) k.v = "55";
+        lv.snapped = "line";
+      } else if (Math.hypot(x1 - x0, y1 - y0) > least && chord < len * .2 && len > Math.hypot(x1 - x0, y1 - y0) * 1.6) {
+        const fill = Math.abs(area) / 2 / ((x1 - x0) * (y1 - y0) || 1);
+        if (fill < .6) return;
+        k.t = fill > .88 ? "rect" : "oval";
+        k.p = [enc(x0 / cw), enc(y0 / ch), enc(x1 / cw), enc(y1 / ch)];
+        delete k.v;
+        lv.snapped = "shape";
+      } else return;
+      paintTop();
+    }
+    const holdSoon = lv => { clearTimeout(lv.hold); lv.hold = setTimeout(() => snap(lv), HOLD_MS); };
     // 펜과 지우개는 지나간 점을 모으고, 도형은 끝점만, 도장은 자리만 바꾼다
-    const point = (k, e) => {
-      const s = k.p, [x, y] = spot(e), n = s.length;
-      if (STAMPS[k.t]) { s[0] = x; s[1] = y; return; }
-      if (k.t === "line" || k.t === "rect" || k.t === "oval") { if (n < 2) s.push(x, y); s[2] = x; s[3] = y; return; }
-      if (n >= 2 && s[n - 2] === x && s[n - 1] === y) return;
+    function add(lv, e) {
+      const k = lv.k, s = k.p, t = k.t || "chalk", [fx, fy] = spot(e), x = enc(fx), y = enc(fy), n = s.length;
+      if (lv.snapped) { if (lv.snapped === "line") { s[2] = x; s[3] = y; } return; }
+      if (STAMPS[t]) { s[0] = x; s[1] = y; return; }
+      if (SHAPES.includes(t)) { if (n < 2) s.push(x, y); s[2] = x; s[3] = y; return; }
+      if (n >= 2 && Math.abs(s[n - 2] - x) + Math.abs(s[n - 1] - y) <= (o.gap || 0)) return;
+      if (k.v !== undefined) {
+        let f = 5;
+        if (lv.pen && e.pressure > 0 && e.pressure !== .5) f = 1.5 + e.pressure * 7.5; // 누르는 힘을 아는 펜이면 힘으로
+        else if (n >= 2) f = Math.max(2, Math.min(9, 9.6 - Math.hypot((x - s[n - 2]) / U * cw, (y - s[n - 1]) / U * ch) / Math.max(1, e.timeStamp - lv.t) * 3.4));
+        lv.sp += (f - lv.sp) * .4; lv.t = e.timeStamp;
+        k.v += Math.max(1, Math.min(9, Math.round(lv.sp)));
+      }
       s.push(x, y);
-    };
-    c.addEventListener("pointerdown", e => {
-      if (e.button > 0 || (e.pointerType === "touch" && (e.width > 60 || e.height > 60))) return; // 손바닥은 글씨로 치지 않는다
+      if (lv.free && Math.hypot(fx - lv.hx, (fy - lv.hy) * ch / cw) > .006) { lv.hx = fx; lv.hy = fy; holdSoon(lv); }
+    }
+    // 다 그은 줄에서 없어도 되는 점을 솎아 낸다(달력처럼 오래 두는 글씨의 자리를 아낀다)
+    function thin(k) {
+      const s = k.p, n = s.length / 2, t = k.t || "chalk";
+      if (!o.tol || n < 3 || VAR_PENS.includes(t) || !(FREE_PENS.includes(t) || t === "erase")) return;
+      const keep = new Uint8Array(n), todo = [[0, n - 1]];
+      keep[0] = keep[n - 1] = 1;
+      while (todo.length) {
+        const [a, b] = todo.pop();
+        let far = 0, at = -1;
+        for (let i = a + 1; i < b; i++) { const d = segDist(s[2 * i], s[2 * i + 1], s[2 * a], s[2 * a + 1], s[2 * b], s[2 * b + 1]); if (d > far) { far = d; at = i; } }
+        if (far > o.tol) { keep[at] = 1; todo.push([a, at], [at, b]); }
+      }
+      k.p = s.filter((_, i) => keep[i >> 1]);
+    }
+    function setTool(t) {
+      if (st.sel) { st.sel = null; paintBase(); paintTop(); }
+      st.tool = t; st.last[groupOf(t)[0]] = t;
+      sync();
+    }
+    base.addEventListener("pointerdown", e => {
+      if (e.button > 0 || (e.pointerType === "touch" && (e.width > 60 || e.height > 60 || pens > 0))) return; // 손바닥은 글씨로 치지 않는다. 펜으로 쓰는 동안에는 손도 치지 않는다
       e.preventDefault();
-      try { c.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 칸 안에서는 쓸 수 있다 */ }
-      playLoad();
-      if (playSaved.ink.length >= INK_MAX) playSaved.ink.shift();
-      const k = { c: play.color, p: [] };
-      if (play.w !== 1) k.w = play.w;
-      if (play.tool !== "chalk") k.t = play.tool;
-      if (play.mirror) k.m = 1;
-      playSaved.ink.push(k);
-      live.set(e.pointerId, k);
-      point(k, e);
-      drawInk();
+      try { base.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 칸 안에서는 쓸 수 있다 */ }
+      o.touch();
+      if (!base.width) draw();
+      const [x, y] = spot(e), t = st.tool, lv = { pen: e.pointerType === "pen" };
+      if (lv.pen) pens++;
+      live.set(e.pointerId, lv);
+      if (t === "laser") { lv.laser = true; lv.at = [x, y]; trail.push(null, [x, y, performance.now()]); glow(); return; }
+      if (t === "wipe") { lv.wipe = true; lv.before = o.get(); wipeAt(x, y); return; }
+      if (t === "lasso") {
+        const sel = st.sel;
+        lv.x = x; lv.y = y;
+        if (sel) {
+          const [x0, y0, x1, y1] = sel.box;
+          if (Math.hypot((x - x1) * cw, (y - y1) * ch) < 28) lv.mode = "size";
+          else if (x >= x0 - 12 / cw && x <= x1 + 12 / cw && y >= y0 - 12 / ch && y <= y1 + 12 / ch) lv.mode = "move";
+          if (lv.mode) return;
+          st.sel = null; paintBase(); sync();
+        }
+        lv.mode = "loop"; lv.loop = [[x, y]];
+        paintTop();
+        return;
+      }
+      const k = lv.k = { c: st.c, p: [] };
+      if (st.w !== 1) k.w = st.w;
+      if (t !== "chalk") k.t = t;
+      if (st.mirror && o.mirror) k.m = 1;
+      if (VAR_PENS.includes(t)) k.v = "";
+      lv.sp = 5; lv.t = e.timeStamp; lv.hx = x; lv.hy = y; lv.free = FREE_PENS.includes(t);
+      add(lv, e);
+      if (lv.free) holdSoon(lv);
+      if (t === "erase") paintOne(base.getContext("2d"), k, ...look()); else paintTop();
     });
-    c.addEventListener("pointermove", e => {
-      const k = live.get(e.pointerId);
-      if (!k) return;
-      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-      for (const ev of all.length ? all : [e]) point(k, ev);
-      drawInk();
+    base.addEventListener("pointermove", e => {
+      const lv = live.get(e.pointerId);
+      if (!lv) return;
+      const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [], evs = all.length ? all : [e], [x, y] = spot(e);
+      if (lv.laser) { lv.at = [x, y]; for (const ev of evs) trail.push([...spot(ev), performance.now()]); glow(); return; }
+      if (lv.wipe) { wipeAt(x, y); return; }
+      if (lv.mode) {
+        const sel = st.sel;
+        if (lv.mode === "loop") lv.loop.push([x, y]);
+        else if (lv.mode === "move") { sel.dx = Math.max(-sel.box[0], Math.min(1 - sel.box[2], x - lv.x)); sel.dy = Math.max(-sel.box[1], Math.min(1 - sel.box[3], y - lv.y)); }
+        else { const [x0, y0, x1, y1] = sel.box, bw = x1 - x0 || .001, bh = y1 - y0 || .001; sel.sc = Math.max(.25, Math.min(Math.max((x - x0) / bw, (y - y0) / bh), (1 - x0) / bw, (1 - y0) / bh, 4)); }
+        paintTop();
+        return;
+      }
+      const k = lv.k, from = Math.max(0, k.p.length - 2);
+      for (const ev of evs) add(lv, ev);
+      if (k.t === "erase") { const g = base.getContext("2d"); g.lineCap = g.lineJoin = "round"; paintOne(g, Object.assign({}, k, { p: k.p.slice(from) }), ...look()); calm(g); }
+      else paintTop();
     });
-    const end = e => { if (live.delete(e.pointerId)) playSave(); };
-    c.addEventListener("pointerup", end);
-    c.addEventListener("pointercancel", end);
-    $("draw-clear").addEventListener("click", () => { playLoad(); live.clear(); playSaved.ink = []; playSave(); drawInk(); });
-    $("draw-undo").addEventListener("click", () => { playLoad(); live.clear(); playSaved.ink.pop(); playSave(); play.touched = Date.now(); drawInk(); });
+    const end = e => {
+      const lv = live.get(e.pointerId);
+      if (!lv) return;
+      live.delete(e.pointerId);
+      clearTimeout(lv.hold);
+      if (lv.pen) pens = Math.max(0, pens - 1);
+      if (lv.laser) { trail.push(null); glow(); return; }
+      if (lv.wipe) { if (o.get() !== lv.before) { commit(o.get(), lv.before); paintBase(); sync(); } return; }
+      if (lv.mode === "loop") {
+        const L = lv.loop, cur = o.get(), xs = L.map(p => p[0]), ys = L.map(p => p[1]);
+        const tiny = Math.hypot((Math.max(...xs) - Math.min(...xs)) * cw, (Math.max(...ys) - Math.min(...ys)) * ch) < reach();
+        if (tiny) { const hit = cur.slice().reverse().find(k => near(k, L[0][0] * cw, L[0][1] * ch, reach())); pick(hit ? [hit] : []); } // 톡 누르면 그 줄 하나
+        else pick(cur.filter(k => { if (!k.p.length || k.t === "erase") return false; const b = inkBones(k, U); return b.filter(([x, y]) => inLoop(L, x, y)).length >= b.length * .6; }));
+        return;
+      }
+      if (lv.mode) { const sel = st.sel; if (sel && (sel.dx || sel.dy || sel.sc !== 1)) change(k => warp(k, sel)); return; }
+      const k = lv.k;
+      if (SHAPES.includes(k.t) && (k.p.length < 4 || (k.p[0] === k.p[2] && k.p[1] === k.p[3]))) { paintTop(); return; } // 누르기만 한 도형은 남기지 않는다
+      thin(k);
+      const g = base.getContext("2d"), cut = commit(o.get().concat([k]));
+      if (cut) paintBase();
+      else if (k.t !== "erase") { g.lineCap = g.lineJoin = "round"; paintOne(g, k, ...look()); calm(g); }
+      paintTop();
+      sync();
+    };
+    base.addEventListener("pointerup", end);
+    base.addEventListener("pointercancel", end);
+    // 단추들
+    const btn = (icon, label, fn) => {
+      const b = el("button");
+      b.type = "button"; b.innerHTML = icon; b.setAttribute("aria-label", label);
+      b.addEventListener("click", () => { o.touch(); fn(); });
+      return b;
+    };
+    bar.tools.replaceChildren(...groups.map(([key, , list]) => { const b = btn("", "", () => setTool(st.last[key] || list[0])); b.dataset.g = key; return b; }));
+    bar.widths.replaceChildren(...W_ORDER.map((w, i) => {
+      const b = btn("", W_NAMES[i], () => { st.w = w; if (st.sel) change(k => Object.assign({}, k, { w })); else sync(); });
+      b.dataset.w = w; b.append(el("i", "dot"));
+      return b;
+    }));
+    bar.colors.replaceChildren(...CHALKS.map((v, i) => {
+      const b = btn("", CHALK_NAMES[i], () => {
+        st.c = i;
+        if (st.sel) { change(k => Object.assign({}, k, { c: i })); return; }
+        if (groupOf(st.tool)[0] === "rub") setTool(st.last.pen || "chalk"); else sync(); // 빛깔을 고르면 지우개는 내려놓는다
+      });
+      b.dataset.c = i; b.style.backgroundColor = v[0] === "#" ? v : `var(${v})`;
+      return b;
+    }));
+    function undo() { if (!st.undo.length) return; st.redo.push(o.get()); o.put(st.undo.pop()); st.sel = null; live.clear(); o.save(); paintBase(); paintTop(); sync(); }
+    function redo() { if (!st.redo.length) return; st.undo.push(o.get()); o.put(st.redo.pop()); st.sel = null; live.clear(); o.save(); paintBase(); paintTop(); sync(); }
+    function clear() { if (!o.get().length) return; live.clear(); st.sel = null; commit([]); paintBase(); paintTop(); sync(); }
+    bar.undo.innerHTML = INK_UNDO; bar.redo.innerHTML = INK_REDO;
+    bar.undo.addEventListener("click", () => { o.touch(); undo(); });
+    bar.redo.addEventListener("click", () => { o.touch(); redo(); });
+    // 모두 지우기: o.sure 면 한 번 더 눌러야 지운다(오래 두는 글씨)
+    const clearName = bar.clear.textContent;
+    const unsure = () => { clearTimeout(sure); sure = 0; bar.clear.textContent = clearName; bar.clear.classList.remove("sure"); };
+    bar.clear.addEventListener("click", () => {
+      o.touch();
+      if (o.sure && !sure) { bar.clear.textContent = "한 번 더"; bar.clear.classList.add("sure"); sure = setTimeout(unsure, 3000); return; }
+      unsure(); clear();
+    });
+    // 단추의 눌림과 둘째 줄(고른 묶음의 종류, 올가미일 때는 고른 줄에 할 일)을 지금 상태에 맞춘다
+    function sync() {
+      const cur = o.get(), gp = groupOf(st.tool);
+      bar.undo.disabled = !st.undo.length; bar.redo.disabled = !st.redo.length; bar.clear.disabled = !cur.length;
+      for (const b of bar.colors.children) b.setAttribute("aria-pressed", String(+b.dataset.c === st.c));
+      for (const b of bar.widths.children) b.setAttribute("aria-pressed", String(+b.dataset.w === st.w));
+      for (const b of bar.tools.children) {
+        if (!b.dataset.g) continue;
+        const g2 = groups.find(x => x[0] === b.dataset.g), t = st.last[g2[0]] || g2[2][0];
+        b.setAttribute("aria-pressed", String(g2 === gp));
+        if (b.dataset.now !== t) { b.dataset.now = t; b.innerHTML = INK[t][1]; b.setAttribute("aria-label", g2[2].length > 1 ? `${g2[1]}: ${INK[t][0]}` : INK[t][0]); b.classList.toggle("more", g2[2].length > 1); }
+      }
+      if (shownGroup !== gp[0]) {
+        shownGroup = gp[0];
+        if (gp[0] === "lasso") {
+          const copy = btn(INK_COPY, "고른 것 하나 더 만들기", () => {
+            const sel = st.sel; if (!sel) return;
+            const shift = Math.min(.03, 1 - sel.box[2], 1 - sel.box[3]), made = sel.items.map(k => Object.assign({}, k, { p: k.p.map(v => enc(v / U + shift)) }));
+            commit(o.get().concat(made)); pick(made.filter(k => o.get().includes(k)));
+          });
+          const del = btn(INK_DEL, "고른 것 지우기", () => change(() => null));
+          copy.dataset.act = "copy"; del.dataset.act = "del";
+          bar.vars.replaceChildren(copy, del);
+        }
+        else bar.vars.replaceChildren(...(gp[2].length > 1 ? gp[2] : []).map(t => { const b = btn(INK[t][1], INK[t][0], () => setTool(t)); b.dataset.t = t; return b; }));
+      }
+      for (const b of bar.vars.children) {
+        if (b.dataset.t) b.setAttribute("aria-pressed", String(b.dataset.t === st.tool));
+        else b.disabled = !st.sel;
+      }
+      if (o.sync) o.sync(st);
+    }
+    // 그림판 크기를 맞추고 전부 다시 그린다. 그림판이 너무 커지지 않게 가로 픽셀에 한도를 둔다
+    function draw() {
+      const size = o.size();
+      if (!size) return;
+      [cw, ch] = size;
+      dpr = Math.min(window.devicePixelRatio || 1, (o.maxPx || 2200) / cw);
+      const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+      if (o.fit !== false) { base.style.width = `${cw}px`; base.style.height = `${ch}px`; }
+      for (const c of [base, top]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      paintBase(); paintTop(); sync();
+    }
+    return {
+      st, draw, sync, setTool, undo, redo, clear,
+      busy: () => live.size > 0,
+      reset() { st.tool = "chalk"; st.w = o.w0 === undefined ? 1 : o.w0; st.mirror = false; st.sel = null; unsure(); }, // 도구를 처음대로
+      forget() { st.undo = []; st.redo = []; st.sel = null; live.clear(); unsure(); }, // 다른 날·다른 달의 줄로 바뀌었다
+      drop() { cancelAnimationFrame(raf); raf = 0; trail = []; live.clear(); for (const c of [base, top]) c.width = c.height = 0; }, // 보이지 않는 동안에는 그림판을 비워 메모리를 돌려준다
+    };
   }
+
+  // 낙서장: 가로 3 세로 1 의 칸. 칸 크기에 대한 비율로 저장하므로 작게·크게를 오가도 같은 그림이다
+  {
+    const c = $("draw"), tools = $("draw-tools");
+    inkPad = makeInk({
+      base: c, top: $("draw-top"), unit: 1, wk: 1, max: INK_MAX, bgVar: "--bg", mirror: true, groups: INK_GROUPS,
+      bar: { tools, vars: $("draw-vars"), widths: $("draw-widths"), colors: $("draw-colors"), undo: $("draw-undo"), redo: $("draw-redo"), clear: $("draw-clear") },
+      get: () => { playLoad(); return playSaved.ink; }, put: a => { playSaved.ink = a; }, save: playSave,
+      touch: () => { play.touched = Date.now(); },
+      size: () => { const stage = c.closest(".play-stage"), W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return null; const cw = Math.floor(Math.min(W, H * 3)); return [cw, Math.floor(cw / 3)]; },
+      sync: st => {
+        const paper = PAPERS[playSaved.paper] || PAPERS[0], pb = tools.querySelector("[data-paper]"), mb = tools.querySelector("[data-t=mirror]");
+        c.className = [paper[0], st.mirror ? "axis" : ""].filter(Boolean).join(" ");
+        mb.setAttribute("aria-pressed", String(st.mirror));
+        pb.setAttribute("aria-pressed", String(playSaved.paper > 0)); pb.setAttribute("aria-label", paper[1]);
+        if (pb.dataset.paper !== String(playSaved.paper)) { pb.innerHTML = paper[2]; pb.dataset.paper = playSaved.paper; }
+      },
+    });
+    // 낙서장에만 있는 것: 거울처럼 양쪽에 그리기, 바탕(민무늬 → 줄 → 모눈)
+    const extra = (label, icon, fn) => { const b = el("button"); b.type = "button"; b.innerHTML = icon; b.setAttribute("aria-label", label); b.addEventListener("click", () => { play.touched = Date.now(); fn(); inkPad.sync(); }); return b; };
+    const mirror = extra("거울처럼 양쪽에 그리기", INK_MIRROR, () => { inkPad.st.mirror = !inkPad.st.mirror; });
+    const paper = extra("", "", () => { playLoad(); playSaved.paper = (playSaved.paper + 1) % PAPERS.length; playSave(); });
+    mirror.dataset.t = "mirror"; paper.dataset.paper = "-1";
+    tools.append(mirror, paper);
+  }
+  function drawInk() { inkPad.draw(); }
 
   // 뽑기: 1번부터 반 인원까지에서 하나씩. 뽑은 번호는 다시 나오지 않는다.
   // 누르면 남은 번호가 빠르게 돌다가(이때 "멈추기"를 누르면 바로, 안 누르면 1.5초 뒤) 점점 느려지고, 마지막에 엉뚱한 번호에서
@@ -3728,7 +4190,7 @@
     c.addEventListener("pointerup", end);
     c.addEventListener("pointercancel", end);
   }
-  window.boardPlay = { dots, ball, blk, merge, circle }; // 검사에서 판을 꾸며 보려고 밖에서도 보이게 둔다(읽고 고치기만, 아무 데도 보내지 않는다)
+  window.boardPlay = { dots, ball, blk, merge, circle, inkPad }; // 검사에서 판을 꾸며 보려고 밖에서도 보이게 둔다(읽고 고치기만, 아무 데도 보내지 않는다)
   {
     const m = $("merge");
     let t = null;
@@ -3838,6 +4300,141 @@
       from = null;
       if (Math.abs(dx) > far && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; playGo(dx < 0 ? 1 : -1); }
       else if (f.board && Math.hypot(dx, dy) < far / 2) ({ omok: omokTap, chess: chessTap, dots: dotsTap }[f.board] || playBig)(e);
+    });
+    window.addEventListener("pointercancel", () => { from = null; });
+  }
+
+  // ---- 학급 달력: 알림판을 옆으로 밀거나 맨 아래 줄 오른쪽의 달력 단추를 누르면 나오는 둘째 장 ----
+  // 맨 아래 줄(설정·앱)은 그대로 두고 그 위만 바뀐다. 달력에는 칠판 펜으로 글씨를 쓸 수 있고, 쓴 것은 달마다 이 칠판에만 남는다(여섯 달 지난 것은 지운다).
+  // 날짜 칸에는 칠판이 아는 것(기념일, 머리줄의 D-day 일정, 수행평가, 가정통신문 제출일, 생일)이 작게 적힌다.
+  // 수업 중 가림이 켜지면 달력도 함께 가려지고, 10분 동안 건드리지 않으면 알림판으로 돌아간다
+  const CAL_KEY = "classboard.cal.", CAL_IDLE = 10 * 60000, CAL_MAX = 1200, CAL_BACK = 6, CAL_AHEAD = 12;
+  const cal = { on: false, ym: null, key: "", ink: [], touched: 0, built: "" };
+  const btnCal = $("btn-cal");
+  const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const monthOf = d => new Date(d.getFullYear(), d.getMonth(), 1);
+  // 여섯 달보다 오래된 달의 글씨를 지운다. more 면(저장할 자리가 없을 때) 남은 것 가운데 가장 오래된 달도 하나 지운다
+  function calPrune(more) {
+    if (!tallyStore) return false;
+    const keys = [];
+    try { for (let i = 0; i < tallyStore.length; i++) { const k = tallyStore.key(i); if (k && k.startsWith(CAL_KEY)) keys.push(k); } } catch (e) { return false; }
+    const t = at(0), old = CAL_KEY + monthKey(new Date(t.getFullYear(), t.getMonth() - CAL_BACK, 1));
+    let cut = false;
+    for (const k of keys.sort()) {
+      if (k >= old && !(more && !cut && k !== cal.key)) continue;
+      try { tallyStore.removeItem(k); cut = true; } catch (e) { /* 지우지 못하면 둔다 */ }
+    }
+    return cut;
+  }
+  function calSave() {
+    if (!tallyStore) return;
+    const put = () => { if (cal.ink.length) tallyStore.setItem(cal.key, JSON.stringify({ ink: cal.ink })); else tallyStore.removeItem(cal.key); };
+    try { put(); } catch (e) { if (calPrune(true)) try { put(); } catch (_) { /* 그래도 가득 찼으면 화면에만 남는다 */ } }
+  }
+  function calLoad(ym) {
+    cal.ym = ym; cal.key = CAL_KEY + monthKey(ym);
+    let s = null;
+    try { s = JSON.parse(tallyStore && tallyStore.getItem(cal.key)); } catch (e) { s = null; }
+    cal.ink = s && Array.isArray(s.ink) ? s.ink.filter(k => k && Array.isArray(k.p)).slice(-CAL_MAX) : [];
+    inkCal.forget();
+  }
+  // 그 달의 날짜마다 적을 것: { 날: [[갈래, 글], …] }
+  let calMoon = { key: "", days: {} }; // 음력 명절은 달마다 한 번만 센다
+  function calMarks(y, m) {
+    const out = {}, put = (d, kind, text) => { if (text && d.getFullYear() === y && d.getMonth() === m) (out[d.getDate()] = out[d.getDate()] || []).push([kind, text]); };
+    if (calMoon.key !== `${y}-${m}`) {
+      calMoon = { key: `${y}-${m}`, days: {} };
+      for (let d = new Date(y, m + 1, 0).getDate(); d >= 1; d--) { const moon = LUNAR[lunar(new Date(y, m, d))]; if (moon) calMoon.days[d] = moon; }
+    }
+    // 학사일정에 같은 날 같은 이름이 있으면 기념일은 한 번만 적는다
+    const told = (d, name, alt) => data.events.some(e => e.date.getTime() === d.getTime() && (String(e.name).includes(name) || (alt && String(e.name).includes(alt))));
+    for (const e of data.events) put(e.date, "event", e.name);
+    for (const [md, name, alt] of ANNIV) { const [mm, dd] = md.split("-").map(Number), d = new Date(y, m, dd); if (mm - 1 === m && !told(d, name, alt)) put(d, "anniv", name); }
+    for (const dd of Object.keys(calMoon.days)) { const d = new Date(y, m, +dd), [name, alt] = calMoon.days[dd]; if (!told(d, name, alt)) put(d, "anniv", name); }
+    if (data.on.perf) for (const p of data.perfs) put(p.date, "perf", `${p.subject || p.text || ""} 수행`.trim());
+    if (data.on.letter) for (const l of data.letters) put(l.date, "letter", `${l.text || ""} 제출`.trim());
+    if (data.on.bday) for (const b of data.birthdays) put(b.date, "bday", `${b.name || ""} 생일`.trim());
+    return out;
+  }
+  // 달력 칸을 짠다: 월요일부터, 토·일은 좁게. 주 수(4~6)에 따라 줄 높이가 달라진다
+  function calBuild() {
+    const y = cal.ym.getFullYear(), m = cal.ym.getMonth(), today = at(0).getTime(), marks = calMarks(y, m);
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7, weeks = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7), cells = [];
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = new Date(y, m, 1 - lead + i), own = d.getMonth() === m, list = own ? marks[d.getDate()] || [] : [];
+      const cell = el("div", ["cal-day", own ? "" : "out", ["sun", "", "", "", "", "", "sat"][d.getDay()], d.getTime() === today ? "today" : ""].filter(Boolean).join(" "));
+      cell.append(el("span", "num", String(d.getDate())));
+      if (list.length) {
+        const tags = el("span", "tags");
+        for (const [kind, text] of list.slice(0, list.length > 3 ? 2 : 3)) tags.append(el("span", `tag ${kind}`, text));
+        if (list.length > 3) tags.append(el("span", "tag more", `+${list.length - 2}`));
+        cell.append(tags);
+      }
+      cells.push(cell);
+    }
+    const grid = $("cal-grid"), t = monthOf(at(0)), far = (y - t.getFullYear()) * 12 + m - t.getMonth();
+    grid.style.gridTemplateRows = `repeat(${weeks}, minmax(0, 1fr))`;
+    grid.replaceChildren(...cells);
+    $("cal-title").textContent = `${y}년 ${m + 1}월`;
+    $("cal-prev").disabled = far <= -CAL_BACK; $("cal-next").disabled = far >= CAL_AHEAD; $("cal-today").disabled = far === 0;
+    cal.built = calSign();
+  }
+  // 달력에 적힌 것이 달라졌는지 알아보는 표(달, 오늘, 적을 자료)
+  const calSign = () => [cal.key, dayKey(at(0)), data.on.perf, data.on.letter, data.on.bday,
+    JSON.stringify([data.events, data.perfs, data.letters, data.birthdays].map(l => l.map(e => [e.date.getTime(), e.name || e.subject || e.text])))].join("|");
+  function calGo(step) {
+    const next = step ? new Date(cal.ym.getFullYear(), cal.ym.getMonth() + step, 1) : monthOf(at(0)), t = monthOf(at(0));
+    const far = (next.getFullYear() - t.getFullYear()) * 12 + next.getMonth() - t.getMonth();
+    if (far < -CAL_BACK || far > CAL_AHEAD) return;
+    cal.touched = Date.now();
+    calLoad(next); calBuild(); inkCal.draw();
+  }
+  function calShow(on) {
+    on = !!on;
+    if (on === cal.on) return;
+    cal.on = on; cal.touched = Date.now();
+    document.querySelector(".board").classList.toggle("on-cal", on);
+    btnCal.innerHTML = on ? BOARD_ICON : CAL_ICON;
+    btnCal.setAttribute("aria-label", on ? "알림판으로 돌아가기" : "학급 달력");
+    if (on) { calLoad(monthOf(at(0))); calPrune(false); calBuild(); inkCal.reset(); inkCal.draw(); }
+    else setTimeout(() => { if (!cal.on) inkCal.drop(); }, 500); // 다 밀려 나간 뒤에 그림판을 비운다
+  }
+  // 다시 그릴 때마다(분마다, 자료가 바뀔 때): 오래 건드리지 않았으면 알림판으로, 날이나 자료가 바뀌었으면 칸을 다시 짠다
+  function calSync() {
+    if (!cal.on) return;
+    if (Date.now() - cal.touched > CAL_IDLE && !inkCal.busy()) { calShow(false); return; }
+    if (cal.built !== calSign()) calBuild();
+  }
+  inkCal = makeInk({
+    base: $("cal-ink"), top: $("cal-top"), unit: 10000, wk: .42, w0: 0, max: CAL_MAX, bgVar: "--panel", gap: 10, tol: 6, fit: false, sure: true, maxPx: 2400,
+    groups: INK_GROUPS.filter(g => g[0] !== "fun"),
+    bar: { tools: $("cal-tools"), vars: $("cal-vars"), widths: $("cal-widths"), colors: $("cal-colors"), undo: $("cal-undo"), redo: $("cal-redo"), clear: $("cal-clear") },
+    get: () => cal.ink, put: a => { cal.ink = a; }, save: calSave,
+    touch: () => { cal.touched = Date.now(); },
+    size: () => { const w = $("cal-wrap"); return cal.on && w.clientWidth && w.clientHeight ? [w.clientWidth, w.clientHeight] : null; },
+  });
+  Object.assign(window.boardPlay, { inkCal, cal });
+  btnCal.innerHTML = CAL_ICON;
+  btnCal.addEventListener("click", () => calShow(!cal.on));
+  $("cal-prev").addEventListener("click", () => calGo(-1));
+  $("cal-next").addEventListener("click", () => calGo(1));
+  $("cal-today").addEventListener("click", () => calGo(0));
+  $("cal").addEventListener("pointerdown", () => { cal.touched = Date.now(); });
+  window.addEventListener("resize", () => { if (cal.on) inkCal.draw(); });
+  {
+    // 옆으로 밀기: 알림판에서 왼쪽으로 밀면 달력, 달력에서(글씨 칸 밖을) 오른쪽으로 밀면 알림판. 누르는 것과 놀이 칸, 글씨 칸에서는 넘기지 않는다
+    const board = document.querySelector(".board");
+    let from = null;
+    board.addEventListener("pointerdown", e => {
+      from = null;
+      if (e.button > 0 || btnCal.hidden || e.target.closest("button, input, select, textarea, a, canvas, #play, .foot, #form, #qr-big, #poster-big, #banner, .cal-bar, .cal-wrap")) return;
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("pointerup", e => {
+      if (!from || from.id !== e.pointerId) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      from = null;
+      if (Math.abs(dx) > board.clientWidth * .12 && Math.abs(dx) > 2 * Math.abs(dy) && (dx < 0) !== cal.on) calShow(!cal.on);
     });
     window.addEventListener("pointercancel", () => { from = null; });
   }
