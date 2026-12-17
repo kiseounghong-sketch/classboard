@@ -1626,6 +1626,8 @@ const overflow = (page) => page.evaluate(() => {
     // 넓은 화면: 입력 칸 오른쪽에 늘 붙어 있고, 저장한 내용이 바로 비친다
     const ctx = await browser.newContext({ ...LOOK, viewport: { width: 1500, height: 900 } });
     const W = await ctx.newPage(); watch(W, "미리보기(넓은 화면)");
+    // 같은 브라우저에 칠판에서 고른 공지 글자 단계가 남아 있어도 미리보기는 따르지 않는다
+    await W.addInitScript(() => { try { localStorage.setItem("classboard.view", '{"notice":4}'); } catch (e) {} });
     await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
     const B = inBoard(W);
     ok(await until(async () => (await B.locator("#rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
@@ -1640,6 +1642,8 @@ const overflow = (page) => page.evaluate(() => {
     ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수") && await B.locator("#album").isVisible() && (await B.locator("#frames .frame").count()) >= 1
       && (await B.locator("#bday-names").innerText()) === "김민지" && !(await B.locator("#ac-box").isVisible()) && !(await B.locator("#btn-settings").isVisible()),
       "미리보기: 반 이름, 긴급 공지 먼저, 앨범 칸, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
+    const nf = await B.locator(".zone-notice").evaluate((z) => ({ nf: parseFloat(getComputedStyle(z).getPropertyValue("--nf")), kept: localStorage.getItem("classboard.view") }));
+    ok(nf.kept === '{"notice":4}' && nf.nf > 1.7 && nf.nf <= 2.601 && !(await B.locator("#set-pop").isVisible()), "미리보기: 공지 글자는 늘 가운데 단계에서 시작한다(칠판에서 고른 단계를 따르지 않는다)", nf);
     ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
     await W.fill("#text", "미리보기에 바로 뜨는 공지"); await W.click("#btn-send");
     ok(await until(async () => (await B.locator("#rows").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");

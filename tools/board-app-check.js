@@ -174,7 +174,14 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     // 버튼은 앱으로 넘어간다. 설정 버튼은 손이 닿는 맨 아래 줄에
     const sg = await p.locator('#btn-settings').boundingBox();
     ok(sg && sg.y + sg.height / 2 > 1080 * .93 && sg.x < 1920 * .3, 'settings button sits at the bottom left', JSON.stringify(sg));
+    // "설정"을 누르면 그 위에 칸이 뜬다(공지 글자 크기와 "앱 설정"). 앱의 설정 화면은 "앱 설정"을 눌러야 열린다
     await p.click('#btn-settings');
+    const sp = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(), pop = R('#set-pop'), a = R('#btn-app-settings'), b = R('#btn-settings');
+      return { shown: !document.getElementById('set-pop').hidden, above: pop.bottom <= b.top + 1 && pop.left >= 0, app: a.width > 0 && a.left < b.right + b.width && a.top > innerHeight * .8, steps: document.querySelectorAll('#size-pips i').length, calls: window.__calls.length }; });
+    ok(sp.shown && sp.above && sp.app && sp.steps === 5 && sp.calls === 0, 'settings opens a small row just above the button (app settings, notice text size) and calls nothing yet', JSON.stringify(sp));
+    await shot(p, 'settings-row');
+    await p.click('#btn-app-settings');
+    ok(!(await vis(p, '#set-pop')), 'opening the app settings closes the row');
     await p.click('#btn-add');
     ok(JSON.stringify(await calls(p)) === '["openSettings","addPerf"]', 'buttons call the app', JSON.stringify(await calls(p)));
     ok(!(await vis(p, '#form')), 'the example form stays closed in the app');
@@ -1087,6 +1094,61 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const old = await open(Object.assign({}, real, { notices: notices.map(({ id, seen, ...n }) => n) }), T('10:35'));
     ok(!(await vis(old, '#btn-seen')) && await old.evaluate(() => [...document.querySelectorAll('#rows .urgent')].map(e => e.textContent).join()) === '긴급,긴급' && old.errs.length === 0, 'data from an older app (no notice ids): no confirm button, plain urgent marks', JSON.stringify(old.errs));
     await old.context().close();
+  }
+  {
+    // 공지 글자 크기: 가운데 단계(2.6)에서 시작해 다 들어갈 때까지 조금씩 줄인다. 한두 낱말만 다음 줄로 넘어가면 두 단계 안쪽에서 한 줄에 넣는다.
+    // 칠판에서 고른 단계는 그 칠판에 남고, 알 수 없는 값은 가운데 단계로 읽는다
+    console.log('[notice text size in the app page]');
+    const N = (i, text, urgent = false, due = '') => ({ id: 'n' + i, text, urgent, seen: false, due });
+    const short = ['체육복 챙겨 오기', '반티 사이즈 조사', '종례가 10분 늦어집니다', '도서관 책 반납', '7교시 후 대청소', '내일 사복 등교 가능', '급식실 공사로 점심은 3층에서', '우산 챙기기', '교과서 반납', '사물함 비우기', '실내화 가져가기', '담임 면담 신청'];
+    const some = n => short.slice(0, n).map((t, i) => N(i, t));
+    const p = await open(real, T('10:35'));
+    const put = async notices => { await p.evaluate(n => { window.__data.notices = n; window.boardUpdate(); }, notices); };
+    const M = () => p.evaluate(() => {
+      const z = document.querySelector('.zone-notice'), u = document.querySelector('.board').clientWidth / 100, lis = [...document.querySelectorAll('#rows li')];
+      const lines = li => { const t = li.querySelector('.row-text') || li, cs = getComputedStyle(li), pad = t === li ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0; return Math.round((t.clientHeight - pad) / parseFloat(cs.lineHeight)); };
+      return { size: +(parseFloat(getComputedStyle(lis[0]).fontSize) / u).toFixed(2), fits: z.scrollHeight <= z.clientHeight + 1, snug: z.classList.contains('snug'), lines: lis.map(lines).join(''),
+        ruled: lis.slice(1).every(li => parseFloat(getComputedStyle(li).borderTopWidth) >= 1) && parseFloat(getComputedStyle(lis[0]).borderTopWidth) === 0, saved: localStorage.getItem('classboard.view') };
+    });
+    await put(some(3));
+    let m = await M();
+    ok(m.size === 2.6 && m.fits && !m.snug && m.lines === '111' && m.ruled && m.saved === null, 'three short notices: the middle size, a thin line between notices', JSON.stringify(m));
+    await put([N(0, '내일 1교시 전까지 진로 희망 조사서를 꼭 제출하기'), ...some(3).map((n, i) => N(i + 1, n.text))]);
+    m = await M();
+    ok(m.size < 2.6 && m.size >= 2.24 && m.lines === '1111' && m.fits, 'a notice that runs over by a word: the text shrinks a step or two so every notice fits on one line', JSON.stringify(m));
+    await put([N(0, '배움터지킴이 만족도 조사 아직 안 한 학생은 오늘까지 꼭 참여해 주세요'), ...some(3).map((n, i) => N(i + 1, n.text))]);
+    m = await M();
+    ok(m.size === 2.6 && m.lines === '2111' && m.fits, 'a long notice wraps at the chosen size instead of shrinking everything', JSON.stringify(m));
+    await fits(p, 'long notice');
+    await shot(p, 'notice-long');
+    await put(some(12));
+    m = await M();
+    ok(m.size < 2.3 && m.size >= 1.8 && m.snug && m.fits && m.lines === '1'.repeat(12) && m.ruled, 'twelve notices: tighter rows and smaller text until all of them fit (never below 1.8)', JSON.stringify(m));
+    await fits(p, 'twelve notices');
+    await shot(p, 'notice-twelve');
+    // 칠판에서 크게 고르면 그 단계에서 시작한다. 고른 단계는 다시 열어도 남는다
+    await put(some(4));
+    await p.click('#btn-settings'); await p.click('#size-up'); await p.click('#size-up');
+    m = await M();
+    ok(m.size === 3.2 && m.fits && m.saved === '{"notice":4}', 'the largest step on the board: 3.2, stored on this board', JSON.stringify(m));
+    await fits(p, 'largest step');
+    await shot(p, 'notice-largest');
+    await put(some(12));
+    m = await M();
+    ok(m.size < 2.3 && m.size >= 1.8 && m.fits, 'the largest step with twelve notices still fits everything', JSON.stringify(m));
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await put(some(4));
+    m = await M();
+    ok(m.size === 3.2 && m.saved === '{"notice":4}', 'the step survives the page being loaded again', JSON.stringify(m));
+    for (const bad of ['{"notice":9}', '{"notice":"big"}', 'nonsense', '{}']) {
+      await p.evaluate(v => localStorage.setItem('classboard.view', v), bad);
+      await p.reload(); await p.evaluate(() => document.fonts.ready);
+      await put(some(4));
+      m = await M();
+      ok(m.size === 2.6 && m.fits, `an unreadable stored value (${bad}) falls back to the middle step`, JSON.stringify(m));
+    }
+    ok(p.errs.length === 0 && (await calls(p)).every(c => !c.startsWith('error')), 'no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
   }
   {
     console.log('[time-of-day emphasis]');

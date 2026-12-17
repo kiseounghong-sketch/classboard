@@ -213,13 +213,13 @@ const addPerf = async (p, subj, text, inDays) => {
       await fits(p, 'meal hearts');
       await sec(p, 'mealboth', false);
     }
-    // 글자 크기: 공지는 3cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 한 끼씩 보일 때 1.98cqw(함께 보일 때 1.71cqw)
+    // 글자 크기: 공지는 가운데 단계인 2.6cqw(자리가 모자라도 예시의 공지 4줄은 줄 사이만 좁힌다), 급식 메뉴는 한 끼씩 보일 때 1.98cqw(함께 보일 때 1.71cqw)
     const sizes = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, f = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) / u;
       return { notice: f('#rows li'), meal: f('#lunch'), title: f('#meal-title'), fits: document.querySelector('.zone-notice').scrollHeight <= document.querySelector('.zone-notice').clientHeight + 1 }; });
-    ok(Math.abs(sizes.notice - 3) < .03 && Math.abs(sizes.meal - 1.98) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text 1.2x, one meal at a time a little larger', JSON.stringify(sizes));
+    ok(Math.abs(sizes.notice - 2.6) < .03 && Math.abs(sizes.meal - 1.98) < .03 && Math.abs(sizes.title - 1.71) < .03 && sizes.fits, 'notice text at the middle step (2.6), one meal at a time a little larger', JSON.stringify(sizes));
     const order = await p.evaluate(() => [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id));
     const mainOrder = await p.evaluate(() => [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || z.className));
-    ok(order.join() === 'album,meal-box' && mainOrder.join().replace(/ dense\w*/g, '') === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
+    ok(order.join() === 'album,meal-box' && mainOrder.join().replace(/ (dense\w*|snug)/g, '') === 'zone zone-notice,ac-box,bday-box', 'with photos: album top right, afterschool and birthday under the notices', order.join() + ' | ' + mainOrder.join());
     ok(await p.locator('#sched-box, #sched').count() === 0 && !/학사일정/.test(await p.locator('#widget').innerText()), 'no school schedule panel (only the header D-days)');
     // 앨범: 오른쪽 위 판을 채우고, 그 안 가운데에 사진 비율 그대로 액자 (포스터가 없으면 사진 한 장)
     const fr = await p.evaluate(() => {
@@ -2599,6 +2599,94 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(g.rows.every(r => !r.mark) && !(await vis(p, '#btn-poster')) && g.frames.length === 1 && !g.frames[0].sheet, `${width}: gone with the notice, the album photo alone again`, JSON.stringify(g.frames));
     await fits(p, `poster gone ${width}`);
     ok(errs.length === 0 && asked.every(u => !/^https?:/.test(u)), `${width}: no page errors, nothing fetched`, JSON.stringify([errs, asked.filter(u => /^https?:/.test(u))]));
+    await p.close();
+  }
+  // 공지 글자 크기: 가운데 단계(2.6)에서 시작하고, 공지 사이에는 가는 줄이 있다. 맨 아래 "설정"을 누르면 그 위에 조절 칸이 뜨고(5단계),
+  // 고른 단계는 이 칠판에 남는다. 다 들어가지 않으면 글자가 조금씩 줄고, 앨범 칸이 있을 때는 한 단계까지만 줄인 뒤 앨범 칸을 접는다
+  console.log('[notice text size]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    const N = () => p.evaluate(() => {
+      const q = s => document.querySelector(s), B = q('.board').getBoundingClientRect(), u = q('.board').clientWidth / 100, z = q('.zone-notice'), lis = [...document.querySelectorAll('#rows li')];
+      const pop = q('#set-pop'), R = e => e.getBoundingClientRect(), btn = q('#btn-settings');
+      return { size: +(parseFloat(getComputedStyle(lis[0]).fontSize) / u).toFixed(2), fits: z.scrollHeight <= z.clientHeight + 1, snug: z.classList.contains('snug'), album: !q('#album').hidden,
+        lines: lis.map(li => parseFloat(getComputedStyle(li).borderTopWidth) >= 1).join(), rows: lis.length,
+        pop: !pop.hidden, open: btn.getAttribute('aria-expanded'), on: [...document.querySelectorAll('#size-pips i')].map(i => i.classList.contains('on') ? 1 : 0).join(''),
+        down: q('#size-down').disabled, up: q('#size-up').disabled, app: q('#btn-app-settings').getClientRects().length > 0, say: q('#size-say').textContent,
+        above: pop.hidden || (R(pop).bottom <= R(btn).top + 1 && R(pop).left >= B.left && R(pop).right <= B.right && R(pop).top > B.top + B.height * .6),
+        low: R(btn).top > B.top + B.height * .9 && R(btn).left < B.left + B.width * .2, saved: localStorage.getItem('classboard.view') };
+    });
+    let n = await N();
+    ok(n.size === 2.6 && n.fits && n.album && n.rows === 4 && n.lines === 'false,true,true,true', `[${width}] notices start at the middle size with a thin line between them (none above the first)`, JSON.stringify(n));
+    ok(!n.pop && n.open === 'false' && n.low && n.saved === null, `[${width}] the settings button sits at the bottom left, nothing open, nothing stored`, JSON.stringify(n));
+    await p.click('#btn-settings');
+    n = await N();
+    ok(n.pop && n.open === 'true' && n.above && n.on === '00100' && !n.down && !n.up && !n.app && /3단계/.test(n.say), `[${width}] settings opens the size steps just above the button: five steps, the middle one lit, no app-settings button in the example`, JSON.stringify(n));
+    await fits(p, `size steps open ${width}`);
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/size-open.png` });
+    // 크게 한 번: 앨범 칸이 있는 예시에서는 한 단계까지만 줄여 넣는다(2.9 → 2.70). 고른 단계는 저장된다
+    await p.click('#size-up');
+    n = await N();
+    ok(n.on === '00010' && n.size > 2.6 && n.size <= 2.9 && n.fits && n.album && n.saved === '{"notice":3}' && n.pop, `[${width}] one step larger: bigger text, the album box stays, the choice is stored`, JSON.stringify(n));
+    // 크게 한 번 더: 가장 큰 단계. 앨범 칸을 접고 고른 크기 그대로 보인다
+    await p.click('#size-up');
+    n = await N();
+    ok(n.on === '00001' && n.size === 3.2 && n.fits && !n.album && n.up && !n.down && n.saved === '{"notice":4}', `[${width}] the largest step folds the album box to keep the chosen size`, JSON.stringify(n));
+    await fits(p, `largest notices ${width}`);
+    if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/size-largest.png` });
+    ok(!(await p.locator('#size-up').isEnabled()), `[${width}] no step past the largest`);
+    for (let i = 0; i < 4; i++) await p.click('#size-down');
+    n = await N();
+    ok(n.on === '10000' && n.size === 2 && n.fits && n.album && !n.snug && n.down && !n.up && n.saved === '{"notice":0}', `[${width}] the smallest step: 2.0, the album box is back`, JSON.stringify(n));
+    await fits(p, `smallest notices ${width}`);
+    // 누를 때마다 닫히는 때를 다시 센다: 마지막으로 누르고 8초 뒤에 닫힌다
+    await p.clock.fastForward(5000);
+    await p.click('#size-up');
+    await p.clock.fastForward(5000);
+    ok((await N()).pop, `[${width}] pressing a step keeps the steps open`);
+    await p.clock.fastForward(3500);
+    n = await N();
+    ok(!n.pop && n.open === 'false' && n.say === '', `[${width}] left alone for 8 seconds, the steps close`, JSON.stringify(n));
+    // 바깥을 누르거나 Esc, 단추를 다시 눌러도 닫힌다
+    await p.click('#btn-settings');
+    await p.locator('.zone-notice .zone-title').click();
+    ok(!(await N()).pop, `[${width}] a tap outside closes the steps`);
+    await p.click('#btn-settings');
+    await p.keyboard.press('Escape');
+    ok(!(await N()).pop, `[${width}] Escape closes the steps`);
+    await p.click('#btn-settings');
+    await p.click('#btn-settings');
+    ok(!(await N()).pop, `[${width}] the button itself closes them again`);
+    // 다시 열어도 고른 단계가 남아 있다 (이 칠판에만)
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    n = await N();
+    ok(n.size === 2.3 && n.saved === '{"notice":1}' && !n.pop, `[${width}] the chosen step survives a reload`, JSON.stringify(n));
+    await p.click('#btn-settings');
+    ok((await N()).on === '01000', `[${width}] and the steps show it`);
+    await p.click('#size-up');
+    await p.locator('.zone-notice .zone-title').click();
+    n = await N();
+    ok(n.size === 2.6 && n.saved === '{"notice":2}', `[${width}] back to the middle step`, JSON.stringify(n));
+    // 공지가 여섯(QR·포스터 공지): 앨범 칸을 접고 가운데 크기 그대로. 줄 끝의 QR코드와 작은 그림은 줄 안에 있다
+    await st(p, 'qr'); await st(p, 'poster');
+    n = await N();
+    const inRow = await p.evaluate(() => [...document.querySelectorAll('#rows .qr, #rows .pmark')].every(m => { const a = m.getBoundingClientRect(), l = m.closest('li').getBoundingClientRect(); return a.top >= l.top - 1 && a.bottom <= l.bottom + 1; }));
+    ok(n.rows === 6 && n.size === 2.6 && n.fits && !n.album && inRow, `[${width}] six notices: the album box folds, the text keeps its size, marks stay inside their rows`, JSON.stringify(n));
+    await fits(p, `six notices ${width}`);
+    // 종례 화면의 전달사항은 같은 단계에서 조금 더 크다(1.12배)
+    await p.clock.setFixedTime(new Date(2026, 11, 10, 16, 20, 0)); await sim(p, 'closing');
+    const closing = await p.evaluate(() => { const u = document.querySelector('.board').clientWidth / 100, z = document.querySelector('.closing-main'); return { shown: !document.getElementById('view-closing').hidden, size: +(parseFloat(getComputedStyle(z.querySelector('.rows li')).fontSize) / u).toFixed(2), fits: z.scrollHeight <= z.clientHeight + 1 }; });
+    ok(closing.shown && Math.abs(closing.size - 2.91) < .02 && closing.fits, `[${width}] closing view: the same step, a little larger`, JSON.stringify(closing));
+    await fits(p, `closing notices ${width}`);
+    // 수업 중 가려진 동안에도 설정 단추는 남는다
+    await sim(p, 'class');
+    ok(await vis(p, '#btn-settings') && !(await vis(p, '#widget')), `[${width}] the settings button stays while the board is covered`);
+    ok(errs.length === 0, `[${width}] no page errors`, JSON.stringify(errs));
     await p.close();
   }
   // 급식: 한 끼씩 보이고(오전에는 점심, 점심이 지나면 저녁) 옆으로 넘긴다. 내일 급식까지 이어지고, 내일로 가면 오늘 단추가 생기며,
