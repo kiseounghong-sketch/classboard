@@ -904,6 +904,15 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await fits(p, 'sticker, real data');
     await shot(p, 'theme-sticker');
     await p.context().close();
+    // 크레파스(밝은 테마): 입력 페이지는 themeWalnut 과 themeInk 를 함께 참으로 적는다
+    p = await open(withOn({ themeWalnut: true, themeInk: true }), D(10));
+    l = await look(p);
+    ok(l.theme === 'crayon' && l.panel === '#ece8df', 'on.themeWalnut + on.themeInk → 크레파스 (조각보도 모눈종이도 아니다)', JSON.stringify(l));
+    const wax = await p.evaluate(() => { const z = getComputedStyle(document.querySelector('#today-box')); return { scheme: getComputedStyle(document.documentElement).colorScheme, mask: (z.webkitMaskBoxImageSource || '').slice(0, 30), grain: z.backgroundImage.slice(0, 30) }; });
+    ok(wax.scheme === 'light' && wax.mask.startsWith('url(') && wax.grain.startsWith('url('), 'crayon in the app page: light colours, rough crayon edges and wax grain on the panels', JSON.stringify(wax));
+    await fits(p, 'crayon, real data');
+    await shot(p, 'theme-crayon');
+    await p.context().close();
     p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
     l = await look(p);
     ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));

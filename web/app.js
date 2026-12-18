@@ -57,9 +57,10 @@ const GAME_KEYS = [
 // 고를 수 있는 테마와 저장하는 이름. 시기별 테마와 바탕 테마(칠판 말고 셋). 칠판은 아무것도 적지 않는다.
 // 둘 다 참으로 남아 있으면 칠판은 시기별 테마를 따르므로, 읽을 때도 시기별 테마를 먼저 찾는다(그래서 앞에 둔다)
 // 스티커(밝은 테마)는 새 이름 없이 밤하늘과 모눈종이의 것을 함께 참으로 적는다(보안 규칙을 다시 붙여 넣지 않게). 그래서 이 둘보다 앞에 둔다
+// 크레파스(밝은 테마)도 같은 식으로 조각보와 모눈종이의 것을 함께 참으로 적는다
 const THEME_KEYS = {
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
-  sticker: ["themeNight", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
+  sticker: ["themeNight", "themeInk"], crayon: ["themeWalnut", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };
 const themeKeys = (name) => [].concat(THEME_KEYS[name] || []);
 const themeIn = (on) => Object.keys(THEME_KEYS).find((t) => themeKeys(t).every((k) => on[k] === true)) || "chalk";

@@ -921,6 +921,13 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "night");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o); }), "스티커에서 밤하늘로 바꾸면 themeInk 는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  // 크레파스(밝은 테마)도 조각보·모눈종이의 이름을 함께 참으로 적는다
+  await A.selectOption("#theme-base", "crayon");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeWalnut === true && o.themeInk === true && !("themeNight" in o); }), "크레파스를 고르면 themeWalnut 과 themeInk 가 함께 true, 밤하늘은 지워진다");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "crayon" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 크레파스로 보인다 (조각보나 모눈종이가 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o) && !("themeWalnut" in o); }), "크레파스에서 밤하늘로 바꾸면 themeWalnut 과 themeInk 는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
@@ -1801,6 +1808,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "jogakbo"), "조각보로 바꾸면 미리보기도 바뀐다 (themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "sticker");
     ok(await until(async () => (await themeOf()) === "sticker"), "스티커로 바꾸면 미리보기도 밝은 스티커 테마가 된다 (themeNight + themeInk)", await themeOf());
+    await W.selectOption("#theme-base", "crayon");
+    ok(await until(async () => (await themeOf()) === "crayon"), "크레파스로 바꾸면 미리보기도 크레파스 테마가 된다 (themeWalnut + themeInk)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
     await W.selectOption("#theme-base", "blossom");

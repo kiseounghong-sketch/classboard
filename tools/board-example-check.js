@@ -1173,7 +1173,8 @@ const addPerf = async (p, subj, text, inDays) => {
           .every(b => { const f = foot.getBoundingClientRect(); return b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom; }),
       };
     });
-    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef']];
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef'], ['crayon', '#ece8df']];
+    const LIGHT = ['sticker', 'crayon'], TONED = ['jogakbo', 'sticker', 'crayon'];
     for (const width of [1400, 760]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
@@ -1186,14 +1187,14 @@ const addPerf = async (p, subj, text, inDays) => {
         const c = await tone(p), a = await art(p);
         shapes.add(c.shape); panels.add(c.panel);
         ok(await p.evaluate(() => document.documentElement.dataset.theme || 'chalk') === name && c.panel === panel, `[${width}] ${name}: picked`, JSON.stringify(c));
-        if (name === 'sticker') ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bg > .6 && c.bg < .8 && c.zones >= 6,
-          `[${width}] sticker: light but toned down (not glaring), text and coloured text contrast high enough on every panel`, JSON.stringify(c));
+        if (LIGHT.includes(name)) ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bg > .55 && c.bg < .8 && c.zones >= 6,
+          `[${width}] ${name}: light but toned down (not glaring), text and coloured text contrast high enough on every panel`, JSON.stringify(c));
         else ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
           `[${width}] ${name}: dark, text contrast high enough on every panel`, JSON.stringify(c));
         ok(c.off <= 3, `[${width}] ${name}: --panel matches the see-through panel over the board`, JSON.stringify(c));
         ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
         if (name === 'chalk' || name === 'jogakbo') ok(a.svgs === 0 && !a.foot, `[${width}] ${name}: no drawing in the header or the corner`, JSON.stringify(a));
-        if (name === 'jogakbo' || name === 'sticker') ok(c.tones >= 6, `[${width}] ${name}: the panels are coloured differently`, JSON.stringify(c));
+        if (TONED.includes(name)) ok(c.tones >= 6, `[${width}] ${name}: the panels are coloured differently`, JSON.stringify(c));
         else ok(c.tones <= 2, `[${width}] ${name}: one panel tone (and the birthday panel)`, JSON.stringify(c));
         if (name === 'night') ok(a.svgs === 1 && a.stars === 7 && a.inside && a.foot, `[${width}] night in December: Orion in the free gap of the header, the moon in the corner`, JSON.stringify(a));
         if (name === 'grid') ok(a.room < 13 ? a.svgs <= 1 : a.svgs === 1 && a.marks === 2 && a.inside, `[${width}] grid: the paper plane flies in the free gap of the header`, JSON.stringify(a));
@@ -1207,6 +1208,16 @@ const addPerf = async (p, subj, text, inDays) => {
           });
           ok(k.rim && k.scheme === 'light' && k.now.includes('gradient'), `[${width}] sticker: cream die-cut rim round each panel, light colour scheme, highlighter on the current period`, JSON.stringify(k));
         }
+        if (name === 'crayon') {
+          ok(a.room < 5 ? a.svgs <= 1 : a.svgs === 1 && a.inside, `[${width}] crayon: the crayon sun (and cloud) in the free gap of the header`, JSON.stringify(a));
+          ok(a.foot, `[${width}] crayon: three crayons in the corner`, JSON.stringify(a));
+          const k = await p.evaluate(() => {
+            const z = getComputedStyle(document.querySelector('#today-box')), n = getComputedStyle(document.querySelector('.tt .now'));
+            return { mask: z.webkitMaskBoxImageSource || '', grain: z.backgroundImage, shadow: z.boxShadow, scheme: getComputedStyle(document.documentElement).colorScheme, now: n.backgroundImage, paper: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+          });
+          ok(k.mask.startsWith('url(') && k.grain.startsWith('url(') && k.shadow === 'none' && k.scheme === 'light' && k.now.startsWith('url(') && k.paper.startsWith('url('),
+            `[${width}] crayon: rough crayon edges and wax grain on each panel, no shadow, paper grain behind, the current period scribbled in yellow crayon`, JSON.stringify(k).slice(0, 300));
+        }
         await fits(p, `${name} break`);
         if (width === 1400 && name !== 'chalk') await p.locator('.board').screenshot({ path: `${out}/w-theme-${name}.png` });
         if (name === 'chalk') continue;
@@ -1218,7 +1229,7 @@ const addPerf = async (p, subj, text, inDays) => {
         await st(p, 'mock', false);
         await sim(p, 'clean');
         m = await tone(p); ma = await art(p);
-        ok(await vis(p, '#view-clean') && m.ink >= 7 && m.sub >= 4.5 && ma.inside && (!['jogakbo', 'sticker'].includes(name) || m.tones >= 6), `[${width}] ${name} clean`, JSON.stringify([m, ma]));
+        ok(await vis(p, '#view-clean') && m.ink >= 7 && m.sub >= 4.5 && ma.inside && (!TONED.includes(name) || m.tones >= 6), `[${width}] ${name} clean`, JSON.stringify([m, ma]));
         await fits(p, `${name} clean`);
         await sim(p, 'closing');
         m = await tone(p); ma = await art(p);
@@ -1230,7 +1241,7 @@ const addPerf = async (p, subj, text, inDays) => {
         ok(!(await vis(p, '#widget')) && !ma.deco && !ma.foot && await vis(p, '#btn-show'), `[${width}] ${name} class time: the drawings are hidden with the board`, JSON.stringify(ma));
         await p.click('#btn-show');
         ma = await art(p);
-        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (!['night', 'sticker'].includes(name) || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
+        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (!['night', 'sticker', 'crayon'].includes(name) || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
         await sim(p, 'break');
         await st(p, 'short'); await st(p, 'acall');
         await fits(p, `${name} short day, all 방과후 off`);

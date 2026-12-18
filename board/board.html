@@ -42,7 +42,7 @@
      머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -151,6 +151,39 @@
   :root[data-theme="sticker"] .frame { background: var(--rim); box-shadow: 0 .35cqw .9cqw rgba(84, 56, 76, .18); }
   :root[data-theme="sticker"] :is(.poster-big, .qr-big) { background: rgba(231, 222, 226, .96); }
   :root[data-theme="sticker"] .cal-day:is(.sat, .sun) { background: rgba(100, 68, 158, .06); }
+
+  /* 크레파스: 연한 회청색 색도화지에 크레파스로 칠한 판. 판마다 크레파스 빛깔이 다르고, 칠한 자리 사이로 종이 결이 군데군데 비친다(판 위의 잔 얼룩, 아래 ZGRAIN).
+     판 둘레는 손으로 칠해 끝이 고르지 않다(-webkit-mask-box-image). 지금 교시는 노란 크레파스로 쓱쓱 그어 칠한다. 그림자와 둥근 모서리는 없다.
+     종이에도 잔 결이 있다. 머리줄의 빈 곳에는 크레파스로 그린 해, 아래 구석에는 크레파스 세 자루(아래 crayonSun, CRAYONS). 움직이지 않는다 */
+  :root[data-theme="crayon"] {
+    color-scheme: light;
+    --page: #b3bdc0; --bg: #c8d0d1; --panel: #ece8df; --panel-2: #d9d5cb; --zone: var(--panel);
+    --ink: #2c2520; --sub: #564a40; --past: #776a5e; --line: rgba(44, 37, 32, .16);
+    --butter: #87460d; --on-butter: #2c2520; --pink: #9a2640; --on-pink: #ffffff;
+    --sky: #22528a; --mint: #275e3a; --lav: #573c8a; --rose: #f0c8cb; --red: #b03636;
+    --hl: #efcd5c; --on-hl: #2c2520;
+    --pen-orange: #cf6f22; --pen-red: #c2413f; --pen-blue: #3f74b8; --pen-green: #4f8a2c;
+    --r: .35cqw; --r-s: .3cqw;
+  }
+  :root[data-theme="crayon"] .board::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' seed='23' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.36 0 0 0 0 0.38 2.4 0 0 0 -1.4'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23a)'/%3E%3C/svg%3E") 0 0 / 13cqw auto; }
+  :root[data-theme="crayon"] :is(.zone, .play.big, .dock) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='9' stitchTiles='stitch' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='3' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeColorMatrix in='n' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -1.05' result='m'/%3E%3CfeComposite in='d' in2='m' operator='in' result='h'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .3' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .784 0 0 0 0 .816 0 0 0 0 .82 4.4 0 0 0 -2.75' result='g'/%3E%3CfeMerge%3E%3CfeMergeNode in='h'/%3E%3CfeMergeNode in='g'/%3E%3C/feMerge%3E%3C/filter%3E%3Cg fill='none' stroke='%23c8d0d1' stroke-linecap='round' filter='url(%23w)'%3E%3Cpath d='M66 25L146 -37M66 225L146 163M114 179L195 116M67 10L165 -66M67 210L165 134M37 -1L133 -76M37 199L133 124M-39 184L47 117M161 184L247 117M-32 131L26 86M168 131L226 86M44 82L118 24M71 118L137 67M91 59L134 25M10 20L87 -40M10 220L87 160M-1 20L91 -52M-1 220L91 148M199 20L291 -52M199 220L291 148M91 164L184 91M-30 159L30 112M170 159L230 112' stroke-width='1.0' stroke-opacity='0.26'/%3E%3Cpath d='M28 110L68 78M30 141L99 87M12 13L62 -26M12 213L62 174M50 62L105 19M93 55L167 -3M93 255L167 197M-92 109L6 33M108 109L206 33M11 166L107 91M38 115L117 54M-35 93L47 29M165 93L247 29M6 94L98 22' stroke-width='1.6' stroke-opacity='0.34'/%3E%3Cpath d='M-96 161L0 86M104 161L200 86M35 141L103 88M163 184L195 158M48 111L143 37M66 182L137 127M-19 10L78 -66M-19 210L78 134M181 10L278 -66M181 210L278 134M32 84L110 23M106 53L149 20M-7 150L40 114M193 150L240 114M-14 111L59 54M186 111L259 54M-52 12L44 -64M-52 212L44 136M148 12L244 -64M148 212L244 136' stroke-width='2.2' stroke-opacity='0.44'/%3E%3Cpath d='M22 5L79 -39M22 205L79 161M50 100L103 59M62 16L156 -57M62 216L156 143M-72 120L5 60M128 120L205 60M-8 75L75 10M192 75L275 10M62 15L160 -61M62 215L160 139M4 113L82 52M97 190L194 114M10 178L81 122M-36 194L36 138M164 194L236 138M34 195L80 159M90 89L155 38' stroke-width='2.8' stroke-opacity='0.54'/%3E%3C/g%3E%3C/svg%3E"); background-size: 15cqw auto; box-shadow: none;
+    -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='r' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .3' numOctaves='2' seed='5' result='t'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='t' scale='11' xChannelSelector='R' yChannelSelector='G' result='a'/%3E%3CfeMorphology in='a' operator='erode' radius='3.5' result='b'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='8' result='n'/%3E%3CfeColorMatrix in='n' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 -1.6' result='m'/%3E%3CfeComposite in='a' in2='m' operator='in' result='s'/%3E%3CfeMerge%3E%3CfeMergeNode in='b'/%3E%3CfeMergeNode in='s'/%3E%3C/feMerge%3E%3C/filter%3E%3Crect x='7' y='7' width='106' height='106' rx='4' filter='url(%23r)'/%3E%3C/svg%3E") 40 / 2cqw round;
+  }
+  /* 판마다 크레파스 한 자루씩: 노랑, 연두, 하늘, 살구, 연보라, 민트, 분홍, 흰색 (나란히 놓인 판끼리 빛깔이 겹치지 않게) */
+  :root[data-theme="crayon"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #efe1a3; }
+  :root[data-theme="crayon"] :is(.zone-next, .closing-next) { --zone: #d6e3ae; }
+  :root[data-theme="crayon"] .zone-more { --zone: #c8dae8; }
+  :root[data-theme="crayon"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #f0d4bb; }
+  :root[data-theme="crayon"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #dcd2ea; }
+  :root[data-theme="crayon"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #c9e2d3; }
+  :root[data-theme="crayon"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #eed1d5; }
+  :root[data-theme="crayon"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #ece8df; }
+  /* 지금 교시: 노란 크레파스로 쓱쓱 그어 칠한 자리 */
+  :root[data-theme="crayon"] :is(.tt, .mock-list) .now { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40' preserveAspectRatio='none'%3E%3Cfilter id='c' x='-5%25' y='-15%25' width='110%25' height='130%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .35' numOctaves='2' seed='4' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='3.2' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeColorMatrix in='n' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 3.1' result='m'/%3E%3CfeComposite in='d' in2='m' operator='in'/%3E%3C/filter%3E%3Cpath d='M2.0 4.0L7.3 34.5L12.7 5.5L17.0 33.1L22.9 4.0L27.6 37.0L32.7 6.3L37.9 35.6L42.4 5.5L48.3 35.1L54.0 5.7L58.3 36.0L63.7 4.2L68.0 36.5L73.1 5.9L79.1 35.9L85.1 4.6L90.9 34.8L97.0 6.5L101.4 33.5L106.0 6.9L111.1 35.5L115.9 5.0' fill='none' stroke='%23efc955' stroke-width='8.5' stroke-linejoin='round' stroke-linecap='round' filter='url(%23c)'/%3E%3C/svg%3E") center / 100% 100% no-repeat, rgba(239, 205, 92, .3); border-color: transparent; }
+  :root[data-theme="crayon"] .frame { background: #ece8df; }
+  :root[data-theme="crayon"] :is(.poster-big, .qr-big) { background: rgba(200, 208, 209, .96); }
+  :root[data-theme="crayon"] .cal-day:is(.sat, .sun) { background: rgba(87, 60, 138, .06); }
 
   /* 눈 오는 날: 실제로 눈이 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 눈구름 낀 겨울 하늘 빛 바탕에 성에 낀 유리 같은 판을 놓고,
      판 위쪽에는 눈이 소복이 얹힌다. 아래에는 눈 쌓인 언덕과 눈사람(아래 SNOWMAN). 눈이 그친 뒤에도 두 시간은 이 테마로 둔다 */
@@ -1126,6 +1159,7 @@
       <option value="jogakbo">조각보</option>
       <option value="grid">모눈종이</option>
       <option value="sticker">스티커 (밝은 테마)</option>
+      <option value="crayon">크레파스 (밝은 테마)</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
@@ -1602,7 +1636,7 @@
   }
   const SIMS = ["real", "morning", "break", "lunch", "class", "clean", "closing", "after"];
   // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마와 날씨 테마는 그때만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
-  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker"];
+  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker", "crayon"];
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
@@ -1804,11 +1838,12 @@
   // 지금 깔린 앱이 on 의 참·거짓은 그대로 넘겨주기 때문이다. 앱이 theme: { base, auto } 를 주면 그것을 먼저 따른다.
   // 저장하는 이름은 처음 만든 테마(호두, 먹)의 것 그대로다: themeWalnut 이 조각보, themeInk 가 모눈종이다 (보안 규칙을 다시 고치지 않으려는 것)
   // 스티커는 새 이름을 쓰지 않고 themeNight 와 themeInk 를 함께 참으로 적는다(입력 페이지는 다른 테마를 고를 때 이 둘을 함께 적지 않는다). 이것을 모르는 예전 화면에서는 밤하늘로 보인다
+  // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
-    const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
+    const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
     const key = Object.keys(PICKS).find(k => on[k] === true), pick = t && t.pick !== undefined ? t.pick : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
@@ -3016,6 +3051,7 @@
   const CHALKS = ["--ink", "--butter", "--pink", "--sky", "--mint", "--lav", "--pen-orange", "--pen-red", "--pen-blue", "--pen-green"];
   const CHALK_NAMES = ["흰색", "노랑", "분홍", "하늘색", "연두", "보라", "주황", "빨강", "파랑", "풀색"];
   const CHALK_NAMES_LIGHT = ["진한 보라", "귤색", "진분홍", "파랑", "초록", "보라", "주황", "빨강", "하늘색", "풀색"]; // 밝은 테마(스티커)의 종이에서 보이는 빛깔
+  const chalkName = i => lightTheme() ? (i === 0 && document.documentElement.dataset.theme === "crayon" ? "고동색" : CHALK_NAMES_LIGHT[i]) : CHALK_NAMES[i]; // 크레파스의 글자 빛깔은 고동색
   const lightTheme = () => getComputedStyle(document.documentElement).colorScheme === "light";
   // 필기 도구(낙서장과 학급 달력이 함께 쓴다). 한 줄(획)은 { c 빛깔, w 굵기, t 도구, m 거울, p 점들, v 점마다의 굵기(만년필·붓) } 로 저장한다.
   // 예전 줄({ c, p })은 보통 굵기의 분필로 그린다. 굵기 번호 0~3 은 예전 그대로이고 4 가 가장 가늘다
@@ -3538,7 +3574,7 @@
       return b;
     }));
     bar.colors.replaceChildren(...CHALKS.map((v, i) => {
-      const b = btn("", (lightTheme() ? CHALK_NAMES_LIGHT : CHALK_NAMES)[i], () => {
+      const b = btn("", chalkName(i), () => {
         st.c = i;
         if (st.sel) { change(k => Object.assign({}, k, { c: i })); return; }
         if (groupOf(st.tool)[0] === "rub") setTool(st.last.pen || "chalk"); else sync(); // 빛깔을 고르면 지우개는 내려놓는다
@@ -5046,6 +5082,38 @@
     [["#dba2b2", 13], ["#e4cc80", 10.2], ["#9fc6ad", 7.4], ["#a2bfd8", 4.6]].map(([c, r]) => `<path d="M${18 - r} 19A${r} ${r} 0 0 1 ${18 + r} 19" stroke="${c}" stroke-width="2.9"/>`).join("") +
     [[6.6, 19.6, 2.4], [9.4, 18.2, 2.6], [11.6, 20, 2], [24.4, 20, 2], [26.6, 18.2, 2.6], [29.4, 19.6, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f7f3f1"/>`).join("") +
     `<path d="M4.6 21.4H13.6M22.4 21.4H31.4" stroke="#ddd0d6" stroke-width=".7" stroke-linecap="round"/></svg>`;
+  // ---- 크레파스 테마: 머리줄의 빈 곳 오른쪽 끝에 크레파스로 그린 해(속은 위아래로 쓱쓱 칠하고 둘레에 짧은 햇살), 빈 곳이 넓으면 그 왼쪽에 구름 ----
+  // 길이의 단위는 칠판 너비의 1%. 크레파스 결은 SVG 필터로 낸다: 끝이 조금 떨리고(holes 이면 종이 결 자리가 군데군데 빈다)
+  const crayonTooth = (id, f, k, holes) => `<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="2" seed="6" result="n"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="n" scale="${k}" xChannelSelector="R" yChannelSelector="G" result="d"/>` +
+    (holes ? `<feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 0 0 0 2.55" result="m"/><feComposite in="d" in2="m" operator="in"/>` : "") + `</filter>`;
+  function crayonSun(from, to) {
+    const room = to - from, n2 = v => +v.toFixed(2);
+    if (room < 5) return "";
+    const cx = to - 2.3, cy = 2.6, r = 1.12;
+    let d = "", up = true;
+    for (let x = -r + .14; x <= r - .1; x += .3) { const h = Math.sqrt(Math.max(0, r * r - x * x)) - .14; d += `${d ? "L" : "M"}${n2(cx + x)} ${n2(cy + (up ? -h : h))}`; up = !up; }
+    const rays = [...Array(10)].map((_, k) => { const a = k * Math.PI / 5 + .2, p = q => `${n2(cx + Math.cos(a) * q)} ${n2(cy + Math.sin(a) * q)}`; return `M${p(r + .35)}L${p(r + .82)}`; }).join("");
+    let g = `<path d="${d}" stroke="#f0c04e" stroke-width=".36" stroke-linejoin="round"/>` +
+      `<circle cx="${n2(cx)}" cy="${cy}" r="${r}" stroke="#e0963a" stroke-width=".19"/>` +
+      `<path d="${rays}" stroke="#e0963a" stroke-width=".21" stroke-linecap="round"/>`;
+    if (room >= 9.5) {
+      const x = to - 6.9, y = 3.1, q = (a, b) => `${n2(x + a)} ${n2(y + b)}`;
+      g += `<path d="M${q(-1.6, .7)}Q${q(-2.15, -.2)} ${q(-1, -.4)}Q${q(-.6, -1.5)} ${q(.5, -.9)}Q${q(1.7, -1)} ${q(1.6, .1)}Q${q(2.2, .7)} ${q(1.3, .9)}Z" fill="#efebe2" stroke="#7d9cc0" stroke-width=".16" stroke-linejoin="round"/>`;
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">${crayonTooth("cr-h", 4, .14, true)}<g fill="none" filter="url(#cr-h)">${g}</g></svg>`;
+  }
+  // 아래 구석: 종이 띠를 두른 크레파스 세 자루(파랑·노랑·빨강). 끝은 닳아 뭉툭하다
+  const CRAYONS = (() => {
+    const body = "M-11.4 -1.7H7.6L11 -.55Q11.6 0 11 .55L7.6 1.7H-11.4Q-12 1.7 -12 1.1V-1.1Q-12 -1.7 -11.4 -1.7Z";
+    const one = ([c, band, x, y, deg]) => `<g transform="translate(${x} ${y}) rotate(${deg})">` +
+      `<path d="${body}" transform="translate(.3 .55)" fill="#34403f" fill-opacity=".16"/><path d="${body}" fill="${c}"/>` +
+      `<rect x="-9.2" y="-1.7" width="14.6" height="3.4" fill="${band}"/>` +
+      `<path d="M-9.2 -1.7V1.7M5.4 -1.7V1.7" stroke="${c}" stroke-width=".45"/>` +
+      `<path d="M-6.8 0H3" stroke="${c}" stroke-width=".7" stroke-linecap="round" stroke-dasharray="2.2 .9"/></g>`;
+    return `<svg viewBox="0 0 36 22" xmlns="http://www.w3.org/2000/svg">${crayonTooth("cr-f", .45, .5, false)}<g filter="url(#cr-f)">` +
+      [["#5a86c2", "#dce5ef", 17.6, 6.6, -8], ["#dfb43f", "#f3e9cf", 18.6, 12, 4], ["#c65a4d", "#f1dcd6", 17.4, 17.2, -3]].map(one).join("") + `</g></svg>`;
+  })();
   // ---- 새해 테마: 머리줄의 빈 곳 오른쪽에 방패연 하나, 연줄은 빈 곳 왼쪽 아래로 늘어진다 ----
   // 방패연: 한지(--ink), 가운데 방구멍, 위의 붉은 꼭지, 아래 색동 치마, 살대. 길이의 단위는 칠판 너비의 1%
   function kite(from, to) {
@@ -5204,6 +5272,7 @@
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },
     sticker: { head: stickers, foot: RAINBOW },
+    crayon: { head: crayonSun, foot: CRAYONS },
   };
   const update = () => { load(); render(); };
   // 글꼴이 다 실리면 글자 폭이 달라지므로 자리 맞춤을 한 번 더 한다
