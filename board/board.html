@@ -39,10 +39,11 @@
      새 학기(3/2~3/8): 이른 봄 화단. 판은 막 돋은 잎사귀 모양, 칠판 아래 가장자리에는 새싹 줄. 머리줄의 빈 곳에는 깎은 새 연필과 첫 줄(아래 pencil), 아래 구석에는 새싹 화분
      벚꽃(4/1~4/10): 밤 벚꽃길. 판은 꽃등처럼 둘레가 연분홍으로 은은히 비치고, 꽃잎이 판 뒤로 천천히 흩날린다(아래 renderPetals). 머리줄의 빈 곳에는 위에서 늘어진 벚나무 가지(아래 branch)
      감사(5/8~5/15, 어버이날~스승의 날): 손으로 만든 감사 카드. 판은 핑킹가위로 자른 카드처럼 위아래가 카네이션 꽃잎 끝 같은 잔 톱니이고, 지금 교시는 코사지의 상아빛 리본.
-     머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투 */
+     머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투
+     학교 축제(D-day의 축제 이틀 전~그날): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -424,6 +425,44 @@
       repeating-linear-gradient(135deg, rgba(244, 222, 208, .028) 0, rgba(244, 222, 208, .028) .55cqw, rgba(244, 222, 208, 0) .55cqw, rgba(244, 222, 208, 0) 1.65cqw),
       var(--bg);
   }
+  /* 학교 축제: 축제 날 밤의 무대. D-day(입력 페이지 학교 탭의 시험·방학 날짜)에 축제(○○제, 한마당)가 있으면 그 이틀 전부터 그날까지 저절로 켜지고(아래 festNear), 입력 페이지에서 고를 수도 있다.
+     칠판 바탕은 짙은 남보라 무대에 위 양쪽에서 비추는 조명 두 줄기와 무대 바닥의 금빛, 판은 먹거리 쿠폰·공연 입장권처럼 네 모서리를 둥글게 파낸 표.
+     표 빛깔은 판마다 조금씩 다르다(쪽빛, 청록, 자두, 갈색 …, 어둡고 채도가 낮다). 지금 교시는 금빛 표. 판 안과 판 제목에는 아무것도 그리지 않는다.
+     쨍한 빛깔은 머리줄의 삼각 깃발 줄(아래 bunting)에만 쓴다. 깃발은 바람에 아주 조금 흔들린다(움직임을 줄이라고 한 기기에서는 멈춘다). 아래 구석에는 무대 마이크 */
+  :root[data-theme="fest"] {
+    --page: #0d0b18; --bg: #17142a; --panel: #262241; --panel-2: #3a3460;
+    --ink: #f7f1e8; --sub: #cdc6dc; --past: #8f88a8; --line: #3d3760;
+    --butter: #f6c85f; --on-butter: #2b1d08; --pink: #ff9db0; --on-pink: #3b1420;
+    --sky: #a5ccf6; --mint: #93e0c4; --lav: #cbb9f6; --rose: #5e2a44; --red: #d0506a;
+    --r: .5cqw; --r-s: .35cqw; --scoop: .95cqw;
+  }
+  :root[data-theme="fest"] .board { --gap: 1cqw; }
+  /* 표: 네 모서리를 둥글게 파낸다(mask). 파낸 곳으로 무대 바탕이 비친다. 글자는 판 안쪽 여백에 있어 파낸 곳에 닿지 않는다. 지금 교시 칸은 작은 표 */
+  :root[data-theme="fest"] :is(.zone, .play.big, .dock, .tt .now, .mock-list .now) {
+    -webkit-mask: radial-gradient(circle at 0 0, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 0 0 / 51% 51% no-repeat, radial-gradient(circle at 100% 0, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 100% 0 / 51% 51% no-repeat, radial-gradient(circle at 0 100%, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 0 100% / 51% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 100% 100% / 51% 51% no-repeat;
+    mask: radial-gradient(circle at 0 0, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 0 0 / 51% 51% no-repeat, radial-gradient(circle at 100% 0, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 100% 0 / 51% 51% no-repeat, radial-gradient(circle at 0 100%, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 0 100% / 51% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent var(--scoop), #000 calc(var(--scoop) + .5px)) 100% 100% / 51% 51% no-repeat;
+  }
+  :root[data-theme="fest"] :is(.tt, .mock-list) .now { --scoop: .42cqw; }
+  :root[data-theme="fest"] .dock { border-radius: var(--r); padding: .5cqw .6cqw; }
+  :root[data-theme="fest"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #272a52; }
+  :root[data-theme="fest"] :is(.zone-next, .closing-next) { --zone: #1d3a3d; }
+  :root[data-theme="fest"] .zone-more { --zone: #352548; }
+  :root[data-theme="fest"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #362a1d; }
+  :root[data-theme="fest"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #233a2e; }
+  :root[data-theme="fest"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #1f3150; }
+  :root[data-theme="fest"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #45243a; }
+  :root[data-theme="fest"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #2c2742; }
+  :root[data-theme="fest"] .board::before {
+    background:
+      conic-gradient(from 132deg at 7% -12%, rgba(255, 228, 178, 0) 0deg, rgba(255, 228, 178, .075) 9deg, rgba(255, 228, 178, .075) 15deg, rgba(255, 228, 178, 0) 25deg, rgba(255, 228, 178, 0) 360deg),
+      conic-gradient(from 203deg at 93% -12%, rgba(255, 228, 178, 0) 0deg, rgba(255, 228, 178, .075) 10deg, rgba(255, 228, 178, .075) 16deg, rgba(255, 228, 178, 0) 25deg, rgba(255, 228, 178, 0) 360deg),
+      radial-gradient(ellipse 62% 16% at 50% 104%, rgba(246, 200, 95, .11), rgba(246, 200, 95, 0) 72%),
+      var(--bg);
+  }
+  /* 깃발: 줄에 매달린 꼭짓점을 축으로 아주 조금 흔들린다. 깃발마다 때를 어긋나게 둔다(아래 bunting 의 animation-delay) */
+  #deco .flag { transform-box: fill-box; transform-origin: 50% 0; animation: flutter 3.2s ease-in-out infinite alternate; }
+  @keyframes flutter { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+  @media (prefers-reduced-motion: reduce) { #deco .flag { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1163,6 +1202,7 @@
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
+      <option value="fest">학교 축제 (D-day의 축제 이틀 전~당일)</option>
       <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="blossom">벚꽃 (4/1~4/10)</option>
       <option value="thanks">감사 (5/8~5/15)</option>
@@ -1640,6 +1680,7 @@
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
+    { name: "fest", on: d => festNear(d) }, // 학교 축제: D-day의 축제 이틀 전~그날(아래 festNear). 학교의 날이라 크리스마스 같은 달력 테마보다 먼저
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
     { name: "thanks", on: d => d.getMonth() === 4 && d.getDate() >= 8 && d.getDate() <= 15 }, // 감사: 5/8(어버이날)~5/15(스승의 날)
@@ -1840,15 +1881,17 @@
   // 스티커는 새 이름을 쓰지 않고 themeNight 와 themeInk 를 함께 참으로 적는다(입력 페이지는 다른 테마를 고를 때 이 둘을 함께 적지 않는다). 이것을 모르는 예전 화면에서는 밤하늘로 보인다
   // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
+  // 학교 축제는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
     const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
-    const key = Object.keys(PICKS).find(k => on[k] === true), pick = t && t.pick !== undefined ? t.pick : key ? PICKS[key] : null;
+    const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: Object.values(PICKS).includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest"].includes(pick) ? pick : null,
     };
   }
   let data;
@@ -1889,6 +1932,15 @@
   // 졸업 테마: 졸업식 7일 전부터 당일까지. 졸업식 날은 앱이 나이스에서 읽어 준 것(grad)을 먼저 쓰고,
   // 없으면 D-day(입력 페이지의 학교 공통 D-day)에서 이름이 "졸업식"으로 끝나는 것을 쓴다(예행연습은 뺀다)
   const GRAD_DAYS = 7;
+  // 학교 축제: D-day 에 "축제", "한마당", "예술제·학예제·가요제·영화제·문화제", 학교 이름을 붙인 "○○제"(세 글자)가 있으면 그 이틀 전부터 그날까지.
+  // 준비·예행연습·회의는 아니다. 앱은 나이스 학사일정을 다 넘기지 않고 D-day 두 개(입력 페이지에서 넣은 것, 가장 가까운 시험·방학)만 넘기므로
+  // 저절로 켜지려면 입력 페이지 학교 탭의 "시험·방학 날짜"에 축제를 넣는다. 여러 날 하는 축제는 마지막 날로 넣으면 그날까지 이어진다
+  const FEST_DAYS = 2;
+  const isFest = n => { const s = String(n || "").replace(/\s+/g, ""); return (s.includes("축제") || s.includes("한마당") || /(예술|학예|가요|영화|문화)제/.test(s) || /^[가-힣]{2}제$/.test(s)) && !/준비|예행|연습|리허설|회의|협의/.test(s); };
+  function festNear(t) {
+    const t0 = new Date(t); t0.setHours(0, 0, 0, 0);
+    return data.events.some(e => { if (!isFest(e.name)) return false; const n = Math.round((e.date - t0) / DAY); return n >= 0 && n <= FEST_DAYS; });
+  }
   const isGrad = n => { const s = String(n || "").replace(/\s+/g, ""); return s.endsWith("졸업식") && !s.includes("예행"); };
   function gradNear(t) {
     const e = data.events.find(e => isGrad(e.name)), g = data.grad || (e && e.date);
@@ -5260,6 +5312,34 @@
     `<path d="M3.2 12.6L18 24.2L32.8 12.6" fill="none" stroke="var(--bow-dark)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="M18 28C14.2 25.1 12.7 22.9 14 21C15.2 19.3 17.2 19.9 18 21.5C18.8 19.9 20.8 19.3 22 21C23.3 22.9 21.8 25.1 18 28Z" fill="var(--carn)"/>` +
     `</g></svg>`;
+  // ---- 학교 축제 테마: 머리줄의 빈 곳을 가로지르는 삼각 깃발 줄. 빈 곳이 넓으면 줄을 여러 번 늘어뜨린다 ----
+  // 줄은 양 끝에서 처지는 곡선(이차 베지어)이고, 깃발은 줄의 기울기를 따라 매단다. 길이의 단위는 칠판 너비의 1%
+  const FLAGS = ["#f68b7c", "#f5c451", "#62cfae", "#74b2ec", "#b39df0", "#f48fbb"];
+  function bunting(from, to) {
+    const room = to - from, n2 = v => +v.toFixed(2);
+    if (room < 6) return "";
+    const swags = Math.max(1, Math.round(room / 15)), w = room / swags, y0 = .55, sag = 1.5;
+    let line = "", flags = "", k = 0;
+    for (let i = 0; i < swags; i++) {
+      const x0 = from + i * w, x1 = x0 + w, cx = (x0 + x1) / 2, cy = y0 + sag * 2;
+      line += `M${n2(x0)} ${y0}Q${n2(cx)} ${n2(cy)} ${n2(x1)} ${y0}`;
+      const n = Math.max(3, Math.floor(w / 1.35));
+      for (let j = 1; j < n; j++, k++) {
+        const t = j / n, x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1, y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y0;
+        const a = Math.atan2(2 * (1 - t) * (cy - y0) + 2 * t * (y0 - cy), 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx)) * 180 / Math.PI;
+        flags += `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(a)})"><path class="flag" d="M-.46 0H.46L0 1.15Z" fill="${FLAGS[k % FLAGS.length]}" style="animation-delay:${n2(-(k * .53) % 3.2)}s"/></g>`;
+      }
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><path d="${line}" fill="none" stroke="var(--sub)" stroke-opacity=".7" stroke-width=".08"/>${flags}</svg>`;
+  }
+  // 아래 구석: 무대 마이크. 둥근 머리에 그물 무늬, 손잡이, 받침대. 옆에 금빛 음표 하나
+  const MIC = `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<ellipse cx="15" cy="38" rx="7.5" ry="1.5" fill="#6f6a8a"/><path d="M15 37.6V23.5" stroke="#6f6a8a" stroke-width="1.4"/>` +
+    `<g transform="rotate(-16 15 23)"><rect x="13.3" y="11" width="3.4" height="13" rx="1.6" fill="#3d3860"/><rect x="12.4" y="9.6" width="5.2" height="2.6" rx=".8" fill="#9ea3b5"/>` +
+    `<circle cx="15" cy="6.4" r="4.4" fill="#c9cdd8"/><path d="M11.1 5H18.9M10.8 6.9H19.2M11.2 8.8H18.8M13.5 2.3V10.5M16.5 2.3V10.5" stroke="#8f95a6" stroke-width=".55"/>` +
+    `<path d="M12.6 3.4A3.6 3.6 0 0 1 16.4 2.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/></g>` +
+    `<path d="M29.4 5.2V15.6" stroke="#f6c85f" stroke-width="1.1"/><path d="M29.4 5.2Q32.6 6.2 33.2 9.2Q31.6 7.6 29.4 7.6Z" fill="#f6c85f"/>` +
+    `<ellipse cx="27.6" cy="15.8" rx="2.1" ry="1.55" transform="rotate(-22 27.6 15.8)" fill="#f6c85f"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
@@ -5268,6 +5348,7 @@
     sprout: { head: pencil, foot: SPROUT },
     blossom: { head: branch },
     thanks: { head: corsage, foot: LETTER },
+    fest: { head: bunting, foot: MIC },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },

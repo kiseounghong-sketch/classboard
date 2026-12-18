@@ -1084,6 +1084,85 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[festival theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const contrast = p => p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = k => { const h = cs.getPropertyValue(k).trim().slice(1), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const r = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return { ink: r('--ink', '--panel'), inkBg: r('--ink', '--bg'), sub: r('--sub', '--panel'), past: r('--past', '--panel'), now: r('--on-butter', '--butter'), urgent: r('--on-pink', '--pink'), bday: r('--ink', '--rose'), bg: lum('--bg') };
+    });
+    // 깃발 줄(머리줄 빈 곳), 마이크(아래 구석), 판 네 모서리를 오려 낸 입장권 모양
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const flags = [...document.querySelectorAll('#deco .flag')].map(e => e.getBoundingClientRect());
+      const pen = flags.length ? { l: Math.min(...flags.map(r => r.left)), r: Math.max(...flags.map(r => r.right)), t: Math.min(...flags.map(r => r.top)), b: Math.max(...flags.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const mask = e => { if (!e) return ''; const c = getComputedStyle(e); return c.webkitMaskImage || c.maskImage || ''; };
+      const scoops = e => (mask(e).match(/radial-gradient/g) || []).length;
+      const now = document.querySelector('.tt .now, .mock-list .now');
+      return { left, right, top, pen, flags: flags.length, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+        zone: scoops(document.querySelector('.zone-notice')), dock: scoops(dockEl), now: scoops(now), nowBg: now && getComputedStyle(now).backgroundColor,
+        back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const base = await contrast(p);
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: no festival in the example data, so chalk`);
+      await p.selectOption('#theme-pick', 'fest');
+      const c = await contrast(p);
+      ok(await theme(p) === 'fest' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#262241', `[${width}] picked fest`);
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bday >= 7 && c.bg < .03 && c.ink >= base.ink - .5, `[${width}] fest: text contrast`, JSON.stringify([c, base]));
+      await fits(p, 'fest break');
+      let k = await parts(p);
+      ok(k.zone === 4 && k.dock === 4 && k.now === 4, `[${width}] fest: panels, the dock and the period now are tickets with four scooped corners`, JSON.stringify([k.zone, k.dock, k.now]));
+      ok(k.nowBg === 'rgb(246, 200, 95)', `[${width}] fest: the period now is a gold ticket`, k.nowBg);
+      ok(k.back.includes('conic-gradient'), `[${width}] fest: stage spotlights on the board`, k.back.slice(0, 80));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] fest: the bunting stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || k.flags > 0, `[${width}] fest: a wide board has room for the bunting`, String(k.flags));
+      ok(await p.evaluate(() => document.getAnimations().length) === k.flags, `[${width}] fest: only the flags move`, JSON.stringify([await p.evaluate(() => document.getAnimations().length), k.flags]));
+      ok(k.foot && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] fest: the microphone in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-fest.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] fest: the flags hold still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'), c = e && getComputedStyle(e); return e ? (c.webkitMaskImage || c.maskImage || '') : null; });
+      ok(big !== null && (big.match(/radial-gradient/g) || []).length === 4, `[${width}] fest: the big play board is the same ticket`, String(big).slice(0, 40));
+      await fits(p, 'fest play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      await st(p, 'mock');
+      await fits(p, 'fest mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] fest mock day: bunting kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `fest ${s}`); }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] fest class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] fest: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.zone === 0 && k.dock === 0 && k.now === 0 && !k.back.includes('conic-gradient') && await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] back to chalk: no tickets, bunting, spotlights or microphone left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] fest: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
