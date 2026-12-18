@@ -78,28 +78,14 @@
       <div class="place">
         <nav class="subnav" aria-label="공지 항목">
           <button type="button" id="sub-notice-send" data-sub="notice/send" aria-current="page">공지 쓰기</button>
-          <button type="button" id="sub-notice-sent" data-sub="notice/sent">보낸 공지 <span class="n" id="c-active"></span></button>
+          <button type="button" id="sub-notice-sent" data-sub="notice/sent">공지 현황 <span class="n" id="c-active"></span></button>
           <button type="button" id="sub-notice-perf" data-sub="notice/perf">수행평가 <span class="n" id="c-perf"></span></button>
           <button type="button" id="sub-notice-letter" data-sub="notice/letter">가정통신문 <span class="n" id="c-letter"></span></button>
         </nav>
         <div class="items">
           <section class="item" id="item-notice-send" aria-labelledby="h-compose">
             <h2 id="h-compose">공지 쓰기</h2>
-            <p id="edit-bar" class="ask" hidden>보낸 공지를 고치고 있습니다. 저장하면 칠판의 그 공지가 바뀝니다. <button type="button" id="btn-edit-cancel">고치기 취소</button></p>
-            <div class="line">
-              <select id="preset-pick" aria-label="자주 쓰는 문구">
-                <option value="">자주 쓰는 문구 넣기</option>
-              </select>
-              <button type="button" id="btn-preset-edit">문구 편집</button>
-            </div>
-            <div id="preset-editor" hidden>
-              <table class="kv"><tbody id="preset-list"></tbody></table>
-              <form id="preset-add" class="line">
-                <input id="preset-input" maxlength="100" placeholder="추가할 문구" aria-label="추가할 문구">
-                <button>문구 추가</button>
-              </form>
-            </div>
-
+            <p id="edit-bar" class="ask" hidden>올라 있는 공지를 고치고 있습니다. 저장하면 칠판의 그 공지가 바뀝니다. <button type="button" id="btn-edit-cancel">고치기 취소</button></p>
             <textarea id="text" rows="3" maxlength="300" placeholder="칠판에 보일 내용" aria-label="칠판에 보일 내용"></textarea>
 
             <div class="form">
@@ -115,7 +101,7 @@
                   <input id="n-date" type="date" aria-label="일정 날짜">
                   <select id="n-period" aria-label="교시"><option value="">교시 없음</option></select>
                 </div>
-                <div class="note">일정을 알리는 공지면 넣어 주세요. 칠판 ‘공지’ 칸에 ‘12월 28일 1교시’로 보이다가 전날에는 ‘내일 공지’ 칸으로 옮겨 가고, 그날에는 ‘오늘 공지’ 칸에, 그 교시에는 ‘지금!’으로 보이고, 그날이 지나면 내려갑니다.</div>
+                <div class="note">고른 교시가 끝나면(날짜만 고르면 그날이 끝나면) 공지가 저절로 내려갑니다. 내려가는 때를 따로 정하려면 아래 ‘더 넣기’에서 고르세요.</div>
               </div>
 
               <label for="to" id="to-label" hidden>받는 반</label>
@@ -219,7 +205,7 @@
           </section>
 
           <section class="item" id="item-notice-sent" aria-labelledby="h-sent" hidden>
-            <h2 id="h-sent">보낸 공지</h2>
+            <h2 id="h-sent">공지 현황</h2>
             <h3>칠판에 보이는 공지 <span id="n-active"></span></h3>
             <p id="empty-active" class="note">지금 칠판에 보이는 공지가 없습니다.</p>
             <table id="tbl-active" class="list">

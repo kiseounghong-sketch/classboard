@@ -18,13 +18,6 @@ const AFTER_SPAN = 31; // 방과후 휴강을 기간으로 넣을 때 한 번에
 const BOARD_ON_MS = 150_000; // 칠판은 1분마다 신호를 보낸다. 2분 30초 안에 신호가 있으면 켜진 것으로 본다.
 const KEEP_PAST_MS = 7 * DAY; // 내린 공지를 이만큼 두었다가 지운다
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
-const DEFAULT_PRESETS = [
-  "○○ 교무실로 와 주세요",
-  "종례가 10분 늦어집니다",
-  "이동수업입니다. 준비물 챙겨서 이동하세요",
-  "쉬는 시간에 반장 교무실로 와 주세요",
-  "오늘 청소 당번 확인하세요",
-];
 // 칠판 화면(board/board.html)의 기본 일과표와 같은 값
 const DEFAULT_BELLS = {
   normal: { starts: ["08:40", "09:40", "10:40", "11:40", "13:20", "14:20", "15:20"], classMin: 50, clean: "16:10", closingEnd: "16:30" },
@@ -115,6 +108,24 @@ const msToYmd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${p
 const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || "");
 const toMin = (v) => +v.slice(0, 2) * 60 + +v.slice(3);
 const fromMin = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+/** 그날 그 교시가 끝나는 때(ms). 그날을 단축수업·모의고사 날로 정해 두었으면 그 일과표를 따른다. 알 수 없으면 null */
+function periodEnd(ymd, period) {
+  const t = ymdToMs(ymd);
+  if (t == null || !(period > 0)) return null;
+  const school = state.school || {}, bells = school.bells || {}, day = school.day || {};
+  const mode = day.date === ymd ? day.mode : "normal";
+  let end = null;
+  if (mode === "mock") {
+    const it = ((bells.mock || DEFAULT_MOCK).items || []).find((x) => x && x.no === `${period}교시`);
+    if (it && isTime(it.end)) end = toMin(it.end);
+  } else {
+    const kind = mode === "short" ? "short" : "normal", b = bells[kind] || DEFAULT_BELLS[kind], s = (b.starts || [])[period - 1];
+    if (isTime(s)) end = toMin(s) + (Number(b.classMin) || DEFAULT_BELLS[kind].classMin);
+  }
+  return end == null ? null : startOfDay(t) + end * 60_000;
+}
+/** 일정 공지가 저절로 내려가는 때: 교시를 골랐으면 그 교시가 끝날 때, 날짜만 골랐으면 그날 끝 */
+const eventEnd = (ymd, period) => periodEnd(ymd, period) ?? endOfDay(ymdToMs(ymd));
 
 // 지금 시각은 언제나 서버 시계로 본다. 학교 PC 의 시계가 틀려도 예약·만료·"오늘"이 어긋나지 않는다.
 let offset = 0; // 서버 시계 - 내 기기 시계
@@ -413,8 +424,6 @@ const state = {
   presence: null,  // 그 반 칠판의 마지막 신호
   allPresence: {}, // 모든 반 칠판의 마지막 신호 (관리 탭)
   school: {},
-  presets: null,
-  editingPresets: false,
   bells: null, bellsDirty: false,
   mock: null, mockDirty: false,
   zonesDirty: false,
@@ -511,10 +520,6 @@ async function loadSchool() {
   state.school = (await api.get("v2/school")) || {};
   cleanSchool();
 }
-async function loadPresets() {
-  const v = await api.get("v2/staff/presets");
-  state.presets = Array.isArray(v) ? v.filter((p) => typeof p === "string") : null;
-}
 async function loadAllPresence() {
   state.allPresence = (await api.get("v2/presence")) || {};
 }
@@ -563,7 +568,7 @@ const sortedClasses = () => Object.entries(state.classes).sort((a, b) => String(
 async function refresh(all) {
   if (!entered || document.hidden) return;
   try {
-    if (all) await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    if (all) await Promise.all([loadIndex(), loadSchool()]);
     await Promise.all([loadClass(), state.tab === "admin" ? loadAllPresence() : null]);
     if (!state.code) { show("view-newclass"); return; }
     renderAll();
@@ -660,7 +665,7 @@ async function enter() {
       offset = Math.abs(diff) > 5000 ? Math.round(diff) : 0;
       api.del(`v2/staff/clock/${session.uid}`).catch(() => {}); // 시각만 받으면 되므로 남기지 않는다
     }
-    await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    await Promise.all([loadIndex(), loadSchool()]);
     entered = true;
     cleanPosters(); // 기다리지 않는다
     if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
@@ -684,7 +689,6 @@ function renderAll() {
   renderHead();
   syncForm(); // 받는 반 칸: 반 이름과 반 개수가 바뀌었을 수 있다
   renderNotices();
-  renderPresets();
   renderPlan();
   renderClass();
   renderSchool();
@@ -1086,20 +1090,6 @@ function noticeRow(n, kind, list, i) {
   }
   row.append(actions);
   return row;
-}
-
-function renderPresets() {
-  const list = state.presets || DEFAULT_PRESETS;
-  const pick = $("preset-pick");
-  pick.replaceChildren(el("option", { value: "", text: "자주 쓰는 문구 넣기" }), ...list.map((p) => el("option", { value: p, text: p })));
-  pick.value = "";
-  $("btn-preset-edit").textContent = state.editingPresets ? "편집 끝내기" : "문구 편집";
-  $("preset-editor").hidden = !state.editingPresets;
-  if (state.editingPresets) {
-    $("preset-list").replaceChildren(...list.map((p, i) => el("tr", {},
-      el("td", { text: p }),
-      el("td", {}, removeButton(p, () => savePresets(list.filter((_, j) => j !== i)))))));
-  }
 }
 
 // ---- 수행평가, 가정통신문 (공지 탭의 항목)
@@ -1596,7 +1586,7 @@ async function restoreBackup() {
   for (const id of ["btn-restore-class", "btn-restore-school"]) $(id).disabled = true;
   const ok = await run("restore-msg", async () => {
     await api.patch("v2", patch);
-    await Promise.all([loadIndex(), loadSchool(), loadPresets()]);
+    await Promise.all([loadIndex(), loadSchool()]);
     state.bells = null; state.mock = null; state.bellsDirty = state.mockDirty = state.zonesDirty = false; // 고치던 일과표는 되돌린 것으로 다시 읽는다
     await loadClass();
   }, "되돌리지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.",
@@ -1643,17 +1633,6 @@ function cleanLink(value) {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   const found = splitLink(url.href);
   return found.link === url.href && !found.text ? url.href : null; // 칠판이 읽을 주소와 한 글자도 다르지 않을 때만 받는다
-}
-
-function usePreset(p) {
-  const t = $("text");
-  t.value = p;
-  t.focus();
-  const i = p.indexOf("○○"); // 이름 자리가 있으면 바로 덮어쓸 수 있게 선택해 둔다
-  if (i >= 0) t.setSelectionRange(i, i + 2); else t.setSelectionRange(p.length, p.length);
-}
-function savePresets(list) {
-  return saveThen("msg", () => api.put("v2/staff/presets", list.slice(0, 30)), loadPresets);
 }
 
 // ---- 받는 반: 이 반, 학년 묶음, 모든 반. 학년은 반 이름 앞의 숫자에서 읽는다("1학년 3반", "1-3")
@@ -1772,9 +1751,9 @@ function syncForm() {
   $("urgent-opts").hidden = !urgent;
   $("when-at").hidden = !later;
   if (later && !$("when-at").value) $("when-at").value = toLocalInput(Math.ceil((serverNow() + 5 * 60_000) / 600_000) * 600_000);
-  // 일정 날짜를 넣었으면 "오늘 끝까지" 대신 그 날 끝까지 (그날이 지나면 내려간다)
-  const eventDay = $("n-date").value && daysTo($("n-date").value) > 0;
-  $("until").querySelector('option[value="today"]').textContent = eventDay ? "일정 날 끝까지" : later ? "그날 끝까지" : "오늘 끝까지";
+  // 일정 날짜·교시를 넣었으면 "오늘 끝까지" 대신 그 교시가 끝날 때, 교시가 없으면 그 날 끝까지
+  const eventDay = $("n-date").value && daysTo($("n-date").value) > 0, eventPeriod = $("n-date").value && Number($("n-period").value) > 0;
+  $("until").querySelector('option[value="today"]').textContent = eventPeriod ? `${$("n-period").value}교시 끝날 때` : eventDay ? "일정 날 끝까지" : later ? "그날 끝까지" : "오늘 끝까지";
   $("until").querySelector('option[value="tomorrow"]').textContent = later ? "그다음 날 끝까지" : "내일 끝까지";
 
   const dueOpt = $("until").querySelector('option[value="due"]');
@@ -1857,13 +1836,17 @@ async function send() {
     case "week": until = base + 7 * DAY; break;
     case "due": until = endOfDay(ymdToMs(due)); break;
     case "custom": until = parseLocal($("until-at").value); break;
-    default: until = endOfDay(date && daysTo(date) > 0 ? ymdToMs(date) : base); // 일정 날짜가 있으면 그날 끝까지
+    default: // 교시를 고르면 그 교시가 끝날 때, 날짜만 고르면 그날 끝까지
+      if (date && period && periodEnd(date, period) != null) until = periodEnd(date, period);
+      else until = endOfDay(date && daysTo(date) > 0 ? ymdToMs(date) : base);
   }
   if (ed && $("until").value === "custom" && $("until-at").value === ed.untilAt) {
     until = ed.expireAt; // 손대지 않은 내리는 때는 그대로
-    // 다만 일정 날 끝에 내려가던 공지의 날짜를 바꾸면 새 날짜 끝으로 옮긴다
-    if (ed.date && date && date !== ed.date && ed.expireAt === endOfDay(ymdToMs(ed.date))) until = endOfDay(ymdToMs(date));
+    // 다만 저절로 내려가던 일정 공지(그날 끝, 그 교시 끝)의 날짜·교시를 바꾸면 새 날짜·교시에 맞춰 옮긴다
+    const auto = ed.date && (ed.expireAt === endOfDay(ymdToMs(ed.date)) || ed.expireAt === periodEnd(ed.date, ed.period));
+    if (auto && date && (date !== ed.date || period !== ed.period)) until = eventEnd(date, period);
   }
+  if (date && period && until === periodEnd(date, period) && until <= base) { err.textContent = "고른 교시가 이미 끝났습니다. 날짜나 교시를 다시 골라 주세요."; $("n-period").focus(); return; }
   if (until == null) { err.textContent = "내릴 시각을 정해 주세요."; return; }
   if (until <= base) { err.textContent = "내리는 때가 띄우는 때보다 뒤여야 합니다."; return; }
 
@@ -2371,16 +2354,6 @@ function bindUi() {
   $("btn-photo").addEventListener("click", () => $("photo-file").click());
   $("photo-file").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await uploadPhotos(files); });
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
-  $("preset-pick").addEventListener("change", (e) => { if (e.target.value) usePreset(e.target.value); e.target.value = ""; });
-  $("btn-preset-edit").addEventListener("click", () => { state.editingPresets = !state.editingPresets; renderPresets(); });
-  $("preset-add").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const v = $("preset-input").value.trim();
-    if (!v) return;
-    const list = state.presets || DEFAULT_PRESETS;
-    if (!list.includes(v)) savePresets([...list, v]);
-    $("preset-input").value = "";
-  });
 
   // 일정
   addDated("form-perf", "perf-msg", () => `v2/classes/${state.code}/perfs`, (cur) => {
