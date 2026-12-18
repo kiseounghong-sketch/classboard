@@ -382,6 +382,40 @@ const overflow = (page) => page.evaluate(() => {
     await A.click("#sub-notice-sent");
   }
 
+  // 공지 현황 표 오른쪽 위 ‘공지 쓰기’: 공지 쓰기 칸이 창으로 열린다. 닫으면 적어 둔 것은 남고, 보내면 창이 닫히고 공지 현황에 알린다
+  console.log("공지 쓰기 창");
+  {
+    const dlg = () => A.evaluate(() => { const d = document.querySelector("#dlg-compose"); return { open: d.open === true, has: d.contains(document.querySelector("#text")), modal: d.matches(":modal") }; });
+    const [bt, tb] = [await A.locator("#btn-compose-pop").boundingBox(), await A.locator("#tbl-active").boundingBox()];
+    ok((await isAt(A, "notice", "sent")) === true && await sees(A, "#btn-compose-pop") && bt.y + bt.height <= tb.y + 1 && bt.x + bt.width >= tb.x + tb.width - 2,
+      "공지 현황 표 오른쪽 위에 ‘공지 쓰기’ 단추가 있다", JSON.stringify([bt, tb]));
+    await A.click("#btn-compose-pop");
+    let d = await dlg();
+    const behind = () => A.evaluate(() => location.hash === "#notice/sent" && document.querySelector("#sub-notice-sent").getAttribute("aria-current") === "page" && !document.querySelector("#item-notice-sent").hidden);
+    ok(d.open && d.has && d.modal && await sees(A, "#text") && await A.evaluate(() => document.activeElement.id === "text") && await behind(),
+      "누르면 공지 쓰기 창이 열리고 입력 칸에 커서가 간다 (뒤는 공지 현황 그대로)", JSON.stringify([d, await A.evaluate(() => document.activeElement.id), await behind()]));
+    await A.fill("#text", "창에서 쓴 공지");
+    await A.keyboard.press("Escape");
+    d = await until(async () => { const x = await dlg(); return !x.open && !x.has ? x : null; }) || await dlg();
+    ok(!d.open && !d.has && (await isAt(A, "notice", "sent")) === true && !(await sees(A, "#text")), "Esc 로 닫으면 공지 쓰기 칸이 제자리로 돌아간다", JSON.stringify(d));
+    await A.click("#btn-compose-pop");
+    ok((await A.inputValue("#text")) === "창에서 쓴 공지", "다시 열면 적어 둔 글이 그대로 있다");
+    await A.click("#btn-pop-close");
+    ok(!(await dlg()).open, "닫기 단추로 닫는다");
+    await A.click("#btn-compose-pop");
+    const before = Object.keys(await notices()).length;
+    await A.click("#btn-send");
+    const np = await until(async () => find(await notices(), (n) => n.text === "창에서 쓴 공지"));
+    d = await until(async () => { const x = await dlg(); return !x.open && !x.has ? x : null; }) || await dlg();
+    ok(np && Object.keys(await notices()).length === before + 1 && !d.open && !d.has && (await isAt(A, "notice", "sent")) === true
+      && await until(async () => (await text(A, "#sent-msg")).startsWith("보냈습니다")) && (await text(A, "#list-active")).includes("창에서 쓴 공지"),
+      "창에서 보내면 창이 닫히고 공지 현황에 ‘보냈습니다’와 새 공지가 보인다", JSON.stringify([d, np && np[1]]));
+    ok((await A.inputValue("#text")) === "", "보낸 뒤 입력 칸이 비워진다");
+    await db("DELETE", `v2/classes/${code}/notices/${np[0]}`); // 아래 점검의 공지 수가 그대로이게
+    await wake(A);
+    ok(await until(async () => !(await text(A, "#list-active")).includes("창에서 쓴 공지")), "(시험용 공지를 지웠다)");
+  }
+
   await A.click(`tr[data-id="${n1[0]}"] button:has-text("내리기")`);
   ok(await until(async () => Math.abs(((await notices())[n1[0]] || {}).expireAt - Date.now()) < 5000), "내리기: 내리는 때가 지금으로 바뀐다");
   ok(await until(async () => (await A.locator("#list-past").innerText().catch(() => "")) !== "" || (await A.locator("#list-past tr").count()) === 1), "내린 공지는 지난 공지로 간다");

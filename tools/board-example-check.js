@@ -2868,6 +2868,71 @@ const addPerf = async (p, subj, text, inDays) => {
     ok(errs.length === 0, `[${width}] meal slides: no page errors`, JSON.stringify(errs));
     await p.close();
   }
+  // 시간표: 칸을 옆으로 밀어 다음 등교일 시간표를 넘겨 본다(단추는 없다. 달력은 열리지 않는다).
+  // 1분 동안 시간표 칸을 건드리지 않으면 먼저 보이는 장(마지막 교시 전에는 오늘, 뒤에는 다음 등교일)으로 돌아온다. 넘겨도 칸은 제자리다
+  console.log('[timetable pages]');
+  for (const width of [1400, 760]) {
+    const p = await b.newPage({ viewport: { width, height: 1200 } });
+    const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    const T = () => p.evaluate(() => {
+      const q = s => document.querySelector(s), r = s => q(s).getBoundingClientRect();
+      const lis = [...document.querySelectorAll('#tt li')];
+      return { title: q('#tt-title').textContent, buttons: q('#tt-box').querySelectorAll('button').length,
+        first: lis[0] ? lis[0].innerText.replace(/\s+/g, ' ') : '', n: lis.length, now: lis.filter(l => l.classList.contains('now')).length, past: lis.filter(l => l.classList.contains('past')).length,
+        next: q('#tt-box').classList.contains('next'), box: [r('#tt-box').left, r('#tt-box').top, r('#tt-box').width, r('#tt-box').height].map(Math.round),
+        cal: q('.board').classList.contains('on-cal') };
+    });
+    const box = s => p.locator(s).boundingBox();
+    const settle = () => p.evaluate(() => Promise.all(document.querySelector('#tt').getAnimations().map(a => a.finished)));
+    const swipe = async dx => { const r = await box('#tt'), x = r.x + r.width / 2, y = r.y + r.height * .5; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y, { steps: 3 }); await p.mouse.move(x + dx, y, { steps: 3 }); await p.mouse.up(); await settle(); };
+    const far = (await box('.board')).width * .08;
+    let t = await T();
+    const t0 = t;
+    ok(t.title === '오늘 시간표' && t.buttons === 0 && t.n === 7 && t.now === 1 && !t.next, `[${width}] in the day: today's timetable, no buttons`, JSON.stringify(t));
+    await swipe(-far);
+    t = await T();
+    ok(t.title === '내일 시간표' && t.next && t.first === '1교시 수학' && t.now === 0 && t.past === 0 && t.box.join() === t0.box.join() && !t.cal,
+      `[${width}] swipe left → tomorrow's timetable; the column stays put and the calendar stays shut`, JSON.stringify(t));
+    await fits(p, 'timetable: tomorrow');
+    if (width === 1400) await p.locator('#tt-box').screenshot({ path: `${out}/w-tt-tomorrow.png` });
+    await swipe(-far);
+    ok((await T()).title === '내일 시간표' && !(await T()).cal, `[${width}] swiping past the end stays there`);
+    await swipe(far);
+    t = await T();
+    ok(t.title === '오늘 시간표' && t.now === 1 && !t.cal, `[${width}] swipe right → today`, JSON.stringify(t));
+    // 짧게 밀거나 위아래로 민 것은 넘기지 않는다
+    { const r = await box('#tt'), x = r.x + r.width / 2, y = r.y + r.height * .5; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - 4, y + far, { steps: 4 }); await p.mouse.up(); }
+    ok((await T()).title === '오늘 시간표', `[${width}] a mostly vertical drag does not turn the page`);
+    // 1분 동안 건드리지 않으면 돌아온다. 칸을 건드리면 1분을 다시 센다. 다시 그려도 넘겨 둔 장은 그대로다
+    await swipe(-far);
+    await p.clock.runFor(40000);
+    ok((await T()).title === '내일 시간표', `[${width}] 40 seconds later: still tomorrow`);
+    { const r = await box('#tt-title'); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); }
+    await p.clock.runFor(40000);
+    ok((await T()).title === '내일 시간표', `[${width}] touching the column starts the minute again`);
+    await st(p, 'noac'); await st(p, 'noac', false);
+    ok((await T()).title === '내일 시간표', `[${width}] a redraw keeps the page it was turned to`);
+    await p.clock.runFor(25000);
+    t = await T();
+    ok(t.title === '오늘 시간표' && t.now === 1, `[${width}] a minute untouched → back to today`, JSON.stringify(t));
+    // 방과 후: 내일이 먼저. 오른쪽으로 밀면 지난 오늘 시간표도 볼 수 있고, 1분 뒤 내일로 돌아온다
+    await sim(p, 'after');
+    t = await T();
+    ok(t.title === '내일 시간표' && t.next, `[${width}] after the last period: tomorrow comes first`, JSON.stringify(t));
+    await swipe(far);
+    t = await T();
+    ok(t.title === '오늘 시간표' && t.past === 7 && t.now === 0, `[${width}] after school: swipe right shows today, all over`, JSON.stringify(t));
+    await p.clock.runFor(61000);
+    ok((await T()).title === '내일 시간표', `[${width}] …and goes back to tomorrow after a minute`);
+    // 시간표 칸 밖에서 밀면 달력이 열린다
+    { const z = await box('#view-normal .zone-notice'), x = z.x + z.width * .7, y = z.y + z.height * .5; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - far * 2, y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(450); }
+    ok((await T()).cal, `[${width}] a swipe outside the timetable still opens the calendar`);
+    ok(errs.length === 0, `[${width}] timetable pages: no page errors`, JSON.stringify(errs));
+    await p.close();
+  }
   // 금요일과 주말에도 오류 없이 열리는지
   for (const [y, m, d, h, name] of [[2026, 11, 12, 11, 'Saturday'], [2026, 11, 11, 16, 'Friday closing']]) {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

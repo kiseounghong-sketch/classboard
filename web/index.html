@@ -206,7 +206,10 @@
 
           <section class="item" id="item-notice-sent" aria-labelledby="h-sent" hidden>
             <h2 id="h-sent">공지 현황</h2>
-            <h3>칠판에 보이는 공지 <span id="n-active"></span></h3>
+            <div class="list-head">
+              <h3>칠판에 보이는 공지 <span id="n-active"></span></h3>
+              <button type="button" id="btn-compose-pop" class="main">공지 쓰기</button>
+            </div>
             <p id="empty-active" class="note">지금 칠판에 보이는 공지가 없습니다.</p>
             <table id="tbl-active" class="list">
               <thead><tr><th>내용</th><th>내리는 때</th><th>칠판</th><th><span class="sr">관리</span></th></tr></thead>
@@ -567,6 +570,12 @@
         </div>
       </div>
     </section>
+
+    <!-- 공지 현황에서 여는 공지 쓰기 창: 열면 위의 공지 쓰기 칸(item-notice-send)을 통째로 이 안으로 옮겨 쓰고, 닫으면 제자리로 돌려놓는다 -->
+    <dialog id="dlg-compose" class="pop" aria-labelledby="h-compose">
+      <button type="button" id="btn-pop-close" class="pop-close">닫기</button>
+      <div id="pop-body"></div>
+    </dialog>
 
     <!-- ============================================================ 칠판 미리보기 -->
     <!-- 넓은 화면에서는 오른쪽에 늘 보이고, 좁은 화면에서는 아래 단추를 누르면 화면 가득 열린다 -->

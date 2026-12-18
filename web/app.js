@@ -174,6 +174,7 @@ function genCode() {
 
 /** 방금 한 일의 결과를 그 버튼 옆에 글로 알린다. 잠시 뒤 지운다. */
 const sayTimers = {};
+const pop = { open: false }; // 공지 현황에서 연 공지 쓰기 창이 열려 있는지 (아래 openCompose)
 function say(id, msg, bad) {
   const node = $(id);
   node.textContent = msg;
@@ -437,6 +438,7 @@ let slowTick = 0;
 /** 권한이 사라졌다(다른 선생님이 비밀번호를 바꿨다). 비밀번호를 다시 묻는다. */
 function lostAccess() {
   entered = false;
+  closeCompose();
   store.set("pw", null);
   askPassword(true, "비밀번호가 바뀌었습니다. 새 비밀번호를 넣어 주세요.");
 }
@@ -878,7 +880,7 @@ function selectTab(tab, item, opt = {}) {
 function showItem(tab) {
   for (const it of SUBS[tab]) {
     const on = it === state.sub[tab], btn = $(`sub-${tab}-${it}`);
-    $(`item-${tab}-${it}`).hidden = !on;
+    $(`item-${tab}-${it}`).hidden = !on && !(pop.open && tab === "notice" && it === "send"); // 창 안으로 옮겨 쓰는 동안에는 늘 보인다
     if (on) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
   }
 }
@@ -1905,8 +1907,11 @@ async function send() {
     if (made) posterData[pid] = made.data;
     // 보내는 사이에 다음 공지를 쓰기 시작했다면 글은 지우지 않는다. 긴급·예약·받는 반 같은 설정은 언제나 처음으로 돌려, 다음 공지가 실수로 긴급이나 전체 공지가 되지 않게 한다
     resetForm($("text").value !== typed, $("n-link").value !== typedLink, made && poster.made !== made);
-    say("msg", toMany ? `${to === "all" ? `모든 반(${codes.length}개)` : `${targetName(to)}(${codes.length}개 반)`}에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
-      : scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.");
+    const done = toMany ? `${to === "all" ? `모든 반(${codes.length}개)` : `${targetName(to)}(${codes.length}개 반)`}에 ${scheduled ? "예약했습니다." : "보냈습니다."}`
+      : scheduled ? "예약했습니다." : isOn(state.presence) ? "보냈습니다." : "보냈습니다. 칠판이 켜지면 전달됩니다.";
+    const inPop = pop.open; // 공지 현황에서 연 창으로 보냈으면 창을 닫고 공지 현황에 알린다
+    if (inPop) closeCompose();
+    say(inPop ? "sent-msg" : "msg", done);
     await loadClass().catch(() => {});
     renderAll();
   } catch (e) {
@@ -1988,6 +1993,30 @@ async function reusePoster(n) {
   say("poster-msg", "");
   syncPoster();
 }
+// ---- 공지 현황에서 여는 공지 쓰기 창: 공지 쓰기 칸을 통째로 창 안으로 옮겨 쓰고(적어 둔 것과 고르던 것이 그대로다), 닫으면 제자리로 돌려놓는다
+function openCompose() {
+  if (pop.open) return;
+  const dlg = $("dlg-compose"), item = $("item-notice-send");
+  $("pop-body").append(item);
+  item.hidden = false;
+  pop.open = true;
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  $("text").focus();
+}
+function closeCompose() {
+  const dlg = $("dlg-compose");
+  if (!pop.open) return;
+  if (typeof dlg.close === "function" && dlg.open) dlg.close(); // close 가 아래 putBack 을 부른다
+  else { dlg.removeAttribute("open"); putBack(); }
+}
+function putBack() {
+  if (!pop.open) return;
+  pop.open = false;
+  $("item-notice-sent").before($("item-notice-send"));
+  showItem("notice");
+  if ($("btn-compose-pop").getClientRects().length) $("btn-compose-pop").focus();
+}
+
 // ---- 보낸 공지 고치기: 공지 쓰기 칸으로 불러와 고친 뒤 같은 공지에 덮어쓴다.
 // 칠판에서는 그 자리에서 내용만 바뀐다(번호가 같아 긴급 알림음이 다시 울리거나 "전달됨"이 지워지지 않는다)
 function editNotice(n) {
@@ -2038,6 +2067,7 @@ function endNoticeEdit() {
 }
 function cancelNoticeEdit() {
   if (!state.editNotice) return;
+  if (pop.open) closeCompose();
   endNoticeEdit();
   resetForm();
   $("send-error").textContent = "";
@@ -2072,6 +2102,7 @@ async function saveNoticeEdit(ed, fields) {
     if (made) posterData[pid] = made.data;
     endNoticeEdit();
     resetForm();
+    if (pop.open) closeCompose();
     await loadClass().catch(() => {});
     selectTab("notice", "sent");
     renderAll();
@@ -2314,6 +2345,9 @@ function bindUi() {
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-compose-pop").addEventListener("click", openCompose);
+  $("btn-pop-close").addEventListener("click", closeCompose);
+  $("dlg-compose").addEventListener("close", putBack); // Esc 로 닫아도 제자리로
   $("btn-by-change").addEventListener("click", () => {
     state.byOpen = true; renderSenders();
     ($("by-chips").querySelector('[aria-checked="true"]') || $("by-chips").firstElementChild).focus();

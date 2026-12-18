@@ -165,6 +165,17 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(await p.locator('#sched-box, #sched').count() === 0, 'no school schedule panel');
     ok(await txt(p, '#ddays') === '2학기 2차 지필평가 D-4 겨울방학 D-20', 'next exam and vacation count down in the header', await txt(p, '#ddays'));
     ok(await txt(p, '#tt-title') === '오늘 시간표' && await vis(p, '#tt-box'), 'timetable column on the right');
+    // 시간표 칸을 옆으로 밀면 다음 등교일 시간표가 보이고, 반대로 밀면 돌아온다 (단추는 없다)
+    {
+      const ttSwipe = async dx => { const r = await p.locator('#tt').boundingBox(), w = (await p.locator('.board').boundingBox()).width, x = r.x + r.width / 2, y = r.y + r.height / 2;
+        await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx * w * .04, y, { steps: 3 }); await p.mouse.move(x + dx * w * .08, y, { steps: 3 }); await p.mouse.up(); };
+      ok(await p.locator('#tt-box button').count() === 0, 'timetable: no buttons in the column');
+      await ttSwipe(-1);
+      ok(/^(내일|.요일) 시간표$/.test(await txt(p, '#tt-title')) && await p.locator('#tt-box.next').count() === 1 && await p.locator('#tt li.now, #tt li.past').count() === 0
+        && !(await p.evaluate(() => document.querySelector('.board').classList.contains('on-cal'))), 'timetable: swipe left shows the next school day (the calendar stays shut)', await txt(p, '#tt-box'));
+      await ttSwipe(1);
+      ok(await txt(p, '#tt-title') === '오늘 시간표' && await p.locator('#tt li.now').count() === 1, 'timetable: swipe right → back to today');
+    }
     ok(!(await vis(p, '#album')) && await p.locator('#col-side #ac-box').count() === 1, 'no photos → no album, original layout');
     const perf = await txt(p, '#perf');
     ok(perf.includes('D-1') && perf.includes('수학') && perf.includes('D-4') && perf.includes('국어 독서 보고서 제출'), 'perfs registered on the board', perf);
@@ -476,6 +487,11 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(await vis(q, '#view-normal') && !(await vis(q, '#view-closing')), '16:30 back to normal');
     ok(await txt(q, '#tt-title') === '내일 시간표' && await txt(q, '#tt') === '1교시 수학 2교시 국어 3교시 통합과학 4교시 영어 5교시 체육 6교시 한국사'
       && await q.locator('#tt li.past, #tt li.now').count() === 0, 'after the last period the timetable column shows tomorrow', await txt(q, '#tt-box'));
+    { const r = await q.locator('#tt').boundingBox(), w = (await q.locator('.board').boundingBox()).width, x = r.x + r.width / 2, y = r.y + r.height / 2;
+      await q.mouse.move(x, y); await q.mouse.down(); await q.mouse.move(x + w * .04, y, { steps: 3 }); await q.mouse.move(x + w * .08, y, { steps: 3 }); await q.mouse.up(); }
+    ok(await txt(q, '#tt-title') === '오늘 시간표' && await q.locator('#tt li.past').count() > 0 && await q.locator('#tt li.now').count() === 0, 'after school: swipe right still shows today (all over)', await txt(q, '#tt-box'));
+    await q.clock.runFor(61000);
+    ok(await txt(q, '#tt-title') === '내일 시간표', 'after school: a minute later it is tomorrow again', await txt(q, '#tt-title'));
     ok(q.errs.length === 0, 'no page errors', JSON.stringify(q.errs));
     await q.context().close();
   }
