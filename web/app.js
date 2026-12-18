@@ -56,10 +56,13 @@ const GAME_KEYS = [
 // 저장하는 이름은 처음 만든 테마(호두, 먹) 때의 것 그대로 둔다: 보안 규칙을 다시 붙여 넣지 않아도 되게 하려는 것
 // 고를 수 있는 테마와 저장하는 이름. 시기별 테마와 바탕 테마(칠판 말고 셋). 칠판은 아무것도 적지 않는다.
 // 둘 다 참으로 남아 있으면 칠판은 시기별 테마를 따르므로, 읽을 때도 시기별 테마를 먼저 찾는다(그래서 앞에 둔다)
+// 스티커(밝은 테마)는 새 이름 없이 밤하늘과 모눈종이의 것을 함께 참으로 적는다(보안 규칙을 다시 붙여 넣지 않게). 그래서 이 둘보다 앞에 둔다
 const THEME_KEYS = {
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
-  night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
+  sticker: ["themeNight", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };
+const themeKeys = (name) => [].concat(THEME_KEYS[name] || []);
+const themeIn = (on) => Object.keys(THEME_KEYS).find((t) => themeKeys(t).every((k) => on[k] === true)) || "chalk";
 const TEXT_MAX = 300;         // 공지 글자 수 상한 (보안 규칙과 같다). QR 링크를 붙인 뒤의 길이로 센다
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
@@ -1159,7 +1162,7 @@ function renderClass() {
   $("game-box").hidden = on.play !== true;
   $("game-list").replaceChildren(...boxes(GAME_KEYS));
   $("c-games").textContent = on.play === true ? "켜짐" : "";
-  if (document.activeElement !== $("theme-base")) $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
+  if (document.activeElement !== $("theme-base")) $("theme-base").value = themeIn(on);
   $("theme-auto").checked = on.themeAuto !== false;
 
   if (document.activeElement !== $("rename-input")) $("rename-input").value = state.classes[state.code] || "";
@@ -2194,11 +2197,12 @@ async function setOn(key, on) {
 // 테마: 고른 것 하나만 true 로 적고 나머지는 지운다(칠판이면 모두 지운다). 시기별 테마를 저절로 바꾸기는 끈 것만 false 로 적는다
 async function setTheme() {
   const base = $("theme-base").value, patch = { themeAuto: $("theme-auto").checked ? null : false };
-  for (const [name, key] of Object.entries(THEME_KEYS)) patch[key] = name === base ? true : null;
+  const want = themeKeys(base);
+  for (const key of new Set(Object.keys(THEME_KEYS).flatMap(themeKeys))) patch[key] = want.includes(key) ? true : null;
   const ok = await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
   if (!ok) {
     const on = (state.cls && state.cls.on) || {};
-    $("theme-base").value = Object.keys(THEME_KEYS).find((t) => on[THEME_KEYS[t]] === true) || "chalk";
+    $("theme-base").value = themeIn(on);
     $("theme-auto").checked = on.themeAuto !== false;
   }
 }

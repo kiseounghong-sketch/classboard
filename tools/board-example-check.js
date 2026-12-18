@@ -1122,7 +1122,7 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.close();
   }
 
-  // 바탕 테마 넷: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림
+  // 바탕 테마 다섯: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림. 스티커 하나만 밝은 테마다
   console.log('[base themes]');
   {
     // 보이는 판마다 바탕 빛깔(속이 비치면 칠판 바탕에 겹친 빛깔)과 글자의 밝기 대비를 잰다
@@ -1142,7 +1142,9 @@ const addPerf = async (p, subj, text, inDays) => {
       return {
         zones: zones.length, tones: new Set(zones.map(z => z.map(Math.round).join())).size,
         ink: worst(z => ratio(ink, z)), sub: worst(z => ratio(sub, z)), past: ratio(past, tt), inkBg: ratio(ink, bg), inkPanel: ratio(ink, panel),
-        now: ratio(rgb(v('--on-butter')), rgb(v('--butter'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), bg: lum(bg),
+        now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), bg: lum(bg),
+        // 판 제목·D-day·교시에 쓰는 빛깔 글자도 판 위에서 읽히는지 (밝은 테마에서 본다)
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))),
         // 속이 비치는 판을 바탕에 겹친 빛깔이 --panel 과 같은지 (비치면 안 되는 곳에 --panel 을 쓰므로)
         off: Math.max(...over(rgb(v('--zone').startsWith('var') ? v('--panel') : v('--zone')), bg).map((x, i) => Math.abs(x - panel[i]))),
         panel: v('--panel'),
@@ -1166,9 +1168,12 @@ const addPerf = async (p, subj, text, inDays) => {
         inside: boxes.every(r => r.left >= left - 1 && r.right <= right + 1 && r.bottom <= body.top + 1 && r.top >= widget.top - widget.height * .03),
         room: (right - left) / document.querySelector('.board').clientWidth * 100, foot: !foot.hidden && foot.querySelectorAll('svg').length === 1,
         deco: !!document.querySelector('#deco').getBoundingClientRect().width,
+        // 아래 구석 그림이 오른쪽 아래 단추(긴급 확인·미니 게임·달력)와 겹치지 않는지
+        clear: foot.hidden || [...document.querySelectorAll('.foot-end > *')].filter(seen).map(e => e.getBoundingClientRect())
+          .every(b => { const f = foot.getBoundingClientRect(); return b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom; }),
       };
     });
-    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630']];
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#fffbfd']];
     for (const width of [1400, 760]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
@@ -1181,16 +1186,27 @@ const addPerf = async (p, subj, text, inDays) => {
         const c = await tone(p), a = await art(p);
         shapes.add(c.shape); panels.add(c.panel);
         ok(await p.evaluate(() => document.documentElement.dataset.theme || 'chalk') === name && c.panel === panel, `[${width}] ${name}: picked`, JSON.stringify(c));
-        ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
+        if (name === 'sticker') ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bg > .75 && c.zones >= 6,
+          `[${width}] sticker: light, text and coloured text contrast high enough on every panel`, JSON.stringify(c));
+        else ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
           `[${width}] ${name}: dark, text contrast high enough on every panel`, JSON.stringify(c));
         ok(c.off <= 3, `[${width}] ${name}: --panel matches the see-through panel over the board`, JSON.stringify(c));
         ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
         if (name === 'chalk' || name === 'jogakbo') ok(a.svgs === 0 && !a.foot, `[${width}] ${name}: no drawing in the header or the corner`, JSON.stringify(a));
-        if (name === 'jogakbo') ok(c.tones >= 6, `[${width}] jogakbo: the pieces are dyed differently`, JSON.stringify(c));
+        if (name === 'jogakbo' || name === 'sticker') ok(c.tones >= 6, `[${width}] ${name}: the panels are coloured differently`, JSON.stringify(c));
         else ok(c.tones <= 2, `[${width}] ${name}: one panel tone (and the birthday panel)`, JSON.stringify(c));
         if (name === 'night') ok(a.svgs === 1 && a.stars === 7 && a.inside && a.foot, `[${width}] night in December: Orion in the free gap of the header, the moon in the corner`, JSON.stringify(a));
         if (name === 'grid') ok(a.room < 13 ? a.svgs <= 1 : a.svgs === 1 && a.marks === 2 && a.inside, `[${width}] grid: the paper plane flies in the free gap of the header`, JSON.stringify(a));
         if (name === 'grid') ok(!a.foot, `[${width}] grid: nothing in the corner`);
+        ok(a.clear, `[${width}] ${name}: the corner drawing keeps clear of the buttons at the bottom right`, JSON.stringify(a));
+        if (name === 'sticker') {
+          ok(a.svgs === 1 && a.marks === (a.room >= 10 ? 3 : 2) && a.inside && a.foot, `[${width}] sticker: heart, star (and sparkle) stickers in the free gap of the header, the rainbow in the corner`, JSON.stringify(a));
+          const k = await p.evaluate(() => {
+            const z = getComputedStyle(document.querySelector('#today-box')), r = e => document.querySelector(e).getBoundingClientRect();
+              return { rim: /rgb\(255, 255, 255\) 0px 0px 0px/.test(z.boxShadow), scheme: getComputedStyle(document.documentElement).colorScheme, now: getComputedStyle(document.querySelector('.tt .now')).backgroundImage };
+          });
+          ok(k.rim && k.scheme === 'light' && k.now.includes('gradient'), `[${width}] sticker: white die-cut rim round each panel, light colour scheme, highlighter on the current period`, JSON.stringify(k));
+        }
         await fits(p, `${name} break`);
         if (width === 1400 && name !== 'chalk') await p.locator('.board').screenshot({ path: `${out}/w-theme-${name}.png` });
         if (name === 'chalk') continue;
@@ -1202,7 +1218,7 @@ const addPerf = async (p, subj, text, inDays) => {
         await st(p, 'mock', false);
         await sim(p, 'clean');
         m = await tone(p); ma = await art(p);
-        ok(await vis(p, '#view-clean') && m.ink >= 7 && m.sub >= 4.5 && ma.inside && (name !== 'jogakbo' || m.tones >= 6), `[${width}] ${name} clean`, JSON.stringify([m, ma]));
+        ok(await vis(p, '#view-clean') && m.ink >= 7 && m.sub >= 4.5 && ma.inside && (!['jogakbo', 'sticker'].includes(name) || m.tones >= 6), `[${width}] ${name} clean`, JSON.stringify([m, ma]));
         await fits(p, `${name} clean`);
         await sim(p, 'closing');
         m = await tone(p); ma = await art(p);
@@ -1214,7 +1230,7 @@ const addPerf = async (p, subj, text, inDays) => {
         ok(!(await vis(p, '#widget')) && !ma.deco && !ma.foot && await vis(p, '#btn-show'), `[${width}] ${name} class time: the drawings are hidden with the board`, JSON.stringify(ma));
         await p.click('#btn-show');
         ma = await art(p);
-        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (name !== 'night' || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
+        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (!['night', 'sticker'].includes(name) || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
         await sim(p, 'break');
         await st(p, 'short'); await st(p, 'acall');
         await fits(p, `${name} short day, all 방과후 off`);
@@ -1231,7 +1247,7 @@ const addPerf = async (p, subj, text, inDays) => {
         ok(await vis(p, '#banner') && over, `[${width}] ${name}: the urgent banner covers the top edge`);
         await p.click('#btn-close');
       }
-      ok(shapes.size === 4 && panels.size === 4, `[${width}] four base themes, each with its own panel shape`, JSON.stringify([...shapes]));
+      ok(shapes.size === WANT.length && panels.size === WANT.length, `[${width}] five base themes, each with its own panel shape`, JSON.stringify([...shapes]));
       await p.selectOption('#theme-pick', 'chalk');
       ok((await tone(p)).panel === '#32413a' && (await art(p)).svgs === 0, `[${width}] back to chalk: nothing left behind`);
       ok(errs.length === 0, `[${width}] base themes: no page errors`, JSON.stringify(errs));

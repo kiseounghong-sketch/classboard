@@ -914,6 +914,13 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "night");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeWalnut" in o); }), "밤하늘로 바꾸면 조각보(themeWalnut)는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  // 스티커(밝은 테마)는 새 이름 없이 밤하늘·모눈종이의 이름을 함께 참으로 적는다(보안 규칙을 다시 붙여 넣지 않게)
+  await A.selectOption("#theme-base", "sticker");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && o.themeInk === true && !("themeWalnut" in o); }), "스티커를 고르면 themeNight 와 themeInk 가 함께 true");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "sticker" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 스티커로 보인다 (밤하늘이나 모눈종이가 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o); }), "스티커에서 밤하늘로 바꾸면 themeInk 는 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
@@ -1758,7 +1765,11 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#view-normal .rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
     ok(await until(async () => await B.locator("#view-normal .rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#view-normal .rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
     // 앨범 칸은 자리가 있을 때만 선다(공지가 많은 날에는 접힌다). 서 있으면 포스터가 거기에도 걸린다
-    ok(await until(async () => await B.locator("#btn-poster").isVisible() && (await B.locator("#album").isHidden() || (await B.locator("#frames .frame.sheet").count()) > 0)), "미리보기: 맨 아래 줄에 '포스터 크게' 단추가 있고, 앨범 칸이 서 있으면 포스터가 거기에도 걸린다");
+    // 실제 시각을 쓰므로: 수업 중에는 미리보기도 알림판을 가려 '포스터 크게'가 없고, 3분 가운데 마지막 1분은 앨범 사진 차례라 사진 한 장만 걸린다
+    ok(await until(async () => (await B.locator("#widget").isHidden() && await B.locator("#btn-poster").isHidden())
+      || (await B.locator("#btn-poster").isVisible() && (await B.locator("#album").isHidden() || (await B.locator("#frames .frame.sheet").count()) > 0
+        || ((await B.locator("#frames figure.frame").count()) === 1 && new Date().getMinutes() % 3 === 2)))), "미리보기: 맨 아래 줄에 '포스터 크게' 단추가 있고, 앨범 칸이 서 있으면 포스터가 거기에도 걸린다 (수업 중에는 알림판과 함께 가려지고, 사진 차례에는 사진이 걸린다)",
+      await B.locator("body").evaluate(() => JSON.stringify({ widget: !document.querySelector("#widget").hidden, poster: !document.querySelector("#btn-poster").hidden, album: document.querySelector("#album").hidden, frames: document.querySelectorAll("#frames .frame").length, sheets: document.querySelectorAll("#frames .frame.sheet").length, theme: document.documentElement.dataset.theme || "chalk" })).catch((e) => String(e)));
     const box = await W.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const m = r("#tab-notice"), f = r(".preview-frame");
@@ -1788,6 +1799,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "grid"), "테마를 모눈종이로 바꾸면 미리보기도 바뀐다 (themeInk)", await themeOf());
     await W.selectOption("#theme-base", "jogakbo");
     ok(await until(async () => (await themeOf()) === "jogakbo"), "조각보로 바꾸면 미리보기도 바뀐다 (themeWalnut)", await themeOf());
+    await W.selectOption("#theme-base", "sticker");
+    ok(await until(async () => (await themeOf()) === "sticker"), "스티커로 바꾸면 미리보기도 밝은 스티커 테마가 된다 (themeNight + themeInk)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
     await W.selectOption("#theme-base", "blossom");

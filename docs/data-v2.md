@@ -49,7 +49,8 @@
       play: 미니 게임(칠판 맨 아래 줄의 단추로 여는 창). true 로 적어야 켜진다 (없으면 꺼진 것)
       playhide(3.6): 수업 시간에는 놀이 숨기기. true 로 적어야 켜진다
       gDraw·gPick·gAsk·gOmok·gChess·gDots·gQuiz·gBall·gSpeed·gCircle·gBlocks·gMerge·gTimer: 미니 게임 창에 보일 놀이. 뺀 것만 false 로 적는다 (없으면 보인다)
-      themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다
+      themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다.
+        스티커(밝은 테마)는 새 이름 없이 themeNight 와 themeInk 를 함께 true 로 적는다(보안 규칙을 다시 붙여 넣지 않게). 이 짝을 모르는 예전 화면에서는 밤하늘로 보인다
       focus(3.11 화면): false 면 시간대별 강조(아침의 공지·시간표, 점심 전후의 급식 판 노란 테두리)를 하지 않는다. 없으면 한다
       themeAuto: false 면 시기별 테마(크리스마스, 새해, 졸업, 새 학기, 벚꽃, 감사)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다
 
