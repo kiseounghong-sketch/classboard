@@ -13,7 +13,7 @@ import java.util.concurrent.locks.ReentrantLock
  * 알림판 화면(board.html)을 인터넷에서 새로 받아 온다. 화면 배치·글자·빛깔 같은 변경은 앱을 다시 설치하지 않아도 칠판에 반영된다.
  *
  * 받는 곳은 입력 페이지와 같은 주소에 게시된 board.html 이다(res/values/config.xml 의 page_url, https 만).
- * 그곳에서 받지 못하면(학교망이 막았거나 서버 오류) 예비 주소(page_url_backup)에서 받는다.
+ * 그곳에서 받지 못하면(학교망이 막았거나 서버 오류) 예비 주소(page_url_backup, page_url_backup2)에서 차례로 받는다.
  * 받은 화면은 아래를 모두 지킬 때만 쓰고, 아니면 앱에 든 화면(assets/board.html)을 그대로 쓴다.
  *  - 알림판 화면 파일이 맞는지: 크기, 꼭 있어야 하는 표시들, 끝까지 받았는지
  *  - 이 앱으로 띄울 수 있는지: 화면이 요구하는 연결 단계(<meta name="classboard:needs">)가 이 앱의 BRIDGE 이하
@@ -44,7 +44,7 @@ object PageSync {
     fun url(ctx: Context): String = urls(ctx).firstOrNull().orEmpty()
 
     /** 받아 볼 주소들: 먼저 해 볼 곳부터. https 가 아닌 것은 뺀다. */
-    fun urls(ctx: Context): List<String> = listOf(R.string.page_url, R.string.page_url_backup)
+    fun urls(ctx: Context): List<String> = listOf(R.string.page_url, R.string.page_url_backup, R.string.page_url_backup2)
         .map { ctx.getString(it).trim() }.filter { it.startsWith("https://") }.distinct()
 
     fun file(ctx: Context): File = File(File(ctx.filesDir, "page"), "board.html")

@@ -1058,7 +1058,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다.
     //  공지 글꼴의 둘째 주소는 이 글꼴이 들어 있지 않은 예전 앱이 받아 쓰는 길이다: 글꼴이 든 이 앱에서는 첫 주소에서 끝나 쓰이지 않는다.
     //  https://example.com/ 은 예시 공지의 QR코드에 담는 글자다: 칠판은 그 주소를 열지 않는다)
-    const FONT_BACKUP = 'https://classboard-82f65.web.app/fonts/NanumGothicR.woff2';
+    const FONT_BACKUP = 'https://classboard-82f65.firebaseapp.com/fonts/NanumGothicR.woff2';
     ok(html.split(FONT_BACKUP).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '').replace(/https:\/\/example\.com\/class-tshirt/g, '')), 'the packaged file names no network address but the notice font’s backup');
     const p = await open(real, T('10:35'));
     const asked = []; p.on('request', r => asked.push(r.url()));

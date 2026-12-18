@@ -1,5 +1,5 @@
 # main 에 올릴 때마다: (1) 칠판용 APK 를 만들어 "최신 버전" 릴리스에 올리고 (2) 입력 페이지(web/)를 GitHub Pages 에 게시하고
-# (3) 같은 것을 파이어베이스 호스팅(<프로젝트>.web.app)에도 올린다. 학교망이 github.io 를 막아서 칠판과 교무실은 web.app 을 쓴다.
+# (3) 같은 것을 파이어베이스 호스팅(<프로젝트>.firebaseapp.com, <프로젝트>.web.app)에도 올린다. 학교망이 github.io 와 web.app 을 막아서 칠판과 교무실은 firebaseapp.com 을 쓴다.
 name: build
 
 on:

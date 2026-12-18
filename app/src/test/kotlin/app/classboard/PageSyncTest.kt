@@ -175,12 +175,13 @@ class PageSyncTest {
         assertFalse("주소가 없으면 아무것도 하지 않는다", PageSync.sync(ctx, prefs, emptyList<String>()) { _, _ -> throw AssertionError("받으러 갔다") })
     }
 
-    // 학교망이 github.io 를 막아서 파이어베이스 호스팅을 먼저 쓰고, 깃허브 페이지는 예비로 둔다
-    @Test fun addresses_firebaseFirst_githubAsBackup() {
+    // 학교망이 github.io 와 web.app 을 막아서 firebaseapp.com 을 먼저 쓰고, web.app 과 깃허브 페이지는 예비로 둔다
+    @Test fun addresses_firebaseappFirst_thenWebApp_thenGithub() {
         val urls = PageSync.urls(ctx)
-        assertEquals(2, urls.size)
-        assertTrue(urls[0], urls[0].matches(Regex("https://[a-z0-9-]+\\.web\\.app/board\\.html")))
-        assertTrue(urls[1], urls[1].matches(Regex("https://[a-z0-9-]+\\.github\\.io/[a-z0-9-]+/board\\.html")))
+        assertEquals(3, urls.size)
+        assertTrue(urls[0], urls[0].matches(Regex("https://[a-z0-9-]+\\.firebaseapp\\.com/board\\.html")))
+        assertTrue(urls[1], urls[1].matches(Regex("https://[a-z0-9-]+\\.web\\.app/board\\.html")))
+        assertTrue(urls[2], urls[2].matches(Regex("https://[a-z0-9-]+\\.github\\.io/[a-z0-9-]+/board\\.html")))
         assertEquals(urls[0], PageSync.url(ctx))
     }
 

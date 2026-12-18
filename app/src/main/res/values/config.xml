@@ -7,8 +7,10 @@
 
     <!-- 알림판 화면(board.html)을 새로 받아 올 주소: 입력 페이지와 같은 곳에 게시된 board.html (https 만).
          화면 배치나 글자 크기를 고쳐 게시하면 칠판이 앱을 다시 설치하지 않고 받아 쓴다. 비워 두면 앱에 든 화면만 쓴다.
-         page_url 을 먼저 해 보고, 받지 못하면 page_url_backup 에서 받는다.
-         학교망이 github.io 를 막아서, 파이어베이스 호스팅(web.app)을 먼저 쓰고 깃허브 페이지는 예비로 둔다. -->
-    <string name="page_url" translatable="false">https://classboard-82f65.web.app/board.html</string>
-    <string name="page_url_backup" translatable="false">https://kiseounghong-sketch.github.io/classboard/board.html</string>
+         page_url 을 먼저 해 보고, 받지 못하면 page_url_backup, 그다음 page_url_backup2 에서 받는다.
+         학교망이 github.io 와 web.app 을 막아서, 같은 파이어베이스 호스팅의 다른 주소(firebaseapp.com)를 먼저 쓰고
+         web.app 과 깃허브 페이지는 예비로 둔다. -->
+    <string name="page_url" translatable="false">https://classboard-82f65.firebaseapp.com/board.html</string>
+    <string name="page_url_backup" translatable="false">https://classboard-82f65.web.app/board.html</string>
+    <string name="page_url_backup2" translatable="false">https://kiseounghong-sketch.github.io/classboard/board.html</string>
 </resources>
