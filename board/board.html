@@ -114,43 +114,43 @@
   }
   :root[data-theme="grid"] .dock { border-radius: .7cqw; box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(160, 190, 220, .22); }
 
-  /* 스티커: 다이어리를 꾸민(다꾸) 한 쪽. 하나뿐인 밝은 테마다. 연분홍 도트 노트 위에 판마다 빛깔이 다른 파스텔 스티커를 붙인 것처럼,
+  /* 스티커: 다이어리를 꾸민(다꾸) 한 쪽. 하나뿐인 밝은 테마다. 눈부시지 않게 회색이 섞인 연분홍 도트 노트 위에, 판마다 빛깔이 다른 바랜 파스텔 스티커를 붙인 것처럼,
      판 둘레에 스티커를 오려 낸 흰 테두리(--rim)를 두르고 살짝 떠 있게 그림자를 깐다. 지금 교시는 노란 형광펜(--hl).
      글자에 쓰는 빛깔(--butter 귤색, --pink 진분홍 …)은 밝은 판 위에서 읽히게 진하게 두었다. 머리줄의 빈 곳에는 하트·별·반짝이 스티커(아래 stickers), 아래 구석에는 무지개 스티커.
      도트는 머리줄 아래에만 깔아 글자 뒤가 깨끗하다. 움직이지 않는다 */
   :root[data-theme="sticker"] {
     color-scheme: light;
-    --page: #ead3e2; --bg: #f8eef4; --panel: #fffbfd; --panel-2: #f2dcea; --zone: var(--panel);
-    --ink: #46294c; --sub: #71557a; --past: #927c97; --line: rgba(70, 41, 76, .14);
-    --butter: #984507; --on-butter: #46294c; --pink: #a3194c; --on-pink: #ffffff;
-    --sky: #245f96; --mint: #17684a; --lav: #7142b8; --rose: #ffdbe5; --red: #c0284a;
-    --hl: #ffdd5c; --on-hl: #46294c;
-    --pen-orange: #e8701c; --pen-red: #de3d52; --pen-blue: #3f86d6; --pen-green: #5c9e2a;
-    --r: 1.6cqw; --r-s: 1.1cqw; --rim: #fff;
+    --page: #d8cbd1; --bg: #e7dee2; --panel: #f4efef; --panel-2: #e2d6dc; --zone: var(--panel);
+    --ink: #3f2b45; --sub: #664f6c; --past: #8a768e; --line: rgba(63, 43, 69, .13);
+    --butter: #83430f; --on-butter: #3f2b45; --pink: #94264d; --on-pink: #ffffff;
+    --sky: #2a5884; --mint: #265e45; --lav: #64449e; --rose: #eed8de; --red: #ad3a55;
+    --hl: #ecd583; --on-hl: #3f2b45;
+    --pen-orange: #d0742f; --pen-red: #c64e5d; --pen-blue: #4c7fbd; --pen-green: #5d8c36;
+    --r: 1.6cqw; --r-s: 1.1cqw; --rim: #f7f3f1;
   }
   :root[data-theme="sticker"] .board { --gap: 1.15cqw; }
   :root[data-theme="sticker"] .col-side.tight { gap: .9cqw; }
   :root[data-theme="sticker"] .board::before {
     background:
-      linear-gradient(180deg, #f8eef4 0, #f8eef4 5.4cqw, rgba(248, 238, 244, 0) 6.6cqw),
-      radial-gradient(circle, rgba(178, 120, 162, .4) .1cqw, rgba(178, 120, 162, 0) .13cqw) .8cqw .8cqw / 1.6cqw 1.6cqw;
+      linear-gradient(180deg, #e7dee2 0, #e7dee2 5.4cqw, rgba(231, 222, 226, 0) 6.6cqw),
+      radial-gradient(circle, rgba(140, 104, 128, .3) .1cqw, rgba(140, 104, 128, 0) .13cqw) .8cqw .8cqw / 1.6cqw 1.6cqw;
   }
-  :root[data-theme="sticker"] :is(.zone, .play.big, .dock) { box-shadow: 0 0 0 .3cqw var(--rim), 0 .5cqw 1.1cqw rgba(122, 70, 112, .17); }
-  /* 스티커마다 다른 파스텔 종이. 공지 세 칸은 판 제목 빛깔(진분홍·초록·보라)을 아주 옅게 깐다 */
-  :root[data-theme="sticker"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #fff3f7; }
-  :root[data-theme="sticker"] :is(.zone-next, .closing-next) { --zone: #f0faf3; }
-  :root[data-theme="sticker"] .zone-more { --zone: #f6f2ff; }
-  :root[data-theme="sticker"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #ece4ff; }
-  :root[data-theme="sticker"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #e2eefb; }
-  :root[data-theme="sticker"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #def3e6; }
-  :root[data-theme="sticker"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #ffe6da; }
-  :root[data-theme="sticker"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #fff1c6; }
+  :root[data-theme="sticker"] :is(.zone, .play.big, .dock) { box-shadow: 0 0 0 .3cqw var(--rim), 0 .45cqw 1cqw rgba(84, 56, 76, .12); }
+  /* 스티커마다 다른 바랜 파스텔 종이(채도를 낮춘 것). 공지 세 칸은 판 제목 빛깔(진분홍·초록·보라)을 아주 옅게 깐다 */
+  :root[data-theme="sticker"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #f3e5e9; }
+  :root[data-theme="sticker"] :is(.zone-next, .closing-next) { --zone: #e5ede7; }
+  :root[data-theme="sticker"] .zone-more { --zone: #eae6f1; }
+  :root[data-theme="sticker"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #e3deee; }
+  :root[data-theme="sticker"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #dee6ee; }
+  :root[data-theme="sticker"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #dce8e0; }
+  :root[data-theme="sticker"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #f0e1da; }
+  :root[data-theme="sticker"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #f1e8d2; }
   /* 지금 교시: 형광펜으로 그은 것처럼 칸 아래쪽이 조금 더 진하다 */
-  :root[data-theme="sticker"] :is(.tt, .mock-list) .now { background: linear-gradient(180deg, #ffe680 0, var(--hl) 100%); }
+  :root[data-theme="sticker"] :is(.tt, .mock-list) .now { background: linear-gradient(180deg, #f1e0a0 0, var(--hl) 100%); }
   /* 액자 사진은 흰 폴라로이드, 포스터·QR 을 크게 볼 때는 밝은 종이를 덮는다 */
-  :root[data-theme="sticker"] .frame { background: #fff; box-shadow: 0 .35cqw .9cqw rgba(122, 70, 112, .22); }
-  :root[data-theme="sticker"] :is(.poster-big, .qr-big) { background: rgba(248, 238, 244, .95); }
-  :root[data-theme="sticker"] .cal-day:is(.sat, .sun) { background: rgba(113, 66, 184, .06); }
+  :root[data-theme="sticker"] .frame { background: var(--rim); box-shadow: 0 .35cqw .9cqw rgba(84, 56, 76, .18); }
+  :root[data-theme="sticker"] :is(.poster-big, .qr-big) { background: rgba(231, 222, 226, .96); }
+  :root[data-theme="sticker"] .cal-day:is(.sat, .sun) { background: rgba(100, 68, 158, .06); }
 
   /* 눈 오는 날: 실제로 눈이 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 눈구름 낀 겨울 하늘 빛 바탕에 성에 낀 유리 같은 판을 놓고,
      판 위쪽에는 눈이 소복이 얹힌다. 아래에는 눈 쌓인 언덕과 눈사람(아래 SNOWMAN). 눈이 그친 뒤에도 두 시간은 이 테마로 둔다 */
@@ -5030,22 +5030,22 @@
     const room = to - from, n2 = v => +v.toFixed(2);
     if (room < 7.5) return "";
     const peel = (d, fill, x, y, deg, extra = "", k = 1) => `<g transform="translate(${n2(x)} ${y}) rotate(${deg}) scale(${k})">` +
-      `<path d="${d}" transform="translate(.12 .18)" fill="#7a4670" fill-opacity=".16" stroke="#7a4670" stroke-opacity=".16" stroke-width=".36" stroke-linejoin="round"/>` +
-      `<path d="${d}" fill="${fill}" stroke="#fff" stroke-width=".36" stroke-linejoin="round" paint-order="stroke"/>${extra}</g>`;
+      `<path d="${d}" transform="translate(.12 .18)" fill="#54384c" fill-opacity=".13" stroke="#54384c" stroke-opacity=".13" stroke-width=".36" stroke-linejoin="round"/>` +
+      `<path d="${d}" fill="${fill}" stroke="#f7f3f1" stroke-width=".36" stroke-linejoin="round" paint-order="stroke"/>${extra}</g>`;
     const HEART = "M0 1C-1.9-.12-1.3-1.62 0-.78C1.3-1.62 1.9-.12 0 1Z";
     const star = (R, r) => "M" + [...Array(10)].map((_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r : R; return `${n2(q * Math.cos(a))} ${n2(q * Math.sin(a))}`; }).join("L") + "Z";
-    const shine = `<ellipse cx="-.48" cy="-.5" rx=".26" ry=".15" transform="rotate(-35 -.48 -.5)" fill="#fff" fill-opacity=".6"/>`;
-    let g = peel(star(1.5, .68), "#ffcf3e", to - 2.4, 2.4, 12) + peel(HEART, "#ff86ab", to - 5.7, 2.75, -14, shine, 1.2);
-    if (room >= 10) g = `<path d="${sparkle(to - 8.5, 1.45, .7)}" fill="#a687ec" stroke="#fff" stroke-width=".22" stroke-linejoin="round" paint-order="stroke"/>` + g;
+    const shine = `<ellipse cx="-.48" cy="-.5" rx=".26" ry=".15" transform="rotate(-35 -.48 -.5)" fill="#fff" fill-opacity=".45"/>`;
+    let g = peel(star(1.5, .68), "#e3c56a", to - 2.4, 2.4, 12) + peel(HEART, "#dc9cb0", to - 5.7, 2.75, -14, shine, 1.2);
+    if (room >= 10) g = `<path d="${sparkle(to - 8.5, 1.45, .7)}" fill="#a898d0" stroke="#f7f3f1" stroke-width=".22" stroke-linejoin="round" paint-order="stroke"/>` + g;
     return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
   }
   // 아래 구석: 양 끝에 구름을 단 무지개 스티커
   const RAINBOW = `<svg viewBox="0 0 36 22" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="butt">` +
-    `<path d="M9.2 19A8.8 8.8 0 0 1 26.8 19" stroke="#7a4670" stroke-opacity=".16" stroke-width="13.4" stroke-linecap="round" transform="translate(.35 .55)"/>` +
-    `<path d="M9.2 19A8.8 8.8 0 0 1 26.8 19" stroke="#fff" stroke-width="13.4" stroke-linecap="round"/>` +
-    [["#ff8fb0", 13], ["#ffd25a", 10.2], ["#86d6a8", 7.4], ["#8cc3f2", 4.6]].map(([c, r]) => `<path d="M${18 - r} 19A${r} ${r} 0 0 1 ${18 + r} 19" stroke="${c}" stroke-width="2.9"/>`).join("") +
-    [[6.6, 19.6, 2.4], [9.4, 18.2, 2.6], [11.6, 20, 2], [24.4, 20, 2], [26.6, 18.2, 2.6], [29.4, 19.6, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join("") +
-    `<path d="M4.6 21.4H13.6M22.4 21.4H31.4" stroke="#e9d3e2" stroke-width=".7" stroke-linecap="round"/></svg>`;
+    `<path d="M9.2 19A8.8 8.8 0 0 1 26.8 19" stroke="#54384c" stroke-opacity=".13" stroke-width="13.4" stroke-linecap="round" transform="translate(.35 .55)"/>` +
+    `<path d="M9.2 19A8.8 8.8 0 0 1 26.8 19" stroke="#f7f3f1" stroke-width="13.4" stroke-linecap="round"/>` +
+    [["#dba2b2", 13], ["#e4cc80", 10.2], ["#9fc6ad", 7.4], ["#a2bfd8", 4.6]].map(([c, r]) => `<path d="M${18 - r} 19A${r} ${r} 0 0 1 ${18 + r} 19" stroke="${c}" stroke-width="2.9"/>`).join("") +
+    [[6.6, 19.6, 2.4], [9.4, 18.2, 2.6], [11.6, 20, 2], [24.4, 20, 2], [26.6, 18.2, 2.6], [29.4, 19.6, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f7f3f1"/>`).join("") +
+    `<path d="M4.6 21.4H13.6M22.4 21.4H31.4" stroke="#ddd0d6" stroke-width=".7" stroke-linecap="round"/></svg>`;
   // ---- 새해 테마: 머리줄의 빈 곳 오른쪽에 방패연 하나, 연줄은 빈 곳 왼쪽 아래로 늘어진다 ----
   // 방패연: 한지(--ink), 가운데 방구멍, 위의 붉은 꼭지, 아래 색동 치마, 살대. 길이의 단위는 칠판 너비의 1%
   function kite(from, to) {

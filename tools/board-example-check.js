@@ -1173,7 +1173,7 @@ const addPerf = async (p, subj, text, inDays) => {
           .every(b => { const f = foot.getBoundingClientRect(); return b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom; }),
       };
     });
-    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#fffbfd']];
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef']];
     for (const width of [1400, 760]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
@@ -1186,8 +1186,8 @@ const addPerf = async (p, subj, text, inDays) => {
         const c = await tone(p), a = await art(p);
         shapes.add(c.shape); panels.add(c.panel);
         ok(await p.evaluate(() => document.documentElement.dataset.theme || 'chalk') === name && c.panel === panel, `[${width}] ${name}: picked`, JSON.stringify(c));
-        if (name === 'sticker') ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bg > .75 && c.zones >= 6,
-          `[${width}] sticker: light, text and coloured text contrast high enough on every panel`, JSON.stringify(c));
+        if (name === 'sticker') ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bg > .6 && c.bg < .8 && c.zones >= 6,
+          `[${width}] sticker: light but toned down (not glaring), text and coloured text contrast high enough on every panel`, JSON.stringify(c));
         else ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
           `[${width}] ${name}: dark, text contrast high enough on every panel`, JSON.stringify(c));
         ok(c.off <= 3, `[${width}] ${name}: --panel matches the see-through panel over the board`, JSON.stringify(c));
@@ -1203,9 +1203,9 @@ const addPerf = async (p, subj, text, inDays) => {
           ok(a.svgs === 1 && a.marks === (a.room >= 10 ? 3 : 2) && a.inside && a.foot, `[${width}] sticker: heart, star (and sparkle) stickers in the free gap of the header, the rainbow in the corner`, JSON.stringify(a));
           const k = await p.evaluate(() => {
             const z = getComputedStyle(document.querySelector('#today-box')), r = e => document.querySelector(e).getBoundingClientRect();
-              return { rim: /rgb\(255, 255, 255\) 0px 0px 0px/.test(z.boxShadow), scheme: getComputedStyle(document.documentElement).colorScheme, now: getComputedStyle(document.querySelector('.tt .now')).backgroundImage };
+              return { rim: /rgb\(247, 243, 241\) 0px 0px 0px/.test(z.boxShadow), scheme: getComputedStyle(document.documentElement).colorScheme, now: getComputedStyle(document.querySelector('.tt .now')).backgroundImage };
           });
-          ok(k.rim && k.scheme === 'light' && k.now.includes('gradient'), `[${width}] sticker: white die-cut rim round each panel, light colour scheme, highlighter on the current period`, JSON.stringify(k));
+          ok(k.rim && k.scheme === 'light' && k.now.includes('gradient'), `[${width}] sticker: cream die-cut rim round each panel, light colour scheme, highlighter on the current period`, JSON.stringify(k));
         }
         await fits(p, `${name} break`);
         if (width === 1400 && name !== 'chalk') await p.locator('.board').screenshot({ path: `${out}/w-theme-${name}.png` });

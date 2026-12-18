@@ -898,9 +898,9 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     // 스티커(밝은 테마): 입력 페이지는 themeNight 와 themeInk 를 함께 참으로 적는다
     p = await open(withOn({ themeNight: true, themeInk: true }), D(10));
     l = await look(p);
-    ok(l.theme === 'sticker' && l.panel === '#fffbfd', 'on.themeNight + on.themeInk → 스티커 (밤하늘도 모눈종이도 아니다)', JSON.stringify(l));
+    ok(l.theme === 'sticker' && l.panel === '#f4efef', 'on.themeNight + on.themeInk → 스티커 (밤하늘도 모눈종이도 아니다)', JSON.stringify(l));
     const lit = await p.evaluate(() => ({ scheme: getComputedStyle(document.documentElement).colorScheme, rim: getComputedStyle(document.querySelector('#today-box')).boxShadow, deco: document.querySelectorAll('#deco svg').length }));
-    ok(lit.scheme === 'light' && /rgb\(255, 255, 255\) 0px 0px 0px/.test(lit.rim), 'sticker in the app page: light colours, white die-cut rim round the panels', JSON.stringify(lit));
+    ok(lit.scheme === 'light' && /rgb\(247, 243, 241\) 0px 0px 0px/.test(lit.rim), 'sticker in the app page: light colours, cream die-cut rim round the panels', JSON.stringify(lit));
     await fits(p, 'sticker, real data');
     await shot(p, 'theme-sticker');
     await p.context().close();
