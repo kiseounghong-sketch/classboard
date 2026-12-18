@@ -110,6 +110,8 @@ async function reveal(page, sel, click, wait) {
   if (!where) return;
   if (where.tab) await click(`#${where.tab}`);
   if (where.sub) await click(`#${where.sub}`);
+  // 보내는 사람 단추는 이 기기에서 이름을 고른 뒤로는 접혀 있다: 누르려면 사람처럼 "바꾸기"를 먼저 누른다 (보이는지 묻기만 할 때는 그대로 둔다)
+  if (wait && /^#by-chips\b/.test(sel) && await page.locator("#by-chips").isHidden() && await page.locator("#btn-by-change").isVisible()) await click("#btn-by-change");
 }
 function watch(page, name) {
   page.on("pageerror", (e) => problems.push(`${name}: ${e}`));
@@ -124,7 +126,13 @@ function watch(page, name) {
   page.isVisible = async (sel, ...rest) => { await reveal(page, sel, raw.click, false); return raw.isVisible(sel, ...rest); };
   page.reveal = (sel) => reveal(page, sel, raw.click, false);
 }
-const shown = async (page, sel) => { await page.reveal(sel); return page.waitForSelector(sel, { state: "visible", timeout: 8000 }).then(() => true, () => false); };
+const shown = async (page, sel) => {
+  // 처음 들어온 기기는 공지에 붙일 이름부터 고른다. 그 화면을 따로 보는 곳 밖에서는 "없음"을 고르고 넘어간다
+  if (sel === "#view-main" && await page.waitForSelector("#view-who:not([hidden]), #view-main:not([hidden])", { timeout: 8000 }).then(() => true, () => false)
+    && await page.locator("#view-who").isVisible()) await page.locator('#who-chips button[data-by=""]').click();
+  await page.reveal(sel);
+  return page.waitForSelector(sel, { state: "visible", timeout: 8000 }).then(() => true, () => false);
+};
 const text = async (page, sel) => { await page.reveal(sel); return page.locator(sel).innerText(); };
 /** 항목을 찾아 들어가지 않고, 지금 보이는지만 본다 */
 const sees = (page, sel) => page.locator(sel).first().isVisible();
@@ -226,7 +234,19 @@ const overflow = (page) => page.evaluate(() => {
   ok(await until(async () => (await text(B, "#pw-msg")).includes("맞지 않습니다")), "틀린 비밀번호는 그 자리에서 알려 준다");
   ok(await B.isVisible("#view-password") && values((await db("GET", "v2/auth/members"))).length === 1, "틀린 비밀번호로는 들어오지 못한다");
   await enter(B, PW1);
+  // 처음 들어온 기기: 공지에 붙일 이름을 한 번 고른다 (담임쌤이 맨 앞, 없음이 맨 끝). 고른 것은 이 기기에 기억한다
+  ok(await B.waitForSelector("#view-who:not([hidden])", { timeout: 8000 }).then(() => true, () => false) && !(await B.locator("#view-main").isVisible()), "처음 들어온 기기는 공지에 붙일 이름부터 묻는다");
+  ok((await B.$$eval("#who-chips button", (bs) => bs.map((b) => b.textContent).join())) === "담임쌤,국어쌤,영어쌤,수학쌤,사회쌤,과학쌤,역사쌤,체육쌤,음악쌤,미술쌤,진로쌤,보건쌤,영양쌤,학생회,없음",
+    "고를 이름: 담임쌤부터 학생회, 없음까지", await B.$$eval("#who-chips button", (bs) => bs.map((b) => b.textContent).join()));
+  await B.locator('#who-chips button:has-text("담임쌤")').click();
   ok(await shown(B, "#view-main"), "맞는 비밀번호로 들어온다");
+  ok(await B.evaluate(() => localStorage.getItem("classboard.v2.by")) === "담임쌤" && (await text(B, "#by-name")) === "담임쌤" && await B.locator("#by-now").isVisible() && await B.locator("#by-chips").isHidden(),
+    "공지 쓰기에는 고른 이름 한 줄과 ‘바꾸기’만 보인다", await text(B, "#by-row"));
+  await B.locator("#btn-by-change").click();
+  ok(await B.locator("#by-chips").isVisible() && (await B.$eval('#by-chips [aria-checked="true"]', (b) => b.textContent)) === "담임쌤", "‘바꾸기’를 누르면 단추들이 펼쳐지고, 고른 이름에 표시가 있다");
+  await B.reload();
+  ok(await B.waitForSelector("#view-main:not([hidden])", { timeout: 8000 }).then(() => true, () => false) && !(await B.locator("#view-who").isVisible()) && await B.locator("#by-chips").isHidden(),
+    "다시 열면 이름을 또 묻지 않고, 단추들은 다시 접혀 있다");
   ok((await isAt(B, "notice", "send")) === true, "처음 들어오면 ‘공지 > 공지 쓰기’가 열려 있다", await isAt(B, "notice", "send"));
   ok((await text(B, "#class-select")).includes("1학년 3반"), "들어오면 만들어 둔 반이 보인다");
   ok(values(await db("GET", "v2/auth/members")).length === 2, "들어온 선생님이 둘이 됐다");
@@ -240,7 +260,7 @@ const overflow = (page) => page.evaluate(() => {
   ok((await text(A, "#send-error")).includes("내용을 적어"), "빈 공지는 보내지 않는다");
   const chips = () => A.$$eval("#by-chips button", (bs) => bs.map((b) => `${b.textContent}${b.getAttribute("aria-checked") === "true" ? "*" : ""}`).join(","));
   ok(await A.isVisible("#by-chips") && (await text(A, "#by-label")) === "보내는 사람"
-    && (await chips()) === "국어쌤,영어쌤,수학쌤,사회쌤,과학쌤,역사쌤,체육쌤,음악쌤,미술쌤,진로쌤,보건쌤,영양쌤,학생회,없음*",
+    && (await chips()) === "담임쌤,국어쌤,영어쌤,수학쌤,사회쌤,과학쌤,역사쌤,체육쌤,음악쌤,미술쌤,진로쌤,보건쌤,영양쌤,학생회,없음*",
     "공지 쓰기에 ‘보내는 사람’ 단추가 있다 (처음에는 ‘없음’)", await chips());
   await A.fill("#text", "체육복 챙겨 오기"); await A.click('#by-chips button:has-text("사회쌤")'); await A.click("#btn-send");
   ok(await until(async () => (await text(A, "#msg")).startsWith("보냈습니다")), "공지를 보냈다고 알려 준다");
@@ -269,7 +289,7 @@ const overflow = (page) => page.evaluate(() => {
   ok((await text(A, "#btn-send")) === "예약하기", "예약이면 단추가 ‘예약하기’로 바뀐다");
   await A.click("#btn-send");
   let n3 = await until(async () => find(await notices(), (n) => n.text === "내일 1교시는 과학실"));
-  ok(n3 && !("by" in n3[1]) && await A.evaluate(() => localStorage.getItem("classboard.v2.by") === null), "보내는 사람을 비우면 공지에 넣지 않고 기억도 지운다", n3 && n3[1]);
+  ok(n3 && !("by" in n3[1]) && await A.evaluate(() => localStorage.getItem("classboard.v2.by") === ""), "보내는 사람을 ‘없음’으로 고르면 공지에 넣지 않고, 이 기기에는 ‘없음’으로 기억한다", n3 && n3[1]);
   ok(n3 && n3[1].showAt === at && n3[1].expireAt === endOfDay(1), "예약 공지: 내일 8시부터 그날 끝까지", n3 && n3[1]);
   ok(await shown(A, "#sec-scheduled") && (await text(A, "#list-scheduled")).includes("내일 08:00부터"), "예약된 공지 표에 나온다");
   ok((await text(A, "#n-active")) === "(2건)", "칠판에 보이는 공지는 2건이다");
@@ -470,7 +490,7 @@ const overflow = (page) => page.evaluate(() => {
     const a1 = await until(async () => { const v = (await notices())[e1[0]]; return v && v.date === ymd(6) ? v : null; });
     ok(a1 && a1.period === 2 && a1.expireAt === endOfDay(6) && a1.order === 2 && a1.by === "국어쌤" && a1.showAt === e1[1].showAt,
       "날짜를 바꾸면 내려가는 때도 새 날짜 끝으로 옮겨 가고, 차례·보내는 사람은 그대로다", a1);
-    ok(await A.evaluate(() => localStorage.getItem("classboard.v2.by") === null), "고치느라 고른 보내는 사람은 이 기기의 기억을 바꾸지 않는다");
+    ok(await A.evaluate(() => localStorage.getItem("classboard.v2.by") === ""), "고치느라 고른 보내는 사람은 이 기기의 기억을 바꾸지 않는다");
     for (const e of [e1, e2, e3]) await db("DELETE", `v2/classes/${code}/notices/${e[0]}`);
     await db("DELETE", `v2/classes/${code}/notices/${n2[0]}/order`);
     await wake(A); await until(async () => (await text(A, "#n-active")) === "(1건)");
@@ -1700,8 +1720,8 @@ const overflow = (page) => page.evaluate(() => {
     await W.addInitScript(() => { try { localStorage.setItem("classboard.view", '{"notice":4}'); } catch (e) {} });
     await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
     const B = inBoard(W);
-    ok(await until(async () => (await B.locator("#rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
-    ok(await until(async () => await B.locator("#rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
+    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#view-normal .rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
+    ok(await until(async () => await B.locator("#view-normal .rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#view-normal .rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
     // 앨범 칸은 자리가 있을 때만 선다(공지가 많은 날에는 접힌다). 서 있으면 포스터가 거기에도 걸린다
     ok(await until(async () => await B.locator("#btn-poster").isVisible() && (await B.locator("#album").isHidden() || await B.locator("#frames .frame.sheet").first().isVisible())), "미리보기: 맨 아래 줄에 '포스터 크게' 단추가 있고, 앨범 칸이 서 있으면 포스터가 거기에도 걸린다");
     const box = await W.evaluate(() => {
@@ -1710,7 +1730,7 @@ const overflow = (page) => page.evaluate(() => {
       return { beside: f.left >= m.right && f.top < 200, ratio: f.width / f.height, right: f.right, vw: innerWidth, open: getComputedStyle(document.querySelector("#btn-preview")).display, close: getComputedStyle(document.querySelector("#btn-preview-close")).display };
     });
     ok(box.beside && Math.abs(box.ratio - 16 / 9) < .03 && box.right <= box.vw && box.open === "none" && box.close === "none", "넓은 화면: 입력 칸 옆에 16:9 로 놓이고 여는 단추·닫기 단추는 없다", box);
-    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#rows li").first().innerText()).includes("김철수")
+    ok((await B.locator("#class-name").innerText()) === "1학년 3반" && (await B.locator("#view-normal .rows li").first().innerText()).includes("김철수")
       && (await B.locator("#bday-names").innerText()) === "김민지" && !(await B.locator("#ac-box").isVisible()) && !(await B.locator("#btn-settings").isVisible()),
       "미리보기: 반 이름, 긴급 공지 먼저, 오늘 생일이 보이고 끈 칸(방과후 휴강)과 설정 단추는 없다");
     // 내일 띄울 예약 공지는 "내일 공지" 칸에 미리 보인다 (금요일에는 다음 주 공지만 모으므로 토요일에 띄울 것은 빠진다)
@@ -1720,7 +1740,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(nf.kept === '{"notice":4}' && nf.nf > 1.7 && nf.nf <= 2.601 && !(await B.locator("#set-pop").isVisible()), "미리보기: 공지 글자는 늘 가운데 단계에서 시작한다(칠판에서 고른 단계를 따르지 않는다)", nf);
     ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
     await W.fill("#text", "미리보기에 바로 뜨는 공지"); await W.click("#btn-send");
-    ok(await until(async () => (await B.locator("#rows").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");
+    ok(await until(async () => (await B.locator("#col-main").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");
     await W.click("#tabbtn-class"); await W.uncheck('input[data-on="meal"]');
     ok(await until(async () => !(await B.locator("#meal-box").isVisible())), "칸을 끄면 미리보기에서도 사라진다");
     await W.check('input[data-on="meal"]');
@@ -1758,7 +1778,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => B.locator("#view-closing").isVisible()), "‘종례’를 고르면 종례 화면");
     await W.selectOption("#preview-sim", "break");
     await W.selectOption("#class-select", { label: "1학년 4반" });
-    ok(await until(async () => (await B.locator("#class-name").innerText()) === "1학년 4반" && (await B.locator("#rows li").count()) <= 1 && !(await B.locator("#frame").isVisible())), "반을 바꾸면 그 반 칠판으로 바뀐다");
+    ok(await until(async () => (await B.locator("#class-name").innerText()) === "1학년 4반" && (await B.locator("#view-normal .rows li").count()) <= 1 && !(await B.locator("#frame").isVisible())), "반을 바꾸면 그 반 칠판으로 바뀐다");
     ok((await overflow(W)).length === 0, "넓은 화면: 가로로 넘치지 않는다", await overflow(W));
     if (SHOTS) { await W.selectOption("#class-select", { label: "1학년 3반" }); await W.click("#tabbtn-notice"); await sleep(400); await W.screenshot({ path: `${SHOTS}/preview-wide.png` }); }
     await ctx.close();
@@ -1774,7 +1794,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await P.isVisible("#btn-preview") && !(await P.isVisible("#preview")) && asked.length === 0, "휴대폰: ‘칠판 미리보기’ 단추만 보이고 알림판 화면은 아직 받지 않는다", asked);
     await P.click("#btn-preview");
     const B = inBoard(P);
-    ok(await until(async () => (await B.locator("#rows li").count()) === 4) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
+    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === 4) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
     const full = await P.evaluate(() => { const r = document.querySelector("#preview").getBoundingClientRect(), f = document.querySelector(".preview-frame").getBoundingClientRect(); return { covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, ratio: f.width / f.height, inside: f.left >= 0 && f.right <= innerWidth }; });
     ok(full.covers && full.inside && Math.abs(full.ratio - 16 / 9) < .03, "휴대폰: 창이 화면을 덮고 칠판은 16:9 로 너비에 맞는다", full);
     ok(await P.isVisible(".preview-turn"), "휴대폰(세로): 가로로 돌리면 크게 보인다고 알려 준다");
@@ -1791,7 +1811,7 @@ const overflow = (page) => page.evaluate(() => {
     await enter(E, PW2); await shown(E, "#view-main");
     const shownNow = await until(async () => { const t = await text(E, "#n-active"); return /^\(\d+건\)$/.test(t) ? +t.replace(/\D/g, "") : 0; });
     const B = inBoard(E);
-    ok(shownNow > 0 && await until(async () => (await B.locator("#rows li").count()) === shownNow), "에뮬레이터: 칠판에 보이는 공지 수만큼 미리보기에 나온다", shownNow);
+    ok(shownNow > 0 && await until(async () => (await B.locator("#view-normal .rows li").count()) === shownNow), "에뮬레이터: 칠판에 보이는 공지 수만큼 미리보기에 나온다", shownNow);
     ok((await B.locator("#class-name").innerText()) === await E.locator("#class-select option:checked").innerText(), "에뮬레이터: 미리보기의 반 이름이 고른 반과 같다");
     await ctx.close();
   }

@@ -63,6 +63,8 @@ const fit = p => p.evaluate(() => {
 
 const txt = async (p, s) => (await p.locator(s).innerText()).replace(/\s+/g, ' ').trim();
 const vis = (p, s) => p.locator(s).first().isVisible();
+// 평소 화면의 공지 세 칸(오늘·내일·공지)에 보이는 글을 위에서부터 이어 읽는다
+const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id => document.getElementById(id)).filter(e => !e.closest('section').hidden).map(e => e.innerText).join(' ').replace(/\s+/g, ' ').trim());
 
 (async () => {
   const b = await chromium.launch();
@@ -110,7 +112,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(tt === '1교시 국어 2교시 수학 3교시 영어 4교시 한국사 5교시 바뀜 음악 6교시 – 7교시 창체', 'timetable from the app data', tt);
     ok(await p.locator('#tt li.now').count() === 1 && (await txt(p, '#tt li.now')).includes('3교시'), 'next period is marked in the break');
     ok(await p.locator('#tt li.past').count() === 2, 'two periods are over');
-    ok(await txt(p, '#rows') === '긴급김철수 교무실로 체육복 챙겨 오기 반티 사이즈 조사D-3', 'notices', await txt(p, '#rows'));
+    ok(await notes(p) === '긴급김철수 교무실로 체육복 챙겨 오기 반티 사이즈 조사D-3', 'notices', await notes(p));
     ok(await txt(p, '#lunch') === '혼합잡곡밥, 유부된장국, 돈육보쌈, 배추김치, 쥬스', 'lunch', await txt(p, '#lunch'));
     ok(await p.evaluate(() => document.querySelector('#dinner').textContent) === '흑향미밥, 햄섞어찌개, 스크램블드에그, 백김치', 'dinner (on the next page)');
     // 급식: 한 끼씩(칸 설정이 없으면 함께 보기는 꺼져 있다). 오전에는 점심이 먼저, 넘기면 저녁, 그다음은 앱이 준 다음 급식일
@@ -205,7 +207,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       window.__data.perfs = [];
       window.boardUpdate();
     });
-    ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'redraws on boardUpdate()');
+    ok(await notes(p) === '종례가 10분 늦어집니다', 'redraws on boardUpdate()');
     ok(!(await vis(p, '#perf-box')) && await vis(p, '#btn-add-empty'), 'with no perfs only the small add button stays');
     await fits(p, 'after update');
 
@@ -224,15 +226,15 @@ const vis = (p, s) => p.locator(s).first().isVisible();
         ];
         window.boardUpdate();
       });
-      const rows = await p.locator('#rows li').evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, ' ').trim()));
+      const rows = await p.locator('#view-normal .rows li').evaluateAll(l => l.map(e => e.innerText.replace(/\s+/g, ' ').trim()));
       ok(JSON.stringify(rows) === JSON.stringify(['긴급 만족도 조사 D-1', '종례가 10분 늦어집니다', 'example.org', '수학여행 안내( )를 보세요.', '로 접속', '주소가 아닌 글 www.example.com 과 깨진 주소 https://'].map((t, i) => i ? t : rows[0])) && /^긴급 ?만족도 조사 ?D-1$/.test(rows[0]),
         'the address is taken out of the text; an address alone shows the site name; a broken one stays as text', JSON.stringify(rows));
-      ok(await p.locator('#rows li.has-qr').count() === 4 && await p.locator('#rows button.qr').count() === 4 && await vis(p, '#btn-qr'), 'four notices carry a QR code');
-      const sizes = await p.locator('#rows button.qr svg').evaluateAll(l => l.map(e => +e.getAttribute('viewBox').split(' ')[2] - 8));
+      ok(await p.locator('#view-normal .rows li.has-qr').count() === 4 && await p.locator('#view-normal .rows button.qr').count() === 4 && await vis(p, '#btn-qr'), 'four notices carry a QR code');
+      const sizes = await p.locator('#view-normal .rows button.qr svg').evaluateAll(l => l.map(e => +e.getAttribute('viewBox').split(' ')[2] - 8));
       ok(sizes.every(n => n >= 21 && (n - 17) % 4 === 0) && sizes[2] > sizes[3], 'each address gets a code of its own size (a longer address, a larger one)', JSON.stringify(sizes));
       await fits(p, 'qr notices');
       await shot(p, 'qr');
-      await p.locator('#rows button.qr').nth(1).click();
+      await p.locator('#view-normal .rows button.qr').nth(1).click();
       ok(await vis(p, '#qr-big') && await txt(p, '#qr-title') === 'example.org' && await txt(p, '#qr-n') === '2 / 4' && await vis(p, '#qr-prev') && await vis(p, '#qr-next'), 'the tapped one opens large, with paging for several', await txt(p, '#qr-n'));
       const code = await p.locator('#qr-code').boundingBox(), acts = await p.locator('#qr-close').boundingBox();
       ok(Math.abs(code.width - code.height) < 1.5 && Math.abs(code.width - 1920 * .36) < 2 && acts.y > 1080 * .6, 'the large code is 36% of the width; its buttons are low', JSON.stringify([code, acts]));
@@ -249,9 +251,9 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       await p.evaluate(() => { window.__data.notices.splice(0, 1); window.boardUpdate(); });
       ok(await vis(p, '#qr-big') && await txt(p, '#qr-n') === '2 / 3' && await txt(p, '#qr-title') === '수학여행 안내( )를 보세요.', 'keeps showing the same code when the list changes', await txt(p, '#qr-n'));
       await p.evaluate(() => { window.__data.notices = window.__data.notices.filter(n => !n.text.includes('수학여행')); window.boardUpdate(); });
-      ok(!(await vis(p, '#qr-big')) && await vis(p, '#btn-qr') && await p.locator('#rows button.qr').count() === 2, 'closes when that notice is gone');
+      ok(!(await vis(p, '#qr-big')) && await vis(p, '#btn-qr') && await p.locator('#view-normal .rows button.qr').count() === 2, 'closes when that notice is gone');
       await p.evaluate(() => { window.__data.notices = [{ text: '종례가 10분 늦어집니다', urgent: false, due: '' }]; window.boardUpdate(); });
-      ok(!(await vis(p, '#btn-qr')) && await p.locator('button.qr').count() === 0 && await txt(p, '#rows') === '종례가 10분 늦어집니다', 'back to plain notices');
+      ok(!(await vis(p, '#btn-qr')) && await p.locator('button.qr').count() === 0 && await notes(p) === '종례가 10분 늦어집니다', 'back to plain notices');
       ok(asked.every(u => !/^https?:/.test(u)), 'the board never opens the addresses', JSON.stringify(asked));
       p.off('request', note);
     }
@@ -389,7 +391,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       return { album: !document.querySelector('#album').hidden, frame: !document.querySelector('#frames').hidden && document.querySelectorAll('#frames .frame').length === 1, inside: f.left >= A.left && f.right <= A.right && f.top >= A.top && f.bottom <= A.bottom,
         main: [...document.querySelectorAll('#col-main > .zone')].filter(z => !z.hidden).map(z => z.id || 'notice').join(), side: [...document.querySelectorAll('#col-side > .zone')].filter(z => !z.hidden).map(z => z.id).join() };
     });
-    ok(al.album && al.frame && al.inside && al.main === 'notice,ac-box,bday-box' && al.side === 'album,meal-box', 'album top right, afterschool and birthday under the notices', JSON.stringify(al));
+    ok(al.album && al.frame && al.inside && al.main === 'more-box,ac-box,bday-box' && al.side === 'album,meal-box', 'album top right, afterschool and birthday under the notices', JSON.stringify(al));
     await fits(p, 'with album');
     await shot(p, 'album');
     // 읽지 못하는 사진이면 앨범 없이 원래대로
@@ -403,7 +405,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     await p.evaluate(() => { window.__keepNotices = window.__data.notices; window.__data.notices = [{ id: 'n1', text: '반티 사이즈 조사' }, { id: 'n2', text: '체육복 챙겨 오기', poster: { src: 'https://classboard.local/photo/poster-7.jpg', w: 1200, h: 1697 } }]; window.boardUpdate(); });
     await p.waitForFunction(() => document.querySelector('#frames .frame.sheet img') && document.querySelector('#frames .frame.sheet img').complete, null, { timeout: 5000 }).catch(() => {});
     const po = await p.evaluate(() => {
-      const r = e => e.getBoundingClientRect(), marks = [...document.querySelectorAll('#rows .pmark')], li = marks[0] && marks[0].closest('li'), sheet = document.querySelector('#frames .frame.sheet');
+      const r = e => e.getBoundingClientRect(), marks = [...document.querySelectorAll('#view-normal .rows .pmark')], li = marks[0] && marks[0].closest('li'), sheet = document.querySelector('#frames .frame.sheet');
       if (!li || !sheet) return { marks: marks.length, sheet: !!sheet };
       const m = r(marks[0]), L = r(li), f = r(sheet), A = r(document.querySelector('#album')), meal = r(document.querySelector('#meal-box'));
       return { marks: marks.length, line: li.textContent.trim(), inLine: m.top >= L.top - 1 && m.bottom <= L.bottom + 1 && m.right <= L.right + 1 && m.left > L.left + L.width / 2,
@@ -414,7 +416,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
       'poster: a small picture at the end of its line, the sheet hung in the album box above the meals, 포스터 크게 in the bottom row', JSON.stringify(po));
     await fits(p, 'with a poster');
     await shot(p, 'poster');
-    await p.click('#rows .pmark');
+    await p.click('#view-normal .rows .pmark');
     ok(await vis(p, '#poster-big') && (await p.getAttribute('#poster-big-img', 'src')).endsWith('/photo/poster-7.jpg') && !(await vis(p, '#poster-n')), 'poster: the small picture opens it large (one poster: no paging)');
     await p.keyboard.press('Escape');
     ok(!(await vis(p, '#poster-big')), 'poster: Esc closes it');
@@ -427,12 +429,12 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     ok(!(await vis(p, '#poster-big')), 'poster: 닫기');
     await p.evaluate(() => { delete window.__data.notices[1].poster; window.boardUpdate(); });
     await p.waitForFunction(() => document.querySelector('#album').hidden, null, { timeout: 5000 }).catch(() => {});
-    ok(!(await vis(p, '#album')) && !(await vis(p, '#btn-poster')) && await p.locator('#rows .pmark').count() === 0, 'poster gone → no album box, no button');
+    ok(!(await vis(p, '#album')) && !(await vis(p, '#btn-poster')) && await p.locator('#view-normal .rows .pmark').count() === 0, 'poster gone → no album box, no button');
     await p.evaluate(() => { window.__data.notices = window.__keepNotices; window.boardUpdate(); });
 
     // 자료를 읽지 못하면 마지막 화면을 그대로 둔다
     await p.evaluate(() => { window.__data = '{broken'; window.boardUpdate(); });
-    ok(await txt(p, '#rows') === '종례가 10분 늦어집니다', 'keeps the last data when the app answers nonsense');
+    ok(await notes(p) === '종례가 10분 늦어집니다', 'keeps the last data when the app answers nonsense');
     ok(p.errs.length === 0, 'no page errors', JSON.stringify(p.errs));
     await p.context().close();
   }
@@ -485,7 +487,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     console.log('[nothing connected, 10:50]');
     ok(await vis(p, '#widget') && !(await vis(p, '#btn-show')), 'no timetable: never hidden');
     ok(!(await vis(p, '#tt')) || (await txt(p, '#tt')) === '', 'no timetable strip');
-    ok(await txt(p, '#rows') === '공지가 없습니다', 'empty notice text', await txt(p, '#rows'));
+    ok(await notes(p) === '공지가 없습니다', 'empty notice text', await notes(p));
     ok(!(await vis(p, '#col-side')) || !(await vis(p, '#meal-box')), 'no meal panel');
     ok(!(await vis(p, '#sched-box')) && !(await vis(p, '#ddays')), 'no schedule panel, no d-days');
     ok((await txt(p, '#home-label')).startsWith('아직 연결한 것이 없습니다'), 'status line tells what to do');
@@ -501,7 +503,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
 
     // 앱이 아예 빈 것을 줘도 서 있다
     const q = await open({}, T('10:50'));
-    ok(await txt(q, '#rows') === '공지가 없습니다' && q.errs.length === 0, 'bare {} still draws', JSON.stringify(q.errs));
+    ok(await notes(q) === '공지가 없습니다' && q.errs.length === 0, 'bare {} still draws', JSON.stringify(q.errs));
     await q.context().close();
   }
 
@@ -1062,25 +1064,38 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const asked = []; p.on('request', r => asked.push(r.url()));
     await p.reload(); await p.evaluate(() => document.fonts.ready);
     ok((await p.evaluate(() => [...document.fonts].map(f => `${f.family.replace(/"/g, '')} ${f.status}`))).join() === 'Round loaded,Round loaded,Gothic loaded' && asked.every(u => !/^https?:/.test(u) || u.startsWith('https://classboard.local/')), 'the packaged page loads all three fonts from its own files, nothing from the network', JSON.stringify(asked.filter(u => /^https?:/.test(u))));
-    ok(await p.evaluate(() => getComputedStyle(document.querySelector('#rows li')).fontFamily.startsWith('Gothic')), 'notices use the gothic in the app page');
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('#view-normal .rows li')).fontFamily.startsWith('Gothic')), 'notices use the gothic in the app page');
     await p.context().close();
   }
 
-  // ---------------------------------------------------------------- 평소 화면의 오늘 공지 / 내일 공지 (앱 3.13 자료)
+  // ---------------------------------------------------------------- 평소 화면의 공지 세 칸: 오늘 공지 / 내일 공지 / 공지 (앱 3.13 자료)
   {
-    console.log('[today and tomorrow notices, break 10:35]');
+    console.log('[today, tomorrow and other notices, break 10:35]');
+    // 실제 자료: 긴급 공지(날짜 없음) 하나와 날짜 없는 공지 둘. 여기에 내일 일정, 오늘 일정, 두 주 뒤 일정을 더한다
     const tmr = { id: 't1', text: '과학실에서 실험', urgent: false, seen: false, due: '', date: '2026-12-11', period: 1, by: '과학쌤' };
-    const p = await open(Object.assign({}, real, { notices: real.notices.concat([tmr]) }), T('10:35'));
-    ok(await txt(p, '.zone-notice .zone-title') === '오늘 공지' && await p.locator('#rows li').count() === 3 && !/과학실/.test(await txt(p, '#rows')), 'today panel keeps the notices of today');
-    ok(await vis(p, '#next-box') && await txt(p, '#next-label') === '내일 공지' && /^1교시\s*과학실에서 실험\s*과학쌤$/.test(await txt(p, '#next-rows')), 'tomorrow panel: the dated notice, without the word 내일', await txt(p, '#next-rows'));
-    await fits(p, 'today and tomorrow');
+    const tdy = { id: 't0', text: '진로 특강', urgent: false, seen: false, due: '', date: '2026-12-10', period: 3, by: '진로쌤' };
+    const far = { id: 't2', text: '한글타자 대회', urgent: false, seen: false, due: '', date: '2026-12-28', period: 1, by: '담임쌤' };
+    const p = await open(Object.assign({}, real, { notices: real.notices.concat([tmr, tdy, far]) }), T('10:35'));
+    const rowsOf = id => p.evaluate(i => [...document.querySelectorAll(`#${i} li`)].map(li => li.innerText.replace(/\s+/g, ' ').trim()), id);
+    const [a, b, c] = [await rowsOf('rows'), await rowsOf('next-rows'), await rowsOf('more-rows')];
+    ok(await txt(p, '.zone-notice .zone-title') === '오늘 공지' && a.length === 2 && /^긴급\s*김철수 교무실로$/.test(a[0]) && /^3교시\s*진로 특강 진로쌤$/.test(a[1]),
+      'today panel: the urgent notice and today\'s dated one (without the word 오늘)', JSON.stringify(a));
+    ok(await vis(p, '#next-box') && await txt(p, '#next-label') === '내일 공지' && b.length === 1 && /^1교시\s*과학실에서 실험 과학쌤$/.test(b[0]), 'tomorrow panel: the dated notice, without the word 내일', JSON.stringify(b));
+    ok(await vis(p, '#more-box') && await txt(p, '#more-box .zone-title') === '공지' && c.length === 3 && /^체육복 챙겨 오기$/.test(c[0]) && /^반티 사이즈 조사\s*D-3$/.test(c[1]) && /^12월 28일 1교시\s*한글타자 대회 담임쌤$/.test(c[2]),
+      'the other panel: notices without a date, then the later event with its date', JSON.stringify(c));
+    await fits(p, 'three notice panels');
     await shot(p, 'today-tomorrow');
     await p.context().close();
-    // 오늘 공지가 없는 날: 위 칸은 한 줄로 줄고, 아래 칸이 남는 높이를 쓴다
-    const q = await open(Object.assign({}, real, { notices: [tmr] }), T('10:35'));
-    const g = await q.evaluate(() => { const a = document.querySelector('.zone-notice').getBoundingClientRect(), b = document.querySelector('#next-box').getBoundingClientRect(); return { a: a.height, b: b.height, only: document.querySelector('#col-main').classList.contains('next-only') }; });
-    ok(await txt(q, '#rows') === '오늘 공지가 없습니다' && g.only && g.b > g.a * 2, 'no notice today: a one-line today panel, the tomorrow panel takes the room', JSON.stringify(g));
+    // 오늘 공지가 없는 날: 오늘 칸은 숨고, 내일 공지 아래 맨 아래 칸이 남는 높이를 쓴다
+    const q = await open(Object.assign({}, real, { notices: [tmr, real.notices[1]] }), T('10:35'));
+    const g = await q.evaluate(() => { const n = document.querySelector('#next-box'), m = document.querySelector('#more-box'); return { today: document.querySelector('#today-box').hidden, next: !n.hidden, fill: m.classList.contains('fill') && !n.classList.contains('fill'), taller: m.getBoundingClientRect().height > n.getBoundingClientRect().height * 2 }; });
+    ok(g.today && g.next && g.fill && g.taller, 'no notice for today: the today panel goes away, the last panel takes the room', JSON.stringify(g));
     await q.context().close();
+    // 공지가 하나도 없으면 "공지" 칸에 "공지가 없습니다" 한 줄
+    const e = await open(Object.assign({}, real, { notices: [], later: [] }), T('10:35'));
+    ok(await e.evaluate(() => document.querySelector('#today-box').hidden && document.querySelector('#next-box').hidden && !document.querySelector('#more-box').hidden) && await txt(e, '#more-rows') === '공지가 없습니다',
+      'no notices at all: one panel saying so', await notes(e));
+    await e.context().close();
     // 금요일: 다음 주 공지 (요일을 붙인다)
     const f = await open(Object.assign({}, real, { notices: [Object.assign({}, tmr, { date: '2026-12-14' })] }), '2026-12-11T10:35:00+09:00');
     ok(await txt(f, '#next-label') === '다음 주 공지' && /^월요일 1교시\s*과학실에서 실험/.test(await txt(f, '#next-rows')), 'friday: next week, with the weekday', await txt(f, '#next-box'));
@@ -1092,7 +1107,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const notices = [{ id: 'u1', text: '김철수 교무실로', urgent: true, seen: false, due: '' }, { id: 'u2', text: '영희도 교무실로', urgent: true, seen: true, due: '' }, { id: 'n1', text: '체육복 챙겨 오기', urgent: false, seen: false, due: '' }];
     const p = await open(Object.assign({}, real, { notices }), T('10:35'));
     console.log('[urgent confirm, break 10:35]');
-    const pills = () => p.evaluate(() => [...document.querySelectorAll('#rows .urgent')].map(e => e.textContent + (e.classList.contains('seen') ? '*' : '')).join());
+    const pills = () => p.evaluate(() => [...document.querySelectorAll('#view-normal .rows .urgent')].map(e => e.textContent + (e.classList.contains('seen') ? '*' : '')).join());
     const spot = await p.evaluate(() => { const b = document.getElementById('btn-seen').getBoundingClientRect(), B = document.querySelector('.board').getBoundingClientRect(), w = document.querySelector('#widget').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect();
       return { low: b.top >= w.bottom - 1 && b.bottom <= B.bottom, right: b.left > B.width * .7 && b.right <= B.right, clear: d.width === 0 || b.left >= d.right, h: b.height / B.height }; });
     ok(await vis(p, '#btn-seen') && await txt(p, '#btn-seen') === '긴급 확인' && spot.low && spot.right && spot.clear, 'an unconfirmed urgent notice shows the confirm button at the bottom right, below the board', JSON.stringify(spot));
@@ -1115,7 +1130,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
 
     // 예전 앱(3.10 까지)은 공지 번호를 주지 않는다: 단추가 나오지 않고 화면은 그대로다
     const old = await open(Object.assign({}, real, { notices: notices.map(({ id, seen, ...n }) => n) }), T('10:35'));
-    ok(!(await vis(old, '#btn-seen')) && await old.evaluate(() => [...document.querySelectorAll('#rows .urgent')].map(e => e.textContent).join()) === '긴급,긴급' && old.errs.length === 0, 'data from an older app (no notice ids): no confirm button, plain urgent marks', JSON.stringify(old.errs));
+    ok(!(await vis(old, '#btn-seen')) && await old.evaluate(() => [...document.querySelectorAll('#view-normal .rows .urgent')].map(e => e.textContent).join()) === '긴급,긴급' && old.errs.length === 0, 'data from an older app (no notice ids): no confirm button, plain urgent marks', JSON.stringify(old.errs));
     await old.context().close();
   }
   {
@@ -1128,7 +1143,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
     const p = await open(real, T('10:35'));
     const put = async notices => { await p.evaluate(n => { window.__data.notices = n; window.boardUpdate(); }, notices); };
     const M = () => p.evaluate(() => {
-      const z = document.querySelector('.zone-notice'), u = document.querySelector('.board').clientWidth / 100, lis = [...document.querySelectorAll('#rows li')];
+      const z = document.querySelector('#more-box'), u = document.querySelector('.board').clientWidth / 100, lis = [...document.querySelectorAll('#more-rows li')]; // 날짜 없는 공지는 "공지" 칸에 든다
       const lines = li => { const t = li.querySelector('.row-text') || li, cs = getComputedStyle(li), pad = t === li ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0; return Math.round((t.clientHeight - pad) / parseFloat(cs.lineHeight)); };
       return { size: +(parseFloat(getComputedStyle(lis[0]).fontSize) / u).toFixed(2), fits: z.scrollHeight <= z.clientHeight + 1, snug: z.classList.contains('snug'), lines: lis.map(lines).join(''),
         ruled: lis.slice(1).every(li => parseFloat(getComputedStyle(li).borderTopWidth) >= 1) && parseFloat(getComputedStyle(lis[0]).borderTopWidth) === 0, saved: localStorage.getItem('classboard.view') };
@@ -1175,10 +1190,10 @@ const vis = (p, s) => p.locator(s).first().isVisible();
   }
   {
     console.log('[time-of-day emphasis]');
-    const focused = p => p.evaluate(() => [...document.querySelectorAll('.zone.focus')].filter(e => e.getClientRects().length).map(e => e.id || (e.classList.contains('zone-notice') ? 'notice' : e.className)).sort().join());
+    const focused = p => p.evaluate(() => [...document.querySelectorAll('.zone.focus')].filter(e => e.getClientRects().length).map(e => ['today-box', 'next-box', 'more-box'].includes(e.id) ? 'notice' : e.id || e.className).sort().join());
     // 조회 화면(처음에는 켜져 있다): 1교시 전에는 오늘 공지·내일 공지·오늘 시간표. 강조 테두리는 평소 화면에서만
     const mv = await open(real, T('08:20'));
-    ok(await vis(mv, '#view-closing') && await txt(mv, '#view-tag') === '조회' && await txt(mv, '#closing-main-box .zone-title') === '오늘 공지' && await txt(mv, '#closing-tt-label') === '오늘 시간표'
+    ok(await vis(mv, '#view-closing') && await txt(mv, '#view-tag') === '조회' && await txt(mv, '#closing-main-box .zone-title') === '공지' && await txt(mv, '#closing-tt-label') === '오늘 시간표'
       && await focused(mv) === '', 'before the first period: the morning view (today, tomorrow, today\'s timetable), no ring', JSON.stringify([await txt(mv, '#view-tag'), await txt(mv, '#closing-tt-label'), await focused(mv)]));
     await fits(mv, 'morning view');
     await shot(mv, 'morning');

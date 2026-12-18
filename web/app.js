@@ -75,7 +75,7 @@ const POSTER_SIDE = 1800;     // 포스터는 칠판 가득 크게 보이므로 
 const POSTER_CHARS = 950_000; // 포스터 한 장의 글자 수 상한 (규칙은 1000000)
 const BY_MAX = 12;            // 보낸 사람 이름 길이 (규칙과 같다)
 // 보내는 사람: 칠판 공지 줄 오른쪽 끝에 작게 보인다. 고른 것은 이 기기에 기억한다
-const SENDERS = ["국어쌤", "영어쌤", "수학쌤", "사회쌤", "과학쌤", "역사쌤", "체육쌤", "음악쌤", "미술쌤", "진로쌤", "보건쌤", "영양쌤", "학생회"];
+const SENDERS = ["담임쌤", "국어쌤", "영어쌤", "수학쌤", "사회쌤", "과학쌤", "역사쌤", "체육쌤", "음악쌤", "미술쌤", "진로쌤", "보건쌤", "영양쌤", "학생회"];
 // 공지 쓰기의 "더 넣기": 펼친 것은 이 기기에 기억한다(보낸 뒤에도 펼쳐 둔다)
 const MORE = ["urgent", "poster", "link", "due", "time"];
 const TABS = ["notice", "class", "school", "admin"];
@@ -171,7 +171,7 @@ function say(id, msg, bad) {
   if (msg && !bad) sayTimers[id] = setTimeout(() => { node.textContent = ""; }, 6000);
 }
 
-const VIEWS = ["view-loading", "view-error", "view-password", "view-newclass", "view-main"];
+const VIEWS = ["view-loading", "view-error", "view-password", "view-who", "view-newclass", "view-main"];
 function show(view) {
   for (const v of VIEWS) $(v).hidden = v !== view;
   document.body.classList.toggle("side", view === "view-main"); // 넓은 화면에서 오른쪽에 미리보기 자리를 낸다
@@ -665,6 +665,7 @@ async function enter() {
     cleanPosters(); // 기다리지 않는다
     if (!state.code) { show("view-newclass"); $("first-class-name").focus(); return; }
     await loadClass();
+    if (newRules() && store.get("by") === null) await askWho(); // 이 기기에서 처음: 공지에 붙일 이름부터 고른다
     // 주소 뒤에 적힌 곳(#탭/항목)이 있으면 거기를, 없으면 마지막에 보던 곳을 연다
     const place = readPlace() || lastPlace();
     selectTab(place.tab, place.item, { replace: true });
@@ -1700,14 +1701,28 @@ function syncTargets() {
       + (unknown ? ` 반 이름에서 학년을 읽지 못한 반(${unknown}개)은 빠집니다.` : "");
 }
 
-/** 보내는 사람 단추 (없음 포함). 고른 것은 state.by */
+/** 보내는 사람 단추 (없음 포함). 고른 것은 state.by.
+ *  이 기기에서 이름을 고른 적이 있으면 그 이름 한 줄과 "바꾸기"만 보이고, 누르면 단추들이 펼쳐진다 */
 function renderSenders() {
   const box = $("by-chips");
   if (!box.childElementCount) {
     box.replaceChildren(...[...SENDERS, ""].map((v) => el("button", { type: "button", role: "radio", "data-by": v, text: v || "없음",
-      onclick: () => { state.by = v; if (!state.editNotice) store.set("by", v || null); renderSenders(); unask(); } })));
+      onclick: () => { state.by = v; if (!state.editNotice) store.set("by", v); renderSenders(); unask(); } })));
   }
   for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.by === (state.by || "")));
+  const open = state.byOpen || store.get("by") === null;
+  $("by-now").hidden = open;
+  box.hidden = !open;
+  $("by-name").textContent = state.by || "없음";
+}
+/** 처음 들어온 기기: 공지에 붙일 이름을 한 번 고른다. 고른 것은 이 기기에 기억한다("없음"도 고른 것으로 친다) */
+function askWho() {
+  return new Promise((done) => {
+    $("who-chips").replaceChildren(...[...SENDERS, ""].map((v) => el("button", { type: "button", "data-by": v, text: v || "없음",
+      onclick: () => { store.set("by", v); state.by = v; state.byOpen = false; done(); } })));
+    show("view-who");
+    $("who-chips").firstElementChild.focus();
+  });
 }
 /** "더 넣기": 펼친 칸. 기억해 둔 것(store)에, 고치는 공지에 값이 있는 칸을 더해 펼친다 */
 const moreStored = () => new Set(String(store.get("more") || "").split(",").filter((k) => MORE.includes(k)));
@@ -1933,6 +1948,7 @@ function resetForm(keepText, keepLink, keepPoster) {
   $("until").value = "today"; $("until-at").value = ""; $("due").value = "";
   $("n-date").value = ""; $("n-period").value = "";
   state.by = store.get("by") || "";
+  state.byOpen = false;
   state.more = moreStored(); // 고치느라 더 펼친 칸은 접는다
   poster.week = false;
   if (poster.file) { $("until").value = "week"; poster.week = true; state.more.add("poster"); } // 보내는 사이에 다음 포스터를 붙였다
@@ -2008,6 +2024,7 @@ function editNotice(n) {
   syncPeriods();
   $("n-period").value = Number(n.period) > 0 && $("n-period").querySelector(`option[value="${Number(n.period)}"]`) ? String(Number(n.period)) : "";
   state.by = typeof n.by === "string" ? n.by : "";
+  state.byOpen = false;
   $("send-error").textContent = "";
   say("msg", "");
   reusePoster(n); // 붙어 있던 포스터를 불러온다 (없으면 비운다)
@@ -2314,6 +2331,10 @@ function bindUi() {
     });
   }
   $("btn-send").addEventListener("click", send);
+  $("btn-by-change").addEventListener("click", () => {
+    state.byOpen = true; renderSenders();
+    ($("by-chips").querySelector('[aria-checked="true"]') || $("by-chips").firstElementChild).focus();
+  });
   $("btn-edit-cancel").addEventListener("click", cancelNoticeEdit);
   $("btn-send-cancel").addEventListener("click", () => { unask(); $("btn-send").focus(); });
   // 묻는 사이에 공지를 고치면 처음부터 다시 묻는다

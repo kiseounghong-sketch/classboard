@@ -108,6 +108,12 @@ button.main { background: var(--butter); color: var(--on-butter); font-weight: b
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
 .chips button { min-height: 2.2rem; padding: 0 .8rem; background: none; border: 1px solid var(--line); color: var(--sub); }
 .chips button[aria-checked="true"], .chips button[aria-pressed="true"] { background: var(--btn); border-color: var(--butter); color: var(--ink); font-weight: bold; }
+/* 처음 들어온 기기: 공지에 붙일 이름 고르기. 손가락으로 누르기 좋게 크게 */
+.chips.who { gap: .5rem; margin-top: 1rem; max-width: 34rem; }
+.chips.who button { min-height: 3rem; min-width: 5.5rem; padding: 0 1rem; font-size: 1.05rem; color: var(--ink); }
+/* 공지 쓰기: 고른 이름 한 줄과 "바꾸기" */
+.by-now { display: flex; align-items: center; gap: .6rem; margin: 0; min-height: 2.5rem; }
+.by-now button { min-height: 2.2rem; padding: 0 .9rem; background: none; border: 1px solid var(--line); color: var(--sub); }
 .dateline { justify-content: flex-start; }
 .dateline input, .dateline select { flex: 0 1 auto; }
 /* 보낸 공지 목록: 일정 날짜·교시와 차례 바꾸기 */

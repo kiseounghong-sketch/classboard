@@ -40,6 +40,12 @@
     </form>
   </section>
 
+  <section id="view-who" hidden>
+    <h1>교실 알림판</h1>
+    <p>공지 끝에 작게 붙을 이름을 골라 주세요. 이 기기에서는 다시 묻지 않고, 공지 쓰기에서 바꿀 수 있습니다.</p>
+    <div class="chips who" id="who-chips" role="group" aria-label="공지에 붙일 이름"></div>
+  </section>
+
   <section id="view-newclass" hidden>
     <h1>교실 알림판</h1>
     <p>먼저 반을 하나 만듭니다. 이름은 나중에 바꿀 수 있습니다.</p>
@@ -99,6 +105,7 @@
             <div class="form">
               <span id="by-label" hidden>보내는 사람</span>
               <div id="by-row" hidden>
+                <p class="by-now" id="by-now"><b id="by-name"></b> <button type="button" id="btn-by-change">바꾸기</button></p>
                 <div class="chips" id="by-chips" role="radiogroup" aria-labelledby="by-label"></div>
               </div>
 
@@ -108,7 +115,7 @@
                   <input id="n-date" type="date" aria-label="일정 날짜">
                   <select id="n-period" aria-label="교시"><option value="">교시 없음</option></select>
                 </div>
-                <div class="note">일정을 알리는 공지면 넣어 주세요. 칠판에 ‘12월 28일 1교시’로 보이다가 전날에는 ‘내일 공지’ 칸으로 옮겨 가고, 그날에는 ‘오늘 공지’ 칸에, 그 교시에는 ‘지금!’으로 보이고, 그날이 지나면 내려갑니다.</div>
+                <div class="note">일정을 알리는 공지면 넣어 주세요. 칠판 ‘공지’ 칸에 ‘12월 28일 1교시’로 보이다가 전날에는 ‘내일 공지’ 칸으로 옮겨 가고, 그날에는 ‘오늘 공지’ 칸에, 그 교시에는 ‘지금!’으로 보이고, 그날이 지나면 내려갑니다.</div>
               </div>
 
               <label for="to" id="to-label" hidden>받는 반</label>
