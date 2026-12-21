@@ -43,7 +43,7 @@
      학교 축제(D-day의 축제 이틀 전~그날): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -463,6 +463,49 @@
   #deco .flag { transform-box: fill-box; transform-origin: 50% 0; animation: flutter 3.2s ease-in-out infinite alternate; }
   @keyframes flutter { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
   @media (prefers-reduced-motion: reduce) { #deco .flag { animation: none; } }
+  /* 학교 축제(낮): 맑은 날 운동장의 축제. 밝은 테마다. 하늘빛 바탕에 꽃가루가 흩어져 있고(머리줄 뒤는 비운다), 판은 부스 간판처럼
+     진한 남색 테두리와 비껴 찍힌 그림자(번지지 않는 그림자)를 두른 사탕 빛깔 판. 지금 교시는 레몬빛 칸에 같은 테두리.
+     글자에 쓰는 빛깔(--butter 토마토, --pink 진분홍 …)은 밝은 판 위에서 읽히게 진하게 둔다. 쨍한 빛깔은 꽃가루와 그림(풍선, 팝콘)에만 쓴다.
+     머리줄의 빈 곳 오른쪽에 풍선 다발(아래 balloons)이 매듭을 축으로 아주 조금 흔들리고(움직임을 줄이라고 한 기기에서는 멈춘다), 아래 구석에는 팝콘 상자.
+     입력 페이지에서 고른다(themeSprout 와 themeBlossom 을 함께 참으로). D-day 로 저절로 켜지는 것은 밤 무대(fest)다 */
+  :root[data-theme="festday"] {
+    color-scheme: light;
+    --page: #a9c5d2; --bg: #c3dae4; --panel: #f1f3ee; --panel-2: #dde4e2; --zone: var(--panel);
+    --ink: #22264a; --sub: #474c72; --past: #6a6e8e; --line: rgba(34, 38, 74, .14);
+    --butter: #a5340e; --on-butter: #22264a; --pink: #a51f57; --on-pink: #ffffff;
+    --sky: #1d578a; --mint: #1b6243; --lav: #593e9e; --rose: #f6d0dc; --red: #b3303b;
+    --hl: #ffd65a; --on-hl: #22264a;
+    --pen-orange: #e07a2e; --pen-red: #d0454f; --pen-blue: #3f78c4; --pen-green: #4c9a3c;
+    --r: 1.1cqw; --r-s: .7cqw; --edge: #2b3157;
+  }
+  :root[data-theme="festday"] .board { --gap: 1.2cqw; }
+  :root[data-theme="festday"] .col-side.tight { gap: .95cqw; }
+  /* 간판: 테두리와 그림자 모두 box-shadow 로 그려 칸의 크기와 자리는 그대로다 */
+  :root[data-theme="festday"] :is(.zone, .play.big, .dock) { box-shadow: 0 0 0 .14cqw var(--edge), .3cqw .34cqw 0 .14cqw var(--edge); }
+  :root[data-theme="festday"] :is(.tt, .mock-list) .now { box-shadow: 0 0 0 .12cqw var(--edge); }
+  /* 판마다 사탕 빛깔 하나씩: 레몬, 민트, 라일락, 살구, 연두, 하늘, 분홍, 흰색 (나란히 놓인 판끼리 빛깔이 겹치지 않게) */
+  :root[data-theme="festday"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #f7eaaa; }
+  :root[data-theme="festday"] :is(.zone-next, .closing-next) { --zone: #c9ebd8; }
+  :root[data-theme="festday"] .zone-more { --zone: #ddd6f3; }
+  :root[data-theme="festday"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #f8d6bd; }
+  :root[data-theme="festday"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #dcefc6; }
+  :root[data-theme="festday"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #cfe6f1; }
+  :root[data-theme="festday"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #f6d3de; }
+  :root[data-theme="festday"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #f1f3ee; }
+  :root[data-theme="festday"] .board::before {
+    background:
+      linear-gradient(180deg, var(--bg) 0, var(--bg) 9.5%, rgba(195, 218, 228, 0) 13%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg opacity='.85'%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23f58a72' stroke-width='1.8' stroke-linecap='round' transform='translate(18.7 21.7) rotate(84)'/%3E%3Crect x='-4.0' y='-1.6' width='8.1' height='3.2' rx='.8' fill='%23f6c94f' transform='translate(60.2 22.4) rotate(92)'/%3E%3Crect x='-4.1' y='-1.3' width='8.2' height='2.6' rx='.8' fill='%235fc7a4' transform='translate(88.6 14.5) rotate(146)'/%3E%3Ccircle cx='153.5' cy='33.0' r='2.1' fill='%236aaee8'/%3E%3Crect x='-3.6' y='-1.3' width='7.1' height='2.6' rx='.8' fill='%23b29be8' transform='translate(166.4 20.8) rotate(34)'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23f28fb3' stroke-width='1.8' stroke-linecap='round' transform='translate(19.0 58.3) rotate(93)'/%3E%3Ccircle cx='63.9' cy='60.0' r='2.2' fill='%23f58a72'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23f6c94f' stroke-width='1.8' stroke-linecap='round' transform='translate(113.9 73.9) rotate(127)'/%3E%3Crect x='-4.2' y='-1.5' width='8.4' height='2.9' rx='.8' fill='%235fc7a4' transform='translate(134.8 52.4) rotate(13)'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%236aaee8' stroke-width='1.8' stroke-linecap='round' transform='translate(189.7 56.8) rotate(153)'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23b29be8' stroke-width='1.8' stroke-linecap='round' transform='translate(6.0 91.9) rotate(85)'/%3E%3Crect x='-4.2' y='-1.4' width='8.4' height='2.8' rx='.8' fill='%23f28fb3' transform='translate(73.5 97.1) rotate(113)'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23f58a72' stroke-width='1.8' stroke-linecap='round' transform='translate(88.4 95.3) rotate(136)'/%3E%3Crect x='-4.2' y='-1.4' width='8.5' height='2.7' rx='.8' fill='%23f6c94f' transform='translate(129.3 92.9) rotate(11)'/%3E%3Crect x='-3.4' y='-1.6' width='6.8' height='3.1' rx='.8' fill='%235fc7a4' transform='translate(181.7 98.5) rotate(132)'/%3E%3Crect x='-4.5' y='-1.6' width='8.9' height='3.2' rx='.8' fill='%236aaee8' transform='translate(9.3 137.8) rotate(49)'/%3E%3Crect x='-4.3' y='-1.6' width='8.6' height='3.1' rx='.8' fill='%23b29be8' transform='translate(54.5 150.8) rotate(71)'/%3E%3Crect x='-4.2' y='-1.4' width='8.4' height='2.9' rx='.8' fill='%23f28fb3' transform='translate(88.8 153.7) rotate(46)'/%3E%3Crect x='-3.6' y='-1.5' width='7.1' height='3.1' rx='.8' fill='%23f58a72' transform='translate(134.3 128.1) rotate(105)'/%3E%3Cpath d='M-4 1Q-2 -2 0 1T4 1' fill='none' stroke='%23f6c94f' stroke-width='1.8' stroke-linecap='round' transform='translate(176.4 138.7) rotate(87)'/%3E%3Crect x='-4.4' y='-1.6' width='8.8' height='3.3' rx='.8' fill='%235fc7a4' transform='translate(22.1 190.3) rotate(28)'/%3E%3Ccircle cx='53.0' cy='171.3' r='2.2' fill='%236aaee8'/%3E%3Ccircle cx='112.6' cy='190.7' r='2.1' fill='%23b29be8'/%3E%3Crect x='-3.6' y='-1.6' width='7.1' height='3.3' rx='.8' fill='%23f28fb3' transform='translate(127.1 193.0) rotate(127)'/%3E%3Crect x='-3.3' y='-1.4' width='6.7' height='2.8' rx='.8' fill='%23f58a72' transform='translate(182.7 174.2) rotate(130)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 17cqw 17cqw,
+      radial-gradient(ellipse 55% 40% at 8% 0, rgba(255, 249, 222, .5), rgba(255, 249, 222, 0) 70%),
+      var(--bg);
+  }
+  :root[data-theme="festday"] .frame { background: #f1f3ee; box-shadow: 0 0 0 .14cqw var(--edge), .3cqw .34cqw 0 .14cqw var(--edge); }
+  :root[data-theme="festday"] :is(.poster-big, .qr-big) { background: rgba(195, 218, 228, .96); }
+  :root[data-theme="festday"] .cal-day:is(.sat, .sun) { background: rgba(89, 62, 158, .06); }
+  /* 풍선: 줄을 묶은 매듭을 축으로 아주 조금 흔들린다. 풍선마다 때를 어긋나게 둔다(아래 balloons 의 animation-delay) */
+  #deco .bal { transform-box: view-box; animation: sway 4.6s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+  @media (prefers-reduced-motion: reduce) { #deco .bal { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1202,7 +1245,8 @@
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
-      <option value="fest">학교 축제 (D-day의 축제 이틀 전~당일)</option>
+      <option value="fest">학교 축제 밤 (D-day의 축제 이틀 전~당일)</option>
+      <option value="festday">학교 축제 낮 (밝은 테마, 반에서 고름)</option>
       <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="blossom">벚꽃 (4/1~4/10)</option>
       <option value="thanks">감사 (5/8~5/15)</option>
@@ -1882,16 +1926,17 @@
   // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
   // 학교 축제는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
+  // 학교 축제(낮)는 themeSprout 와 themeBlossom 을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
     const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
-    const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true;
-    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : key ? PICKS[key] : null;
+    const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true, festday = on.themeSprout === true && on.themeBlossom === true;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: [...Object.values(PICKS), "fest"].includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest", "festday"].includes(pick) ? pick : null,
     };
   }
   let data;
@@ -3103,7 +3148,8 @@
   const CHALKS = ["--ink", "--butter", "--pink", "--sky", "--mint", "--lav", "--pen-orange", "--pen-red", "--pen-blue", "--pen-green"];
   const CHALK_NAMES = ["흰색", "노랑", "분홍", "하늘색", "연두", "보라", "주황", "빨강", "파랑", "풀색"];
   const CHALK_NAMES_LIGHT = ["진한 보라", "귤색", "진분홍", "파랑", "초록", "보라", "주황", "빨강", "하늘색", "풀색"]; // 밝은 테마(스티커)의 종이에서 보이는 빛깔
-  const chalkName = i => lightTheme() ? (i === 0 && document.documentElement.dataset.theme === "crayon" ? "고동색" : CHALK_NAMES_LIGHT[i]) : CHALK_NAMES[i]; // 크레파스의 글자 빛깔은 고동색
+  const chalkName = i => lightTheme() ? (i === 0 && INK_NAMES[document.documentElement.dataset.theme] || CHALK_NAMES_LIGHT[i]) : CHALK_NAMES[i];
+  const INK_NAMES = { crayon: "고동색", festday: "남색" }; // 밝은 테마마다 글자 빛깔의 이름
   const lightTheme = () => getComputedStyle(document.documentElement).colorScheme === "light";
   // 필기 도구(낙서장과 학급 달력이 함께 쓴다). 한 줄(획)은 { c 빛깔, w 굵기, t 도구, m 거울, p 점들, v 점마다의 굵기(만년필·붓) } 로 저장한다.
   // 예전 줄({ c, p })은 보통 굵기의 분필로 그린다. 굵기 번호 0~3 은 예전 그대로이고 4 가 가장 가늘다
@@ -5340,6 +5386,38 @@
     `<path d="M12.6 3.4A3.6 3.6 0 0 1 16.4 2.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/></g>` +
     `<path d="M29.4 5.2V15.6" stroke="#f6c85f" stroke-width="1.1"/><path d="M29.4 5.2Q32.6 6.2 33.2 9.2Q31.6 7.6 29.4 7.6Z" fill="#f6c85f"/>` +
     `<ellipse cx="27.6" cy="15.8" rx="2.1" ry="1.55" transform="rotate(-22 27.6 15.8)" fill="#f6c85f"/></svg>`;
+  // ---- 학교 축제(낮) 테마: 머리줄의 빈 곳 오른쪽 끝에 풍선 다발. 빈 곳이 좁으면 풍선 수를 줄이고, 더 좁으면 그리지 않는다 ----
+  // 풍선마다 줄이 아래의 매듭 하나로 모이고, 매듭을 축으로 흔들린다. 뒤쪽 풍선을 먼저, 앞쪽(아래) 풍선을 나중에 그린다. 길이의 단위는 칠판 너비의 1%
+  const BALLOONS = ["#f58a72", "#f6c94f", "#5fc7a4", "#6aaee8", "#b29be8"];
+  function balloons(from, to) {
+    const room = to - from, n2 = v => +v.toFixed(2);
+    if (room < 5) return "";
+    const x0 = to - 2.6, kx = x0 + .1, ky = 4.5;
+    const spots = [[-1.5, 1.5], [0, 1.15], [1.45, 1.55], [-.75, 2.45], [.8, 2.5]];
+    const use = room >= 12 ? [0, 1, 2, 3, 4] : room >= 8 ? [0, 1, 2, 4] : [0, 1, 2];
+    const g = use.map((i, k) => {
+      const [dx, cy] = spots[i], cx = x0 + dx, rx = .88, ry = 1.05, by = cy + ry, c = BALLOONS[i];
+      return `<g class="bal" style="transform-origin:${n2(kx)}px ${ky}px;animation-delay:${n2(-(k * 1.7) % 4.6)}s">` +
+        `<path d="M${n2(cx)} ${n2(by + .16)}Q${n2((cx + kx) / 2 + .25)} ${n2((by + ky) / 2)} ${n2(kx)} ${ky}" fill="none" stroke="#5a5f84" stroke-width=".05"/>` +
+        `<ellipse cx="${n2(cx)}" cy="${n2(cy)}" rx="${rx}" ry="${ry}" fill="${c}" stroke="#2b3157" stroke-width=".07"/>` +
+        `<path d="M${n2(cx - .15)} ${n2(by + .2)}L${n2(cx)} ${n2(by - .02)}L${n2(cx + .15)} ${n2(by + .2)}Z" fill="${c}" stroke="#2b3157" stroke-width=".05" stroke-linejoin="round"/>` +
+        `<path d="M${n2(cx - .45)} ${n2(cy - .3)}Q${n2(cx - .4)} ${n2(cy - .7)} ${n2(cx - .05)} ${n2(cy - .78)}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".13" stroke-linecap="round"/></g>`;
+    }).join("");
+    const bow = `<path d="M${n2(kx)} ${ky}l-.32 -.2v.4Zm0 0l.32 -.2v.4Z" fill="#f28fb3" stroke="#2b3157" stroke-width=".04" stroke-linejoin="round"/>`;
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">${g}${bow}</svg>`;
+  }
+  // 아래 구석: 줄무늬 팝콘 상자. 위로 팝콘이 소복이 넘치고, 가운데에 노란 별 딱지. 간판과 같은 남색 테두리
+  const POPCORN = (() => {
+    const box = "M8.4 17H27.6L25 38.4H11Z";
+    const stripes = [10.2, 15.4, 20.6, 25.8].map(x => `<path d="M${x} 16L${x - .5 + (x - 18) * .12} 39.5" stroke="#e8665a" stroke-width="2.6"/>`).join("");
+    const puffs = [[10.6, 15.6, 2.4], [14.3, 13.4, 2.6], [18.2, 12.6, 2.7], [22.1, 13.3, 2.6], [25.6, 15.5, 2.4], [16.3, 10.3, 2.2], [20.4, 10.1, 2.2], [12.4, 11.6, 1.8], [24, 11.4, 1.8], [18.3, 8, 1.9]]
+      .map(([x, y, r], k) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${k % 4 === 3 ? "#f6d36b" : "#fff6de"}" stroke="#2b3157" stroke-width=".55"/>`).join("");
+    const star = "M18 23.2L19.2 25.7L21.9 26L19.9 27.9L20.4 30.6L18 29.3L15.6 30.6L16.1 27.9L14.1 26L16.8 25.7Z";
+    return `<svg viewBox="0 0 36 40" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="pc-box"><path d="${box}"/></clipPath></defs>` +
+      `<path d="${box}" transform="translate(.9 .9)" fill="#2b3157"/>${puffs}<path d="${box}" fill="#fbf7f0"/><g clip-path="url(#pc-box)">${stripes}</g>` +
+      `<path d="${box}" fill="none" stroke="#2b3157" stroke-width=".8" stroke-linejoin="round"/>` +
+      `<circle cx="18" cy="27" r="4.1" fill="#ffd65a" stroke="#2b3157" stroke-width=".6"/><path d="${star}" fill="#f58a72" stroke="#2b3157" stroke-width=".35" stroke-linejoin="round"/></svg>`;
+  })();
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
@@ -5349,6 +5427,7 @@
     blossom: { head: branch },
     thanks: { head: corsage, foot: LETTER },
     fest: { head: bunting, foot: MIC },
+    festday: { head: balloons, foot: POPCORN },
     snow: { foot: SNOWMAN },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },

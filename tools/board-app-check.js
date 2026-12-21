@@ -966,6 +966,22 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'fest' && p.errs.length === 0, 'on.themeSprout + on.themeThanks on 12/20: fest (beats the base theme, xmas and auto off)', JSON.stringify([l.theme, p.errs]));
     await fits(p, 'picked fest');
     await p.context().close();
+    // 학교 축제 낮(밝은 테마): 새 학기와 벚꽃을 함께 참으로. 풍선이 머리줄에, 앱 줄이 있으면 팝콘 상자가 아래 구석에
+    p = await open(withOn({ themeSprout: true, themeBlossom: true, themeAuto: false }), D(20));
+    l = await look(p);
+    const day = await p.evaluate(() => ({ light: getComputedStyle(document.documentElement).colorScheme, edge: getComputedStyle(document.querySelector('.zone-notice')).boxShadow,
+      back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage, bals: document.querySelectorAll('#deco .bal').length, moving: document.getAnimations().length }));
+    ok(l.theme === 'festday' && l.panel === '#f1f3ee' && day.light === 'light' && l.above && p.errs.length === 0, 'on.themeSprout + on.themeBlossom on 12/20: festday (beats xmas and auto off), balloons in the header', JSON.stringify([l, p.errs]));
+    ok(/rgb\(43, 49, 87\)/.test(day.edge) && !/cqw/.test(day.back) && day.back.includes('svg') && day.bals >= 3 && day.moving === day.bals, 'festday: navy edges, confetti and swaying balloons drawn in app units', JSON.stringify(day));
+    await fits(p, 'picked festday');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+    ok((await look(p)).tree, 'festday: with a dock the popcorn box stands at the bottom right');
+    await fits(p, 'festday with dock');
+    await shot(p, 'festday');
+    await p.context().close();
+    p = await open(withOn({ themeSprout: true, themeBlossom: true, themeThanks: true }), D(20));
+    ok((await look(p)).theme === 'fest', 'all three true: the night festival wins');
+    await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
     await p.context().close();

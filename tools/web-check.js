@@ -23,6 +23,8 @@ const DUMP = process.env.DUMP || null;
 const snaps = {};
 const PW1 = "교무실비밀번호1", PW2 = "새로정한비밀번호2";
 const LOOK = { locale: "ko-KR", timezoneId: "Asia/Seoul" };
+// 칠판 미리보기의 공지 줄 수: 금요일이 아니면 예시 자료의 내일 예약 공지가 "내일 공지" 칸에 하나 더 보인다
+const ROWS = new Date().toLocaleDateString("en-US", { weekday: "short", timeZone: "Asia/Seoul" }) === "Fri" ? 4 : 5;
 /** 공지 쓰기의 "더 넣기"(긴급, 포스터, QR 링크, 마감일, 띄우는·내리는 때)를 모두 펼쳐 둔 기기로 만든다 (처음 한 번만) */
 const OPEN_MORE = () => { try { if (!sessionStorage.getItem("moreSet")) { localStorage.setItem("classboard.v2.more", "urgent,poster,link,due,time"); sessionStorage.setItem("moreSet", "1"); } } catch (e) { /* 없으면 접힌 채로 */ } };
 
@@ -938,8 +940,12 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "fest");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSprout === true && o.themeThanks === true && !("themeXmas" in o); }), "학교 축제를 고르면 themeSprout 와 themeThanks 가 함께 true, 크리스마스는 지워진다");
   ok(await until(async () => (await A.inputValue("#theme-base")) === "fest" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 학교 축제로 보인다 (새 학기나 감사가 아니다)", await A.inputValue("#theme-base"));
+  // 학교 축제 낮(밝은 테마)은 새 학기와 벚꽃의 이름을 함께 참으로 적는다. 밤에서 낮으로 바꾸면 감사(themeThanks)는 지워진다
+  await A.selectOption("#theme-base", "festday");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSprout === true && o.themeBlossom === true && !("themeThanks" in o); }), "학교 축제 낮을 고르면 themeSprout 와 themeBlossom 이 함께 true, themeThanks 는 지워진다");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "festday" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 학교 축제 낮으로 보인다 (새 학기나 벚꽃이 아니다)", await A.inputValue("#theme-base"));
   await A.selectOption("#theme-base", "snow");
-  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o) && !("themeSprout" in o) && !("themeThanks" in o); }), "눈 오는 날로 바꾸면 학교 축제(themeSprout, themeThanks)는 지워진다");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o) && !("themeSprout" in o) && !("themeThanks" in o) && !("themeBlossom" in o); }), "눈 오는 날로 바꾸면 학교 축제(themeSprout, themeBlossom)는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "snow" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.selectOption("#theme-base", "chalk");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return !Object.keys(o).some((k) => k.startsWith("theme")); }), "칠판·자동으로 돌리면 테마 값이 모두 지워진다");
@@ -1773,7 +1779,8 @@ const overflow = (page) => page.evaluate(() => {
     await W.addInitScript(() => { try { localStorage.setItem("classboard.view", '{"notice":4}'); } catch (e) {} });
     await W.goto(`${BASE}/?demo`); await shown(W, "#view-main");
     const B = inBoard(W);
-    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === 4), "넓은 화면: 미리보기에 지금 보이는 공지 네 건이 나온다", await B.locator("#view-normal .rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
+    // 예시 자료에는 내일 아침에 뜨는 예약 공지가 하나 있어 칠판의 "내일 공지" 칸에 미리 보인다. 금요일에는 그 칸이 다음 주 것만 보이므로 빠진다
+    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === ROWS), `넓은 화면: 미리보기에 지금 보이는 공지 네 건${ROWS === 5 ? "과 내일 예약 공지" : ""}가 나온다`, await B.locator("#view-normal .rows li").allInnerTexts().catch(() => "틀이 뜨지 않음"));
     ok(await until(async () => await B.locator("#view-normal .rows .pmark").first().isVisible() && /^data:image\//.test(await B.locator("#view-normal .rows .pmark img").first().getAttribute("src") || "")), "미리보기: 포스터를 붙인 공지는 그 줄 끝에 작은 포스터 그림이 붙는다");
     // 앨범 칸은 자리가 있을 때만 선다(공지가 많은 날에는 접힌다). 서 있으면 포스터가 거기에도 걸린다
     // 실제 시각을 쓰므로: 수업 중에는 미리보기도 알림판을 가려 '포스터 크게'가 없고, 3분 가운데 마지막 1분은 앨범 사진 차례라 사진 한 장만 걸린다
@@ -1820,6 +1827,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "blossom"), "시기별 테마(벚꽃)를 고르면 미리보기도 바로 벚꽃이다", await themeOf());
     await W.selectOption("#theme-base", "fest");
     ok(await until(async () => (await themeOf()) === "fest"), "학교 축제를 고르면 미리보기도 축제 테마가 된다 (themeSprout + themeThanks)", await themeOf());
+    await W.selectOption("#theme-base", "festday");
+    ok(await until(async () => (await themeOf()) === "festday"), "학교 축제 낮을 고르면 미리보기도 밝은 축제 테마가 된다 (themeSprout + themeBlossom)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');
@@ -1857,7 +1866,7 @@ const overflow = (page) => page.evaluate(() => {
     ok(await P.isVisible("#btn-preview") && !(await P.isVisible("#preview")) && asked.length === 0, "휴대폰: ‘칠판 미리보기’ 단추만 보이고 알림판 화면은 아직 받지 않는다", asked);
     await P.click("#btn-preview");
     const B = inBoard(P);
-    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === 4) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
+    ok(await until(async () => (await B.locator("#view-normal .rows li").count()) === ROWS) && await P.isVisible("#btn-preview-close"), "휴대폰: 단추를 누르면 화면 가득 열린다");
     const full = await P.evaluate(() => { const r = document.querySelector("#preview").getBoundingClientRect(), f = document.querySelector(".preview-frame").getBoundingClientRect(); return { covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, ratio: f.width / f.height, inside: f.left >= 0 && f.right <= innerWidth }; });
     ok(full.covers && full.inside && Math.abs(full.ratio - 16 / 9) < .03, "휴대폰: 창이 화면을 덮고 칠판은 16:9 로 너비에 맞는다", full);
     ok(await P.isVisible(".preview-turn"), "휴대폰(세로): 가로로 돌리면 크게 보인다고 알려 준다");
