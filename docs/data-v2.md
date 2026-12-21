@@ -53,8 +53,8 @@
         스티커(밝은 테마)는 새 이름 없이 themeNight 와 themeInk 를 함께 true 로 적는다(보안 규칙을 다시 붙여 넣지 않게). 이 짝을 모르는 예전 화면에서는 밤하늘로 보인다
         크레파스(밝은 테마)도 같은 식으로 themeWalnut 과 themeInk 를 함께 true 로 적는다. 이 짝을 모르는 예전 화면에서는 조각보로 보인다
       themeXmas·themeNewyear·themeGrad·themeSprout·themeBlossom·themeThanks·themeSnow: 시기별 테마를 직접 고른 것. 하나만 true.
-        학교 축제는 새 이름 없이 themeSprout 와 themeThanks 를 함께 true 로 적는다. 이 짝을 모르는 예전 화면에서는 새 학기로 보인다
-        학교 축제 낮(밝은 테마)은 themeSprout 와 themeBlossom 을 함께 true 로 적는다. 셋 다 true 면 밤(학교 축제)이다
+        학교 축제 밤은 새 이름 없이 themeSprout 와 themeThanks 를 함께 true 로 적는다. 이 짝을 모르는 예전 화면에서는 새 학기로 보인다
+        학교 축제 낮(밝은 테마)은 themeSprout 와 themeBlossom 을 함께 true 로 적는다. 셋 다 true 면 밤이다
       focus(3.11 화면): false 면 시간대별 강조(아침의 공지·시간표, 점심 전후의 급식 판 노란 테두리)를 하지 않는다. 없으면 한다
       themeAuto: false 면 시기별 테마(크리스마스, 새해, 졸업, 학교 축제, 새 학기, 벚꽃, 감사)와 날씨 테마(눈 오는 날)를 켜지 않는다. 칠판 앱(3.0부터)은 이 반의 날씨도 받지 않는다
 

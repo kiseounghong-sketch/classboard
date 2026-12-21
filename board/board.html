@@ -40,7 +40,7 @@
      벚꽃(4/1~4/10): 밤 벚꽃길. 판은 꽃등처럼 둘레가 연분홍으로 은은히 비치고, 꽃잎이 판 뒤로 천천히 흩날린다(아래 renderPetals). 머리줄의 빈 곳에는 위에서 늘어진 벚나무 가지(아래 branch)
      감사(5/8~5/15, 어버이날~스승의 날): 손으로 만든 감사 카드. 판은 핑킹가위로 자른 카드처럼 위아래가 카네이션 꽃잎 끝 같은 잔 톱니이고, 지금 교시는 코사지의 상아빛 리본.
      머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투
-     학교 축제(D-day의 축제 이틀 전~그날): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
+     학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
   :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
@@ -425,7 +425,7 @@
       repeating-linear-gradient(135deg, rgba(244, 222, 208, .028) 0, rgba(244, 222, 208, .028) .55cqw, rgba(244, 222, 208, 0) .55cqw, rgba(244, 222, 208, 0) 1.65cqw),
       var(--bg);
   }
-  /* 학교 축제: 축제 날 밤의 무대. D-day(입력 페이지 학교 탭의 시험·방학 날짜)에 축제(○○제, 한마당)가 있으면 그 이틀 전부터 그날까지 저절로 켜지고(아래 festNear), 입력 페이지에서 고를 수도 있다.
+  /* 학교 축제(밤): 축제 날 밤의 무대. 입력 페이지에서 고른다(themeSprout 와 themeThanks 를 함께 참으로). D-day 로 저절로 켜지는 것은 낮 운동장(festday)이다.
      칠판 바탕은 짙은 남보라 무대에 위 양쪽에서 비추는 조명 두 줄기와 무대 바닥의 금빛, 판은 먹거리 쿠폰·공연 입장권처럼 네 모서리를 둥글게 파낸 표.
      표 빛깔은 판마다 조금씩 다르다(쪽빛, 청록, 자두, 갈색 …, 어둡고 채도가 낮다). 지금 교시는 금빛 표. 판 안과 판 제목에는 아무것도 그리지 않는다.
      쨍한 빛깔은 머리줄의 삼각 깃발 줄(아래 bunting)에만 쓴다. 깃발은 바람에 아주 조금 흔들린다(움직임을 줄이라고 한 기기에서는 멈춘다). 아래 구석에는 무대 마이크 */
@@ -467,7 +467,8 @@
      진한 남색 테두리와 비껴 찍힌 그림자(번지지 않는 그림자)를 두른 사탕 빛깔 판. 지금 교시는 레몬빛 칸에 같은 테두리.
      글자에 쓰는 빛깔(--butter 토마토, --pink 진분홍 …)은 밝은 판 위에서 읽히게 진하게 둔다. 쨍한 빛깔은 꽃가루와 그림(풍선, 팝콘)에만 쓴다.
      머리줄의 빈 곳 오른쪽에 풍선 다발(아래 balloons)이 매듭을 축으로 아주 조금 흔들리고(움직임을 줄이라고 한 기기에서는 멈춘다), 아래 구석에는 팝콘 상자.
-     입력 페이지에서 고른다(themeSprout 와 themeBlossom 을 함께 참으로). D-day 로 저절로 켜지는 것은 밤 무대(fest)다 */
+     D-day(입력 페이지 학교 탭의 시험·방학 날짜)에 축제(○○제, 한마당)가 있으면 그 이틀 전부터 그날까지 저절로 켜지고(아래 festNear),
+     입력 페이지에서 고를 수도 있다(themeSprout 와 themeBlossom 을 함께 참으로) */
   :root[data-theme="festday"] {
     color-scheme: light;
     --page: #a9c5d2; --bg: #c3dae4; --panel: #f1f3ee; --panel-2: #dde4e2; --zone: var(--panel);
@@ -1245,8 +1246,8 @@
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
-      <option value="fest">학교 축제 밤 (D-day의 축제 이틀 전~당일)</option>
-      <option value="festday">학교 축제 낮 (밝은 테마, 반에서 고름)</option>
+      <option value="festday">학교 축제 낮 (D-day의 축제 이틀 전~당일)</option>
+      <option value="fest">학교 축제 밤 (반에서 고름)</option>
       <option value="sprout">새 학기 (3/2~3/8)</option>
       <option value="blossom">벚꽃 (4/1~4/10)</option>
       <option value="thanks">감사 (5/8~5/15)</option>
@@ -1724,7 +1725,7 @@
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
-    { name: "fest", on: d => festNear(d) }, // 학교 축제: D-day의 축제 이틀 전~그날(아래 festNear). 학교의 날이라 크리스마스 같은 달력 테마보다 먼저
+    { name: "festday", on: d => festNear(d) }, // 학교 축제(낮 운동장): D-day의 축제 이틀 전~그날(아래 festNear). 학교의 날이라 크리스마스 같은 달력 테마보다 먼저. 밤 무대(fest)는 반에서 고를 때만
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
     { name: "thanks", on: d => d.getMonth() === 4 && d.getDate() >= 8 && d.getDate() <= 15 }, // 감사: 5/8(어버이날)~5/15(스승의 날)
@@ -1925,7 +1926,7 @@
   // 스티커는 새 이름을 쓰지 않고 themeNight 와 themeInk 를 함께 참으로 적는다(입력 페이지는 다른 테마를 고를 때 이 둘을 함께 적지 않는다). 이것을 모르는 예전 화면에서는 밤하늘로 보인다
   // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
-  // 학교 축제는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
+  // 학교 축제(밤)는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   // 학교 축제(낮)는 themeSprout 와 themeBlossom 을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {

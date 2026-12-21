@@ -740,37 +740,40 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok((await look(p)).theme === 'night', 'theme.auto = false: no graduation theme either');
     await p.context().close();
 
-    // 학교 축제: 앱이 넘긴 D-day(입력 페이지 학교 탭의 시험·방학 날짜)에 축제가 있으면 그 이틀 전부터 그날까지. 준비는 아니다
-    const fest = l => l.theme === 'fest' && l.panel === '#262241' && l.bulbs > 0 && l.above;
+    // 학교 축제: 앱이 넘긴 D-day(입력 페이지 학교 탭의 시험·방학 날짜)에 축제가 있으면 그 이틀 전부터 그날까지 밝은 낮 운동장(festday). 준비는 아니다.
+    // 밤 무대(fest)는 반에서 고를 때만 나온다(아래 on 고르기)
+    const fest = l => l.theme === 'festday' && l.panel === '#f1f3ee' && l.bulbs > 0 && l.above;
     const festOn = (name, date) => Object.assign({}, real, { events: (real.events || []).concat([{ name, date }]) });
-    for (const [day, want] of [['2027-05-17', 'chalk'], ['2027-05-18', 'fest'], ['2027-05-20', 'fest'], ['2027-05-21', 'chalk']]) {
+    for (const [day, want] of [['2027-05-17', 'chalk'], ['2027-05-18', 'festday'], ['2027-05-20', 'festday'], ['2027-05-21', 'chalk']]) {
       p = await open(festOn('한마당 축제', '2027-05-20'), G(day));
       l = await look(p);
-      ok(want === 'fest' ? fest(l) : l.theme === 'chalk' && l.bulbs === 0, `${day} (축제 5/20): ${want}`, JSON.stringify(l));
+      ok(want === 'festday' ? fest(l) : l.theme === 'chalk' && l.bulbs === 0, `${day} (축제 5/20): ${want}`, JSON.stringify(l));
       if (day === '2027-05-18') {
         const art = await p.evaluate(() => {
           const z = getComputedStyle(document.querySelector('.zone-notice')), back = getComputedStyle(document.querySelector('.board'), '::before').backgroundImage;
-          return { mask: ((z.webkitMaskImage || z.maskImage || '').match(/radial-gradient/g) || []).length, size: z.webkitMaskSize || z.maskSize || '', back, flags: document.querySelectorAll('#deco .flag').length, moving: document.getAnimations().length };
+          return { light: getComputedStyle(document.documentElement).colorScheme, edge: z.boxShadow, back, flags: document.querySelectorAll('#deco .flag').length,
+            bals: document.querySelectorAll('#deco .bal').length, moving: document.getAnimations().length };
         });
-        ok(art.mask === 4 && !/cqw/.test(art.back) && art.back.includes('conic-gradient') && art.flags > 0 && art.moving === art.flags, 'fest: the ticket corners, spotlights and fluttering flags are drawn in app units', JSON.stringify(art));
-        await fits(p, 'fest, real data');
+        ok(art.light === 'light' && /rgb\(43, 49, 87\)/.test(art.edge) && !/cqw/.test(art.back) && art.back.includes('svg') && art.flags === 0 && art.bals >= 3 && art.moving === art.bals,
+          'festival day: the bright daytime theme with navy edges, confetti and swaying balloons drawn in app units', JSON.stringify(art));
+        await fits(p, 'festday, real data');
         await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
         l = await look(p);
-        ok(l.tree, 'fest: with a dock the microphone stands at the bottom right', JSON.stringify(l));
-        await fits(p, 'fest with dock');
-        await shot(p, 'fest');
+        ok(l.tree, 'festival day: with a dock the popcorn box stands at the bottom right', JSON.stringify(l));
+        await fits(p, 'festday with dock, real data');
+        await shot(p, 'festday-auto');
       }
       ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
       await p.context().close();
     }
-    for (const [name, want] of [['가요제', 'fest'], ['예술제', 'fest'], ['축제 준비', 'chalk'], ['축제 예행연습', 'chalk'], ['기말고사', 'chalk']]) {
+    for (const [name, want] of [['가요제', 'festday'], ['예술제', 'festday'], ['축제 준비', 'chalk'], ['축제 예행연습', 'chalk'], ['기말고사', 'chalk']]) {
       p = await open(festOn(name, '2027-05-20'), G('2027-05-19'));
       ok((await look(p)).theme === want, `a D-day named ${name}: ${want}`);
       await p.context().close();
     }
-    // 축제가 크리스마스 주간에 겹치면 축제가 먼저다. 자동을 끄면 축제도 꺼진다
+    // 축제가 크리스마스 주간에 겹치면 축제(낮)가 먼저다. 자동을 끄면 축제도 꺼진다
     p = await open(festOn('학교 축제', '2026-12-22'), D(20));
-    ok(fest(await look(p)), '12/20 with a festival on 12/22: fest wins over xmas', JSON.stringify(await look(p)));
+    ok(fest(await look(p)), '12/20 with a festival on 12/22: festday wins over xmas', JSON.stringify(await look(p)));
     await p.context().close();
     p = await open(Object.assign(festOn('학교 축제', '2027-05-20'), { theme: { base: 'night', auto: false } }), G('2027-05-19'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no festival theme either');
