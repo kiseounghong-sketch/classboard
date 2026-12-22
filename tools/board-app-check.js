@@ -820,6 +820,8 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
         l = await look(p);
         ok(l.tree, 'dokdo: with a dock the two islets lie at the bottom right', JSON.stringify(l));
+        const mv = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
+        ok(mv.includes('tide') && mv.includes('beacon') && mv.filter(n => n === 'glide').length >= 2, 'dokdo: the foam lines drift and the lighthouse light glows under the islets', JSON.stringify(mv));
         await fits(p, 'dokdo with dock');
         await shot(p, 'dokdo');
       }

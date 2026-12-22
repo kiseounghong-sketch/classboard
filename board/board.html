@@ -513,7 +513,7 @@
      빛깔은 먼바다와 해무의 청회색, 섬 암벽의 현무암빛, 해도에서 땅을 칠하는 담황색(처음 안은 GPT 가 깃허브 theme-gpt 가지에 올린 빛깔과 두 섬 그림이다).
      칠판 가장자리는 해도의 눈금 테두리다: 바깥 가는 줄, 위도·경도 눈금처럼 밝고 어두운 칸이 번갈아 가는 띠, 안쪽 가는 줄. 바탕에는 오른쪽 아래 섬 자리에서 바깥으로 번지는 등심선.
      판은 해도 안의 작은 지도처럼 모서리가 거의 반듯하고 네 귀에 ㄱ자 눈금이 있다. 판마다 물 깊이처럼 푸른 정도가 조금씩 다르다. 지금 교시와 D-day 는 해도의 땅빛(담황).
-     머리줄의 빈 곳 오른쪽에는 괭이갈매기가 아주 조금 떠다니고(움직임을 줄이라고 한 기기에서는 멈춘다), 아래 구석에는 서도와 동도, 동도의 등대(아래 DOKDO).
+     머리줄의 빈 곳 오른쪽에는 괭이갈매기가 조금씩 떠다니며 날갯짓하고, 아래 구석에는 서도와 동도, 동도의 등대(아래 DOKDO). 섬 밑 물결과 등대 불빛도 천천히 움직인다(움직임을 줄이라고 한 기기에서는 모두 멈춘다).
      반에서 고를 때는 새 이름 없이 themeGrad 와 themeXmas 를 함께 참으로 적는다(아래 themeOf) */
   :root[data-theme="dokdo"] {
     --page: #12222a; --bg: #182c36; --panel: #243a44; --panel-2: #304852;
@@ -558,10 +558,19 @@
   :root[data-theme="dokdo"] :is(.tt, .mock-list) .now { border-color: #b89c62; }
   :root[data-theme="dokdo"] .dock { box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(182, 207, 202, .3); }
   :root[data-theme="dokdo"] .deco-foot { width: 12cqw; bottom: 1.15cqw; } /* 섬 그림은 옆으로 길다. 눈금 테두리에 닿지 않게 조금 올린다 */
-  /* 갈매기: 바람을 타고 아주 조금 떠다닌다. 마리마다 때를 어긋나게 둔다(아래 gulls 의 animation-delay) */
-  #deco .gull { animation: glide 5.6s ease-in-out infinite alternate; }
-  @keyframes glide { from { transform: translate(0, 0); } to { transform: translate(.35px, -.3px); } }
-  @media (prefers-reduced-motion: reduce) { #deco .gull { animation: none; } }
+  /* 움직이는 것 셋, 모두 천천히: 갈매기는 바람을 타고 조금 오르내리며 한 번씩 날개를 접었다 편다(마리마다 때를 어긋나게, 아래 gulls 의 animation-delay).
+     섬 밑의 물거품 줄은 옆으로 조금 밀려왔다 돌아가고, 등대 불빛은 천천히 밝아졌다 흐려진다. 움직임을 줄이라고 한 기기에서는 모두 멈춘다 */
+  #deco .gull { transform-box: fill-box; transform-origin: 50% 50%; animation: glide 4.8s ease-in-out infinite alternate; }
+  @keyframes glide {
+    0% { transform: translate(0, 0) rotate(-3deg); }
+    45% { transform: translate(.7px, -.5px) rotate(2deg) scaleY(.78); }
+    100% { transform: translate(1.3px, .15px) rotate(-1deg); }
+  }
+  #deco-foot .tide { animation: tide 4.2s ease-in-out infinite alternate; }
+  @keyframes tide { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+  #deco-foot .beacon { animation: beacon 2.8s ease-in-out infinite alternate; }
+  @keyframes beacon { from { opacity: .08; } to { opacity: .42; } }
+  @media (prefers-reduced-motion: reduce) { #deco .gull, #deco-foot .tide, #deco-foot .beacon { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -5492,14 +5501,14 @@
       `<path d="${wing}" fill="#dde6e3"/><path d="${tips}" fill="#34403f"/><ellipse cx="0" cy=".06" rx=".11" ry=".2" fill="#dde6e3"/></g></g>`).join("") + `</svg>`;
   }
   // 아래 구석: 남쪽 바다에서 본 두 섬. 왼쪽의 높은 서도와 오른쪽 동도, 동도 꼭대기의 등대. 섬 밑에는 물거품 줄
-  // (처음 그림은 GPT 가 theme-gpt 가지에 올린 판화. 등대 불빛을 더하고 물결은 움직이지 않게 했다)
+  // (처음 그림은 GPT 가 theme-gpt 가지에 올린 판화. 등대 불빛을 더했다. 물거품 줄과 불빛은 천천히 움직인다: 위의 tide, beacon)
   const DOKDO = `<svg viewBox="0 0 240 60" xmlns="http://www.w3.org/2000/svg">` +
     `<path fill="var(--basalt)" d="M12 44l8-3 5-6 9-2 5-8 7-3 8-13 5-3 4 6 6 2 4 8 5 1 7 10 7 2 4 5 9 4zM120 44l9-4 7-8 8-2 6-5 9-1 7-5 11 1 8-3 5 3 8 1 4 7 8 2 4 7 9 4 5 3z"/>` +
     `<path fill="var(--cliff)" opacity=".76" d="M26 39l10-6 5-8 6-2 9-13-7 17-5 2-6 7zM59 9l3 6-1 7-5 9 2-10-3 2zM68 18l4 5 2 9-5-5zM81 33l8 3 5 5-9-2zM132 39l6-6 8-2 6-5 8-1-10 6-9 3zM168 21l10 1 7-3-2 3-17 4zM190 23l7 2 4 7-7-4z"/>` +
-    `<circle cx="175.5" cy="9.6" r="4.2" fill="#f4d27a" opacity=".16"/>` +
+    `<circle class="beacon" cx="175.5" cy="9.6" r="4.6" fill="#f4d27a" opacity=".2"/>` +
     `<path fill="var(--foam)" d="M173 19l.8-7h3.3l.8 7zM173 11h5v1.6h-5z"/><path fill="#f4d27a" d="M174 8.5h3v2h-3z"/><path fill="var(--butter)" d="M173 8.5l2.5-2 2.5 2z"/>` +
     `<path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6zM106 44l4-5 3 1 4 4zM225 44l3-4 4 4z"/>` +
-    `<path fill="none" stroke="var(--foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65" d="M3 46q14-1.7 30 0t29 0M71 45.8l18-.5m10 .7h16M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>` +
+    `<path class="tide" fill="none" stroke="var(--foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65" d="M3 46q14-1.7 30 0t29 0M71 45.8l18-.5m10 .7h16M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>` +
     `<path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round" d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11M38 54h13m111 .5h14"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {

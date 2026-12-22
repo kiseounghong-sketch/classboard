@@ -1310,12 +1310,14 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(/rgba\(182, 207, 202, 0\.3\)/.test(k.dock), `[${width}] dokdo: the dock has a hairline edge`, k.dock);
       ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] dokdo: the gulls stay in the free gap of the header`, JSON.stringify(k));
       ok(width < 760 || k.gulls >= 3, `[${width}] dokdo: a wide board has room for three gulls`, String(k.gulls));
-      ok(await p.evaluate(() => document.getAnimations().length) === k.gulls, `[${width}] dokdo: only the gulls move`, JSON.stringify([await p.evaluate(() => document.getAnimations().length), k.gulls]));
+      const moving = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
+      ok(moving.length === k.gulls + (k.foot ? 2 : 0) && moving.filter(n => n === 'glide').length === k.gulls && (!k.foot || (moving.includes('tide') && moving.includes('beacon'))),
+        `[${width}] dokdo: the gulls glide, the foam lines drift and the lighthouse light glows; nothing else moves`, JSON.stringify([moving, k.gulls, k.foot]));
       ok(k.foot && k.light && k.footR <= k.board.r && k.footB <= k.board.b - 2 && k.footL > k.dockR, `[${width}] dokdo: the two islets and the lighthouse in the corner, clear of the dock and the chart border`, JSON.stringify(k));
       if (width === 1400) {
         await p.locator('.board').screenshot({ path: `${out}/w-dokdo.png` });
         await p.emulateMedia({ reducedMotion: 'reduce' });
-        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] dokdo: the gulls hold still when motion is reduced`);
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] dokdo: the gulls, foam lines and light hold still when motion is reduced`);
         await p.emulateMedia({ reducedMotion: 'no-preference' });
       }
       await sec(p, 'play', true);
@@ -1337,6 +1339,7 @@ const addPerf = async (p, subj, text, inDays) => {
       }
       await sim(p, 'class');
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] dokdo class time: decoration hidden with the board`);
+      ok(!(await p.evaluate(() => document.getAnimations().map(a => a.animationName))).some(n => ['glide', 'tide', 'beacon'].includes(n)), `[${width}] dokdo class time: nothing of the theme moves behind the cover`);
       await p.click('#btn-show');
       ok(await vis(p, '#deco'), `[${width}] dokdo: shown again with the board`);
       await sim(p, 'break');
