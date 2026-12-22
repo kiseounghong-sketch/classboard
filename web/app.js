@@ -58,9 +58,9 @@ const GAME_KEYS = [
 // 둘 다 참으로 남아 있으면 칠판은 시기별 테마를 따르므로, 읽을 때도 시기별 테마를 먼저 찾는다(그래서 앞에 둔다)
 // 스티커(밝은 테마)는 새 이름 없이 밤하늘과 모눈종이의 것을 함께 참으로 적는다(보안 규칙을 다시 붙여 넣지 않게). 그래서 이 둘보다 앞에 둔다
 // 크레파스(밝은 테마)도 같은 식으로 조각보와 모눈종이의 것을 함께 참으로 적는다
-// 학교 축제 밤은 새 학기와 감사의 것을, 학교 축제 낮(밝은 테마)은 새 학기와 벚꽃의 것을, 독도는 졸업과 크리스마스의 것을, 호국보훈은 감사와 새해의 것을, 비 오는 날은 눈 오는 날과 크리스마스의 것을 함께 참으로 적는다. 그래서 맨 앞에 둔다
+// 학교 축제 밤은 새 학기와 감사의 것을, 학교 축제 낮(밝은 테마)은 새 학기와 벚꽃의 것을, 독도는 졸업과 크리스마스의 것을, 호국보훈은 감사와 새해의 것을, 비 오는 날은 눈 오는 날과 크리스마스의 것을, 여름은 벚꽃과 눈 오는 날의 것을 함께 참으로 적는다. 그래서 맨 앞에 둔다
 const THEME_KEYS = {
-  fest: ["themeSprout", "themeThanks"], festday: ["themeSprout", "themeBlossom"], dokdo: ["themeGrad", "themeXmas"], memorial: ["themeThanks", "themeNewyear"], rain: ["themeSnow", "themeXmas"],
+  fest: ["themeSprout", "themeThanks"], festday: ["themeSprout", "themeBlossom"], dokdo: ["themeGrad", "themeXmas"], memorial: ["themeThanks", "themeNewyear"], rain: ["themeSnow", "themeXmas"], summer: ["themeBlossom", "themeSnow"],
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
   sticker: ["themeNight", "themeInk"], crayon: ["themeWalnut", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };

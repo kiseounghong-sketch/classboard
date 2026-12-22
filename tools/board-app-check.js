@@ -863,6 +863,54 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok((await look(p)).theme === 'night', 'theme.auto = false: no memorial theme either');
     await p.context().close();
 
+    // 여름: 앱이 넘긴 D-day 에 여름방학이 있으면 그 7일 전부터 그날까지, 없으면 7/15~7/21. 레인 줄, 물빛 그물, 킥판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    const pool = l => l.theme === 'summer' && l.panel === '#113a46' && l.bulbs > 0 && l.above;
+    const noBreak = Object.assign({}, real, { events: (real.events || []).filter(e => !String(e.name).includes('여름방학')) });
+    for (const [day, want] of [['2027-07-14', 'chalk'], ['2027-07-15', 'summer'], ['2027-07-21', 'summer'], ['2027-07-22', 'chalk']]) {
+      p = await open(noBreak, G(day));
+      l = await look(p);
+      ok(want === 'summer' ? pool(l) : l.theme === 'chalk' && l.bulbs === 0, `${day} (no summer break date): ${want}`, JSON.stringify(l));
+      if (day === '2027-07-15') {
+        const art = await p.evaluate(() => {
+          const B = document.querySelector('.board'), z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(B, '::before'), u = B.clientWidth / 100;
+          const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now), sizes = bf.backgroundSize.split(',').map(s => parseFloat(s) / u);
+          return { back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, rope: sizes[0], net: sizes[3], at: parseFloat(bf.backgroundPosition) / u, zone: z.backgroundImage, deep: parseFloat(z.backgroundSize) / u,
+            edge: z.boxShadow, kick: n ? [parseFloat(n.borderTopLeftRadius) / u, parseFloat(n.borderBottomLeftRadius) / u] : null, toys: document.querySelectorAll('#deco .toy').length,
+            moving: document.getAnimations().map(a => a.animationName).sort().join() };
+        });
+        ok(art.urls === 3 && !/cqw/.test(art.back) && art.rope > .6 && art.rope < .9 && art.at > .3 && art.at < .6 && art.net > 23 && art.net < 25 && art.zone.startsWith('url(') && !/cqw/.test(art.zone) && art.deep > 23 && art.deep < 25
+          && /rgba\(201, 241, 242, 0\.16\)/.test(art.edge) && !/cqw/.test(art.edge) && (art.kick === null || (art.kick[0] > 1.3 && art.kick[1] < .7)) && art.toys >= 1 && art.moving.split(',').filter(n => n === 'afloat').length === art.toys,
+          '7/15: the lane ropes, the net of light, the deep-water panels, the kickboard and the drifting toys are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), zone: art.zone.slice(0, 60) })));
+        await fits(p, 'summer, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'summer: with a dock the duck floats at the bottom right', JSON.stringify(l));
+        const mv = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
+        ok(mv.includes('bobber') && mv.includes('wake') && mv.includes('afloat') && mv.every(n => ['afloat', 'glint', 'bobber', 'wake'].includes(n)), 'summer: the duck bobs over its ripple; nothing else but the toys and glints moves', JSON.stringify(mv));
+        await fits(p, 'summer with dock');
+        await shot(p, 'theme-summer');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    // 여름방학 날짜가 있으면 그날을 따른다(7/23 이면 7/16~7/23). 개학은 아니다
+    const breakOn = (name, date) => Object.assign({}, noBreak, { events: (noBreak.events || []).concat([{ name, date }]) });
+    for (const [day, want] of [['2027-07-15', 'chalk'], ['2027-07-16', 'summer'], ['2027-07-23', 'summer'], ['2027-07-24', 'chalk']]) {
+      p = await open(breakOn('여름방학식', '2027-07-23'), G(day));
+      l = await look(p);
+      ok(want === 'summer' ? pool(l) : l.theme === 'chalk', `${day} (여름방학식 7/23): ${want}`, JSON.stringify(l));
+      await p.context().close();
+    }
+    p = await open(breakOn('여름 방학', '2027-07-10'), G('2027-07-05'));
+    ok(pool(await look(p)), 'a D-day written "여름 방학" counts too', JSON.stringify(await look(p)));
+    await p.context().close();
+    p = await open(breakOn('여름방학 개학', '2027-08-16'), G('2027-08-12'));
+    ok((await look(p)).theme === 'chalk', 'the day school starts again after the break does not turn summer on');
+    await p.context().close();
+    p = await open(Object.assign({}, noBreak, { theme: { base: 'night', auto: false } }), G('2027-07-16'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no summer theme either');
+    await p.context().close();
+
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
     l = await look(p);
@@ -1056,6 +1104,13 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     l = await look(p);
     ok(l.theme === 'memorial' && l.panel === '#2b3344' && p.errs.length === 0, 'on.themeThanks + on.themeNewyear on 12/20: memorial (beats xmas and auto off)', JSON.stringify([l, p.errs]));
     await fits(p, 'picked memorial');
+    await p.context().close();
+    // 여름: 벚꽃과 눈 오는 날을 함께 참으로
+    p = await open(withOn({ themeBlossom: true, themeSnow: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'summer' && l.panel === '#113a46' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length + document.querySelectorAll('.petals i, #petals i').length) === 0,
+      'on.themeBlossom + on.themeSnow on 12/20: summer (not blossom or snow; beats xmas and auto off), no flakes or petals', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked summer');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');

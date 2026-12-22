@@ -1656,6 +1656,147 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[summer theme]');
+  {
+    // 여름: 칠판 한 장이 위에서 본 수영장 레인. 양옆의 레인 줄, 바닥 타일과 물빛 그물(바탕), 깊은 물(판), 노란 킥판(지금 교시), 물에 뜬 튜브와 공, 오리 튜브
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), bg = rgb(v('--bg'));
+      const tt = rgb(getComputedStyle(document.querySelector('#tt-box')).backgroundColor);
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), inkBg: ratio(rgb(v('--ink')), bg),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        // 머리줄의 글자(날짜, D-day, 기념일)는 판이 아니라 수영장 물 위에 놓인다
+        head: Math.min(...['--sub', '--butter', '--pink', '--sky', '--mint', '--lav'].map(k => ratio(rgb(v(k)), bg))),
+        bg: lum(bg), lightest: Math.max(...zones.map(lum)), darkest: Math.min(...zones.map(lum)), light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), B = document.querySelector('.board'), board = B.getBoundingClientRect(), u = B.clientWidth / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle, #deco svg rect')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top)), side = Math.min(...zones.map(z => z.getBoundingClientRect().left)) - board.left - B.clientLeft;
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
+      const bf = getComputedStyle(B, '::before'), today = document.querySelector('.zone-bday.today'), sizes = bf.backgroundSize.split(',').map(s => parseFloat(s) / u), spots = bf.backgroundPosition.split(',').map(s => s.trim());
+      return { left, right, top, pen, toys: document.querySelectorAll('#deco .toy').length, glints: document.querySelectorAll('#deco .glint').length,
+        foot: !foot.hidden && !!foot.querySelector('svg'), duck: !!foot.querySelector('.bobber path[fill="var(--duck)"]') && !!foot.querySelector('.bobber rect') && !!foot.querySelector('.wake'),
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+        // 바탕: 레인 줄 둘(왼쪽·오른쪽, 위아래로 되풀이), 물빛 그물
+        urls: (bf.backgroundImage.match(/url\(/g) || []).length, ropeW: sizes[0], ropeAt: [parseFloat(spots[0].split(' ')[0]) / u, /^calc\(100% - [\d.]+px\)/.test(spots[1] || '')], ropeEnd: parseFloat(spots[0].split(' ')[0]) / u + sizes[0], side: side / u,
+        repeat: bf.backgroundRepeat.split(',').map(s => s.trim()), net: sizes[3], veil: bf.backgroundImage.includes('rgba(22, 79, 92, 0.42)'),
+        deep: z.backgroundImage.startsWith('url(') && z.backgroundImage.includes('linear-gradient'), deepNet: parseFloat(z.backgroundSize) / u, zoneBg: z.backgroundColor, edge: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / u,
+        nowBg: n && n.backgroundColor, board1: n && [parseFloat(n.borderTopLeftRadius) / u, parseFloat(n.borderBottomLeftRadius) / u], thick: n ? n.boxShadow : '', bday: today && getComputedStyle(today).backgroundColor,
+        dock: getComputedStyle(dockEl).boxShadow };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations();
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: chalk before picking summer`);
+
+      await p.selectOption('#theme-pick', 'summer');
+      const c = await tone(p);
+      ok(await theme(p) === 'summer' && c.panel === '#113a46' && c.light !== 'light', `[${width}] picked summer, a dark theme`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
+        `[${width}] summer: text and coloured text readable on every panel and on the water of the header`, JSON.stringify(c));
+      ok(c.bg > c.lightest && c.bg > c.darkest * 2.5 && c.bg < .08, `[${width}] summer: the pool is lighter than every deep-water panel, yet still dark`, JSON.stringify([c.bg, c.lightest, c.darkest]));
+      await fits(p, 'summer break');
+      let k = await parts(p);
+      ok(k.urls === 3 && k.repeat[0] === 'repeat-y' && k.repeat[1] === 'repeat-y' && k.ropeW > .6 && k.ropeW < .9 && k.ropeAt[0] > .3 && k.ropeAt[1] === true && k.ropeEnd < k.side - .25,
+        `[${width}] summer: a lane rope runs down each side of the board, clear of the panels`, JSON.stringify([k.urls, k.repeat, k.ropeW, k.ropeAt, k.ropeEnd, k.side]));
+      ok(k.net > 23 && k.net < 25 && k.veil, `[${width}] summer: pool tiles and the net of light behind, calmer behind the header text`, JSON.stringify([k.net, k.veil]));
+      ok(k.deep && k.deepNet > 23 && k.deepNet < 25 && k.zoneBg === 'rgb(17, 53, 63)' && /rgba\(201, 241, 242, 0\.16\)/.test(k.edge) && k.r > .8 && k.r < 1,
+        `[${width}] summer: panels are deep water, the net faint in them, a line of light round the edge`, JSON.stringify([k.deep, k.deepNet, k.zoneBg, k.edge, k.r]));
+      ok(k.nowBg === 'rgb(243, 214, 114)' && k.board1[0] > 1.3 && k.board1[1] < .7 && /inset/.test(k.thick), `[${width}] summer: the period now is a yellow kickboard (round top, square bottom)`, JSON.stringify([k.nowBg, k.board1, k.thick]));
+      ok(k.bday === null || k.bday === 'rgb(63, 53, 73)', `[${width}] summer: a birthday today keeps its own panel colour`, String(k.bday));
+      ok(/rgba\(201, 241, 242, 0\.16\)/.test(k.dock), `[${width}] summer: the dock has the same line of light`, k.dock);
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] summer: the floating toys and their ripples stay in the free gap of the header`, JSON.stringify(k));
+      ok((width < 1400 || k.toys === 4) && (width < 760 || k.toys >= 1) && k.glints === Math.max(0, k.toys - 1), `[${width}] summer: tube, ball, tube and kickboard on a wide board, a glint between each two`, JSON.stringify([k.toys, k.glints]));
+      ok(k.foot && k.duck && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] summer: the duck in sunglasses floats in the corner, clear of the dock`, JSON.stringify(k));
+      let mv = await moving(p);
+      const want = [...Array(k.toys).fill('afloat'), 'bobber', ...Array(k.glints).fill('glint'), 'wake'].sort();
+      ok(mv.names.join() === want.join() && mv.props === 'opacity,transform', `[${width}] summer: only the floating things move (toys drift, glints, the duck bobs over its ripple), with transform and opacity alone`, JSON.stringify(mv));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-summer.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] summer: everything holds still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await st(p, 'mock');
+      await fits(p, 'summer mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.pen || k.pen.b <= k.top + 1), `[${width}] summer mock day: the toys kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? getComputedStyle(e).backgroundImage.startsWith('url(') : null; });
+      ok(big === true, `[${width}] summer: the big play board is deep water too`, String(big));
+      await fits(p, 'summer play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `summer ${s}`);
+        const m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5, `[${width}] summer ${s}: text readable on every panel`, JSON.stringify(m));
+      }
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] summer: the urgent banner shows`);
+      await p.click('#btn-close');
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'summer', `[${width}] summer class time: the toys and the duck go with the board, the pool stays`);
+      ok((await moving(p)).names.length === 0, `[${width}] summer class time: nothing moves behind the cover`);
+      const calm = () => p.evaluate(() => { const B = document.querySelector('.board'); return [B.classList.contains('covered'), getComputedStyle(B, '::before').backgroundImage.includes('rgba(22, 79, 92, 0.56)')]; });
+      ok((await calm()).join() === 'true,true', `[${width}] summer class time: the net of light is calmed over the whole board`, String(await calm()));
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco') && (await moving(p)).names.length === want.length, `[${width}] summer: the toys float again when the board is shown`);
+      ok((await calm()).join() === 'false,false', `[${width}] summer: the net is back at full strength with the board`, String(await calm()));
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && !k.deep && k.urls === 0 && (await moving(p)).names.length === 0, `[${width}] 자동 on 12/10: chalk again; no ropes, net, toys or duck left behind`, JSON.stringify([k.urls, k.deep, k.foot]));
+      ok(errs.length === 0, `[${width}] summer: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 자동: 예시 자료에는 여름방학 날짜가 없으므로 7/15~7/21 에 켜진다
+    for (const [mo, day, want] of [[6, 14, 'chalk'], [6, 15, 'summer'], [6, 21, 'summer'], [6, 22, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${mo + 1}/${day} without a summer break date: ${want}`, await theme(p));
+      if (want === 'summer' && day === 15) {
+        await fits(p, 'summer by date');
+        // 바탕 테마를 골라 보는 동안에는 여름이 아니다. 비가 와도 시기별 테마가 먼저다
+        await p.selectOption('#theme-pick', 'night');
+        ok(await theme(p) === 'night', '7/15: a picked base theme stays as it is');
+        await p.selectOption('#theme-pick', '');
+        await st(p, 'raining');
+        const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+        ok(await theme(p) === 'summer' && drops === 0, '7/15 while it rains: the season theme stays, no drops', String(drops));
+      }
+      ok(errs.length === 0, `${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
