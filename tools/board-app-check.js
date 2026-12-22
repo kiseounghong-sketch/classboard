@@ -831,6 +831,37 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-10-20'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no dokdo theme either');
     await p.context().close();
+    // 호국보훈(6/1~6/6): 벽의 줄눈, 석판에 새긴 줄과 돌 알갱이, 명판의 못도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    for (const [day, want] of [['2027-05-31', 'chalk'], ['2027-06-01', 'memorial'], ['2027-06-06', 'memorial'], ['2027-06-07', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'memorial' || (l.panel === '#2b3344' && l.bulbs > 0 && l.above)), `${day}: ${want}`, JSON.stringify(l));
+      if (day === '2027-06-01') {
+        const art = await p.evaluate(() => {
+          const z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(document.querySelector('.board'), '::before'), u = document.querySelector('.board').clientWidth / 100;
+          const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now);
+          return { back: bf.backgroundImage, wall: parseFloat(bf.backgroundSize) / u, lines: (z.backgroundImage.match(/linear-gradient/g) || []).length, grain: z.backgroundImage.includes('svg'),
+            cut: parseFloat(z.backgroundPosition) / u, zone: z.backgroundImage, nails: n ? (n.backgroundImage.match(/radial-gradient/g) || []).length : null, nail: n ? parseFloat(n.backgroundSize) / u : null,
+            blooms: document.querySelectorAll('#deco .nod').length, moving: document.getAnimations().map(a => a.animationName) };
+        });
+        ok(art.back.includes('svg') && !/cqw/.test(art.back) && art.wall > 20 && art.wall < 34 && art.lines === 8 && art.grain && !/cqw/.test(art.zone) && art.cut > .2 && art.cut < .5
+          && (art.nails === null || (art.nails === 4 && art.nail > .15 && art.nail < .4)) && art.blooms >= 1 && art.moving.filter(n => n === 'nod').length === art.blooms,
+          '6/1: the stone wall, engraved tablets, brass nails and nodding blossoms are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), zone: art.zone.slice(0, 60) })));
+        await fits(p, 'memorial, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'memorial: with a dock the flame stands at the bottom right', JSON.stringify(l));
+        const mv = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
+        ok(mv.includes('flame') && mv.includes('halo') && mv.includes('nod'), 'memorial: the flame wavers and its glow breathes', JSON.stringify(mv));
+        await fits(p, 'memorial with dock');
+        await shot(p, 'memorial');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-06-02'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no memorial theme either');
+    await p.context().close();
 
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
@@ -1019,6 +1050,12 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     l = await look(p);
     ok(l.theme === 'dokdo' && l.panel === '#243a44' && p.errs.length === 0, 'on.themeGrad + on.themeXmas on 12/20: dokdo (beats xmas and auto off)', JSON.stringify([l, p.errs]));
     await fits(p, 'picked dokdo');
+    await p.context().close();
+    // 호국보훈: 감사와 새해를 함께 참으로
+    p = await open(withOn({ themeThanks: true, themeNewyear: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'memorial' && l.panel === '#2b3344' && p.errs.length === 0, 'on.themeThanks + on.themeNewyear on 12/20: memorial (beats xmas and auto off)', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked memorial');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');

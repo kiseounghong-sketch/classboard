@@ -1360,6 +1360,115 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[memorial theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    // 어두운 테마: 보이는 판마다 글자 대비, 지금 교시(황동), 긴급, 바탕 밝기
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f));
+      const tt = rgb(getComputedStyle(document.querySelector('#tt-box')).backgroundColor);
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), inkBg: ratio(rgb(v('--ink')), rgb(v('--bg'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))), bg: lum(rgb(v('--bg'))), light: root.colorScheme };
+    });
+    // 무궁화 가지(머리줄 빈 곳), 불꽃(아래 구석), 벽의 줄눈(칠판 바탕), 석판에 새긴 줄, 황동 명판의 못
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
+      const bf = getComputedStyle(document.querySelector('.board'), '::before');
+      const today = document.querySelector('.zone-bday.today');
+      return { left, right, top, pen, blooms: document.querySelectorAll('#deco .nod').length, petals: document.querySelectorAll('#deco .nod path[fill="var(--petal)"]').length,
+        foot: !foot.hidden && !!foot.querySelector('svg'), fire: !!foot.querySelector('.flame') && !!foot.querySelector('.halo'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
+        board: { t: board.top, r: board.right, b: board.bottom }, lines: (z.backgroundImage.match(/linear-gradient/g) || []).length, grain: z.backgroundImage.includes('svg'), zoneBg: z.backgroundColor,
+        r: parseFloat(z.borderTopLeftRadius) / board.width * 100, cut: parseFloat(z.backgroundPosition) / board.width * 100,
+        nowBg: n && n.backgroundColor, nails: n ? (n.backgroundImage.match(/radial-gradient/g) || []).length : 0, bday: today && getComputedStyle(today).backgroundColor,
+        back: bf.backgroundImage, dock: getComputedStyle(dockEl).boxShadow };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'memorial');
+      const c = await tone(p);
+      ok(await theme(p) === 'memorial' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#2b3344' && c.light !== 'light', `[${width}] picked memorial, a dark theme`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.bg < .03 && c.tones >= 4,
+        `[${width}] memorial: text and coloured text readable on every panel, panels in slightly different stone tones`, JSON.stringify(c));
+      await fits(p, 'memorial break');
+      let k = await parts(p);
+      ok(k.back.includes('svg') && k.back.includes('radial-gradient'), `[${width}] memorial: a wall of large stones (joints) with a faint glow by the flame`, k.back.slice(0, 80));
+      ok(k.lines === 8 && k.grain && k.zoneBg === 'rgb(47, 56, 73)' && k.r < .5 && k.cut > .2 && k.cut < .5, `[${width}] memorial: panels are stone tablets with an engraved line just inside the edge`, JSON.stringify([k.lines, k.grain, k.zoneBg, k.r, k.cut]));
+      ok(k.nowBg === 'rgb(217, 193, 136)' && k.nails === 4, `[${width}] memorial: the period now is a brass plate with four nails`, JSON.stringify([k.nowBg, k.nails]));
+      ok(k.bday === null || k.bday === 'rgb(74, 51, 70)', `[${width}] memorial: a birthday today keeps its own panel colour under the engraved line`, String(k.bday));
+      ok(/rgba\(5, 8, 15, 0\.55\)/.test(k.dock), `[${width}] memorial: the dock has an engraved edge`, k.dock);
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] memorial: the mugunghwa branch stays in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || (k.blooms >= 1 && k.petals === k.blooms * 5), `[${width}] memorial: five-petalled mugunghwa blossoms on the branch`, JSON.stringify([k.blooms, k.petals]));
+      ok(width < 1400 || k.blooms === 2, `[${width}] memorial: a wide board has room for two blossoms`, String(k.blooms));
+      const moving = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
+      ok(moving.length === k.blooms + (k.foot ? 2 : 0) && moving.filter(n => n === 'nod').length === k.blooms && (!k.foot || (moving.includes('flame') && moving.includes('halo'))),
+        `[${width}] memorial: the blossoms nod, the flame wavers and its glow breathes; nothing else moves`, JSON.stringify([moving, k.blooms, k.foot]));
+      ok(k.foot && k.fire && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] memorial: the flame and an offered blossom in the corner, clear of the dock`, JSON.stringify(k));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-memorial.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] memorial: blossoms, flame and glow hold still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? (getComputedStyle(e).backgroundImage.match(/linear-gradient/g) || []).length : null; });
+      ok(big === 8, `[${width}] memorial: the big play board has the same engraved line`, String(big));
+      await fits(p, 'memorial play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      await st(p, 'mock');
+      await fits(p, 'memorial mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] memorial mock day: the branch kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) {
+        await sim(p, s); await fits(p, `memorial ${s}`);
+        const m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5, `[${width}] memorial ${s}: text readable on every panel`, JSON.stringify(m));
+      }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] memorial class time: decoration hidden with the board`);
+      ok(!(await p.evaluate(() => document.getAnimations().map(a => a.animationName))).some(n => ['nod', 'flame', 'halo'].includes(n)), `[${width}] memorial class time: nothing of the theme moves behind the cover`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] memorial: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.lines === 0 && !k.grain && k.nails === 0 && !k.back.includes('svg') && await p.evaluate(() => document.getAnimations().length) === 0,
+        `[${width}] back to chalk: no wall, engraved lines, nails, branch or flame left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] memorial: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 6/1~6/6 (현충일까지 한 주)
+    for (const [m, d, want] of [[4, 31, 'chalk'], [5, 1, 'memorial'], [5, 6, 'memorial'], [5, 7, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2026, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${m + 1}/${d}: ${want}`, await theme(p));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
