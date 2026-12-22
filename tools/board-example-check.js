@@ -1811,6 +1811,164 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[liberty theme]');
+  {
+    // 광복: 칠판 한 장이 한지에 찍은 목판화. 한지 여백, 칼자국이 남은 먹판(바탕), 둘레에 흰 줄을 판 판목(판)과 어긋난 색판, 한지 빛 지금 교시, 손태극기 만세 행렬, '대한독립' 낙관
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), bg = rgb(v('--bg'));
+      const tt = rgb(getComputedStyle(document.querySelector('#tt-box')).backgroundColor);
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        head: Math.min(...['#time', '#date', '#class-name', '#ddays', '#ddays b'].map(q => document.querySelector(q)).filter(Boolean).map(e => ratio(rgb(getComputedStyle(e).color), bg))),
+        bg: lum(bg), lightest: Math.max(...zones.map(lum)), darkest: Math.min(...zones.map(lum)), light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), B = document.querySelector('.board'), board = B.getBoundingClientRect(), u = B.clientWidth / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle, #deco svg rect')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top)), side = Math.min(...zones.map(z => z.getBoundingClientRect().left)) - board.left - B.clientLeft;
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
+      const bf = getComputedStyle(B, '::before'), today = document.querySelector('.zone-bday.today'), sizes = bf.backgroundSize.split(',').map(s => s.trim().split(' ').map(x => parseFloat(x) / u));
+      const ttBox = document.querySelector('#tt-box, #mock-tt');
+      // 깃발 한 장씩: 태극(파랑 원 위에 빨강), 괘 넷의 자리와 막대 수(이어진 막대는 하나, 끊어진 막대는 둘로 센다), 뒤집어 그리지 않았는지
+      const flags = [...document.querySelectorAll('#deco .cloth')].map(c => {
+        const g = [...c.querySelectorAll('g[fill="var(--meok)"]')].map(e => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(e.getAttribute('transform')); return [Math.sign(+m[1]), Math.sign(+m[2]), e.querySelectorAll('rect').length].join(); });
+        const cloth = c.getBoundingClientRect(), stick = c.closest('.manse').querySelector('path').getBoundingClientRect();
+        return { gwae: g.sort().join(' '), taegeuk: !!c.querySelector('circle[fill="var(--eum)"]') && !!c.querySelector('path[fill="var(--yang)"]'), cloth: !!c.querySelector('path[fill="var(--hanji)"]'),
+          hoistLeft: stick.left < cloth.left + cloth.width * .2, top: cloth.top - board.top - B.clientTop };
+      });
+      return { left, right, top, pen, people: document.querySelectorAll('#deco .manse').length, flags, flipped: [...document.querySelectorAll('#deco [transform]')].some(e => /scale\(\s*-/.test(e.getAttribute('transform'))),
+        foot: !foot.hidden && !!foot.querySelector('svg'), seal: [...foot.querySelectorAll('text')].map(t => t.textContent).join(''), sealRed: !!foot.querySelector('path[fill="var(--seal)"]'), knife: !!foot.querySelector('[fill="var(--steel)"]'),
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom }, u,
+        // 바탕: 한지 여백 넷(위·아래는 옆으로, 왼쪽·오른쪽은 위아래로 되풀이), 칼자국
+        urls: (bf.backgroundImage.match(/url\(/g) || []).length, repeat: bf.backgroundRepeat.split(',').map(s => s.trim()), margin: [sizes[0] && sizes[0][1], sizes[2] && sizes[2][0]], gouge: sizes[4] && sizes[4][0], side: side / u,
+        // 판: 흰 줄 넷과 칼자국, 어긋난 색판(공지는 빨강이 왼쪽 위로, 시간표는 파랑이 오른쪽 아래로)
+        zoneUrls: (z.backgroundImage.match(/url\(/g) || []).length, zoneRepeat: z.backgroundRepeat, zoneBg: z.backgroundColor, plate: z.boxShadow, plate2: ttBox ? getComputedStyle(ttBox).boxShadow : '', r: parseFloat(z.borderTopLeftRadius) / u,
+        nowBg: n && n.backgroundColor, nowBar: n && n.borderLeftColor, bday: today && getComputedStyle(today).backgroundColor, dock: getComputedStyle(dockEl).boxShadow };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations().filter(a => a.animationName); // 달력을 넘기는 전환(transition)은 세지 않는다
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    // 태극기의 괘: 왼쪽 위 건(이어진 막대 셋), 왼쪽 아래 리(막대 넷), 오른쪽 위 감(막대 다섯), 오른쪽 아래 곤(막대 여섯)
+    const GWAE = ['-1,-1,3', '-1,1,4', '1,-1,5', '1,1,6'].sort().join(' ');
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: chalk before picking liberty`);
+
+      await p.selectOption('#theme-pick', 'liberty');
+      const c = await tone(p);
+      ok(await theme(p) === 'liberty' && c.panel === '#30333a' && c.light !== 'light', `[${width}] picked liberty; the board stays dark`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
+        `[${width}] liberty: text and coloured text readable on every panel and in the header`, JSON.stringify(c));
+      ok(c.bg < c.darkest && c.lightest < .06, `[${width}] liberty: the ink plate is darker than every block; no block is bright`, JSON.stringify([c.bg, c.darkest, c.lightest]));
+      await fits(p, 'liberty break');
+      let k = await parts(p);
+      ok(k.urls === 5 && k.repeat.slice(0, 4).join() === 'repeat-x,repeat-x,repeat-y,repeat-y' && k.margin[0] > .5 && k.margin[0] < .7 && k.margin[1] > .5 && k.margin[1] < .7 && k.side > k.margin[1] + .5,
+        `[${width}] liberty: a paper margin runs round the board, clear of the panels`, JSON.stringify([k.urls, k.repeat, k.margin, k.side]));
+      ok(k.gouge > 8.5 && k.gouge < 9.5, `[${width}] liberty: gouge marks on the ink plate`, String(k.gouge));
+      ok(k.zoneUrls === 5 && k.zoneRepeat.startsWith('repeat-x, repeat-x, repeat-y, repeat-y') && k.zoneBg === 'rgb(51, 54, 61)' && k.r > .2 && k.r < .36,
+        `[${width}] liberty: panels are blocks with a hand-cut white line on all four sides`, JSON.stringify([k.zoneUrls, k.zoneRepeat, k.zoneBg, k.r]));
+      ok(/^rgb\(201, 74, 68\) -[\d.]+px -[\d.]+px 0px 0px$/.test(k.plate) && /^rgb\(63, 108, 176\) [\d.]+px [\d.]+px 0px 0px$/.test(k.plate2),
+        `[${width}] liberty: the red plate slips up-left on the notice block, the blue plate down-right on the timetable`, JSON.stringify([k.plate, k.plate2]));
+      ok(k.nowBg === 'rgb(232, 226, 210)' && k.nowBar === 'rgb(200, 70, 60)', `[${width}] liberty: the period now is bare paper with a seal-red bar on the left`, JSON.stringify([k.nowBg, k.nowBar]));
+      ok(k.bday === null || k.bday === 'rgb(90, 56, 64)', `[${width}] liberty: a birthday today keeps its own panel colour`, String(k.bday));
+      ok(/rgba\(232, 226, 210, 0\.72\)/.test(k.dock), `[${width}] liberty: the dock has a paper line round it`, k.dock);
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] liberty: the march stays in the free gap of the header`, JSON.stringify(k));
+      ok((width < 1400 || k.people === 5) && k.people >= 1 && k.flags.length === k.people, `[${width}] liberty: one flag for each marcher (five on a wide board)`, JSON.stringify([k.people, k.flags.length]));
+      ok(k.flags.every(f => f.cloth && f.taegeuk && f.gwae === GWAE && f.hoistLeft) && !k.flipped,
+        `[${width}] liberty: every flag is a true taegukgi (geon top-left, ri bottom-left, gam top-right, gon bottom-right; hoist on the left, never mirrored)`, JSON.stringify(k.flags));
+      ok(k.flags.every(f => f.top > k.margin[0] * k.u), `[${width}] liberty: the flags stay inside the ink plate, below the paper margin`, JSON.stringify(k.flags.map(f => f.top / k.u)));
+      ok(k.foot && k.seal === '대한독립' && k.sealRed && k.knife && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] liberty: the red seal and the carving knife sit in the corner, clear of the dock`, JSON.stringify(k));
+      let mv = await moving(p);
+      const want = [...Array(k.people).fill('flap'), ...Array(k.people).fill('manse')].sort();
+      ok(mv.names.join() === want.join() && mv.props === 'transform', `[${width}] liberty: only the flags move (the stick sways, the cloth flaps), with transform alone`, JSON.stringify(mv));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-liberty.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] liberty: everything holds still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await st(p, 'mock');
+      await fits(p, 'liberty mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.pen || k.pen.b <= k.top + 1), `[${width}] liberty mock day: the march kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? (getComputedStyle(e).backgroundImage.match(/url\(/g) || []).length : null; });
+      ok(big === 5, `[${width}] liberty: the big play board is a cut block too`, String(big));
+      await fits(p, 'liberty play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `liberty ${s}`);
+        const m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5, `[${width}] liberty ${s}: text readable on every panel`, JSON.stringify(m));
+      }
+      await sim(p, 'break');
+      if (await vis(p, '#btn-cal')) {
+        await p.click('#btn-cal');
+        await fits(p, 'liberty calendar');
+        await p.click('#btn-cal');
+      }
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] liberty: the urgent banner shows`);
+      await p.click('#btn-close');
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'liberty', `[${width}] liberty class time: the march and the seal go with the board, the print stays`);
+      ok((await moving(p)).names.length === 0, `[${width}] liberty class time: nothing moves behind the cover`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco') && (await moving(p)).names.length === want.length, `[${width}] liberty: the flags wave again when the board is shown`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.urls === 0 && k.zoneUrls === 0 && k.plate === 'none' && (await moving(p)).names.length === 0, `[${width}] 자동 on 12/10: chalk again; no margin, cut lines, plates, flags or seal left behind`, JSON.stringify([k.urls, k.zoneUrls, k.plate, k.foot]));
+      ok(errs.length === 0, `[${width}] liberty: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 8/9~8/15 (광복절까지 한 주). 그 주에는 머리줄 D-day 에 광복절이 함께 보인다
+    for (const [mo, day, want] of [[7, 8, 'chalk'], [7, 9, 'liberty'], [7, 15, 'liberty'], [7, 16, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${mo + 1}/${day}: ${want}`, await theme(p));
+      if (day === 9) {
+        const dd = await p.evaluate(() => document.querySelector('#ddays').textContent);
+        ok(/광복절\s*D-6/.test(dd), '8/9: the header counts down to 광복절', dd);
+        await fits(p, 'liberty by date');
+        // 바탕 테마를 골라 보는 동안에는 광복이 아니다. 비가 와도 시기별 테마가 먼저다
+        await p.selectOption('#theme-pick', 'night');
+        ok(await theme(p) === 'night', '8/9: a picked base theme stays as it is');
+        await p.selectOption('#theme-pick', '');
+        await st(p, 'raining');
+        const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+        ok(await theme(p) === 'liberty' && drops === 0, '8/9 while it rains: the season theme stays, no drops', String(drops));
+      }
+      ok(errs.length === 0, `${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

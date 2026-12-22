@@ -862,6 +862,38 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-06-02'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no memorial theme either');
     await p.context().close();
+    // 광복(8/9~8/15): 한지 여백, 먹판의 칼자국, 판 둘레의 흰 줄과 어긋난 색판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 하고, 깃발은 바른 태극기여야 한다
+    for (const [day, want] of [['2027-08-08', 'chalk'], ['2027-08-09', 'liberty'], ['2027-08-15', 'liberty'], ['2027-08-16', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'liberty' || (l.panel === '#30333a' && l.bulbs > 0 && l.above)), `${day}: ${want}`, JSON.stringify(l));
+      if (day === '2027-08-09') {
+        const art = await p.evaluate(() => {
+          const B = document.querySelector('.board'), z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(B, '::before'), u = B.clientWidth / 100;
+          const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now), sizes = bf.backgroundSize.split(',').map(s => s.trim().split(' ').map(x => parseFloat(x) / u));
+          const flags = [...document.querySelectorAll('#deco .cloth')].map(c => [...c.querySelectorAll('g[fill="var(--meok)"]')].map(e => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(e.getAttribute('transform')); return [Math.sign(+m[1]), Math.sign(+m[2]), e.querySelectorAll('rect').length].join(); }).sort().join(' '));
+          return { back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, margin: sizes[0][1], gouge: sizes[4][0], zone: z.backgroundImage, cuts: (z.backgroundImage.match(/url\(/g) || []).length, cut: z.backgroundSize.split(',')[0].trim().split(' ').map(x => parseFloat(x) / u),
+            plate: z.boxShadow, slip: Math.abs(parseFloat(z.boxShadow.split(') ')[1])) / u, now: n && n.borderLeftColor, flags, moving: document.getAnimations().map(a => a.animationName) };
+        });
+        ok(art.urls === 5 && !/cqw/.test(art.back) && art.margin > .5 && art.margin < .7 && art.gouge > 8.5 && art.gouge < 9.5 && art.cuts === 5 && !/cqw/.test(art.zone) && art.cut[0] > 5.5 && art.cut[0] < 6.5 && art.cut[1] > .25 && art.cut[1] < .35
+          && art.plate.startsWith('rgb(201, 74, 68)') && art.slip > .15 && art.slip < .25 && (art.now === null || art.now === 'rgb(200, 70, 60)'),
+          '8/9: the paper margin, gouged ink plate, hand-cut blocks and slipped colour plates are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), zone: art.zone.slice(0, 60) })));
+        ok(art.flags.length >= 1 && art.flags.every(f => f === '-1,-1,3 -1,1,4 1,-1,5 1,1,6') && art.moving.filter(n => n === 'manse').length === art.flags.length && art.moving.filter(n => n === 'flap').length === art.flags.length && art.moving.every(n => ['manse', 'flap'].includes(n)),
+          '8/9: each marcher waves a true taegukgi; nothing else moves', JSON.stringify([art.flags, art.moving]));
+        ok(/광복절/.test(await p.evaluate(() => document.querySelector('#ddays').textContent)), '8/9: the header counts down to 광복절');
+        await fits(p, 'liberty, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree && await p.evaluate(() => [...document.querySelectorAll('#deco-foot text')].map(t => t.textContent).join('')) === '대한독립', 'liberty: with a dock the red seal sits at the bottom right', JSON.stringify(l));
+        await fits(p, 'liberty with dock');
+        await shot(p, 'theme-liberty');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-08-10'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no liberty theme either');
+    await p.context().close();
 
     // 여름: 앱이 넘긴 D-day 에 여름방학이 있으면 그 7일 전부터 그날까지, 없으면 7/15~7/21. 레인 줄, 물빛 그물, 킥판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 하고,
     // 밝은 물 위에 놓이는 머리줄은 짙은 남색이어야 한다
@@ -907,7 +939,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(pool(await look(p)), 'a D-day written "여름 방학" counts too', JSON.stringify(await look(p)));
     await p.context().close();
     p = await open(breakOn('여름방학 개학', '2027-08-16'), G('2027-08-12'));
-    ok((await look(p)).theme === 'chalk', 'the day school starts again after the break does not turn summer on');
+    ok((await look(p)).theme === 'liberty', 'the day school starts again after the break does not turn summer on (8/12 is in the liberation week instead)', (await look(p)).theme);
     await p.context().close();
     p = await open(Object.assign({}, noBreak, { theme: { base: 'night', auto: false } }), G('2027-07-16'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no summer theme either');
@@ -1113,6 +1145,13 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'summer' && l.panel === '#0f5270' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length + document.querySelectorAll('.petals i, #petals i').length) === 0,
       'on.themeBlossom + on.themeSnow on 12/20: summer (not blossom or snow; beats xmas and auto off), no flakes or petals', JSON.stringify([l, p.errs]));
     await fits(p, 'picked summer');
+    await p.context().close();
+    // 광복: 새해와 눈 오는 날을 함께 참으로
+    p = await open(withOn({ themeNewyear: true, themeSnow: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'liberty' && l.panel === '#30333a' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length) === 0,
+      'on.themeNewyear + on.themeSnow on 12/20: liberty (not new year or snow; beats xmas and auto off), no flakes', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked liberty');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
