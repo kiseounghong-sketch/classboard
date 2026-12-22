@@ -863,8 +863,9 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok((await look(p)).theme === 'night', 'theme.auto = false: no memorial theme either');
     await p.context().close();
 
-    // 여름: 앱이 넘긴 D-day 에 여름방학이 있으면 그 7일 전부터 그날까지, 없으면 7/15~7/21. 레인 줄, 물빛 그물, 킥판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
-    const pool = l => l.theme === 'summer' && l.panel === '#113a46' && l.bulbs > 0 && l.above;
+    // 여름: 앱이 넘긴 D-day 에 여름방학이 있으면 그 7일 전부터 그날까지, 없으면 7/15~7/21. 레인 줄, 물빛 그물, 킥판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 하고,
+    // 밝은 물 위에 놓이는 머리줄은 짙은 남색이어야 한다
+    const pool = l => l.theme === 'summer' && l.panel === '#0f5270' && l.bulbs > 0 && l.above;
     const noBreak = Object.assign({}, real, { events: (real.events || []).filter(e => !String(e.name).includes('여름방학')) });
     for (const [day, want] of [['2027-07-14', 'chalk'], ['2027-07-15', 'summer'], ['2027-07-21', 'summer'], ['2027-07-22', 'chalk']]) {
       p = await open(noBreak, G(day));
@@ -876,10 +877,11 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
           const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now), sizes = bf.backgroundSize.split(',').map(s => parseFloat(s) / u);
           return { back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, rope: sizes[0], net: sizes[3], at: parseFloat(bf.backgroundPosition) / u, zone: z.backgroundImage, deep: parseFloat(z.backgroundSize) / u,
             edge: z.boxShadow, kick: n ? [parseFloat(n.borderTopLeftRadius) / u, parseFloat(n.borderBottomLeftRadius) / u] : null, toys: document.querySelectorAll('#deco .toy').length,
-            moving: document.getAnimations().map(a => a.animationName).sort().join() };
+            moving: document.getAnimations().map(a => a.animationName).sort().join(), head: getComputedStyle(document.querySelector('#time, #date')).color };
         });
+        ok(art.head === 'rgb(10, 51, 72)' || art.head === 'rgb(18, 74, 97)', '7/15: the header is written in deep navy on the bright water', art.head);
         ok(art.urls === 3 && !/cqw/.test(art.back) && art.rope > .6 && art.rope < .9 && art.at > .3 && art.at < .6 && art.net > 23 && art.net < 25 && art.zone.startsWith('url(') && !/cqw/.test(art.zone) && art.deep > 23 && art.deep < 25
-          && /rgba\(201, 241, 242, 0\.16\)/.test(art.edge) && !/cqw/.test(art.edge) && (art.kick === null || (art.kick[0] > 1.3 && art.kick[1] < .7)) && art.toys >= 1 && art.moving.split(',').filter(n => n === 'afloat').length === art.toys,
+          && /rgba\(255, 255, 255, 0\.62\)/.test(art.edge) && !/cqw/.test(art.edge) && (art.kick === null || (art.kick[0] > 1.3 && art.kick[1] < .7)) && art.toys >= 1 && art.moving.split(',').filter(n => n === 'afloat').length === art.toys,
           '7/15: the lane ropes, the net of light, the deep-water panels, the kickboard and the drifting toys are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), zone: art.zone.slice(0, 60) })));
         await fits(p, 'summer, real data');
         await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
@@ -1108,7 +1110,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     // 여름: 벚꽃과 눈 오는 날을 함께 참으로
     p = await open(withOn({ themeBlossom: true, themeSnow: true, themeAuto: false }), D(20));
     l = await look(p);
-    ok(l.theme === 'summer' && l.panel === '#113a46' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length + document.querySelectorAll('.petals i, #petals i').length) === 0,
+    ok(l.theme === 'summer' && l.panel === '#0f5270' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length + document.querySelectorAll('.petals i, #petals i').length) === 0,
       'on.themeBlossom + on.themeSnow on 12/20: summer (not blossom or snow; beats xmas and auto off), no flakes or petals', JSON.stringify([l, p.errs]));
     await fits(p, 'picked summer');
     await p.context().close();
