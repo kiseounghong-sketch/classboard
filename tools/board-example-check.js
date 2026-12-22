@@ -1254,6 +1254,109 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[dokdo theme]');
+  {
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    // 어두운 테마: 보이는 판마다 글자 대비, 지금 교시(땅빛), 긴급, 바탕 밝기
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f));
+      const tt = rgb(getComputedStyle(document.querySelector('#tt-box')).backgroundColor);
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), inkBg: ratio(rgb(v('--ink')), rgb(v('--bg'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))), bg: lum(rgb(v('--bg'))), light: root.colorScheme };
+    });
+    // 갈매기(머리줄 빈 곳), 두 섬(아래 구석), 눈금 테두리(칠판 가장자리), 판 네 귀의 ㄱ자 눈금
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const gulls = [...document.querySelectorAll('#deco .gull')].map(e => e.getBoundingClientRect());
+      const pen = gulls.length ? { l: Math.min(...gulls.map(r => r.left)), r: Math.max(...gulls.map(r => r.right)), t: Math.min(...gulls.map(r => r.top)), b: Math.max(...gulls.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice'));
+      const bf = getComputedStyle(document.querySelector('.board'), '::before');
+      const today = document.querySelector('.zone-bday.today');
+      return { left, right, top, pen, gulls: gulls.length, foot: !foot.hidden && !!foot.querySelector('svg'), light: !!foot.querySelector('path[fill="#f4d27a"]'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
+        board: { t: board.top, r: board.right, b: board.bottom }, ticks: (z.backgroundImage.match(/linear-gradient/g) || []).length, zoneBg: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / board.width * 100,
+        nowBg: now && getComputedStyle(now).backgroundColor, bday: today && getComputedStyle(today).backgroundColor,
+        back: bf.backgroundImage, strips: (bf.backgroundImage.match(/repeating-linear-gradient/g) || []).length, edge: parseFloat(bf.borderTopWidth), inner: bf.outlineStyle, dock: getComputedStyle(dockEl).boxShadow };
+    });
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'dokdo');
+      const c = await tone(p);
+      ok(await theme(p) === 'dokdo' && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()) === '#243a44' && c.light !== 'light', `[${width}] picked dokdo, a dark theme`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.bg < .03 && c.tones >= 4,
+        `[${width}] dokdo: text and coloured text readable on every panel, panels tinted like water depths`, JSON.stringify(c));
+      await fits(p, 'dokdo break');
+      let k = await parts(p);
+      ok(k.strips === 4 && k.edge > 0 && k.inner === 'solid' && k.back.includes('svg'), `[${width}] dokdo: a chart border (outer line, graduated strips, inner line) and depth contours`, JSON.stringify([k.strips, k.edge, k.inner, k.back.slice(0, 60)]));
+      ok(k.ticks === 8 && k.zoneBg === 'rgb(41, 67, 77)' && k.r < .5, `[${width}] dokdo: panels are near-square chart insets with corner ticks, the notice panel in shallow water`, JSON.stringify([k.ticks, k.zoneBg, k.r]));
+      ok(k.nowBg === 'rgb(229, 205, 153)', `[${width}] dokdo: the period now is chart land buff`, k.nowBg);
+      ok(k.bday === null || k.bday === 'rgb(76, 58, 64)', `[${width}] dokdo: a birthday today keeps its own panel colour under the ticks`, String(k.bday));
+      ok(/rgba\(182, 207, 202, 0\.3\)/.test(k.dock), `[${width}] dokdo: the dock has a hairline edge`, k.dock);
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] dokdo: the gulls stay in the free gap of the header`, JSON.stringify(k));
+      ok(width < 760 || k.gulls >= 3, `[${width}] dokdo: a wide board has room for three gulls`, String(k.gulls));
+      ok(await p.evaluate(() => document.getAnimations().length) === k.gulls, `[${width}] dokdo: only the gulls move`, JSON.stringify([await p.evaluate(() => document.getAnimations().length), k.gulls]));
+      ok(k.foot && k.light && k.footR <= k.board.r && k.footB <= k.board.b - 2 && k.footL > k.dockR, `[${width}] dokdo: the two islets and the lighthouse in the corner, clear of the dock and the chart border`, JSON.stringify(k));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-dokdo.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] dokdo: the gulls hold still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? (getComputedStyle(e).backgroundImage.match(/linear-gradient/g) || []).length : null; });
+      ok(big === 8, `[${width}] dokdo: the big play board has the same corner ticks`, String(big));
+      await fits(p, 'dokdo play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      await st(p, 'mock');
+      await fits(p, 'dokdo mock');
+      k = await parts(p);
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] dokdo mock day: gulls kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      for (const s of ['clean', 'closing']) {
+        await sim(p, s); await fits(p, `dokdo ${s}`);
+        const m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5, `[${width}] dokdo ${s}: text readable on every panel`, JSON.stringify(m));
+      }
+      await sim(p, 'class');
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] dokdo class time: decoration hidden with the board`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco'), `[${width}] dokdo: shown again with the board`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.ticks === 0 && k.strips === 0 && k.inner === 'none' && !k.back.includes('svg') && await p.evaluate(() => document.getAnimations().length) === 0,
+        `[${width}] back to chalk: no chart border, contours, ticks, gulls or islets left behind`, JSON.stringify(k));
+      ok(errs.length === 0, `[${width}] dokdo: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 10/19~10/25 (10/25 독도의 날까지 한 주)
+    for (const [m, d, want] of [[9, 18, 'chalk'], [9, 19, 'dokdo'], [9, 25, 'dokdo'], [9, 26, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2026, m, d, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${m + 1}/${d}: ${want}`, await theme(p));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

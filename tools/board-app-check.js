@@ -802,6 +802,33 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
       await p.context().close();
     }
+    // 독도(10/19~10/25): 눈금 테두리와 판 네 귀의 눈금, 등심선도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    for (const [day, want] of [['2027-10-18', 'chalk'], ['2027-10-19', 'dokdo'], ['2027-10-25', 'dokdo'], ['2027-10-26', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'dokdo' || (l.panel === '#243a44' && l.bulbs > 0 && l.above)), `${day}: ${want}`, JSON.stringify(l));
+      if (day === '2027-10-19') {
+        const art = await p.evaluate(() => {
+          const z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(document.querySelector('.board'), '::before');
+          return { back: bf.backgroundImage, strips: (bf.backgroundImage.match(/repeating-linear-gradient/g) || []).length, inner: bf.outlineStyle, edge: parseFloat(bf.borderTopWidth),
+            ticks: (z.backgroundImage.match(/linear-gradient/g) || []).length, tick: parseFloat(z.backgroundSize.split(',')[0]) / document.querySelector('.board').clientWidth * 100,
+            gulls: document.querySelectorAll('#deco .gull').length, moving: document.getAnimations().length };
+        });
+        ok(art.strips === 4 && art.inner === 'solid' && art.edge > 0 && art.back.includes('svg') && !/cqw/.test(art.back) && art.ticks === 8 && art.tick > .8 && art.tick < 1.4 && art.gulls >= 2 && art.moving === art.gulls,
+          '10/19: the chart border, contours, corner ticks and gliding gulls are drawn in app units', JSON.stringify(art));
+        await fits(p, 'dokdo, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree, 'dokdo: with a dock the two islets lie at the bottom right', JSON.stringify(l));
+        await fits(p, 'dokdo with dock');
+        await shot(p, 'dokdo');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-10-20'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no dokdo theme either');
+    await p.context().close();
 
     // 자료에 theme 이 오면 따른다: 자동을 끄면 그 기간에도 바탕 테마다. 모르는 값은 칠판으로 본다
     p = await open(Object.assign({}, real, { theme: { base: 'chalk', auto: false } }), D(20));
@@ -984,6 +1011,12 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.context().close();
     p = await open(withOn({ themeSprout: true, themeBlossom: true, themeThanks: true }), D(20));
     ok((await look(p)).theme === 'fest', 'all three true: the night festival wins');
+    await p.context().close();
+    // 독도: 졸업과 크리스마스를 함께 참으로
+    p = await open(withOn({ themeGrad: true, themeXmas: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'dokdo' && l.panel === '#243a44' && p.errs.length === 0, 'on.themeGrad + on.themeXmas on 12/20: dokdo (beats xmas and auto off)', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked dokdo');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');

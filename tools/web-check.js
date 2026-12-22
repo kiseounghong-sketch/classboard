@@ -944,8 +944,12 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "festday");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSprout === true && o.themeBlossom === true && !("themeThanks" in o); }), "학교 축제 낮을 고르면 themeSprout 와 themeBlossom 이 함께 true, themeThanks 는 지워진다");
   ok(await until(async () => (await A.inputValue("#theme-base")) === "festday" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 학교 축제 낮으로 보인다 (새 학기나 벚꽃이 아니다)", await A.inputValue("#theme-base"));
+  // 독도는 졸업과 크리스마스의 이름을 함께 참으로 적는다. 낮 축제에서 바꾸면 새 학기와 벚꽃은 지워진다
+  await A.selectOption("#theme-base", "dokdo");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeGrad === true && o.themeXmas === true && !("themeSprout" in o) && !("themeBlossom" in o); }), "독도를 고르면 themeGrad 와 themeXmas 가 함께 true, 새 학기·벚꽃은 지워진다");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "dokdo" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 독도로 보인다 (졸업이나 크리스마스가 아니다)", await A.inputValue("#theme-base"));
   await A.selectOption("#theme-base", "snow");
-  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o) && !("themeSprout" in o) && !("themeThanks" in o) && !("themeBlossom" in o); }), "눈 오는 날로 바꾸면 학교 축제(themeSprout, themeBlossom)는 지워진다");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o) && !("themeGrad" in o) && !("themeSprout" in o) && !("themeThanks" in o) && !("themeBlossom" in o); }), "눈 오는 날로 바꾸면 학교 축제(themeSprout, themeBlossom)는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "snow" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.selectOption("#theme-base", "chalk");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return !Object.keys(o).some((k) => k.startsWith("theme")); }), "칠판·자동으로 돌리면 테마 값이 모두 지워진다");
@@ -1829,6 +1833,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "fest"), "학교 축제를 고르면 미리보기도 축제 테마가 된다 (themeSprout + themeThanks)", await themeOf());
     await W.selectOption("#theme-base", "festday");
     ok(await until(async () => (await themeOf()) === "festday"), "학교 축제 낮을 고르면 미리보기도 밝은 축제 테마가 된다 (themeSprout + themeBlossom)", await themeOf());
+    await W.selectOption("#theme-base", "dokdo");
+    ok(await until(async () => (await themeOf()) === "dokdo"), "독도를 고르면 미리보기도 독도 테마가 된다 (themeGrad + themeXmas)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');
