@@ -1062,7 +1062,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.context().close();
   }
 
-  // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날 테마가 켜진다
+  // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날, 비 오는 날 테마가 켜진다
   {
     console.log('[weather in the app page]');
     const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
@@ -1118,7 +1118,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'chalk' && l.flakes === 0 && l.running === 0, 'the same weather three minutes later (91 minutes old): no longer used', JSON.stringify(l));
     await p.context().close();
     for (const [name, weather] of [['91 minutes old', { kind: 'snow', now: true, at: at(10, -91) }], ['from two hours ahead (a wrong clock)', { kind: 'snow', now: true, at: at(10, 120) }],
-      ['rain (no rain theme yet)', { kind: 'rain', now: true, at: at(10) }], ['an unknown kind', { kind: 'hail', now: true, at: at(10) }],
+      ['rain 91 minutes old', { kind: 'rain', now: true, at: at(10, -91) }], ['an unknown kind', { kind: 'hail', now: true, at: at(10) }],
       ['without a time', { kind: 'snow', now: true }], ['not an object', 'snow'], ['null', null]]) {
       p = await open(Object.assign({}, real, { weather }), D(10));
       l = await look(p);
@@ -1166,6 +1166,81 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.click('#btn-show');
     l = await look(p);
     ok(await vis(p, '#widget') && l.flakes === 26, 'shown again: the snow falls', JSON.stringify(l));
+    await p.context().close();
+
+    // ---- 비: 지금 비가 온다 → 비 오는 날 테마(김 서린 유리창)와 흘러내리는 빗방울
+    const RAIN = '#2a383f';
+    const wet = p => p.evaluate(() => {
+      const box = document.querySelector('#rainfall'), drops = [...box.children], board = document.querySelector('.board').getBoundingClientRect(), foot = document.querySelector('#deco-foot');
+      const zone = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(document.querySelector('.board'), '::before'), root = getComputedStyle(document.documentElement);
+      const anims = document.getAnimations(), mine = anims.filter(a => a.effect.target && a.effect.target.parentElement === box), props = new Set();
+      for (const a of mine) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      const u = board.width / 100, size = zone.backgroundImage.startsWith('url(') ? zone.backgroundSize.split(',')[0].trim().split(' ').map(x => +(parseFloat(x) / u).toFixed(2)).join('x') : '';
+      return {
+        theme: document.documentElement.dataset.theme || 'chalk', panel: root.getPropertyValue('--panel').trim(), drops: drops.length, shown: !box.hidden, running: mine.filter(a => a.playState === 'running').length,
+        all: anims.length, props: [...props].sort().join(), size: drops.length ? Math.max(...drops.map(f => f.getBoundingClientRect().width)) / u : 0, fall: parseFloat(box.style.getPropertyValue('--fall')) / board.height || 0,
+        // 길이 단위를 바꾼 뒤에도 판 아래 물방울 줄, 번진 가장자리, 김 서린 바탕이 살아 있는지
+        row: size, edge: zone.boxShadow, back: bf.backgroundImage, fogTile: parseFloat(bf.backgroundSize) / u, flakes: document.querySelector('#snowfall').children.length,
+        umbrella: !foot.hidden && !!foot.querySelector('.drip') && !!foot.querySelector('.ripple'), doodles: document.querySelectorAll('#deco .doodle').length,
+      };
+    });
+    p = await open(Object.assign({}, real, { weather: { kind: 'rain', now: true, at: at(10) } }), D(10));
+    let r = await wet(p);
+    ok(r.theme === 'rain' && r.panel === RAIN && !r.umbrella && r.flakes === 0, 'rain now → the rain theme (no corner drawing without the app row)', JSON.stringify(r));
+    ok(r.shown && r.drops === 12 && r.running === 12 && r.props === 'opacity,transform', 'rain now → 12 drops run down the glass, moving only transform and opacity', JSON.stringify(r));
+    ok(r.size > .3 && r.size < 1 && r.fall > 1 && r.fall < 1.2 && r.row === '16x0.8' && !/cqw/.test(r.edge) && /rgba\(26, 38, 43, 0\.6\)/.test(r.edge) && r.back.includes('svg') && !/cqw/.test(r.back) && r.fogTile > 23 && r.fogTile < 25,
+      'the packaged page keeps the drop size, the fall distance, the beads under the panels, the feathered edge and the fogged glass', JSON.stringify(r).slice(0, 600));
+    ok(r.doodles >= 1, 'rain: finger doodles on the fogged header', String(r.doodles));
+    await fits(p, 'rain, real data');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+    r = await wet(p);
+    ok(r.umbrella && r.drops === 12 && r.all === 14, 'with the app row: the umbrella stands in the corner, its drip and ripple the only other motion', JSON.stringify(r));
+    await fits(p, 'rain with the app row, real data');
+    await shot(p, 'theme-rain');
+    // 그쳤다 → 김 서린 화면은 남고 흘러내리는 빗방울은 없다
+    await p.evaluate(a => { window.__data.weather = { kind: 'rain', now: false, at: a }; window.boardUpdate(); }, at(10));
+    r = await wet(p);
+    ok(r.theme === 'rain' && r.drops === 0 && !r.shown && r.running === 0, 'rain stopped within two hours → still the rain theme, no running drops', JSON.stringify(r));
+    // 비가 눈으로 바뀌었다 → 눈 오는 날
+    await p.evaluate(a => { window.__data.weather = { kind: 'snow', now: true, at: a }; window.boardUpdate(); }, at(10));
+    r = await wet(p);
+    ok(r.theme === 'snow' && r.drops === 0 && r.flakes === 26, 'rain turned to snow → the snow theme, flakes instead of drops', JSON.stringify(r));
+    await p.evaluate(() => { delete window.__data.weather; window.boardUpdate(); });
+    r = await wet(p);
+    ok(r.theme === 'chalk' && r.panel === CHALK && r.drops === 0 && r.flakes === 0 && r.row === '' && !r.umbrella && r.doodles === 0, 'no weather → back to chalk, nothing left behind', JSON.stringify(r));
+    ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'rain: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
+    // 입력 페이지에서 "비 오는 날"을 고른 반(눈 오는 날과 크리스마스의 이름을 함께 적는다): 날씨가 없어도, 저절로 바꾸기를 꺼도 비 오는 날이고 빗방울이 흐른다
+    p = await open(withOn({ themeSnow: true, themeXmas: true, themeAuto: false }), D(10));
+    r = await wet(p);
+    ok(r.theme === 'rain' && r.drops === 12 && r.running === 12 && r.flakes === 0 && p.errs.length === 0, 'on.themeSnow + on.themeXmas without weather: the rain theme with running drops (not snow, not xmas)', JSON.stringify([r, p.errs]));
+    await fits(p, 'picked rain');
+    await p.context().close();
+    // 저절로 바꾸기를 끈 반: 비가 와도 고른 바탕 테마 그대로
+    p = await open(withOn({ themeNight: true, themeAuto: false }, { weather: { kind: 'rain', now: true, at: at(10) } }), D(10));
+    r = await wet(p);
+    ok(r.theme === 'night' && r.drops === 0 && r.running === 0, 'on.themeAuto = false: rain does not change the theme', JSON.stringify(r));
+    await p.context().close();
+    // 바탕 테마를 고른 반: 비가 오는 동안에는 비 오는 날, 날씨가 사라지면 고른 테마
+    p = await open(withOn({ themeNight: true }, { weather: { kind: 'rain', now: true, at: at(10) } }), D(10));
+    r = await wet(p);
+    ok(r.theme === 'rain' && r.drops === 12, 'on.themeNight while it rains: the rain theme', JSON.stringify(r));
+    await p.evaluate(() => { delete window.__data.weather; window.boardUpdate(); });
+    r = await wet(p);
+    ok(r.theme === 'night' && r.drops === 0, 'on.themeNight after the rain: 밤하늘 again', JSON.stringify(r));
+    await p.context().close();
+    // 시기별 테마가 먼저다: 크리스마스 주간에 비가 와도 크리스마스 테마 그대로이고, 눈과 달리 빗방울은 없다
+    p = await open(Object.assign({}, real, { weather: { kind: 'rain', now: true, at: at(21) } }), D(21));
+    r = await wet(p);
+    ok(r.theme === 'xmas' && r.drops === 0 && !r.shown && r.flakes === 0, '12/21 while it rains: xmas, no drops over a season theme', JSON.stringify(r));
+    await p.context().close();
+    // 수업 중 가려 둔 동안에는 빗방울도 없다
+    p = await open(Object.assign({}, real, { weather: { kind: 'rain', now: true, at: at(10, 20) } }), D(10, '10:55'));
+    r = await wet(p);
+    ok(!(await vis(p, '#widget')) && r.theme === 'rain' && r.drops === 0 && r.all === 0, 'class time while it rains: the board is covered and nothing moves', JSON.stringify(r));
+    await p.click('#btn-show');
+    r = await wet(p);
+    ok(await vis(p, '#widget') && r.drops === 12, 'shown again: the drops run', JSON.stringify(r));
     await p.context().close();
   }
 

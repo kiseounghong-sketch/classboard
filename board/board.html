@@ -41,13 +41,15 @@
      감사(5/8~5/15, 어버이날~스승의 날): 손으로 만든 감사 카드. 판은 핑킹가위로 자른 카드처럼 위아래가 카네이션 꽃잎 끝 같은 잔 톱니이고, 지금 교시는 코사지의 상아빛 리본.
      머리줄의 빈 곳에는 리본을 묶은 카네이션 한 송이(아래 corsage), 아래 구석에는 하트로 봉한 편지 봉투
      호국보훈(6/1~6/6, 현충일까지 한 주): 칠판 한 장이 해 질 녘의 추모의 벽. 바탕은 큰 돌을 쌓은 벽, 판은 가장자리 안쪽에 줄을 새긴 석판, 지금 교시는 못을 박은 황동 명판.
-     머리줄의 빈 곳에는 무궁화 가지(아래 mugunghwa), 아래 구석에는 꺼지지 않는 불꽃과 무궁화 한 송이(아래 FLAME)
+     머리줄의 빈 곳에는 무궁화 가지와, 비단 띠를 따라 풀어 놓은 태극과 네 괘(아래 mugunghwa), 아래 구석에는 꺼지지 않는 불꽃과 무궁화 한 송이(아래 FLAME)
+     비 오는 날(실제로 비가 올 때): 칠판 한 장이 김 서린 교실 유리창. 판은 손으로 김을 닦아 낸 자리라서 바탕보다 어둡고, 아래 끝에 물방울이 맺힌다.
+     머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA). 비가 내리는 동안에는 유리의 빗방울이 천천히 흘러내린다
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
      판은 네 귀에 ㄱ자 눈금을 둔 작은 지도. 머리줄의 빈 곳에는 괭이갈매기(아래 gulls), 아래 구석에는 서도와 동도, 동도의 등대(아래 DOKDO)
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -246,6 +248,92 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .snowfall i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); }
+  }
+
+  /* 비 오는 날: 실제로 비가 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 칠판 전체가 김이 서린 교실 유리창이고, 판은 손으로 김을 닦아 낸 자리다.
+     그래서 다른 테마와 달리 바탕(김)이 판(맑은 유리 너머 비 오는 바깥)보다 밝다. 판 가장자리는 닦다 만 것처럼 김 쪽으로 번지고, 판 아래 끝에는 닦여 내려온 물방울이 조르르 맺혀 있다.
+     머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA: 우산 끝에서 물방울이 떨어져 웅덩이에 퍼진다).
+     비가 내리는 동안에는 유리에 맺힌 빗방울이 천천히 흘러내린다(아래 .rainfall). 비가 그친 뒤에도 두 시간은 이 테마로 둔다 */
+  :root[data-theme="rain"] {
+    --page: #0f1518; --bg: #404f56; --panel: #2a383f; --panel-2: #3b4b53; --zone: #1c282d;
+    --ink: #eef2f1; --sub: #c5d0d1; --past: #8b9da2; --line: #36454c;
+    --butter: #f1d58c; --on-butter: #2b2411; --pink: #f1b3a4; --on-pink: #3b1f1a;
+    --sky: #a8d0e2; --mint: #a6d8c6; --lav: #cbc3ea; --rose: #4c3b4a; --red: #b0485a;
+    --wipe: #1a262b; --bead: #dfe9ec; --umb: #f3c94d; --umb-dark: #d2a22c; --boot: #df6f66; --boot-dark: #b9534d;
+    --r: 1.2cqw; --r-s: .85cqw;
+  }
+  :root[data-theme="rain"] .board { --gap: 1.1cqw; }
+  /* 김 서린 유리: 고르지 않게 서린 김(밝은 얼룩 둘)과 잔 물방울. 위쪽이 조금 더 밝다 */
+  :root[data-theme="rain"] .board::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'%3E%3Ccircle cx='39.7' cy='6.02' r='0.6' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='39.52' cy='5.82' r='0.2' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='114.25' cy='28.94' r='0.67' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='114.05' cy='28.72' r='0.23' fill='%23fff' fill-opacity='.5'/%3E%3Cpath d='M117.59 54.96V64.52' stroke='%2317232a' stroke-opacity='.3' stroke-width='0.8' stroke-linecap='round'/%3E%3Ccircle cx='117.59' cy='64.52' r='1.06' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='117.27' cy='64.15' r='0.36' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='122.3' cy='65.81' r='1.12' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='121.97' cy='65.43' r='0.38' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='153.78' cy='80.49' r='0.97' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='153.49' cy='80.16' r='0.33' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='12.85' cy='50.41' r='1.09' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='12.52' cy='50.04' r='0.37' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='117.93' cy='81.33' r='0.66' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='117.73' cy='81.11' r='0.22' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='122.1' cy='62.12' r='0.62' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='121.91' cy='61.91' r='0.21' fill='%23fff' fill-opacity='.5'/%3E%3Cpath d='M16.7 75.73V87.62' stroke='%2317232a' stroke-opacity='.3' stroke-width='0.42' stroke-linecap='round'/%3E%3Ccircle cx='16.7' cy='87.62' r='0.56' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='16.53' cy='87.43' r='0.19' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='68.97' cy='91.15' r='1.05' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='68.66' cy='90.8' r='0.36' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='150.16' cy='92.14' r='1.13' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='149.82' cy='91.76' r='0.38' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='10.48' cy='18.56' r='0.56' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='10.31' cy='18.36' r='0.19' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='53.87' cy='46.49' r='0.63' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='53.68' cy='46.27' r='0.21' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='66.16' cy='29.88' r='0.76' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='65.93' cy='29.62' r='0.26' fill='%23fff' fill-opacity='.5'/%3E%3Cpath d='M8.4 66.98V77.36' stroke='%2317232a' stroke-opacity='.3' stroke-width='0.81' stroke-linecap='round'/%3E%3Ccircle cx='8.4' cy='77.36' r='1.08' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='8.07' cy='77' r='0.37' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='173.77' cy='94.51' r='0.78' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='173.53' cy='94.25' r='0.27' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='185.79' cy='85.45' r='0.78' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='185.56' cy='85.19' r='0.26' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='88.39' cy='92.75' r='0.68' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='88.19' cy='92.52' r='0.23' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='164.73' cy='74.22' r='1.11' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='164.39' cy='73.84' r='0.38' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='26.6' cy='54.5' r='0.91' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='26.33' cy='54.19' r='0.31' fill='%23fff' fill-opacity='.5'/%3E%3Cpath d='M177.21 69.12V83.16' stroke='%2317232a' stroke-opacity='.3' stroke-width='0.74' stroke-linecap='round'/%3E%3Ccircle cx='177.21' cy='83.16' r='0.99' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='176.92' cy='82.82' r='0.34' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='151.04' cy='11.79' r='0.64' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='150.85' cy='11.58' r='0.22' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='108.76' cy='19.89' r='1.01' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='108.46' cy='19.55' r='0.34' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='96.33' cy='22.36' r='0.46' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='96.19' cy='22.21' r='0.16' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='46.91' cy='56.41' r='1.12' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='46.58' cy='56.03' r='0.38' fill='%23fff' fill-opacity='.5'/%3E%3Ccircle cx='53.58' cy='75.34' r='1.09' fill='%2317232a' fill-opacity='.42'/%3E%3Ccircle cx='53.26' cy='74.97' r='0.37' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E") 0 0 / 24cqw 12cqw,
+      radial-gradient(ellipse 46% 80% at 16% 0%, rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(ellipse 40% 60% at 84% 100%, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 70%),
+      linear-gradient(180deg, #45555c 0, var(--bg) 42%, #3b4a51 100%);
+  }
+  /* 닦아 낸 자리: 가장자리가 김 쪽으로 번지고(바깥 그림자), 왼쪽 위에서 유리가 희미하게 빛나며, 아래 끝에는 물방울이 맺혀 있다. 바탕빛은 그대로 두고 그림만 얹는다 */
+  :root[data-theme="rain"] :is(.zone, .play.big) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 16'%3E%3Cellipse cx='9' cy='14.21' rx='1.19' ry='1.19' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M8.05 14.54A1.19 1.19 0 0 0 9.95 14.54' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='8.62' cy='13.78' r='0.5' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='47.26' cy='14.21' rx='1.19' ry='1.19' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M46.31 14.54A1.19 1.19 0 0 0 48.22 14.54' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='46.88' cy='13.78' r='0.5' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='55.55' cy='13.71' rx='1.69' ry='1.69' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M54.2 14.18A1.69 1.69 0 0 0 56.91 14.18' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='55.01' cy='13.1' r='0.51' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='77.31' cy='12.56' rx='2.84' ry='2.84' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M75.04 13.36A2.84 2.84 0 0 0 79.58 13.36' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='76.4' cy='11.54' r='0.85' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='128.87' cy='14.28' rx='1.12' ry='1.12' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M127.97 14.6A1.12 1.12 0 0 0 129.76 14.6' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='128.51' cy='13.88' r='0.5' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='157.99' cy='14.04' rx='1.36' ry='1.36' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M156.9 14.42A1.36 1.36 0 0 0 159.08 14.42' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='157.56' cy='13.54' r='0.5' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='205.28' cy='14.13' rx='1.27' ry='1.27' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M204.27 14.48A1.27 1.27 0 0 0 206.3 14.48' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='204.88' cy='13.67' r='0.5' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='239.35' cy='9.12' rx='3.31' ry='6.28' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M236.7 10.88A3.31 6.28 0 0 0 241.99 10.88' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='238.29' cy='6.86' r='0.99' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='266.48' cy='8.78' rx='3.49' ry='6.62' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M263.69 10.63A3.49 6.62 0 0 0 269.27 10.63' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='265.37' cy='6.39' r='1.05' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='279.27' cy='9.55' rx='3.08' ry='5.85' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M276.8 11.18A3.08 5.85 0 0 0 281.73 11.18' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='278.28' cy='7.44' r='0.92' fill='%23fff' fill-opacity='.8'/%3E%3Cellipse cx='291.51' cy='12.87' rx='2.53' ry='2.53' fill='%23dfe9ec' fill-opacity='.17'/%3E%3Cpath d='M289.49 13.58A2.53 2.53 0 0 0 293.54 13.58' fill='none' stroke='%23dfe9ec' stroke-opacity='.36' stroke-width='.55' stroke-linecap='round'/%3E%3Ccircle cx='290.7' cy='11.96' r='0.76' fill='%23fff' fill-opacity='.8'/%3E%3C/svg%3E"), linear-gradient(118deg, rgba(255, 255, 255, .045) 0, rgba(255, 255, 255, 0) 38%);
+    background-size: 16cqw .8cqw, auto; background-position: left bottom, 0 0; background-repeat: repeat-x, no-repeat;
+  }
+  :root[data-theme="rain"] .zone { box-shadow: 0 0 .75cqw .12cqw rgba(26, 38, 43, .6); }
+  :root[data-theme="rain"] .dock { box-shadow: 0 0 .6cqw .08cqw rgba(26, 38, 43, .55); }
+  /* 판마다 유리 너머 빛깔이 조금씩 다르다: 공지는 잿빛 하늘, 시간표는 가장 어두운 먼 산, 수행평가는 젖은 나무, 급식은 보랏빛 구름, 생일은 불 켜진 창 */
+  :root[data-theme="rain"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #1d292f; }
+  :root[data-theme="rain"] :is(.zone-next, .closing-next) { --zone: #1b272e; }
+  :root[data-theme="rain"] .zone-more { --zone: #1c2a2e; }
+  :root[data-theme="rain"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #18242a; }
+  :root[data-theme="rain"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #1b2b2a; }
+  :root[data-theme="rain"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #212832; }
+  :root[data-theme="rain"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #272a2b; }
+  :root[data-theme="rain"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #1a2730; }
+  /* 지금 교시: 젖은 유리에 번진 불빛 */
+  :root[data-theme="rain"] :is(.tt, .mock-list) .now { box-shadow: 0 0 1.1cqw rgba(241, 213, 140, .28); }
+  :root[data-theme="rain"] .deco-foot { width: 5cqw; }
+  /* 아래 구석에서 움직이는 것 둘: 우산 끝의 물방울이 떨어지고, 웅덩이에 동그랗게 퍼진다. 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #deco-foot .drip { animation: drip 3.6s ease-in infinite; }
+  #deco-foot .ripple { transform-box: fill-box; transform-origin: 50% 50%; animation: ripple 3.6s ease-out infinite; }
+  @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: 1; } 30% { transform: translateY(0); } 62% { transform: translateY(17.4px); opacity: 1; } 66%, 100% { transform: translateY(17.4px); opacity: 0; } }
+  @keyframes ripple { 0%, 60% { transform: scale(.2); opacity: 0; } 66% { opacity: .8; } 100% { transform: scale(1.25); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #deco-foot .drip, #deco-foot .ripple { animation: none; } }
+
+  /* 흘러내리는 빗방울: 비가 내리는 동안에만 만든다(아래 renderRain). 판 뒤의 김 서린 유리를 타고 멈칫멈칫 내려오며, 위로는 김이 닦인 가는 자국이 따라온다.
+     transform 과 opacity 만 움직여서 화면을 다시 그리지 않는다. 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
+  .rainfall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .rainfall i {
+    position: absolute; top: -1.5cqw; left: calc(var(--x) * 1%); width: calc(var(--d) * 1cqw); height: calc(var(--d) * 1.22cqw); border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+    background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .88) 0, rgba(255, 255, 255, .88) 9%, rgba(223, 233, 236, .14) 24%, rgba(18, 28, 33, .5) 62%, rgba(18, 28, 33, .64) 100%);
+    will-change: transform, opacity;
+    animation: rain-a calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite;
+  }
+  .rainfall i::before {
+    content: ""; position: absolute; left: 50%; bottom: 60%; width: calc(var(--d) * .32cqw); height: calc(var(--d) * 6.5cqw); margin-left: calc(var(--d) * -.16cqw);
+    border-radius: 99cqw; background: linear-gradient(to top, rgba(18, 28, 33, .34), rgba(18, 28, 33, 0));
+  }
+  .rainfall i:nth-child(2n) { animation-name: rain-b; }
+  @keyframes rain-a {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    4% { opacity: var(--o); }
+    22% { transform: translate3d(0, calc(var(--fall) * .08), 0); }
+    34% { transform: translate3d(.12cqw, calc(var(--fall) * .34), 0); }
+    55% { transform: translate3d(.12cqw, calc(var(--fall) * .4), 0); }
+    66% { transform: translate3d(-.06cqw, calc(var(--fall) * .66), 0); }
+    84% { transform: translate3d(-.06cqw, calc(var(--fall) * .72), 0); }
+    96% { opacity: var(--o); }
+    100% { transform: translate3d(0, var(--fall), 0); opacity: 0; }
+  }
+  @keyframes rain-b {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    4% { opacity: var(--o); }
+    14% { transform: translate3d(0, calc(var(--fall) * .2), 0); }
+    40% { transform: translate3d(-.1cqw, calc(var(--fall) * .27), 0); }
+    52% { transform: translate3d(-.1cqw, calc(var(--fall) * .55), 0); }
+    76% { transform: translate3d(.08cqw, calc(var(--fall) * .6), 0); }
+    96% { opacity: var(--o); }
+    100% { transform: translate3d(.08cqw, var(--fall), 0); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rainfall i { animation: none; top: calc(var(--y) * 1%); opacity: var(--o); }
   }
 
   :root[data-theme="xmas"] {
@@ -576,7 +664,8 @@
   /* 호국보훈(6/1~6/6, 현충일까지 한 주): 칠판 한 장을 해 질 녘의 추모의 벽으로 본다.
      바탕은 큰 돌을 쌓은 벽이라 돌 사이 줄눈이 아주 흐리게 보이고, 판은 벽에 붙인 석판이다: 모서리가 거의 반듯하고, 가장자리 조금 안쪽에 줄을 새겼으며(어두운 줄과 그 안쪽의 밝은 줄), 잔 돌 알갱이가 보인다.
      판마다 돌빛이 조금씩 다르다. 지금 교시와 D-day 는 황동 명판의 빛이고(지금 교시는 네 귀에 작은 못을 박은 명판), 긴급과 공지 제목은 무궁화 분홍.
-     머리줄의 빈 곳 오른쪽에는 무궁화 가지(아래 mugunghwa: 꽃이 바람에 조금 끄덕인다), 아래 구석에는 꺼지지 않는 불꽃과 바친 무궁화 한 송이(아래 FLAME: 불꽃이 천천히 일렁인다).
+     머리줄의 빈 곳 오른쪽에는 무궁화 가지(아래 mugunghwa: 꽃이 바람에 조금 끄덕인다), 그 왼쪽에는 태극과 네 괘: 빈 곳이 넓으면 태극의 빨강과 파랑이 비단 띠로 풀려 양옆으로 흐르고 그 굽이마다 괘가 하나씩 놓이며, 좁으면 태극기의 자리 그대로 모은다.
+     괘는 뜻에 맞춰 빛깔과 움직임이 다르다(건 구름빛, 리 불빛, 감 물빛, 곤 풀빛). 아래 구석에는 꺼지지 않는 불꽃과 바친 무궁화 한 송이(아래 FLAME: 불꽃이 천천히 일렁인다).
      반에서 고를 때는 새 이름 없이 themeThanks 와 themeNewyear 를 함께 참으로 적는다(아래 themeOf) */
   :root[data-theme="memorial"] {
     --page: #0d121d; --bg: #161d2e; --panel: #2b3344; --panel-2: #3a4458;
@@ -586,6 +675,7 @@
     /* 그림에만 쓰는 빛깔: 무궁화(꽃잎, 꽃잎 가장자리, 단심, 꽃술), 잎과 가지, 황동, 돌, 불꽃 */
     --petal: #e6a8c0; --petal-edge: #c98aa8; --eye: #a8324f; --stamen: #f2e4b4; --leaf: #6f9a7b; --leaf-dark: #46705a; --twig: #7a6857;
     --brass: #c9ad6b; --brass-dark: #94793f; --stone: #59647c; --stone-light: #77839c; --flame: #f3c56e; --flame-core: #fbe9b6;
+    --yang: #cf4a58; --eum: #4673c4; --geon: #d5e0f5; --gon: #b8c28e; --gam: #7ec6ce; --ri: #f4a96c; /* 태극의 빨강과 파랑, 네 괘의 빛: 건(하늘) 구름빛, 곤(땅) 풀빛, 감(물) 물빛, 리(불) 불빛 */
     --r: .3cqw; --r-s: .22cqw;
   }
   :root[data-theme="memorial"] .board { --gap: 1cqw; }
@@ -635,10 +725,19 @@
   }
   :root[data-theme="memorial"] .dock { box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(5, 8, 15, .55), inset 0 0 0 calc(max(1px, .06cqw) * 2) rgba(255, 255, 255, .07); }
   :root[data-theme="memorial"] .deco-foot { width: 5.2cqw; } /* 불꽃 그릇과 무궁화가 나란히 놓여 옆으로 넓다 */
-  /* 움직이는 것 셋, 모두 천천히: 무궁화 꽃은 바람에 조금 끄덕이고(송이마다 때를 어긋나게, 아래 mugunghwa 의 animation-delay),
-     불꽃은 조금 일렁이며, 불꽃 둘레의 빛은 밝아졌다 흐려진다. 움직임을 줄이라고 한 기기에서는 모두 멈춘다 */
+  /* 움직이는 것 넷, 모두 천천히: 무궁화 꽃은 바람에 조금 끄덕이고(송이마다 때를 어긋나게, 아래 mugunghwa 의 animation-delay),
+     괘는 뜻에 맞춰 저마다 다르게 움직이며(건 하늘: 떠오르내린다, 감 물: 옆으로 일렁인다, 리 불: 밝아졌다 흐려진다, 곤 땅: 가만히 있다. 태극도 가만히 있다),
+     태극에서 풀려 나온 두 비단 띠는 바람에 조금 나부끼고, 불꽃은 조금 일렁이고, 불꽃 둘레의 빛은 밝아졌다 흐려진다. 움직임을 줄이라고 한 기기에서는 모두 멈춘다 */
   #deco .nod { transform-box: view-box; animation: nod 5.4s ease-in-out infinite alternate; }
   @keyframes nod { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+  #deco [data-gwae="geon"] { animation: gwae-rise 6.4s ease-in-out infinite alternate; }
+  #deco [data-gwae="gam"] { animation: gwae-ripple 4.6s ease-in-out infinite alternate; }
+  #deco [data-gwae="ri"] { animation: gwae-flicker 2.3s ease-in-out infinite alternate; }
+  #deco .silk { transform-box: view-box; animation: silk 7.5s ease-in-out infinite alternate; }
+  @keyframes gwae-rise { from { transform: translateY(-.12px); } to { transform: translateY(.12px); } }
+  @keyframes gwae-ripple { from { transform: translateX(-.13px); } to { transform: translateX(.13px); } }
+  @keyframes gwae-flicker { from { opacity: .68; } to { opacity: 1; } }
+  @keyframes silk { from { transform: scaleY(.8); } to { transform: scaleY(1.14); } }
   #deco-foot .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 1.8s ease-in-out infinite alternate; }
   @keyframes flame {
     0% { transform: scale(1, 1) skewX(0deg); }
@@ -647,7 +746,7 @@
   }
   #deco-foot .halo { animation: halo 2.9s ease-in-out infinite alternate; }
   @keyframes halo { from { opacity: .26; } to { opacity: .62; } }
-  @media (prefers-reduced-motion: reduce) { #deco .nod, #deco-foot .flame, #deco-foot .halo { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #deco .nod, #deco [data-gwae], #deco .silk, #deco-foot .flame, #deco-foot .halo { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1368,6 +1467,7 @@
   <label><input type="checkbox" data-state="tallphoto"> 세로 사진</label>
   <label><input type="checkbox" data-state="nobday"> 생일 없음</label>
   <label><input type="checkbox" data-state="snowing"> 눈 오는 중</label>
+  <label><input type="checkbox" data-state="raining"> 비 오는 중</label>
   <label><input type="checkbox" data-state="qr"> QR 공지</label>
   <label><input type="checkbox" data-state="poster"> 포스터 공지</label>
   <label><input type="checkbox" data-state="notmr"> 공지 적은 날</label>
@@ -1395,6 +1495,7 @@
       <option value="memorial">호국보훈 (6/1~6/6)</option>
       <option value="dokdo">독도 (10/19~10/25)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
+      <option value="rain">비 오는 날 (비가 올 때)</option>
     </select>
   </label>
 </div>
@@ -1424,6 +1525,7 @@
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
     <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
+    <div class="rainfall" id="rainfall" aria-hidden="true" hidden></div>
     <div class="petals" id="petals" aria-hidden="true" hidden></div>
     <div class="widget" id="widget">
       <div class="deco" id="deco" aria-hidden="true"></div>
@@ -1921,7 +2023,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: false, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, morning: true, closing: true, photo: true, focus: true, play: false, playhide: false }; // 놀이 칸만 켜야 보인다. 수업 시간에 놀이를 숨기는 것도 켜야 한다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, qr: false, poster: false, notmr: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, raining: false, qr: false, poster: false, notmr: false };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -2004,7 +2106,7 @@
       // 머리줄 D-day: 나이스 학사일정의 가장 가까운 시험·방학과 입력 페이지에서 넣은 일정 (두 개까지)
       events: [{ name: "기말고사", date: school(4) }, { name: "겨울방학", date: at(20) }],
       // 날씨(앱이 받아 넘긴다): 눈이 오면 눈 오는 날 테마가 켜진다
-      weather: state.snowing ? { kind: "snow", now: true, at: clock().getTime() } : null,
+      weather: state.snowing ? { kind: "snow", now: true, at: clock().getTime() } : state.raining ? { kind: "rain", now: true, at: clock().getTime() } : null, // 눈과 비가 함께면 앱처럼 눈으로 본다
       on,
     };
   }
@@ -2080,12 +2182,12 @@
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
     const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
     const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true, festday = on.themeSprout === true && on.themeBlossom === true;
-    const dokdo = on.themeGrad === true && on.themeXmas === true, memorial = on.themeThanks === true && on.themeNewyear === true;
-    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : key ? PICKS[key] : null;
+    const dokdo = on.themeGrad === true && on.themeXmas === true, memorial = on.themeThanks === true && on.themeNewyear === true, rain = on.themeSnow === true && on.themeXmas === true;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial"].includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain"].includes(pick) ? pick : null,
     };
   }
   let data;
@@ -3277,6 +3379,7 @@
     timerShow(); // 가려 둔 화면의 타이머도
     renderDeco();
     renderSnow();
+    renderRain();
     renderPetals();
   }
   // ---- 미니 게임 창: 낙서장, 뽑기, 오늘의 질문, 오목 …. 맨 아래 줄의 단추로 열고, 창 안에서 옆으로 넘겨 바꾼다 ----
@@ -5114,7 +5217,7 @@
     window.addEventListener("pointercancel", () => { from = null; });
   }
 
-  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 눈이 오면 눈 오는 날을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
+  // ---- 테마: 그 시기에만 저절로 켜지는 테마가 있으면 그것을, 눈이 오면 눈 오는 날을, 비가 오면 비 오는 날을, 아니면 반에서 고른 바탕 테마를 쓴다 ----
   // 날씨는 "저절로 바꾸기"를 켠 반에서만 쓰고, 받은 지 오래된 것은 쓰지 않는다
   function weatherNow() {
     const w = data.weather;
@@ -5126,7 +5229,7 @@
     const t = nowDate(), season = data.theme.auto && SEASONS.find(s => s.on(t));
     if (season) return season.name;
     const w = weatherNow();
-    return w && w.kind === "snow" ? "snow" : data.theme.base;
+    return w ? w.kind : data.theme.base; // 눈 오는 날, 비 오는 날
   }
   function pickTheme() {
     const root = document.documentElement, name = themeNow();
@@ -5199,6 +5302,34 @@
       f.style.setProperty("--t", t.toFixed(1));
       f.style.setProperty("--at", (-rnd() * t).toFixed(1));
       sky.append(f);
+    }
+  }
+  // ---- 빗방울: 비 오는 날 테마에서 지금 비가 내리는 동안에만 만든다(눈과 달리 다른 테마 위에는 내리지 않는다). 수업 중 가려 둔 동안에는 없다 ----
+  // 눈송이처럼 자리와 빠르기는 늘 같은 순서로 정한다
+  const DROPS = 12;
+  function renderRain() {
+    const glass = $("rainfall"), w = weatherNow();
+    // 예시에서 "비 오는 날"을 골랐거나 입력 페이지에서 골랐으면 날씨와 상관없이 흘러내린다
+    const fall = themeNow() === "rain" && (state.theme === "rain" || data.theme.pick === "rain" || !!(w && w.kind === "rain" && w.now)) && !$("widget").hidden;
+    if (!fall) {
+      if (glass.firstChild) glass.replaceChildren();
+      glass.hidden = true;
+      return;
+    }
+    glass.hidden = false;
+    glass.style.setProperty("--fall", `${Math.round(glass.clientHeight * 1.05)}px`);
+    if (glass.firstChild) return;
+    let seed = 20270624;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < DROPS; i++) {
+      const f = document.createElement("i"), t = 17 + rnd() * 14;
+      f.style.setProperty("--x", ((i + .15 + rnd() * .7) * 100 / DROPS).toFixed(1));
+      f.style.setProperty("--y", (rnd() * 92).toFixed(1));
+      f.style.setProperty("--d", (.34 + rnd() * .3).toFixed(2));
+      f.style.setProperty("--o", (.72 + rnd() * .28).toFixed(2));
+      f.style.setProperty("--t", t.toFixed(1));
+      f.style.setProperty("--at", (-rnd() * t).toFixed(1));
+      glass.append(f);
     }
   }
   // ---- 꽃잎: 벚꽃 테마인 동안에만 만든다. 수업 중 가려 둔 동안에는 없다. 눈송이처럼 자리와 빠르기는 늘 같은 순서로 정한다 ----
@@ -5590,7 +5721,7 @@
     `<path fill="var(--basalt)" d="M3 45l3-5 4-1 4 6zM106 44l4-5 3 1 4 4zM225 44l3-4 4 4z"/>` +
     `<path class="tide" fill="none" stroke="var(--foam)" stroke-width="1.1" stroke-linecap="round" opacity=".65" d="M3 46q14-1.7 30 0t29 0M71 45.8l18-.5m10 .7h16M126 46q12-1.7 24-.5t28 0m9 0q12-1 25 .2l19-.5"/>` +
     `<path fill="none" stroke="var(--basalt)" stroke-width="1.2" stroke-linecap="round" d="M23 50q18-1 33 .3m9-.3h12m71 .5q17-1.6 34-.6m10 .3h11M38 54h13m111 .5h14"/></svg>`;
-  // ---- 호국보훈 테마: 머리줄의 빈 곳 오른쪽에 무궁화 가지. 빈 곳이 넓으면 꽃 두 송이와 봉오리 둘, 좁으면 한 송이, 더 좁으면 그리지 않는다 ----
+  // ---- 호국보훈 테마: 머리줄의 빈 곳 오른쪽에 무궁화 가지, 그 왼쪽에 태극과 네 괘(건·곤·감·리). 빈 곳이 넓으면 태극에서 풀려 나온 비단 띠를 따라 괘를 풀어 놓고, 좁으면 꽃 한 송이만, 더 좁으면 그리지 않는다 ----
   // 무궁화 한 송이(앞에서 본 모양): 서로 겹친 꽃잎 다섯 장, 꽃잎마다 가운데에서 뻗는 붉은 단심, 가운데의 꽃술. R 은 꽃의 반지름
   function mghFlower(R, turn) {
     const n2 = v => +(v * R).toFixed(2), five = fn => [0, 1, 2, 3, 4].map(k => fn(turn + k * 72)).join("");
@@ -5604,10 +5735,43 @@
   const MGH_BUD = `<path d="M0 0C-.36 -.3 -.32 -.92 0 -1.22C.32 -.92 .36 -.3 0 0Z" fill="var(--petal)"/><path d="M0 -.12C-.1 -.5 -.06 -.9 0 -1.22C.14 -.86 .14 -.46 0 -.12Z" fill="var(--petal-edge)"/>` +
     `<path d="M-.3 -.08C-.3 -.46 -.14 -.62 0 -.5C.14 -.62 .3 -.46 .3 -.08C.14 .12 -.14 .12 -.3 -.08Z" fill="var(--leaf)"/>`;
   const MGH_LEAF = `<path d="M0 0C.24 -.46 .86 -.6 1.5 -.1C1.02 .34 .36 .34 0 0Z" fill="var(--leaf)"/><path d="M.12 -.01L1.2 -.1" fill="none" stroke="var(--leaf-dark)" stroke-width=".07" stroke-linecap="round"/>`;
+  // 태극: 위가 빨강(양), 아래가 파랑(음). 나누는 물결의 축은 태극기에서처럼 왼쪽 위에서 오른쪽 아래로 기운다(33.69도). R 은 반지름
+  function taegeuk(R) {
+    const r = +(R / 2).toFixed(3);
+    return `<g transform="rotate(33.69)"><circle r="${R}" fill="var(--eum)"/>` +
+      `<path d="M${-R} 0A${R} ${R} 0 0 1 ${R} 0A${r} ${r} 0 0 0 0 0A${r} ${r} 0 0 1 ${-R} 0Z" fill="var(--yang)"/></g>` +
+      `<circle r="${R}" fill="none" stroke="var(--ink)" stroke-opacity=".55" stroke-width=".05"/>`;
+  }
+  // 괘 하나: 막대 셋. bars 는 안쪽부터 1(이어진 막대)·0(끊어진 막대). L 은 막대 길이이고, 굵기와 사이는 태극기의 비율(길이의 1/6, 1/12)을 따른다
+  function gwae(bars, L) {
+    const n2 = v => +v.toFixed(3), t = L / 6, g = L / 12, half = (L - g) / 2;
+    return bars.map((solid, i) => {
+      const y = n2((i - 1) * (t + g) - t / 2);
+      return solid ? `<rect x="${n2(-L / 2)}" y="${y}" width="${n2(L)}" height="${n2(t)}" rx="${n2(t * .16)}"/>`
+        : `<rect x="${n2(-L / 2)}" y="${y}" width="${n2(half)}" height="${n2(t)}" rx="${n2(t * .16)}"/><rect x="${n2(g / 2)}" y="${y}" width="${n2(half)}" height="${n2(t)}" rx="${n2(t * .16)}"/>`;
+    }).join("");
+  }
+  // 네 괘: 이름, 막대, 태극에서 본 자리(왼쪽 -1·오른쪽 1, 위 -1·아래 1), 기운 각도, 뜻에 맞춘 빛깔(하늘, 불, 물, 땅), 띠를 풀었을 때 태극에서 먼 쪽(2)인지 가까운 쪽(1)인지
+  const GWAE = [
+    ["geon", [1, 1, 1], -1, -1, -56.31, "var(--geon)", 2],
+    ["ri", [1, 0, 1], -1, 1, 56.31, "var(--ri)", 1],
+    ["gam", [0, 1, 0], 1, -1, 56.31, "var(--gam)", 1],
+    ["gon", [0, 0, 0], 1, 1, -56.31, "var(--gon)", 2],
+  ];
+  // 비단 띠 하나: 가운데 줄 pts 를 따라 굵기가 ws(반 굵기)로 줄어드는 띠. 점 사이는 가로로 눕는 곡선으로 잇는다
+  function silk(pts, ws, x) {
+    const n2 = v => +v.toFixed(2), edge = (k, list) => list.slice(1).map(([px, py, w], i) => {
+      const [ax, ay, aw] = list[i], h = (px - ax) / 2;
+      return `C${x(ax + h)} ${n2(ay + k * aw)} ${x(px - h)} ${n2(py + k * w)} ${x(px)} ${n2(py + k * w)}`;
+    }).join("");
+    const top = pts.map(([px, py], i) => [px, py, ws[i]]), back = [...top].reverse();
+    return `M${x(top[0][0])} ${n2(top[0][1] - top[0][2])}` + edge(-1, top) + `L${x(back[0][0])} ${n2(back[0][1] + back[0][2])}` + edge(1, back) + "Z";
+  }
   function mugunghwa(from, to) {
     const room = to - from, n2 = v => +v.toFixed(2);
     if (room < 6.5) return "";
-    const wide = room >= 12.5, x = dx => n2(to + dx);
+    // 빈 곳이 넓을수록: 꽃 한 송이 → 태극과 네 괘(태극기의 자리 그대로) → 꽃 두 송이 → 태극에서 풀려 나온 두 띠를 따라 괘를 풀어 놓는다
+    const wide = room >= 19, edge = wide ? 9.95 : 4.75, avail = room - edge - .4, flag = avail >= 5.8, flow = avail >= 13.6, x = dx => n2(to + dx);
     const at = (dx, y, turn, k, inner) => `<g transform="translate(${x(dx)} ${y}) rotate(${turn}) scale(${k})">${inner}</g>`;
     // 꽃 한 송이: 가지에 붙은 자리(ox, oy)를 축으로 끄덕인다
     const bloom = (dx, y, R, turn, ox, oy, i) => `<g class="nod" style="transform-origin:${x(ox)}px ${oy}px;animation-delay:${n2(-i * 2.3)}s">` +
@@ -5616,7 +5780,29 @@
     const twig = wide
       ? `<path d="M${x(.3)} 4.72C${x(-1.8)} 4.5 ${x(-3.6)} 3.95 ${x(-5.3)} 3.4C${x(-6.9)} 2.9 ${x(-8.3)} 2.3 ${x(-9.6)} 1.55" fill="none" stroke="var(--twig)" stroke-width=".17" stroke-linecap="round"/>`
       : `<path d="M${x(.3)} 4.72C${x(-1.3)} 4.55 ${x(-2.9)} 4.1 ${x(-4.4)} 3.55" fill="none" stroke="var(--twig)" stroke-width=".17" stroke-linecap="round"/>`;
-    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">` + twig +
+    // 태극과 네 괘는 가지 왼쪽의 빈 곳에 놓는다. 좁으면 태극기의 자리 그대로(왼쪽 위 건, 왼쪽 아래 리, 오른쪽 위 감, 오른쪽 아래 곤) 모으고,
+    // 넓으면 태극의 빨강과 파랑이 비단 띠로 풀려 양옆으로 흐르고, 괘는 그 띠의 굽이마다 하나씩 놓인다(건은 띠 위, 리는 띠 아래, 감은 위, 곤은 아래).
+    // 괘는 저마다 다르게 움직인다(위의 [data-gwae]): 건(하늘)은 떠오르내리고, 감(물)은 옆으로 일렁이고, 리(불)는 밝아졌다 흐려지고, 곤(땅)은 가만히 있다
+    let flagArt = "";
+    if (flag) {
+      // 자리가 넉넉하면 띠를 더 길게 푼다(more: 0 ~ 1)
+      const more = flow ? Math.min(1, (avail / 2 - 6.8) / 2.8) : 0, near = 2.6 + more * .7, far2 = 4.7 + more * 1.7, tail = 6.75 + more * 2.8;
+      const half = flow ? tail + .05 : 2.9, cx = -(edge + half), cy = 2.62, R = 1.2, L = 1.55;
+      const spot = (sx, sy, far) => flow ? [cx + sx * (far === 2 ? far2 : near), cy + sy * (far === 2 ? 1 : 1.02)] : [cx + sx * 1.95, cy + sy * 1.15];
+      let silks = "";
+      if (flow) {
+        // 붉은 띠는 태극의 왼쪽에서 나와 리 위로 솟았다가 건 밑으로 잠기며 가늘어지고, 푸른 띠는 그 반대로 흐른다(태극기처럼 가운데를 축으로 마주 본다)
+        const line = k => [[k * .9, k * .1], [k * near, k * .5], [k * far2, -k * .5], [k * tail, k * .14]].map(([u, v]) => [cx + u, cy + v]);
+        const ws = [.27, .21, .13, 0], ox = `${x(cx)}px ${cy}px`;
+        silks = `<path class="silk" style="transform-origin:${ox}" d="${silk(line(-1), ws, x)}" fill="var(--yang)" fill-opacity=".88"/>` +
+          `<path class="silk" style="transform-origin:${ox};animation-delay:-3.4s" d="${silk(line(1), ws, x)}" fill="var(--eum)" fill-opacity=".88"/>`;
+      }
+      flagArt = silks + `<g transform="translate(${x(cx)} ${cy})">${taegeuk(R)}</g>` + GWAE.map(([name, bars, sx, sy, turn, tint, far]) => {
+        const [gx, gy] = spot(sx, sy, far);
+        return `<g data-gwae="${name}"><g transform="translate(${x(gx)} ${n2(gy)}) rotate(${turn})" fill="${tint}">${gwae(bars, L)}</g></g>`;
+      }).join("");
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg">` + flagArt + twig +
       at(-.7, 4.62, 205, 1.15, MGH_LEAF) + at(-3.5, 3.98, 28, 1.1, MGH_LEAF) + at(-1.2, 4.55, -42, .95, MGH_LEAF) +
       (wide ? at(-5.6, 3.3, 200, 1.05, MGH_LEAF) + at(-7.4, 2.72, 18, .95, MGH_LEAF) + at(-8.6, 2.14, -62, .85, MGH_LEAF) +
         at(-9.6, 1.55, -52, .72, MGH_BUD) + at(-4.5, 3.66, -12, .78, MGH_BUD) : at(-4.4, 3.55, -58, .74, MGH_BUD)) +
@@ -5634,6 +5820,39 @@
     `<path d="M25.6 30h8.8M25.2 33.2h9.6" fill="none" stroke="#2b3344" stroke-opacity=".55" stroke-width=".5" stroke-linecap="round"/>` +
     `<g transform="translate(9.6 34.4) rotate(12) scale(4.6)">${MGH_LEAF}</g><g transform="translate(9.6 34.4) rotate(168) scale(4.2)">${MGH_LEAF}</g>` +
     `<g transform="translate(10.4 30.6)">${mghFlower(6, 18)}</g></svg>`;
+  // ---- 비 오는 날 테마: 머리줄의 빈 곳에 김 서린 유리에 손가락으로 그린 낙서(우산, 웃는 얼굴, 하트, 비구름). 닦인 자리라서 김보다 어둡고, 낙서 끝에서는 물이 흘러내려 방울로 맺힌다 ----
+  // [그림(가운데가 0 0), 물이 흘러내린 자리들 [x, y, 길이]]
+  const DOODLES = [
+    [`<path d="M-1.35 .1A1.35 1.35 0 0 1 1.35 .1Q.9 -.34 .45 .1Q0 -.34 -.45 .1Q-.9 -.34 -1.35 .1ZM0 .1V1.2Q0 1.6 -.38 1.6"/>`, [[-.38, 1.6, .62], [1.35, .1, .5]]],
+    [`<circle r="1.18"/><path d="M-.44 -.42V-.14M.44 -.42V-.14M-.62 .3Q0 .96 .62 .3"/>`, [[.3, 1.14, .6]]],
+    [`<path d="M0 1.1C-.5 .62 -1.3 .1 -1.3 -.48C-1.3 -1.02 -.86 -1.25 -.52 -1.25C-.24 -1.25 0 -1.02 0 -.72C0 -1.02 .24 -1.25 .52 -1.25C.86 -1.25 1.3 -1.02 1.3 -.48C1.3 .1 .5 .62 0 1.1Z"/>`, [[0, 1.1, .75]]],
+    [`<path d="M-.9 .05H.95A.62 .62 0 0 0 1 -1.17A.95 .95 0 0 0 -.72 -1.27A.68 .68 0 0 0 -.9 .05ZM-.62 .6L-.8 1.1M0 .6L-.18 1.1M.62 .6L.44 1.1"/>`, []],
+  ];
+  function doodles(from, to) {
+    const room = to - from, n2 = v => +v.toFixed(2), n = room >= 21 ? 4 : room >= 15.5 ? 3 : room >= 10 ? 2 : room >= 5 ? 1 : 0;
+    if (!n) return "";
+    const lift = [-.1, .22, -.26, .16], turn = [-7, 5, -4, 8];
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke-linecap="round" stroke-linejoin="round">` + DOODLES.slice(0, n).map(([art, runs], i) => {
+      const where = `translate(${n2(to - 2 - i * 5.3)} ${n2(2.85 + lift[i])})`;
+      // 손가락이 지나간 자리(어둡다)와 그 둘레로 밀려난 물기(조금 밝다), 그리고 아래로 흘러내린 물줄기와 그 끝의 방울
+      return `<g class="doodle" transform="${where}"><g transform="rotate(${turn[i]})"><g stroke="var(--bead)" stroke-opacity=".12" stroke-width=".66">${art}</g><g stroke="var(--wipe)" stroke-opacity=".9" stroke-width=".42">${art}</g></g>` +
+        runs.map(([x, y, len]) => {
+          const a = turn[i] * Math.PI / 180, rx = n2(x * Math.cos(a) - y * Math.sin(a)), ry = n2(x * Math.sin(a) + y * Math.cos(a));
+          return `<path d="M${rx} ${ry}V${n2(ry + len)}" stroke="var(--wipe)" stroke-opacity=".8" stroke-width=".13"/><circle cx="${rx}" cy="${n2(ry + len)}" r=".15" fill="var(--wipe)" stroke="none"/>` +
+            `<circle cx="${n2(rx - .045)}" cy="${n2(ry + len - .05)}" r=".05" fill="var(--bead)" stroke="none"/>`;
+        }).join("") + `</g>`;
+    }).join("") + `</g></svg>`;
+  }
+  // 아래 구석: 노란 우산과 그 밑의 빨간 장화 한 켤레, 고인 물. 우산 끝에서 물방울이 떨어지고(.drip) 웅덩이에 동그랗게 퍼진다(.ripple)
+  const UMBRELLA = `<svg viewBox="0 0 46 40" xmlns="http://www.w3.org/2000/svg">` +
+    `<ellipse cx="23.5" cy="36.4" rx="18" ry="2.5" fill="var(--wipe)" fill-opacity=".72"/><path d="M11 36.9h9M27 37.3h11" fill="none" stroke="var(--bead)" stroke-opacity=".22" stroke-width=".4" stroke-linecap="round"/>` +
+    `<ellipse class="ripple" cx="9.2" cy="36.3" rx="3.6" ry=".85" fill="none" stroke="var(--bead)" stroke-width=".38"/>` +
+    `<path d="M23 17V30.4Q23 33.4 20.3 33.4Q18.6 33.4 18.6 31.9" fill="none" stroke="var(--sub)" stroke-width="1" stroke-linecap="round"/><path d="M23 3.2V1.2" fill="none" stroke="var(--sub)" stroke-width=".9" stroke-linecap="round"/>` +
+    `<path d="M9 17A14 14 0 0 1 37 17Q33.5 14.2 30 17Q26.5 14.2 23 17Q19.5 14.2 16 17Q12.5 14.2 9 17Z" fill="var(--umb)"/>` +
+    `<path d="M23 3A14 14 0 0 1 37 17Q33.5 14.2 30 17Q29 9 23 3Z" fill="var(--umb-dark)" fill-opacity=".55"/><path d="M23 3Q17 9 16 17M23 3V17M23 3Q29 9 30 17" fill="none" stroke="var(--umb-dark)" stroke-width=".5" stroke-linecap="round"/>` +
+    `<path d="M12.2 13.4A12 12 0 0 1 17.6 6.6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".8" stroke-linecap="round"/>` +
+    `<path d="M27.6 27.4h3.3v4.6h2.3q1.5 0 1.5 1.5v1.3h-7.1Z" fill="var(--boot-dark)"/><path d="M31.4 28.6h3.3v4.6H37q1.5 0 1.5 1.5V36h-7.1Z" fill="var(--boot)"/><path d="M31.4 29.9h3.3" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".5"/>` +
+    `<path class="drip" d="M9.2 17.6C9.9 18.8 10.3 19.4 10.3 20.1A1.1 1.1 0 0 1 8.1 20.1C8.1 19.4 8.5 18.8 9.2 17.6Z" fill="var(--bead)"/></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
   const DECO = {
     xmas: { head: garland, foot: FIR },
@@ -5647,6 +5866,7 @@
     dokdo: { head: gulls, foot: DOKDO },
     memorial: { head: mugunghwa, foot: FLAME },
     snow: { foot: SNOWMAN },
+    rain: { head: doodles, foot: UMBRELLA },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: MOON, key: () => skyOf(nowDate().getMonth()) },
     grid: { head: plane },
     sticker: { head: stickers, foot: RAINBOW },

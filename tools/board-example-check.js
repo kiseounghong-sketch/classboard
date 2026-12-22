@@ -1377,13 +1377,13 @@ const addPerf = async (p, subj, text, inDays) => {
         past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), inkBg: ratio(rgb(v('--ink')), rgb(v('--bg'))),
         accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))), bg: lum(rgb(v('--bg'))), light: root.colorScheme };
     });
-    // 무궁화 가지(머리줄 빈 곳), 불꽃(아래 구석), 벽의 줄눈(칠판 바탕), 석판에 새긴 줄, 황동 명판의 못
+    // 무궁화 가지와 태극·네 괘(머리줄 빈 곳), 불꽃(아래 구석), 벽의 줄눈(칠판 바탕), 석판에 새긴 줄, 황동 명판의 못
     const parts = p => p.evaluate(() => {
       const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
       const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
       const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
       const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
-      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle')].map(e => e.getBoundingClientRect());
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle, #deco svg rect')].map(e => e.getBoundingClientRect());
       const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
       const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
       const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
@@ -1391,7 +1391,15 @@ const addPerf = async (p, subj, text, inDays) => {
       const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
       const bf = getComputedStyle(document.querySelector('.board'), '::before');
       const today = document.querySelector('.zone-bday.today');
-      return { left, right, top, pen, blooms: document.querySelectorAll('#deco .nod').length, petals: document.querySelectorAll('#deco .nod path[fill="var(--petal)"]').length,
+      // 태극(파란 원 위에 빨간 반쪽)과 네 괘: 괘마다 막대 수, 태극에서 본 자리, 빛깔
+      const tg = document.querySelector('#deco circle[fill="var(--eum)"]'), tc = tg && tg.getBoundingClientRect();
+      const gwae = [...document.querySelectorAll('#deco [data-gwae]')].map(g => {
+        const r = g.getBoundingClientRect(), inner = g.firstElementChild;
+        return { name: g.dataset.gwae, bars: g.querySelectorAll('rect').length, tint: inner.getAttribute('fill'), turn: +(/rotate\(([-\d.]+)\)/.exec(inner.getAttribute('transform')) || [0, 0])[1],
+          dx: tc ? (r.left + r.right) / 2 - (tc.left + tc.right) / 2 : 0, dy: tc ? (r.top + r.bottom) / 2 - (tc.top + tc.bottom) / 2 : 0 };
+      });
+      const silks = [...document.querySelectorAll('#deco .silk')].map(e => { const r = e.getBoundingClientRect(); return { fill: e.getAttribute('fill'), mid: (r.left + r.right) / 2 - (tc ? (tc.left + tc.right) / 2 : 0), w: r.width / board.width * 100 }; });
+      return { left, right, top, pen, taegeuk: !!tg && !!tg.parentElement.querySelector('path[fill="var(--yang)"]'), gwae, silks, blooms: document.querySelectorAll('#deco .nod').length, petals: document.querySelectorAll('#deco .nod path[fill="var(--petal)"]').length,
         foot: !foot.hidden && !!foot.querySelector('svg'), fire: !!foot.querySelector('.flame') && !!foot.querySelector('.halo'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
         board: { t: board.top, r: board.right, b: board.bottom }, lines: (z.backgroundImage.match(/linear-gradient/g) || []).length, grain: z.backgroundImage.includes('svg'), zoneBg: z.backgroundColor,
         r: parseFloat(z.borderTopLeftRadius) / board.width * 100, cut: parseFloat(z.backgroundPosition) / board.width * 100,
@@ -1419,14 +1427,28 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] memorial: the mugunghwa branch stays in the free gap of the header`, JSON.stringify(k));
       ok(width < 760 || (k.blooms >= 1 && k.petals === k.blooms * 5), `[${width}] memorial: five-petalled mugunghwa blossoms on the branch`, JSON.stringify([k.blooms, k.petals]));
       ok(width < 1400 || k.blooms === 2, `[${width}] memorial: a wide board has room for two blossoms`, String(k.blooms));
+      // 태극과 네 괘: 태극기의 자리 그대로(왼쪽 위 건 ☰, 왼쪽 아래 리 ☲, 오른쪽 위 감 ☵, 오른쪽 아래 곤 ☷), 괘마다 빛깔이 다르다
+      const G = Object.fromEntries(k.gwae.map(g => [g.name, g]));
+      ok(width < 760 || (k.taegeuk && k.gwae.map(g => g.name).join() === 'geon,ri,gam,gon'), `[${width}] memorial: the taegeuk and the four trigrams beside the branch`, JSON.stringify([k.taegeuk, k.gwae.map(g => g.name)]));
+      if (k.gwae.length) {
+        ok(G.geon.bars === 3 && G.ri.bars === 4 && G.gam.bars === 5 && G.gon.bars === 6, `[${width}] memorial: geon three whole bars, ri whole-broken-whole, gam broken-whole-broken, gon three broken bars`, JSON.stringify(k.gwae.map(g => g.bars)));
+        ok(G.geon.dx < 0 && G.geon.dy < 0 && G.ri.dx < 0 && G.ri.dy > 0 && G.gam.dx > 0 && G.gam.dy < 0 && G.gon.dx > 0 && G.gon.dy > 0, `[${width}] memorial: each trigram on its own side of the taegeuk, as on the flag`, JSON.stringify(k.gwae));
+        ok(G.geon.turn === -56.31 && G.gon.turn === -56.31 && G.ri.turn === 56.31 && G.gam.turn === 56.31, `[${width}] memorial: the trigrams lean toward the taegeuk at the flag's angle`, JSON.stringify(k.gwae.map(g => g.turn)));
+        ok(new Set(k.gwae.map(g => g.tint)).size === 4, `[${width}] memorial: every trigram in its own colour (sky, earth, water, fire)`, JSON.stringify(k.gwae.map(g => g.tint)));
+      }
+      // 넓으면 태극의 빨강은 왼쪽으로, 파랑은 오른쪽으로 비단 띠가 되어 흐르고, 먼 괘(건·곤)가 가까운 괘(리·감)보다 바깥에 놓인다
+      ok(width < 1400 || (k.silks.length === 2 && k.silks[0].fill === 'var(--yang)' && k.silks[0].mid < 0 && k.silks[1].fill === 'var(--eum)' && k.silks[1].mid > 0 && k.silks.every(r => r.w > 5)
+        && G.geon.dx < G.ri.dx && G.gon.dx > G.gam.dx), `[${width}] memorial: on a wide board the red and the blue flow out as two silk bands, the trigrams along their bends`, JSON.stringify([k.silks, k.gwae]));
       const moving = await p.evaluate(() => document.getAnimations().map(a => a.animationName));
-      ok(moving.length === k.blooms + (k.foot ? 2 : 0) && moving.filter(n => n === 'nod').length === k.blooms && (!k.foot || (moving.includes('flame') && moving.includes('halo'))),
-        `[${width}] memorial: the blossoms nod, the flame wavers and its glow breathes; nothing else moves`, JSON.stringify([moving, k.blooms, k.foot]));
+      const own = k.gwae.length ? ['gwae-rise', 'gwae-ripple', 'gwae-flicker'] : [];
+      ok(moving.length === k.blooms + own.length + k.silks.length + (k.foot ? 2 : 0) && moving.filter(n => n === 'nod').length === k.blooms && own.every(n => moving.filter(m => m === n).length === 1)
+        && moving.filter(n => n === 'silk').length === k.silks.length && (!k.foot || (moving.includes('flame') && moving.includes('halo'))),
+        `[${width}] memorial: blossoms nod, geon rises, gam ripples, ri flickers (gon and the taegeuk rest), the bands wave, the flame wavers; nothing else moves`, JSON.stringify([moving, k.blooms, k.foot]));
       ok(k.foot && k.fire && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] memorial: the flame and an offered blossom in the corner, clear of the dock`, JSON.stringify(k));
       if (width === 1400) {
         await p.locator('.board').screenshot({ path: `${out}/w-memorial.png` });
         await p.emulateMedia({ reducedMotion: 'reduce' });
-        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] memorial: blossoms, flame and glow hold still when motion is reduced`);
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] memorial: blossoms, trigrams, bands, flame and glow hold still when motion is reduced`);
         await p.emulateMedia({ reducedMotion: 'no-preference' });
       }
       await sec(p, 'play', true);
@@ -1448,14 +1470,14 @@ const addPerf = async (p, subj, text, inDays) => {
       }
       await sim(p, 'class');
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show'), `[${width}] memorial class time: decoration hidden with the board`);
-      ok(!(await p.evaluate(() => document.getAnimations().map(a => a.animationName))).some(n => ['nod', 'flame', 'halo'].includes(n)), `[${width}] memorial class time: nothing of the theme moves behind the cover`);
+      ok(!(await p.evaluate(() => document.getAnimations().map(a => a.animationName))).some(n => ['nod', 'flame', 'halo', 'silk', 'gwae-rise', 'gwae-ripple', 'gwae-flicker'].includes(n)), `[${width}] memorial class time: nothing of the theme moves behind the cover`);
       await p.click('#btn-show');
       ok(await vis(p, '#deco'), `[${width}] memorial: shown again with the board`);
       await sim(p, 'break');
       await p.selectOption('#theme-pick', 'chalk');
       k = await parts(p);
       ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.lines === 0 && !k.grain && k.nails === 0 && !k.back.includes('svg') && await p.evaluate(() => document.getAnimations().length) === 0,
-        `[${width}] back to chalk: no wall, engraved lines, nails, branch or flame left behind`, JSON.stringify(k));
+        `[${width}] back to chalk: no wall, engraved lines, nails, branch, taegeuk or flame left behind`, JSON.stringify(k));
       ok(errs.length === 0, `[${width}] memorial: no page errors`, JSON.stringify(errs));
       await p.close();
     }
@@ -1466,6 +1488,171 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await sim(p, 'break');
       ok(await theme(p) === want, `${m + 1}/${d}: ${want}`, await theme(p));
+      await p.close();
+    }
+  }
+  console.log('[rain theme]');
+  {
+    // 비 오는 날: 비가 내리는 동안 켜지는 테마. 김 서린 유리창(밝은 바탕)을 손으로 닦아 낸 자리(어두운 판), 손가락 낙서, 우산, 흘러내리는 빗방울
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), bg = rgb(v('--bg'));
+      const tt = rgb(getComputedStyle(document.querySelector('#tt-box')).backgroundColor);
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: ratio(rgb(v('--past')), tt), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))), inkBg: ratio(rgb(v('--ink')), bg),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        // 머리줄의 글자(날짜, D-day, 기념일)는 판이 아니라 김 서린 바탕 위에 놓인다
+        head: Math.min(...['--sub', '--butter', '--pink', '--sky', '--mint', '--lav'].map(k => ratio(rgb(v(k)), bg))),
+        bg: lum(bg), darkest: Math.min(...zones.map(lum)), lightest: Math.max(...zones.map(lum)), light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), board = document.querySelector('.board').getBoundingClientRect();
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
+      const bf = getComputedStyle(document.querySelector('.board'), '::before'), today = document.querySelector('.zone-bday.today');
+      return { left, right, top, pen, doodles: document.querySelectorAll('#deco .doodle').length, wiped: [...document.querySelectorAll('#deco .doodle > g > g:last-child')].every(g => g.getAttribute('stroke') === 'var(--wipe)'),
+        foot: !foot.hidden && !!foot.querySelector('svg'), umbrella: !!foot.querySelector('path[fill="var(--umb)"]') && !!foot.querySelector('path[fill="var(--boot)"]') && !!foot.querySelector('.drip') && !!foot.querySelector('.ripple'),
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+        beads: z.backgroundImage.startsWith('url(') && z.backgroundImage.includes('linear-gradient'), row: parseFloat(z.backgroundSize) / board.width * 100, at: z.backgroundPosition.split(',')[0].trim(),
+        zoneBg: z.backgroundColor, edge: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / board.width * 100,
+        nowBg: n && n.backgroundColor, glow: n ? n.boxShadow : '', bday: today && getComputedStyle(today).backgroundColor,
+        back: bf.backgroundImage, fog: (bf.backgroundImage.match(/radial-gradient/g) || []).length, dock: getComputedStyle(dockEl).boxShadow };
+    });
+    const glass = p => p.evaluate(() => {
+      const box = document.querySelector('#rainfall'), drops = [...box.children], anims = document.getAnimations().filter(a => a.effect.target && a.effect.target.parentElement === box);
+      const props = new Set();
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      const board = document.querySelector('.board').getBoundingClientRect();
+      const sizes = drops.map(f => f.getBoundingClientRect().width / board.width * 100);
+      return { shown: !box.hidden, drops: drops.length, running: anims.filter(a => a.playState === 'running').length, names: [...new Set(anims.map(a => a.animationName))].sort().join(), props: [...props].sort().join(),
+        behind: document.querySelector('.board').children[1] === box, through: getComputedStyle(box).pointerEvents === 'none',
+        biggest: sizes.length ? Math.max(...sizes) : 0, kept: drops.length ? drops[0].dataset.kept || '' : '',
+        seconds: drops.map(f => parseFloat(getComputedStyle(f).animationDuration)).filter(x => x > 0), flakes: document.querySelector('#snowfall').children.length };
+    });
+    const moving = p => p.evaluate(() => document.getAnimations().map(a => a.animationName));
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      let g = await glass(p);
+      ok(await theme(p) === 'chalk' && !g.shown && g.drops === 0 && g.running === 0, `[${width}] no rain: chalk, no drops made`, JSON.stringify(g));
+
+      await p.selectOption('#theme-pick', 'rain');
+      const c = await tone(p);
+      ok(await theme(p) === 'rain' && c.panel === '#2a383f' && c.light !== 'light', `[${width}] picked rain, a dark theme`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.inkBg >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
+        `[${width}] rain: text and coloured text readable on every panel and on the fogged header`, JSON.stringify(c));
+      ok(c.bg > c.lightest && c.bg > c.darkest * 3 && c.bg < .09, `[${width}] rain: the fogged glass is lighter than every wiped panel (the birthday panel the nearest), yet still dark`, JSON.stringify([c.bg, c.lightest, c.darkest]));
+      await fits(p, 'rain break');
+      let k = await parts(p);
+      ok(k.back.includes('svg') && k.fog === 2, `[${width}] rain: fogged glass behind (uneven fog, small beads of water)`, k.back.slice(0, 80));
+      ok(k.beads && k.at === '0% 100%' && k.row > 15 && k.row < 17 && k.zoneBg === 'rgb(29, 41, 47)' && /rgba\(26, 38, 43, 0\.6\)/.test(k.edge) && k.r > 1 && k.r < 1.4,
+        `[${width}] rain: panels are patches wiped clear, edges feathered into the fog, beads of water along the bottom edge`, JSON.stringify([k.beads, k.at, k.row, k.zoneBg, k.edge, k.r]));
+      ok(k.nowBg === 'rgb(241, 213, 140)' && /rgba\(241, 213, 140, 0\.28\)/.test(k.glow), `[${width}] rain: the period now glows like a lamp on wet glass`, JSON.stringify([k.nowBg, k.glow]));
+      ok(k.bday === null || k.bday === 'rgb(76, 59, 74)', `[${width}] rain: a birthday today keeps its own panel colour under the beads`, String(k.bday));
+      ok(/rgba\(26, 38, 43, 0\.55\)/.test(k.dock), `[${width}] rain: the dock is wiped clear too`, k.dock);
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] rain: the finger doodles stay in the free gap of the header`, JSON.stringify(k));
+      ok(k.wiped && (width < 1400 || k.doodles === 4) && (width < 760 || k.doodles >= 1), `[${width}] rain: doodles drawn with a finger on the fog (umbrella, smile, heart, cloud on a wide board)`, JSON.stringify([k.doodles, k.wiped]));
+      ok(k.foot && k.umbrella && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] rain: the yellow umbrella and red boots in the corner, clear of the dock`, JSON.stringify(k));
+      g = await glass(p);
+      ok(g.shown && g.drops === 12 && g.running === 12 && g.names === 'rain-a,rain-b' && g.props === 'opacity,transform', `[${width}] rain: 12 drops run down the glass, moving only transform and opacity`, JSON.stringify(g));
+      ok(g.behind && g.through && g.flakes === 0, `[${width}] rain: the drops are behind the panels and let touches through; no snow`, JSON.stringify(g));
+      ok(g.biggest < 1 && Math.min(...g.seconds) >= 17 && Math.max(...g.seconds) <= 31, `[${width}] rain: small drops, 17 to 31 seconds each`, JSON.stringify(g));
+      let mv = await moving(p);
+      ok(mv.length === 14 && mv.includes('drip') && mv.includes('ripple'), `[${width}] rain: besides the drops only the drip from the umbrella and its ripple move`, JSON.stringify(mv));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-rain.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok(await p.evaluate(() => document.getAnimations().length) === 0, `[${width}] rain: drops, drip and ripple hold still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      // 다시 그려도 빗방울은 그대로다
+      await p.evaluate(() => { document.querySelector('#rainfall').firstElementChild.dataset.kept = 'yes'; });
+      await st(p, 'mock');
+      await fits(p, 'rain mock');
+      g = await glass(p); k = await parts(p);
+      ok(await vis(p, '#view-mock') && g.drops === 12 && g.kept === 'yes', `[${width}] rain mock day: the same drops kept across redraws`, JSON.stringify(g));
+      ok(!k.pen || k.pen.b <= k.top + 1, `[${width}] rain mock day: the doodles kept clear of the boards`, JSON.stringify(k));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? getComputedStyle(e).backgroundImage.startsWith('url(') : null; });
+      ok(big === true, `[${width}] rain: the big play board has the same beads along its bottom edge`, String(big));
+      await fits(p, 'rain play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `rain ${s}`);
+        const m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5, `[${width}] rain ${s}: text readable on every panel`, JSON.stringify(m));
+      }
+      await sim(p, 'break');
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] rain: the urgent banner shows`);
+      await p.click('#btn-close');
+      await sim(p, 'class');
+      g = await glass(p);
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && !g.shown && g.drops === 0 && await theme(p) === 'rain', `[${width}] rain class time: decoration and drops gone with the board`, JSON.stringify(g));
+      ok((await moving(p)).length === 0, `[${width}] rain class time: nothing moves behind the cover`);
+      await p.click('#btn-show');
+      g = await glass(p);
+      ok(await vis(p, '#deco') && g.shown && g.drops === 12 && g.running === 12, `[${width}] rain: drops run again when the board is shown`, JSON.stringify(g));
+      await sim(p, 'break');
+
+      // 자동: "비 오는 중"을 켜면 비 오는 날, 끄면 고른 바탕 테마
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && (await glass(p)).drops === 0 && !k.pen && !k.foot && !k.beads && !k.back.includes('svg') && (await moving(p)).length === 0,
+        `[${width}] 자동 without rain: chalk again; no fog, beads, doodles, umbrella or drops left behind`, JSON.stringify(k));
+      await st(p, 'raining');
+      g = await glass(p);
+      ok(await theme(p) === 'rain' && g.drops === 12 && g.running === 12, `[${width}] 자동 while it rains: the rain theme with running drops`, JSON.stringify(g));
+      await fits(p, 'rain by weather');
+      // 눈과 비가 함께면 눈으로 본다
+      await st(p, 'snowing');
+      g = await glass(p);
+      ok(await theme(p) === 'snow' && g.drops === 0 && g.flakes === 26, `[${width}] rain and snow together: the snow theme`, JSON.stringify(g));
+      await st(p, 'snowing', false);
+      // 바탕 테마나 시기별 테마를 골라 보는 동안에는 빗방울이 없다(눈과 달리 다른 테마 위에는 내리지 않는다)
+      await p.selectOption('#theme-pick', 'night');
+      g = await glass(p);
+      ok(await theme(p) === 'night' && g.drops === 0 && g.running === 0, `[${width}] a picked base theme stays as it is even while it rains`, JSON.stringify(g));
+      await p.selectOption('#theme-pick', 'xmas');
+      g = await glass(p);
+      ok(await theme(p) === 'xmas' && g.drops === 0 && g.running === 0, `[${width}] picked xmas while it rains: no drops over a season theme`, JSON.stringify(g));
+      await p.selectOption('#theme-pick', '');
+      await st(p, 'raining', false);
+      g = await glass(p);
+      ok(await theme(p) === 'chalk' && !g.shown && g.drops === 0 && (await moving(p)).length === 0, `[${width}] rain stopped: back to chalk, nothing moves`, JSON.stringify(g));
+      ok(errs.length === 0, `[${width}] rain: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 시기별 테마가 먼저다: 크리스마스 주간에 비가 오면 크리스마스 테마 그대로이고 빗방울도 없다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 21, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      await st(p, 'raining');
+      const g = await glass(p);
+      ok(await theme(p) === 'xmas' && g.drops === 0 && !g.shown, 'rain in christmas week: the season theme stays, no drops', JSON.stringify(g));
+      ok(errs.length === 0, 'rain in christmas week: no page errors', JSON.stringify(errs));
       await p.close();
     }
   }
