@@ -2639,6 +2639,11 @@ const addPerf = async (p, subj, text, inDays) => {
         // 머리줄의 답란 한 줄
         row: row ? { left: +row.dataset.left, slots: slots.map(e => e.dataset.marked ? '●' + e.dataset.marked : e.dataset.choice), dim: slots.filter(e => e.getAttribute('opacity') === '.45').map(e => e.dataset.choice),
           ping: row.querySelectorAll('.ping').length, box: union(slots) } : null,
+        // 손글씨 "수능 대박": 머리줄의 답란 왼쪽(네 글자, 사인펜 빛)과, 가려 둔 동안 답란 아래의 필적 확인란
+        wish: (() => { const w = row && row.querySelector('[data-wish]'); return w ? { text: w.dataset.wish, glyphs: w.querySelectorAll('path').length, ink: getComputedStyle(w).stroke, box: box(w) } : null; })(),
+        wishBox: (() => { const g = svg && svg.querySelector('[data-wishbox]'), w = g && g.querySelector('[data-wish]'); return g ? { text: w ? w.dataset.wish : null, label: [...g.querySelectorAll('text')].map(t => t.textContent).join(''), box: box(g), hand: w ? box(w) : null,
+          hit: keep.some(k => hit(g.getBoundingClientRect(), k)) } : null; })(),
+        btnL: seen(document.querySelector('#btn-show')) ? (document.querySelector('#btn-show').getBoundingClientRect().left - x0) / u : null,
         deco: document.querySelector('#deco').children.length, back: getComputedStyle(B, '::before').backgroundImage,
         // 판: 가는 인쇄 줄을 두른 서식의 칸
         zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
@@ -2667,7 +2672,20 @@ const addPerf = async (p, subj, text, inDays) => {
       if (f < .66) return false;
       const at = left >= 0 && left <= 7 ? 7 - left : -1;
       return !!k.row && k.row.left === left && k.row.slots.length === 8 && k.row.slots.every((s, i) => s === (i === at ? '●' : '') + LABELS[i]) && k.row.ping === (at >= 0 ? 1 : 0)
-        && k.row.dim.join() === LABELS.slice(0, Math.max(0, at)).join() && k.row.box.l >= k.gapL && k.row.box.r <= k.gapR && k.row.box.t > 0 && (k.top === null || k.row.box.b < k.top);
+        && k.row.dim.join() === LABELS.slice(0, Math.max(0, at)).join() && k.row.box.l >= k.gapL && k.row.box.r <= k.gapR && k.row.box.t > 0 && (k.top === null || k.row.box.b < k.top) && wishOk(k);
+    };
+    // 손글씨 "수능 대박": 답란과 함께 8할까지 줄여 빈 곳에 들어가면 답란 왼쪽에 놓인다(네 글자, 사인펜 빛). 그보다 좁으면 답란만
+    const wishOk = k => {
+      const fw = (k.gapR - k.gapL - 3) / (8 * 2.7 + 1.5 + 11.35); // board.html 의 countRow 는 .8 보다 좁으면 손글씨를 두지 않는다
+      if (!k.wish) return fw < .84;
+      return fw > .76 && k.wish.text === '수능 대박' && k.wish.glyphs === 4 && k.wish.ink === MARK && k.wish.box.l >= k.gapL && k.wish.box.r < k.row.box.l && k.wish.box.t > 0 && (k.top === null || k.wish.box.b < k.top);
+    };
+    // 필적 확인란: 가려 둔 동안 답란 아래 왼쪽, "알림판 보기" 단추와 앱 줄을 피해서. 단추 왼쪽에 자리가 없으면 두지 않는다
+    const wishBoxOk = k => {
+      const room = (k.btnL === null ? 100 : k.btnL) - (2.6 + 6.2 + 2.6 + 45.4 * .26 + 1.5); // board.html 의 OMR_SIDE, 필적 확인란의 너비
+      if (!k.wishBox) return room < .4;
+      return room > -.4 && k.wishBox.text === '수능 대박' && k.wishBox.label === '필적확인란' && !k.wishBox.hit && k.wishBox.box.l > 2.4 && k.wishBox.box.r < k.btnL && k.wishBox.box.t > k.ratio - 12.6 && k.wishBox.box.b < k.ratio - 6
+        && k.wishBox.hand.l > k.wishBox.box.l + 6 && k.wishBox.hand.r < k.wishBox.box.r && k.wishBox.hand.t > k.wishBox.box.t && k.wishBox.hand.b < k.wishBox.box.b;
     };
     // 가려 둔 동안의 답안지: 답란이 깔리고, 칠한 답들이 남은 날을 쓴다(다섯 칸이 글자 하나, 일곱 줄). 가운데에, 답란의 줄에 맞춰, 단추와 앱 줄을 피해서
     const sheetOk = (k, word) => {
@@ -2676,7 +2694,7 @@ const addPerf = async (p, subj, text, inDays) => {
         && k.word === word && k.marks.length === (DOTS[word] || k.marks.length) && k.marks.length > 20 && k.marks.map(m => m[0]).filter((c, i, a) => a.indexOf(c) === i).join('') === [...new Set(word)].join('')
         && rows.length === 7 && rows.every(y => k.ys.some(t => Math.abs(t - y) < .011)) && Math.abs(rows[6] - rows[0] - 12) < .02 && cols.size <= word.length * 5
         && Math.abs((k.markBox.l + k.markBox.r) / 2 - 50) < 1.6 && Math.abs((k.markBox.t + k.markBox.b) / 2 - k.ratio * .34) < 1.6 && k.markHit === 0 && k.markFill === MARK
-        && k.seal === '합격' && k.sealBox.r < 100 && k.sealBox.b < k.ratio - 9;
+        && k.seal === '합격' && k.sealBox.r < 100 && k.sealBox.b < k.ratio - 9 && wishBoxOk(k);
     };
     for (const width of [1400, 760, 390]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
@@ -2701,8 +2719,10 @@ const addPerf = async (p, subj, text, inDays) => {
       const want = k => [...(k.row && k.row.ping ? ['omr-ping'] : []), ...(k.foot ? ['omr-sec'] : [])];
       let mv = await moving(p);
       ok(mv.names.join() === want(k).join() && ['', 'transform', 'opacity,transform'].includes(mv.props), `[${width}] suneung: only a ripple on the filled answer and the second hand move`, JSON.stringify(mv));
+      ok(k.wishBox === null, `[${width}] suneung: no handwriting box behind the cards`, JSON.stringify(k.wishBox));
       if (width === 1400) {
         ok(k.row && k.foot, '[1400] suneung: a wide board has room for the answer row and the watch', JSON.stringify([k.row, k.foot]));
+        ok(k.wish && k.wish.box.r < k.row.box.l, '[1400] suneung: "수능 대박" is hand-written in marker to the left of the answer row', JSON.stringify([k.wish, k.row.box, k.gapL, k.gapR]));
         await p.locator('.board').screenshot({ path: `${out}/w-suneung.png` });
         await p.emulateMedia({ reducedMotion: 'reduce' });
         ok((await moving(p)).names.length === 0, `[${width}] suneung: everything holds still when motion is reduced`);
@@ -2746,11 +2766,12 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'suneung', `[${width}] suneung class time: the cards, the answer row and the watch go with the board`);
       ok(sheetOk(k, 'D-3'), `[${width}] suneung class time: the whole answer sheet shows and its filled answers spell D-3 in the middle, clear of 알림판 보기 and the dock, with a red 합격 seal`,
         JSON.stringify([k.track, k.sheets, k.sheetHit, k.groups, k.numbers, k.word, k.marks.length, k.markBox, k.markHit, k.markFill, k.seal, k.sealBox, k.ratio]));
+      ok(wishBoxOk(k) && (width !== 1400 || !!k.wishBox), `[${width}] suneung class time: ${k.wishBox ? '"수능 대박" is written in the handwriting box (필적 확인란) under the answer rows, left of 알림판 보기' : 'no room for the handwriting box beside 알림판 보기'}`, JSON.stringify([k.wishBox, k.btnL, k.ratio]));
       ok((await moving(p)).names.length === 0, `[${width}] suneung class time: nothing moves behind the cover`);
       // 큰 타이머가 뜨면 그 높이의 줄은 비우고 남은 날도 쓰지 않는다
       await p.evaluate(() => { const t = document.querySelector('#cover-timer'); t.hidden = false; t.textContent = '05:58'; renderOmr(); });
       k = await parts(p);
-      ok(k.sheets === 2 && k.sheetHit === 0 && k.marks.length === 0 && k.word === null && k.seal === null && k.numbers < k.groups * k.track && k.numbers > 0, `[${width}] suneung class time: with the big timer up, the rows behind it are cleared and the count is not spelled`, JSON.stringify([k.sheets, k.sheetHit, k.marks.length, k.word, k.seal, k.numbers]));
+      ok(k.sheets === 2 && k.sheetHit === 0 && k.marks.length === 0 && k.word === null && k.seal === null && k.numbers < k.groups * k.track && k.numbers > 0 && wishBoxOk(k), `[${width}] suneung class time: with the big timer up, the rows behind it are cleared and the count is not spelled`, JSON.stringify([k.sheets, k.sheetHit, k.marks.length, k.word, k.seal, k.numbers]));
       await p.evaluate(() => { document.querySelector('#cover-timer').hidden = true; renderOmr(); });
       ok(sheetOk(await parts(p), 'D-3'), `[${width}] suneung class time: the timer gone, the count is back`);
       if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-suneung-class.png` });
@@ -2824,6 +2845,229 @@ const addPerf = async (p, subj, text, inDays) => {
       k = await parts(p);
       ok(await theme(p) === 'chalk' && !k.shown && k.track === 0 && k.row === null && k.hands === '0,0,0' && k.back === 'none' && k.shade === 'none', '자동 on 12/10: chalk again; nothing of the answer sheet left behind', JSON.stringify([k.shown, k.track, k.row, k.hands, k.back, k.shade]));
       ok(errs.length === 0, 'suneung picked off-season: no page errors', JSON.stringify(errs));
+      await p.close();
+    }
+  }
+  console.log('[exam theme]');
+  {
+    // 시험기간(지필평가 7일 전~마지막 날): 칠판 한 장이 갱지에 찍은 시험지. 머리줄 아래 굵고 가는 두 줄, 판은 가는 잉크 줄을 두른 <보기> 칸, 지금 교시는 형광펜.
+    // 머리줄의 빈 곳에는 시험 첫날까지의 날짜가 한 줄로 놓여 지난 날은 연필 빗금, 오늘은 빨간 동그라미, 시험 날은 검은 칸. 왼쪽 위 귀퉁이에 스테이플러 심(#exam-sheet).
+    // 수업 중 가려 둔 동안에는 채점한 시험지가 통째로 보인다: 제목 칸의 시험 이름과 남은 날, 문항마다 빨간 동그라미, 손으로 쓴 100점.
+    // 예시 화면의 시험은 평소 열이틀 뒤라 저절로 켜지지 않고, 위쪽 '테마'에서 고르면 사흘 뒤(등교일)로 당겨진다
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), tt = document.querySelector('#tt-box');
+      // 판 밖의 글자(머리줄, 달력의 요일 줄, 맨 아래 줄의 상태 글)는 갱지 바탕 위(가장 어두운 자리는 맨 아래)
+      const page = rgb('#c7c2b3'), on = q => [...document.querySelectorAll(q)].filter(shown).map(e => ratio(rgb(getComputedStyle(e).color), page));
+      return { zones: zones.length, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: tt ? ratio(rgb(v('--past')), rgb(getComputedStyle(tt).backgroundColor)) : 9, now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
+        banner: ratio(rgb('#fff8ee'), rgb(v('--red'))), accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        head: Math.min(9, ...on('#time, #date, #class-name, #ddays, #ddays b, #view-tag, .cal-week span, .home-label')),
+        pens: [...new Set(['--butter', '--pink', '--sky', '--mint'].map(v))].length, darkest: zones.length ? Math.min(...zones.map(lum)) : 1, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      // 길이는 칠판의 테두리 안쪽을 기준으로 잰다(시험지가 놓이는 자리. 단위는 그 너비의 1%)
+      const B = document.querySelector('.board'), outer = B.getBoundingClientRect(), u = B.clientWidth / 100, x0 = outer.left + B.clientLeft, y0 = outer.top + B.clientTop;
+      const seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const box = e => { const r = e.getBoundingClientRect(); return { l: (r.left - x0) / u, r: (r.right - x0) / u, t: (r.top - y0) / u, b: (r.bottom - y0) / u }; };
+      const union = list => list.length ? list.map(box).reduce((a, c) => ({ l: Math.min(a.l, c.l), r: Math.max(a.r, c.r), t: Math.min(a.t, c.t), b: Math.max(a.b, c.b) })) : null;
+      const head = document.querySelector('#head'), end = head.querySelector('.head-end');
+      const gapL = (Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right)) - x0) / u;
+      const gapR = (Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left)) - x0) / u;
+      const zones = [...document.querySelectorAll('.zone')].filter(seen), top = zones.length ? (Math.min(...zones.map(z => z.getBoundingClientRect().top)) - y0) / u : null;
+      const S = document.querySelector('#exam-sheet'), svg = S.querySelector('svg'), sr = S.getBoundingClientRect(), W = document.querySelector('#widget'), q = s => svg ? [...svg.querySelectorAll(s)] : [];
+      const title = q('[data-title]')[0], word = q('[data-word]')[0], rings = q('[data-ring]'), rule = q('[data-rule]')[0], score = q('[data-score]')[0], staple = q('[data-staple]')[0];
+      const strip = document.querySelector('#deco svg.strip'), all = s => strip ? [...strip.querySelectorAll(s)] : [];
+      const z0 = [...document.querySelectorAll('.zone-notice, .closing-main, .mock-now, .zones > .zone')].filter(seen)[0], z = z0 && getComputedStyle(z0);
+      const now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now), hr = getComputedStyle(head, '::after');
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dock = document.querySelector('#dock').getBoundingClientRect();
+      const keep = [document.querySelector('#btn-show'), document.querySelector('#dock'), document.querySelector('#cover-timer')].filter(seen).map(e => e.getBoundingClientRect());
+      const hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1, hits = list => list.filter(e => keep.some(k => hit(e.getBoundingClientRect(), k))).length;
+      return { u, gapL, gapR, top, ratio: B.clientHeight / B.clientWidth * 100,
+        // 시험지: 칠판을 다 덮는 한 장. 판 뒤에 놓이고 누르기를 가로채지 않는다
+        shown: !S.hidden, under: !!(S.compareDocumentPosition(W) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(S).pointerEvents === 'none',
+        cover: Math.abs(sr.left - x0) < 1 && Math.abs(sr.top - y0) < 1 && Math.abs(sr.width - B.clientWidth) < 2 && Math.abs(sr.height - B.clientHeight) < 2,
+        box: svg ? svg.getAttribute('viewBox') : null, left: svg ? svg.dataset.left : null, staple: staple ? box(staple) : null,
+        title: title ? title.dataset.title : null, titleBox: title ? box(title) : null, word: word ? word.dataset.word : null,
+        rings: rings.map(r => +r.dataset.ring), ringBox: union(rings), ringInk: rings[0] ? getComputedStyle(rings[0]).stroke : null, rule: rule ? +rule.dataset.rule : 0,
+        score: score ? box(score) : null, hits: hits([...rings, ...(title ? [title] : []), ...(score ? [score] : []), ...(rule ? [rule] : [])]),
+        // 머리줄의 날짜 한 줄
+        strip: strip ? { left: strip.dataset.left, days: strip.dataset.days, cells: all('[data-day]').map(e => e.dataset.day).join(), crossed: all('[data-crossed]').map(e => e.dataset.crossed).join(), today: all('[data-today]').map(e => e.dataset.today).join(),
+          exam: all('[data-exam]').map(e => e.dataset.exam).join(), draw: all('.draw').length, score: all('[data-score]').length, week: all('text:not([data-day])').map(e => e.textContent).join(''), box: union(all('text, rect, path')) } : null,
+        deco: document.querySelector('#deco').children.length, back: getComputedStyle(B, '::before').backgroundImage,
+        // 판: 가는 잉크 줄을 두른 칸. 머리줄 아래에는 굵고 가는 두 줄
+        zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
+        lines: hr.content === 'none' ? null : [parseFloat(hr.borderTopWidth) / u, parseFloat(hr.borderBottomWidth) / u],
+        nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color,
+        foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: x0 + B.clientWidth, b: y0 + B.clientHeight } };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations().filter(a => a.animationName);
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    const PANEL = 'rgb(226, 222, 210)', HL = 'rgb(230, 213, 106)', INK = 'rgb(29, 28, 26)', RED = 'rgb(194, 55, 45)';
+    // 시험지 한 장과 귀퉁이의 스테이플러 심
+    const paperOk = k => k.shown && k.cover && k.under && k.box.startsWith('0 0 100 ') && Math.abs(+k.box.split(' ')[3] - k.ratio) < .02 && !!k.staple && k.staple.l > .2 && k.staple.r < 2.2 && k.staple.t > .2 && k.staple.b < 2.2
+      && /^url\("data:image\/svg\+xml,/.test(k.back) && /linear-gradient/.test(k.back);
+    // 머리줄의 날짜 한 줄: 빈 곳 안에. 지난 날은 빗금, 오늘은 동그라미 하나, 시험 날은 검은 칸. 자리가 넉넉하면 100점도 함께. 빈 곳이 좁으면 두지 않는다
+    const stripOk = (k, w) => {
+      const n = w.days.length, wide = k.gapR - k.gapL - 3, f = Math.min(1, wide / (n * 2.75)); // board.html 의 dateStrip 은 .72 보다 좁으면 그리지 않는다
+      if (!k.strip) return f < .78;
+      if (f < .66) return false;
+      const room = wide - (n * 2.75 + 1.7 + 4.32 + .8); // 100점까지 놓을 자리
+      return k.strip.left === String(w.left) && k.strip.cells === w.days.join() && k.strip.days === `${w.days[0]}~${w.days[n - 1]}` && k.strip.crossed === w.crossed.join() && k.strip.today === w.today.join()
+        && k.strip.draw === w.today.length && k.strip.exam === w.exam.join() && k.strip.week.length === n && (k.strip.score ? room > -.3 : room < .3)
+        && k.strip.box.l >= k.gapL && k.strip.box.r <= k.gapR && k.strip.box.t > 0 && (k.top === null || k.strip.box.b < k.top);
+    };
+    // 가려 둔 동안의 시험지: 제목 칸(시험 이름과 남은 날), 두 단의 문항과 가운데 줄, 문항마다 빨간 동그라미, 100점. 단추와 앱 줄을 피해서
+    const rowsOf = k => Math.max(1, Math.floor((+k.ratio.toFixed(2) - 12.6 - 10.6) / 7.4));
+    const coverOk = (k, w) => paperOk(k) && k.title === w.title && k.word === w.word && k.left === String(w.left) && k.rule === rowsOf(k) && k.rings.length === 2 * rowsOf(k) && k.rings.every((n, i) => n === i + 1)
+      && k.ringInk === RED && k.hits === 0 && k.titleBox.t > 2.5 && k.titleBox.l > 3 && k.titleBox.b < 9 && !!k.score && k.score.l > k.titleBox.r && k.score.r < 100 && k.score.t > 0 && k.ringBox.l > 2 && k.ringBox.b < k.ratio - 12.6;
+    const md = d => `${d.getMonth() + 1}-${d.getDate()}`, span = (y, m, d, n) => Array.from({ length: n }, (_, i) => md(new Date(y, m, d + i)));
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 20) }); // 목요일. 예시의 시험은 고르면 12/14(월)
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk' && !(await parts(p)).shown && /기말고사 D-12/.test(await txt(p, '#ddays')), `[${width}] 12/10: the example exam is twelve days off, so chalk and no exam sheet`, await txt(p, '#ddays'));
+      await p.selectOption('#theme-pick', 'exam');
+      const W4 = { left: 4, days: span(2026, 11, 7, 8), crossed: span(2026, 11, 7, 3), today: ['12-10'], exam: ['12-14'] };
+      const c = await tone(p);
+      ok(await theme(p) === 'exam' && c.panel === '#e2ded2' && /기말고사 D-4/.test(await txt(p, '#ddays')), `[${width}] picked: the exam theme, and the example exam moves to four days off`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.banner >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.darkest > .6,
+        `[${width}] exam: text readable on every box and on the newsprint`, JSON.stringify(c));
+      ok(c.pens === 2, `[${width}] exam: accents come from two pens only, red and blue (black is the print)`, String(c.pens));
+      await fits(p, 'exam break');
+      let k = await parts(p);
+      ok(paperOk(k) && k.left === '4', `[${width}] exam: a newsprint sheet with a staple in the top-left corner, behind the boxes`, JSON.stringify([k.shown, k.cover, k.under, k.box, k.ratio, k.staple, k.left, k.back.slice(0, 40)]));
+      ok(k.title === null && k.word === null && k.rings.length === 0 && k.score === null && k.rule === 0, `[${width}] exam: no questions, rings or score behind the boxes`, JSON.stringify([k.title, k.word, k.rings.length, k.score, k.rule]));
+      ok(stripOk(k, W4), `[${width}] exam: ${k.strip ? 'the eight days up to the exam sit in the free gap of the header: three crossed out, today ringed, the exam day printed black' : 'a narrow header leaves the dates out'}`, JSON.stringify([k.gapL, k.gapR, k.top, k.strip]));
+      ok(k.zoneBg === PANEL && k.zoneImg === 'none' && k.r > .1 && k.r < .3 && /^rgba\(29, 28, 26, 0\.8\) 0px 0px 0px [\d.]+px inset$/.test(k.shade) && k.lines && k.lines[0] >= k.lines[1] && k.lines[1] > 0,
+        `[${width}] exam: boxes are printed boxes with a thin ink line and nothing drawn on them; a thick and a thin rule run under the header`, JSON.stringify([k.zoneBg, k.zoneImg, k.r, k.shade, k.lines]));
+      ok(k.nowBg === HL && k.nowInk === INK, `[${width}] exam: the period now is marked with a highlighter (yellow band, black text)`, JSON.stringify([k.nowBg, k.nowInk]));
+      ok(!k.foot || (k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR), `[${width}] exam: ${k.foot ? 'pencils and an eraser sit in the corner, clear of the dock' : 'no room for the pencils'}`, JSON.stringify([k.foot, k.footL, k.dockR]));
+      const want = k => k.strip && k.strip.draw ? ['exam-draw'] : [];
+      let mv = await moving(p);
+      ok(mv.names.join() === want(k).join() && ['', 'opacity,strokeDashoffset'].includes(mv.props), `[${width}] exam: only the red ring round today is redrawn now and then`, JSON.stringify(mv));
+      if (width === 1400) {
+        ok(k.strip && k.strip.score === 1 && k.foot, '[1400] exam: a wide board has room for the dates, the hand-written 100 and the pencils', JSON.stringify([k.strip, k.foot]));
+        await p.locator('.board').screenshot({ path: `${out}/w-exam.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] exam: everything holds still when motion is reduced`);
+        k = await parts(p);
+        ok(paperOk(k) && stripOk(k, W4) && k.foot, `[${width}] exam: the staple, the dates with today's ring and the pencils are still drawn when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await st(p, 'mock');
+      await fits(p, 'exam mock');
+      k = await parts(p);
+      let m = await tone(p);
+      ok(await vis(p, '#view-mock') && paperOk(k) && stripOk(k, W4) && m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5 && m.now >= 7, `[${width}] exam mock day: the sheet stays, text readable`, JSON.stringify([m, k.strip, k.gapL, k.gapR]));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      await fits(p, 'exam play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `exam ${s}`);
+        m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] exam ${s}: text readable on every box and on the sheet`, JSON.stringify(m));
+        k = await parts(p);
+        ok(paperOk(k) && stripOk(k, W4), `[${width}] exam ${s}: the dates ${k.strip ? 'fit the gap left in the header' : 'are left out of a narrow header'}`, JSON.stringify([k.gapL, k.gapR, k.strip]));
+      }
+      await sim(p, 'break');
+      if (await vis(p, '#btn-cal')) {
+        await p.click('#btn-cal');
+        await fits(p, 'exam calendar');
+        m = await tone(p);
+        k = await parts(p);
+        ok(m.head >= 4.5 && paperOk(k) && k.rings.length === 0, `[${width}] exam calendar: the weekday row is readable on the newsprint; the sheet stays plain`, JSON.stringify([m.head, k.rings.length]));
+        await p.click('#btn-cal');
+      }
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] exam: the urgent banner shows`);
+      await p.click('#btn-close');
+      // 포스터와 앨범은 그대로 눌린다(시험지 층이 누르기를 가로채지 않는다)
+      ok(await p.evaluate(() => { const f = document.querySelector('#frames .frame'); if (!f) return true; const r = f.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('#frames'); }),
+        `[${width}] exam: the album frame still takes the touch`);
+      // 수업 중: 알림판을 가려 두면 채점한 시험지가 통째로 보인다. 아무것도 움직이지 않는다
+      await sim(p, 'class');
+      k = await parts(p);
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'exam', `[${width}] exam class time: the boxes, the dates and the pencils go with the board`);
+      ok(coverOk(k, { title: '기말고사', word: 'D-4', left: 4 }), `[${width}] exam class time: the marked paper shows: the title box says 기말고사 and D-4, every question has a red ring, a hand-written 100 sits in the corner, all clear of 알림판 보기 and the dock`,
+        JSON.stringify([k.title, k.word, k.left, k.rule, k.rings.length, k.ringInk, k.hits, k.titleBox, k.score, k.ringBox, k.ratio]));
+      ok((await moving(p)).names.length === 0, `[${width}] exam class time: nothing moves behind the cover`);
+      // 큰 타이머가 뜨면 그 높이의 문항은 비운다
+      await p.evaluate(() => { const t = document.querySelector('#cover-timer'); t.hidden = false; t.textContent = '05:58'; renderSheet(); });
+      k = await parts(p);
+      ok(paperOk(k) && k.rings.length > 0 && k.rings.length < 2 * rowsOf(k) && k.rings.length % 2 === 0 && k.hits === 0 && k.word === 'D-4' && !!k.score, `[${width}] exam class time: with the big timer up, the questions behind it are cleared`, JSON.stringify([k.rings, k.hits, k.rule]));
+      await p.evaluate(() => { document.querySelector('#cover-timer').hidden = true; renderSheet(); });
+      ok(coverOk(await parts(p), { title: '기말고사', word: 'D-4', left: 4 }), `[${width}] exam class time: the timer gone, the questions are back`);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-exam-class.png` });
+      await p.click('#btn-show');
+      k = await parts(p);
+      mv = await moving(p);
+      ok(await vis(p, '#widget') && paperOk(k) && k.rings.length === 0 && k.title === null && stripOk(k, W4) && mv.names.join() === want(k).join(), `[${width}] exam: shown again, the questions are gone and the dates are back`, JSON.stringify([k.rings.length, k.title, k.strip, mv.names]));
+      // 바탕 테마를 골라 보는 동안에는 시험기간이 아니다. 시험지도 날짜 줄도 남지 않고, 예시의 시험은 다시 열이틀 뒤다
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', 'chalk');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.shown && k.staple === null && k.strip === null && k.back === 'none' && k.shade === 'none' && k.lines === null && k.zoneBg !== PANEL && !k.foot && (await moving(p)).names.length === 0 && /기말고사 D-12/.test(await txt(p, '#ddays')),
+        `[${width}] a picked base theme stays as it is: no sheet, dates, printed boxes, rules or pencils left behind`, JSON.stringify([k.shown, k.staple, k.strip, k.back, k.shade, k.lines, k.zoneBg, k.foot]));
+      await p.selectOption('#theme-pick', 'exam');
+      ok(await theme(p) === 'exam' && stripOk(await parts(p), W4), `[${width}] picked again: exam is back`);
+      // 비가 와도 고른 테마가 먼저다
+      await st(p, 'raining');
+      const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+      ok(await theme(p) === 'exam' && drops === 0, `[${width}] exam while it rains: the picked theme stays, no drops`, String(drops));
+      await st(p, 'raining', false);
+      ok(errs.length === 0, `[${width}] exam: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 날짜 줄은 날마다 한 칸씩 나아간다. 예시의 시험은 고른 날에서 사흘 뒤의 등교일: 월요일(12/7)이면 목요일, 수요일(12/9)과 금요일(12/11)이면 다음 월요일, 달이 바뀌는 11/30(월)이면 12/3(목)
+    for (const [mo, day, left, first] of [[11, 7, 3, [11, 3]], [11, 9, 5, [11, 7]], [11, 11, 3, [11, 7]], [10, 30, 3, [10, 26]]]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const was = await theme(p);
+      await p.selectOption('#theme-pick', 'exam');
+      const days = span(2026, first[0], first[1], 8), w = { left, days, crossed: days.slice(0, 7 - left), today: [days[7 - left]], exam: [days[7]] };
+      let k = await parts(p);
+      ok(was !== 'exam' && await theme(p) === 'exam' && paperOk(k) && k.left === String(left) && stripOk(k, w) && k.strip && k.strip.cells.split(',').length === 8,
+        `2026/${mo + 1}/${day}: ${7 - left} days crossed out, today ringed, ${left} to go until ${days[7]}`, JSON.stringify([was, k.left, k.strip]));
+      const c = await tone(p);
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.accent >= 4.5 && c.head >= 4.5, `2026/${mo + 1}/${day}: text readable`, JSON.stringify(c));
+      await fits(p, `exam 2026/${mo + 1}/${day}`);
+      await sim(p, 'class');
+      k = await parts(p);
+      ok(coverOk(k, { title: '기말고사', word: `D-${left}`, left }), `2026/${mo + 1}/${day} class time: the title box says D-${left}`, JSON.stringify([k.title, k.word, k.rings.length, k.hits]));
+      await sim(p, 'after');
+      k = await parts(p);
+      ok(await theme(p) === 'exam' && paperOk(k), `2026/${mo + 1}/${day} after school: the sheet stays`, JSON.stringify([k.shown, k.staple]));
+      ok(errs.length === 0, `2026/${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 어떤 일정을 시험으로 치는지(화면 안의 함수를 바로 불러 본다). 시험 기간을 자료에서 읽는 것은 앱 화면 검사(board-app-check.js)에서 본다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      const names = await p.evaluate(() => [['1학기 1차 지필평가', '2학기 2차 지필평가(1,2학년)', '중간고사', '기말고사', '기말 시험'],
+        ['모의고사', '전국연합학력평가', '대학수학능력시험', '수능', '지필평가 성적 확인', '시험 범위 안내', '한국사능력검정시험', '영어듣기평가', '지필평가 문항 출제 마감', '수능 대비 모의평가', '겨울방학', '']].map(l => l.map(isExam).join()).join('|'));
+      ok(names === 'true,true,true,true,true|false,false,false,false,false,false,false,false,false,false,false,false', '지필평가·중간고사·기말고사 count as the exam; mock exams, the suneung and notices about an exam do not', names);
+      ok(errs.length === 0, 'exam reading: no page errors', JSON.stringify(errs));
       await p.close();
     }
   }

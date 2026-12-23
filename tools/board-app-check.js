@@ -10,6 +10,9 @@ const FILE = 'file://' + path.join(ROOT, 'app/build/generated/boardPage/board.ht
 const out = process.argv[2] || path.join(ROOT, 'build/board-check');
 fs.mkdirSync(out, { recursive: true });
 const real = JSON.parse(fs.readFileSync(process.argv[3] || path.join(out, 'board-data.json'), 'utf8')); // BoardDataTest 가 만든 자료 (2026-12-10 목요일)
+// 이 자료에는 지필평가가 12/14 에 있어서 12/7~12/14 에는 시험기간 테마가 저절로 켜진다. 다른 테마를 보는 검사는 그 이름만 시험이 아닌 것으로 바꾼 자료를 쓴다(머리줄의 글자 수는 그대로)
+const calm = Object.assign({}, real, { events: (real.events || []).map(e => Object.assign({}, e, { name: e.name.replace('지필평가', '학력평가') })) });
+const EXAM_DATA = real;
 let fails = 0, count = 0;
 const ok = (c, name, extra = '') => { count++; if (!c) fails++; console.log(`${c ? '  ok' : 'FAIL'} ${name}${c ? '' : ' ' + extra}`); };
 // 보이는 화면 안에서 넘치거나 잘리거나 겹친 것이 없는지
@@ -666,6 +669,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
   // ---------------------------------------------------------------- 테마: 앱에 넣은 화면에서도 날짜대로 켜지는지
   {
     console.log('[themes in the app page]');
+    const real = calm; // 시험기간 테마가 끼어들지 않는 자료
     const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
     const look = p => p.evaluate(() => {
       const deco = document.querySelector('#deco').getBoundingClientRect(), board = document.querySelector('.board').getBoundingClientRect(), foot = document.querySelector('#deco-foot');
@@ -769,7 +773,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
       await p.context().close();
     }
-    for (const [name, want] of [['가요제', 'festday'], ['예술제', 'festday'], ['축제 준비', 'chalk'], ['축제 예행연습', 'chalk'], ['기말고사', 'chalk']]) {
+    for (const [name, want] of [['가요제', 'festday'], ['예술제', 'festday'], ['축제 준비', 'chalk'], ['축제 예행연습', 'chalk'], ['기말고사', 'exam']]) { // 기말고사는 축제가 아니라 시험이다: 하루 전이니 시험기간 테마
       p = await open(festOn(name, '2027-05-20'), G('2027-05-19'));
       ok((await look(p)).theme === want, `a D-day named ${name}: ${want}`);
       await p.context().close();
@@ -1035,6 +1039,9 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         track: track ? +track.dataset.track : 0, trackBox: tb ? [(tb.left - x0) / u, (tb.right - x0) / u, (tb.top - y0) / u, (tb.bottom - y0) / u].map(v => +v.toFixed(2)) : null,
         bodyL: (document.querySelector('.body').getBoundingClientRect().left - x0) / u,
         row: row ? slots.map(e => e.dataset.marked ? '●' + e.dataset.marked : e.dataset.choice).join(' ') : null, ping: row ? row.querySelectorAll('.ping').length : 0,
+        // 손글씨 "수능 대박": 머리줄의 답란 왼쪽과, 가려 둔 동안의 필적 확인란
+        wish: (() => { const w = row && row.querySelector('[data-wish]'), r = w && w.getBoundingClientRect(); return w ? [w.dataset.wish, w.querySelectorAll('path').length, r.left, r.right, (r.bottom - y0) / u] : null; })(),
+        wishBox: (() => { const w = svg && svg.querySelector('[data-wishbox] [data-wish]'), r = w && w.getBoundingClientRect(); return w ? [w.dataset.wish, keep.some(k => hit(r, k)), (r.top - y0) / u, (r.bottom - y0) / u] : null; })(),
         rowBox: rb.length ? [Math.min(...rb.map(r => r.left)), Math.max(...rb.map(r => r.right)), (Math.max(...rb.map(r => r.bottom)) - y0) / u] : null,
         gap: [Math.max(...texts.map(e => e.getBoundingClientRect().right)), Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left))], bodyT: (document.querySelector('.body').getBoundingClientRect().top - y0) / u,
         back: getComputedStyle(B, '::before').backgroundImage, zone: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / u, shade: z.boxShadow, headInk: getComputedStyle(document.querySelector('#time')).color,
@@ -1056,6 +1063,8 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
           && art.trackBox[2] > 2.9 && art.trackBox[3] < art.ratio - 2.4 && art.sheets === 0 && art.marks === 0 && art.word === null && art.seal === null,
           `${day}: timing marks run down the left edge of the board in its own proportions, outside the cards; no answer rows behind the cards`, JSON.stringify([art.shown, art.cover, art.box, art.ratio, art.left, art.track, art.trackBox, art.bodyL, art.sheets, art.marks]));
         ok(art.row === rowOf(left) && art.ping === 1 && art.rowBox[0] >= art.gap[0] && art.rowBox[1] <= art.gap[1] && art.rowBox[2] < art.bodyT + .3, `${day}: the answer row sits in the free gap of the header with "${left || 'D'}" filled in`, JSON.stringify([art.row, art.ping, art.rowBox, art.gap, art.bodyT]));
+        ok(art.wish && art.wish[0] === '수능 대박' && art.wish[1] === 4 && art.wish[2] >= art.gap[0] && art.wish[3] < art.rowBox[0] && art.wish[4] < art.bodyT + .3 && art.wishBox === null,
+          `${day}: "수능 대박" is hand-written in marker to the left of the answer row, inside the free gap of the header`, JSON.stringify([art.wish, art.gap, art.rowBox, art.bodyT, art.wishBox]));
         ok(!art.now || art.now === 'rgb(238, 240, 234)|rgb(22, 32, 58)', `${day}: the period now is a paper-white band`, String(art.now));
         ok(art.moving.join() === 'omr-ping', `${day}: only the ripple on the filled answer moves (no watch without a dock)`, JSON.stringify(art.moving));
       } else ok(!art.shown && art.track === 0 && art.row === null, `${day}: no answer sheet`, JSON.stringify([art.shown, art.track, art.row]));
@@ -1074,6 +1083,8 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show') && art.sheets === 1 && art.word === 'D-3' && art.marks === 36 && art.markHit === 0 && art.seal === '합격' && art.track === Math.floor((+art.ratio.toFixed(2) - 16) / 2) + 1
           && Math.abs(art.markMid[0] - 50) < 1.6 && Math.abs(art.markMid[1] - art.ratio * .34) < 1.6 && art.moving.length === 0,
           'suneung class time: the whole answer sheet shows, its filled answers spell D-3 in the middle, clear of 알림판 보기 and the dock; nothing moves', JSON.stringify([art.sheets, art.word, art.marks, art.markHit, art.seal, art.track, art.markMid, art.ratio, art.moving]));
+        ok(art.wishBox && art.wishBox[0] === '수능 대박' && art.wishBox[1] === false && art.wishBox[2] > art.ratio - 16 && art.wishBox[3] < art.ratio - 2,
+          'suneung class time: "수능 대박" is written in the handwriting box under the answer rows, clear of 알림판 보기 and the dock', JSON.stringify([art.wishBox, art.ratio]));
         await shot(p, 'theme-suneung-class');
         await p.click('#btn-show');
         art = await sheet(p);
@@ -1099,6 +1110,99 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     }
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2026-11-16'));
     ok((await look(p)).theme === 'night' && await p.evaluate(() => document.querySelector('#omr').hidden), 'theme.auto = false: no suneung theme either, no answer sheet');
+    await p.context().close();
+    // 시험기간(지필평가 7일 전~마지막 날): 갱지에 찍은 시험지. 왼쪽 위 귀퉁이의 스테이플러 심(#exam-sheet), 머리줄 빈 곳의 날짜 한 줄, 가는 잉크 줄을 두른 판, 머리줄 아래 두 줄도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다.
+    // 앱 자료의 D-day 에는 2학기 2차 지필평가가 12/14 에 있다(끝나는 날은 모른다). 끝나는 날은 학사일정 파일이 알려 주면 그때까지 간다(자료의 exam)
+    const paper = p => p.evaluate(() => {
+      const B = document.querySelector('.board'), u = B.clientWidth / 100, O0 = B.getBoundingClientRect(), x0 = O0.left + B.clientLeft, y0 = O0.top + B.clientTop, seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const S = document.querySelector('#exam-sheet'), svg = S.querySelector('svg'), sr = S.getBoundingClientRect(), q = s => svg ? [...svg.querySelectorAll(s)] : [];
+      const strip = document.querySelector('#deco svg.strip'), all = s => strip ? [...strip.querySelectorAll(s)] : [], sb = all('text, rect, path').map(e => e.getBoundingClientRect());
+      const head = document.querySelector('#head'), end = head.querySelector('.head-end'), texts = [...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)), hr = getComputedStyle(head, '::after');
+      const z = getComputedStyle(document.querySelector('.zone-notice')), now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now), foot = document.querySelector('#deco-foot');
+      const keep = [document.querySelector('#btn-show'), document.querySelector('#dock')].filter(seen).map(e => e.getBoundingClientRect()), hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1;
+      const rings = q('[data-ring]'), title = q('[data-title]')[0], word = q('[data-word]')[0], score = q('[data-score]')[0];
+      return { shown: !S.hidden, cover: Math.abs(sr.left - x0) < 1 && Math.abs(sr.top - y0) < 1 && Math.abs(sr.width - B.clientWidth) < 2 && Math.abs(sr.height - B.clientHeight) < 2,
+        box: svg ? svg.getAttribute('viewBox') : null, ratio: B.clientHeight / B.clientWidth * 100, left: svg ? svg.dataset.left : null, staple: q('[data-staple]').length,
+        strip: strip ? [strip.dataset.days, all('[data-crossed]').map(e => e.dataset.crossed).join(), all('[data-today]').map(e => e.dataset.today).join(), all('[data-exam]').map(e => e.dataset.exam).join()].join(' | ') : null,
+        cells: all('[data-day]').length, draw: all('.draw').length, hundred: all('[data-score]').length,
+        stripBox: sb.length ? [Math.min(...sb.map(r => r.left)), Math.max(...sb.map(r => r.right)), (Math.max(...sb.map(r => r.bottom)) - y0) / u] : null,
+        gap: [Math.max(...texts.map(e => e.getBoundingClientRect().right)), Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left))], bodyT: (document.querySelector('.body').getBoundingClientRect().top - y0) / u,
+        back: getComputedStyle(B, '::before').backgroundImage, zone: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / u, shade: z.boxShadow, headInk: getComputedStyle(document.querySelector('#time')).color,
+        lines: hr.content === 'none' ? null : [parseFloat(hr.borderTopWidth) / u, parseFloat(hr.borderBottomWidth) / u],
+        now: n && [n.backgroundColor, getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color].join('|'),
+        title: title ? title.dataset.title : null, word: word ? word.dataset.word : null, rings: rings.length, score: !!score, hits: [...rings, title, score].filter(Boolean).filter(e => keep.some(k => hit(e.getBoundingClientRect(), k))).length,
+        pencils: !foot.hidden && !!foot.querySelector('svg'), moving: document.getAnimations().map(a => a.animationName).filter(Boolean).sort() };
+    });
+    const week = (from, n) => { const [y, m, d] = from.split('-').map(Number); return Array.from({ length: n }, (_, i) => { const t = new Date(y, m - 1, d + i); return `${t.getMonth() + 1}-${t.getDate()}`; }); };
+    // 시험 전의 날짜 줄: 12/7~12/14 여드레. 지난 날은 빗금, 오늘은 동그라미, 시험 날(12/14)은 검은 칸
+    const before = day => { const all = week('2026-12-07', 8), i = +day.slice(8) - 7; return [`12-7~12-14`, all.slice(0, i).join(), all[i], '12-14'].join(' | '); };
+    for (const [day, want, left] of [['2026-12-06', 'chalk'], ['2026-12-07', 'exam', 7], ['2026-12-10', 'exam', 4], ['2026-12-13', 'exam', 1], ['2026-12-14', 'exam', 0], ['2026-12-15', 'chalk']]) {
+      p = await open(EXAM_DATA, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'exam' || l.panel === '#e2ded2'), `${day}: ${want}`, JSON.stringify(l));
+      let art = await paper(p);
+      if (want === 'exam') {
+        ok(/^url\("data:image\/svg\+xml,/.test(art.back) && !/cqw/.test(art.back) && art.zone === 'rgb(226, 222, 210)' && art.r > .1 && art.r < .3 && /^rgba\(29, 28, 26, 0\.8\) 0px 0px 0px [\d.]+px inset$/.test(art.shade) && art.headInk === 'rgb(29, 28, 26)'
+          && art.lines && art.lines[0] >= art.lines[1] * 1.9 && art.lines[1] > 0,
+          `${day}: the newsprint, the printed boxes with a thin ink line, the two rules under the header and the dark header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 40) })));
+        ok(art.shown && art.cover && art.left === String(left) && Math.abs(+art.box.split(' ')[3] - art.ratio) < .02 && art.staple === 1 && art.rings === 0 && art.title === null && !art.score,
+          `${day}: the sheet lies behind the boxes in the board's own proportions with a staple in its corner; no questions behind the boxes`, JSON.stringify([art.shown, art.cover, art.box, art.ratio, art.left, art.staple, art.rings]));
+        ok(art.strip === before(day) && art.cells === 8 && art.draw === 1 && art.stripBox[0] >= art.gap[0] && art.stripBox[1] <= art.gap[1] && art.stripBox[2] < art.bodyT + .3,
+          `${day}: the eight days up to 12/14 sit in the free gap of the header: the days gone crossed out, today ringed, the exam day printed black`, JSON.stringify([art.strip, art.cells, art.draw, art.stripBox, art.gap, art.bodyT]));
+        ok(!art.now || art.now === 'rgb(230, 213, 106)|rgb(29, 28, 26)', `${day}: the period now is a highlighter band`, String(art.now));
+        ok(art.moving.join() === 'exam-draw', `${day}: only the ring round today is redrawn (no pencils without a dock)`, JSON.stringify(art.moving));
+      } else ok(!art.shown && art.staple === 0 && art.strip === null && art.lines === null, `${day}: no exam sheet`, JSON.stringify([art.shown, art.staple, art.strip, art.lines]));
+      if (day === '2026-12-10') {
+        ok(art.hundred === 1, 'exam: a wide header has room for the hand-written 100 beside the dates', String(art.hundred));
+        await fits(p, 'exam, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        art = await paper(p);
+        ok(l.tree && art.pencils && art.moving.join() === 'exam-draw', 'exam: with a dock the pencils and the eraser sit at the bottom right', JSON.stringify([l, art.pencils, art.moving]));
+        await fits(p, 'exam with dock');
+        await shot(p, 'theme-exam');
+        // 수업 중(시작 5분 뒤부터): 알림판이 가려지면 채점한 시험지가 통째로 보인다. 아무것도 움직이지 않는다
+        await p.clock.runFor(10 * 60000 + 1000);
+        art = await paper(p);
+        const rows = Math.max(1, Math.floor((+art.ratio.toFixed(2) - 23.2) / 7.4));
+        ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show') && art.title === '2학기 2차 지필평가' && art.word === 'D-4' && art.rings === 2 * rows && art.score && art.hits === 0 && art.staple === 1 && art.moving.length === 0,
+          'exam class time: the marked paper shows: the title box names the exam and says D-4, every question is ringed in red, a hand-written 100 in the corner, clear of 알림판 보기 and the dock; nothing moves', JSON.stringify([art.title, art.word, art.rings, rows, art.score, art.hits, art.moving]));
+        await shot(p, 'theme-exam-class');
+        await p.click('#btn-show');
+        art = await paper(p);
+        ok(await vis(p, '#widget') && art.rings === 0 && art.title === null && art.strip === before(day), 'exam: shown again, the questions are gone and the dates are back', JSON.stringify([art.rings, art.title, art.strip]));
+      }
+      if (day === '2026-12-14') {
+        await p.clock.runFor(10 * 60000 + 1000);
+        ok((await paper(p)).word === 'D-DAY', 'exam, the first day: the title box says D-DAY', (await paper(p)).word);
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    // 끝나는 날을 알면(자료의 exam: 12/14~12/17) 마지막 날까지 시험기간이다. 날짜 줄은 마지막 날까지의 여드레가 되고 시험 날은 모두 검은 칸. 끝나면 그날의 테마(12/18 은 크리스마스)
+    const LONG = Object.assign({}, EXAM_DATA, { exam: { from: '2026-12-14', to: '2026-12-17', name: '2학기 2차 지필평가' } });
+    for (const [day, want, strip] of [['2026-12-10', 'exam', before('2026-12-10')], ['2026-12-15', 'exam', '12-10~12-17 | 12-10,12-11,12-12,12-13,12-14 | 12-15 | 12-14,12-15,12-16,12-17'],
+      ['2026-12-17', 'exam', '12-10~12-17 | 12-10,12-11,12-12,12-13,12-14,12-15,12-16 | 12-17 | 12-14,12-15,12-16,12-17'], ['2026-12-18', 'xmas']]) {
+      p = await open(LONG, G(day));
+      const art = await paper(p);
+      ok((await look(p)).theme === want && (want !== 'exam' || (art.strip === strip && art.left === (day === '2026-12-10' ? '4' : '0'))) && p.errs.length === 0, `an exam that runs 12/14~12/17, ${day}: ${want}${want === 'exam' ? ', the dates run to the last day' : ''}`, JSON.stringify([(await look(p)).theme, art.left, art.strip, p.errs]));
+      await p.context().close();
+    }
+    // 학교의 시험은 달력 테마보다 먼저다(12/22 시험, 12/19 는 크리스마스 주간). 수능 응원과 겹치면 수능 응원이 먼저다(수능 11/19, 시험 11/20)
+    p = await open(Object.assign({}, calm, { events: calm.events.concat([{ name: '기말고사', date: '2026-12-22' }]) }), G('2026-12-19'));
+    ok((await look(p)).theme === 'exam', 'an exam on 12/22 beats the Christmas week on 12/19', (await look(p)).theme);
+    await p.context().close();
+    p = await open(Object.assign({}, calm, { events: calm.events.concat([{ name: '기말고사', date: '2026-11-20' }]) }), G('2026-11-16'));
+    ok((await look(p)).theme === 'suneung', 'the suneung week beats an exam on 11/20', (await look(p)).theme);
+    await p.context().close();
+    // 시험이 아닌 일정
+    for (const n of ['모의고사', '전국연합학력평가', '지필평가 성적 확인', '기말고사 시험 범위 안내', '한국사능력검정시험']) {
+      p = await open(Object.assign({}, calm, { events: calm.events.concat([{ name: n, date: '2026-12-14' }]) }), G('2026-12-10'));
+      ok((await look(p)).theme === 'chalk', `a D-day named ${n} is not the exam`, (await look(p)).theme);
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, EXAM_DATA, { theme: { base: 'night', auto: false } }), G('2026-12-10'));
+    ok((await look(p)).theme === 'night' && await p.evaluate(() => document.querySelector('#exam-sheet').hidden), 'theme.auto = false: no exam theme either, no exam sheet');
     await p.context().close();
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-08-10'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no liberty theme either');
@@ -1393,6 +1497,15 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       'on.themeGrad + on.themeSnow on 12/20: suneung (not grad or snow; beats xmas and auto off), a blank answer row, no snowflakes', JSON.stringify([l, p.errs]));
     await fits(p, 'picked suneung');
     await p.context().close();
+    // 시험기간: 졸업과 새해를 함께 참으로. 다가오는 시험을 모르면 이번 주(월~일)의 날짜가 놓이고 오늘에 동그라미. 가려 둔 시험지의 제목 칸에는 남은 날이 없다
+    p = await open(withOn({ themeGrad: true, themeNewyear: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'exam' && l.panel === '#e2ded2' && p.errs.length === 0
+      && await p.evaluate(() => { const s = document.querySelector('#exam-sheet svg'), r = document.querySelector('#deco svg.strip'); return !!s && s.dataset.left === '' && !!r && r.dataset.days === '12-14~12-20' && r.querySelectorAll('[data-day]').length === 7
+        && r.querySelectorAll('[data-crossed]').length === 6 && r.querySelector('[data-today]').dataset.today === '12-20' && r.querySelectorAll('[data-exam]').length === 0 && document.querySelector('#snowfall').children.length === 0; }),
+      'on.themeGrad + on.themeNewyear on 12/20: exam (not grad or newyear; beats xmas and auto off), this week with today ringed', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked exam');
+    await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
     await p.context().close();
@@ -1401,6 +1514,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
   // ---------------------------------------------------------------- 날씨: 앱(3.0부터)이 weather 를 주면 눈 오는 날, 비 오는 날 테마가 켜진다
   {
     console.log('[weather in the app page]');
+    const real = calm; // 시험기간 테마가 끼어들지 않는 자료
     const D = (d, t = '10:35') => `2026-12-${d}T${t}:00+09:00`;
     const at = (d, min = 0) => Date.parse(D(d)) + min * 60000;
     const withOn = (extra, more) => Object.assign({}, real, { on: Object.assign({}, real.on, extra) }, more);
@@ -1962,6 +2076,14 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await new Promise(r => setTimeout(r, 400));
     ok(await theme(p) === 'chalk', 'no file on 11/20: the rule day (11/19) has passed, so chalk', await theme(p));
     await p.context().close();
+
+    // 시험 기간도 파일에서: 우리 학년의 지필평가(12/16~12/17)가 있으면 그 7일 전부터 마지막 날까지 시험기간 테마. 2학년의 학력평가(12/15)는 시험으로 치지 않는다
+    const stripOf = p => p.evaluate(() => { const r = document.querySelector('#deco svg.strip'), a = s => r ? [...r.querySelectorAll(s)] : []; return r ? [r.dataset.left, r.dataset.days, a('[data-today]').map(e => e.dataset.today).join(), a('[data-exam]').map(e => e.dataset.exam).join()].join(' | ') : null; });
+    for (const [day, want, strip] of [['2026-12-08', 'chalk'], ['2026-12-09', 'exam', '7 | 12-9~12-16 | 12-9 | 12-16'], ['2026-12-16', 'exam', '0 | 12-10~12-17 | 12-16 | 12-16,12-17'], ['2026-12-17', 'exam', '0 | 12-10~12-17 | 12-17 | 12-17'], ['2026-12-18', 'xmas']]) {
+      p = await open(bare, `${day}T10:35:00+09:00`, undefined, 1, give(FEED));
+      ok(await wait(p, w => (document.documentElement.dataset.theme || 'chalk') === w && !!document.querySelector('#ddays').textContent, want) && (want !== 'exam' || await stripOf(p) === strip), `the exam days from the file, ${day}: ${want}`, JSON.stringify([await theme(p), await stripOf(p)]));
+      await p.context().close();
+    }
 
     // 예시 자료를 보이는 중(연결 전)에는 파일을 섞지 않는다
     p = await open({ demo: true, status: '', home: false }, T('10:35'), undefined, 1, give(FEED));

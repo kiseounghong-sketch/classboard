@@ -55,6 +55,9 @@
      수능 응원(수능 7일 전~당일): 칠판 한 장이 밤 남색으로 찍은 수능 답안지(OMR 카드). 왼쪽 가장자리에 타이밍 마크가 줄지어 있고, 머리줄의 빈 곳에 놓인 답란 한 줄(7 6 5 4 3 2 1 D)에서
      오늘 남은 날의 칸 하나만 칠해진다(아래 countRow). 판은 가는 줄을 두른 서식의 칸, 지금 교시는 칠한 답 같은 종이 빛 띠. 수업 중 가려 둔 동안에는 답안지가 통째로 보이고 칠한 답들이 "D-3" 같은 남은 날이 된다(아래 renderOmr).
      아래 구석에는 수능 시계(초침이 1초에 한 칸)와 컴퓨터용 사인펜(아래 DESK)
+     시험기간(지필평가 7일 전~마지막 날): 칠판 한 장이 갱지에 찍은 시험지. 머리줄 아래에 굵고 가는 두 줄, 판은 가는 잉크 줄을 두른 <보기> 칸, 지금 교시는 형광펜으로 그은 자리.
+     머리줄의 빈 곳에는 시험 첫날까지의 날짜가 한 줄로 놓여 지난 날은 연필 빗금으로 지우고 오늘은 빨간 색연필로 동그라미 친다(아래 dateStrip).
+     수업 중 가려 둔 동안에는 채점한 시험지가 통째로 보인다: 제목 칸의 시험 이름과 남은 날, 문항마다 빨간 동그라미, 손으로 쓴 100점(아래 renderSheet). 아래 구석에는 빨간 색연필과 연필, 지우개(아래 PENCILS)
      비 오는 날(실제로 비가 올 때): 칠판 한 장이 김 서린 교실 유리창. 판은 손으로 김을 닦아 낸 자리라서 바탕보다 어둡고, 아래 끝에 물방울이 맺힌다.
      머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA). 비가 내리는 동안에는 유리의 빗방울이 천천히 흘러내린다
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
@@ -62,7 +65,7 @@
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="exam"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -1084,6 +1087,48 @@
   #deco-foot .hand-s { animation: omr-sec 60s steps(60) infinite; animation-delay: calc(var(--sec, 0) * -1s); }
   @keyframes omr-sec { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #deco .count .ping { animation: none; opacity: 0; } #deco-foot .hand-s { animation: none; } }
+  /* 시험기간(지필평가 7일 전~마지막 날): 칠판 한 장이 갱지에 찍은 시험지. 수능 응원이 밤 남색 답안지라면 이것은 낮의 문제지다.
+     찍힌 것은 반듯한 검정 잉크(판의 테두리, 머리줄 아래 굵고 가는 두 줄, 날짜), 손으로 적은 것은 빨간 색연필과 연필과 형광펜(오늘, 지난 날, 지금 교시, 점수).
+     글자의 빛깔은 삼색 볼펜의 셋뿐이다: 검정, 빨강, 파랑.
+     머리줄의 빈 곳에는 시험 첫날까지의 날짜가 한 줄로 놓여, 지난 날은 연필 빗금으로 지우고 오늘은 빨간 색연필로 동그라미 친다(아래 dateStrip). 시험 날은 검게 찍힌 칸.
+     판은 시험지의 <보기> 칸처럼 가는 줄을 두른 반듯한 칸. 판 안과 제목에는 아무것도 그리지 않는다. 지금 교시는 형광펜으로 그은 자리.
+     수업 중 알림판을 가려 둔 동안에는 채점한 시험지가 통째로 보인다: 제목 칸에 시험 이름과 남은 날, 문항마다 빨간 동그라미, 구석에 손으로 쓴 100점(아래 renderSheet).
+     아래 구석에는 채점하는 빨간 색연필과 연필, 지우개(아래 PENCILS). 왼쪽 위 귀퉁이에는 스테이플러 심.
+     시험 날은 D-day 와 학사일정의 지필평가·중간고사·기말고사에서 읽는다(아래 examSpan). 달력 테마(한글날, 독도, 크리스마스 들)와 겹치면 이것이 먼저고, 수능 응원과 겹치면 수능 응원이 먼저다.
+     반에서 고를 때는 새 이름 없이 themeGrad 와 themeNewyear 를 함께 참으로 적는다(아래 themeOf). 시험이 가깝지 않은 날에 고르면 이번 주 날짜가 놓인다 */
+  :root[data-theme="exam"] {
+    color-scheme: light;
+    --page: #b4ae9f; --bg: #dcd8cb; --panel: #e2ded2; --panel-2: #cfc9ba; --zone: var(--panel);
+    --ink: #1d1c1a; --sub: #47433c; --past: #716b62; --line: rgba(29, 28, 26, .2);
+    --butter: #9a1f18; --on-butter: #ffffff; --pink: #9a1f18; --on-pink: #ffffff;
+    --sky: #1d4a86; --mint: #1d4a86; --lav: #47433c; --rose: #e9cfc8; --red: #8f1d16;
+    --hl: #e6d56a; --on-hl: #1d1c1a; /* 지금 교시: 형광펜으로 그은 자리에 검정 글자 */
+    --pen-orange: #c96a1e; --pen-red: #bf3b34; --pen-blue: #3a6fae; --pen-green: #55822d;
+    --print: #1d1c1a; /* 찍힌 잉크 */
+    --redpen: #c2372d; /* 빨간 색연필 */
+    --redpen-deep: #8c1b14; /* 갱지 위에 바로 놓이는 빨간 글자: 머리줄의 D-day 숫자, 일요일 */
+    --pencil: #57544e; /* 연필 */
+    --r: .2cqw; --r-s: .16cqw;
+  }
+  :root[data-theme="exam"] .board::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M39.6 19.5l0.7 -1.0M64.2 44.4l-1.9 0.0M6.3 52.3l-1.9 -1.0M51.2 97.9l-1.7 -0.7M74.8 111.9l0.3 -0.2M115.2 7.4l1.6 -0.5M18.7 15.7l-0.8 0.8M23.0 69.5l0.6 -0.3M65.5 9.3l-1.9 -0.7M80.9 51.6l-0.8 0.2M54.6 36.8l1.3 0.5M30.3 68.6l0.1 0.9M86.6 35.4l2.1 -0.9M50.5 89.8l-1.5 -0.0M6.5 79.5l1.2 0.2M103.6 38.4l0.9 0.2M69.3 54.9l1.5 1.1M57.0 79.0l-1.9 0.5M77.1 117.2l1.4 -0.5M46.8 79.6l-2.1 -0.1M21.5 15.6l-1.9 0.6M17.0 30.7l-0.5 0.9M11.3 54.1l0.2 0.9M97.0 102.2l-1.0 -0.2M43.6 104.6l2.0 -0.8M22.4 28.9l-1.2 -0.0M70.3 32.5l-2.2 -0.2M44.8 67.7l2.0 0.5M61.8 73.6l0.8 -1.1M106.3 92.5l1.6 0.7M47.5 48.3l-1.7 0.3M9.2 9.8l-1.3 -0.8M41.4 8.1l-2.2 -0.8M13.8 44.2l-2.1 0.9' fill='none' stroke='%233a3122' stroke-opacity='.13' stroke-width='.34' stroke-linecap='round'/%3E%3Cpath d='M73.2 19.2l-1.5 -0.5M44.2 16.2l2.1 1.6M56.1 58.1l-2.5 -1.3M41.7 32.7l2.0 -1.1M4.7 112.3l0.2 -1.1M65.0 5.1l0.2 1.5M102.1 82.8l-1.4 -0.4M21.4 91.5l0.2 0.9M40.2 27.9l1.9 1.6M100.9 95.5l1.9 0.8M28.3 62.0l-0.9 -1.5M5.2 34.4l-1.4 0.6M113.0 53.9l2.6 1.6M112.8 44.3l-1.7 -0.9M24.8 25.7l0.7 1.3M99.5 57.6l0.9 1.0M11.8 78.6l2.5 0.9M89.0 57.5l-1.9 0.9M40.6 94.9l2.8 -0.3M48.6 111.8l1.3 -1.1M16.7 19.5l2.4 1.0M19.0 97.9l2.9 0.5M42.6 65.6l-2.2 -1.6M114.6 77.4l0.2 1.4M52.3 103.1l2.0 -0.9M31.2 36.0l-1.6 0.3' fill='none' stroke='%23fffdf2' stroke-opacity='.3' stroke-width='.36' stroke-linecap='round'/%3E%3Cpath d='M32.1 50.6h.5M17.2 107.6h.5M43.0 55.1h.5M69.7 106.9h.5M50.8 108.5h.5M60.2 63.7h.5M62.7 4.2h.5M53.1 23.2h.5M2.5 94.7h.5M22.0 56.9h.5M86.1 66.6h.5M39.8 62.1h.5M66.4 93.0h.5M14.3 67.0h.5M30.8 34.1h.5M91.6 60.9h.5M67.2 90.2h.5M107.8 53.4h.5M73.1 60.6h.5M61.4 82.4h.5M54.5 63.9h.5M57.5 111.2h.5M83.1 103.7h.5M111.3 32.1h.5M66.9 111.4h.5M99.4 17.9h.5M16.1 53.3h.5M10.4 29.9h.5M10.5 79.7h.5M92.9 106.1h.5M19.9 85.1h.5M78.6 18.6h.5M104.4 114.2h.5M27.5 112.5h.5M48.2 58.5h.5M116.8 98.6h.5M20.7 52.1h.5M61.8 41.3h.5M24.7 38.9h.5M85.8 4.3h.5' fill='none' stroke='%233a3122' stroke-opacity='.16' stroke-width='.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 15cqw 15cqw, linear-gradient(180deg, #cdc8ba 0, #c7c2b3 100%); }
+  .exam-sheet { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .exam-sheet svg { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  /* 찍힌 칸: 가는 잉크 줄 */
+  :root[data-theme="exam"] .zone { box-shadow: inset 0 0 0 .09cqw rgba(29, 28, 26, .8); }
+  /* 머리줄 아래: 시험지 제목 칸의 굵고 가는 두 줄 */
+  :root[data-theme="exam"] .head { position: relative; --butter: var(--redpen-deep); }
+  :root[data-theme="exam"] .head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.46cqw; height: .13cqw; border-top: .15cqw solid var(--print); border-bottom: .05cqw solid var(--print); pointer-events: none; }
+  :root[data-theme="exam"] .body { margin-top: .5cqw; }
+  :root[data-theme="exam"] .home-label { color: var(--sub); }
+  /* 형광펜은 손으로 그어 끝이 반듯하지 않다 */
+  :root[data-theme="exam"] .tt .now { border-radius: .55cqw .22cqw .6cqw .26cqw / .3cqw .62cqw .26cqw .55cqw; }
+  :root[data-theme="exam"] .deco-foot { width: 8.4cqw; bottom: .45cqw; }
+  /* 움직이는 것: 오늘의 빨간 동그라미가 가끔 새로 그려진다(밑에 옅은 동그라미가 늘 남아 있어 오늘이 사라지지는 않는다).
+     수업 중 가려 둔 동안과 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #deco .strip .draw { stroke-dasharray: 100; animation: exam-draw 9s ease-in-out infinite; }
+  @keyframes exam-draw { 0% { stroke-dashoffset: 100; opacity: 1; } 12% { stroke-dashoffset: 0; opacity: 1; } 93% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  .board.covered #deco .strip .draw { animation: none; }
+  @media (prefers-reduced-motion: reduce) { #deco .strip .draw { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1836,6 +1881,7 @@
       <option value="hangul">한글날 (10/3~10/9)</option>
       <option value="maple">단풍 (11/1~11/10)</option>
       <option value="suneung">수능 응원 (수능 7일 전~당일)</option>
+      <option value="exam">시험기간 (지필평가 7일 전~마지막 날)</option>
       <option value="dokdo">독도 (10/19~10/25)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
       <option value="rain">비 오는 날 (비가 올 때)</option>
@@ -1871,6 +1917,7 @@
     <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
     <div class="rainfall" id="rainfall" aria-hidden="true" hidden></div>
     <div class="petals" id="petals" aria-hidden="true" hidden></div>
+    <div class="exam-sheet" id="exam-sheet" aria-hidden="true" hidden></div>
     <div class="omr" id="omr" aria-hidden="true" hidden></div>
     <div class="widget" id="widget">
       <div class="deco" id="deco" aria-hidden="true"></div>
@@ -2316,10 +2363,11 @@
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
     { name: "festday", on: d => festNear(d) }, // 학교 축제(낮 운동장): D-day의 축제 이틀 전~그날(아래 festNear). 학교의 날이라 크리스마스 같은 달력 테마보다 먼저. 밤 무대(fest)는 반에서 고를 때만
+    { name: "suneung", on: d => suneungLeft(d) <= SUNEUNG_DAYS }, // 수능 응원: 수능 7일 전~당일(아래 suneungDate). 단풍이나 시험기간과 겹치면 이것이 먼저
+    { name: "exam", on: d => examLeft(d) <= EXAM_DAYS }, // 시험기간: 지필평가 첫날의 7일 전~마지막 날(아래 examSpan). 학교의 날이라 한글날·독도·크리스마스 같은 달력 테마보다 먼저
     { name: "hangawi", on: d => moonDay(d) > 0 }, // 한가위: 음력 8/8~8/15(추석까지 한 주, 아래 moonDay). 해마다 양력 날짜가 다르다
     { name: "hangul", on: d => d.getMonth() === 9 && d.getDate() >= 3 && d.getDate() <= 9 }, // 한글날: 10/3~10/9(한글날까지 한 주). 한가위와 겹치는 해에는 추석까지 한가위가 먼저
     { name: "dokdo", on: d => d.getMonth() === 9 && d.getDate() >= 19 && d.getDate() <= 25 }, // 독도: 10/19~10/25(10/25 독도의 날까지 한 주)
-    { name: "suneung", on: d => suneungLeft(d) <= SUNEUNG_DAYS }, // 수능 응원: 수능 7일 전~당일(아래 suneungDate). 단풍과 겹치는 해에는 이것이 먼저
     { name: "maple", on: d => d.getMonth() === 10 && d.getDate() <= 10 }, // 단풍: 11/1~11/10. 날마다 단풍이 산을 한 칸씩 내려온다(아래 mapleDay)
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
@@ -2455,7 +2503,8 @@
         ["칠판·창틀", "15~17번"], ["분리수거", "18~20번"], ["과학실", "21~24번"],
       ],
       // 머리줄 D-day: 나이스 학사일정의 가장 가까운 시험·방학과 입력 페이지에서 넣은 일정 (두 개까지)
-      events: [{ name: "기말고사", date: school(4) }, { name: "겨울방학", date: at(20) }],
+      // 시험은 평소 열이틀 뒤(시험기간 테마가 저절로 켜지지 않게). 위쪽 '테마'에서 시험기간을 고르면 사흘 뒤로 당겨 그 테마를 제때처럼 보인다
+      events: [{ name: "기말고사", date: school(state.theme === "exam" ? 3 : 12) }, { name: "겨울방학", date: at(20) }],
       // 날씨(앱이 받아 넘긴다): 눈이 오면 눈 오는 날 테마가 켜진다
       weather: state.snowing ? { kind: "snow", now: true, at: clock().getTime() } : state.raining ? { kind: "rain", now: true, at: clock().getTime() } : null, // 눈과 비가 함께면 앱처럼 눈으로 본다
       on,
@@ -2508,6 +2557,8 @@
       grad: toDate(d.grad),
       // 다가오는 수능 날(나이스 학사일정). 수능 응원 테마를 켜는 데만 쓴다. 없으면 달력으로 어림한다(아래 suneungDate)
       suneung: toDate(d.suneung),
+      // 다가오는 지필평가의 첫날과 마지막 날(neis.json 에서 읽는다). 시험기간 테마를 켜고 날짜를 놓는 데만 쓴다(아래 examSpan)
+      exam: d.exam && typeof d.exam === "object" && toDate(d.exam.from) ? { from: toDate(d.exam.from), to: toDate(d.exam.to) || toDate(d.exam.from), name: String(d.exam.name || "") } : null,
       zones: list(d.zones),
       // 액자 사진: 앱은 기기에 저장해 둔 사진을 https://classboard.local/photo/... 로 준다
       photos: list(d.photos).map(picOf).filter(Boolean),
@@ -2535,6 +2586,7 @@
   // 한글날은 themeSprout 와 themeNewyear 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   // 단풍은 themeBlossom 과 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 벚꽃으로 보인다
   // 수능 응원은 themeGrad 와 themeSnow 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 졸업으로 보인다
+  // 시험기간은 themeGrad 와 themeNewyear 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 졸업으로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
@@ -2546,12 +2598,13 @@
     const hangul = on.themeSprout === true && on.themeNewyear === true;
     const maple = on.themeBlossom === true && on.themeThanks === true;
     const suneung = on.themeGrad === true && on.themeSnow === true;
+    const exam = on.themeGrad === true && on.themeNewyear === true;
     const summer = on.themeBlossom === true && on.themeSnow === true; // 여름: 새 이름 없이 벚꽃과 눈 오는 날의 이름을 함께 참으로 적는다
-    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : hangawi ? "hangawi" : hangul ? "hangul" : maple ? "maple" : suneung ? "suneung" : key ? PICKS[key] : null;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : hangawi ? "hangawi" : hangul ? "hangul" : maple ? "maple" : suneung ? "suneung" : exam ? "exam" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty", "hangawi", "hangul", "maple", "suneung"].includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty", "hangawi", "hangul", "maple", "suneung", "exam"].includes(pick) ? pick : null,
     };
   }
   // ---- 급식과 학사일정 파일(neis.json) ----
@@ -2664,6 +2717,11 @@
       const g = feed.events.filter(e => e.d >= today && isSuneung(e.n)).map(e => e.d).sort()[0];
       if (g) out.suneung = g;
     }
+    // 시험 기간(시험기간 테마를 켠다): 우리 학년의 가장 가까운 지필평가. 시험 중에는 오늘부터 마지막 날까지로 읽힌다
+    if (!raw.exam) {
+      const x = spans.find(s => isExam(s.name));
+      if (x) out.exam = { from: x.from, to: x.to, name: x.name.replace(/\s*\(.*?\)/g, "").trim() };
+    }
     return out;
   }
 
@@ -2759,6 +2817,18 @@
   }
   // 수능까지 남은 날(그날은 0)
   const suneungLeft = t => { const t0 = new Date(t); t0.setHours(0, 0, 0, 0); return Math.round((suneungDate(t) - t0) / DAY); };
+  // 시험(지필평가) 기간: D-day 에 넣은 시험과 학사일정의 지필평가·중간고사·기말고사(data.exam: neis.json 에서 읽은 첫날과 마지막 날) 가운데 가장 가까운 것.
+  // 모의고사·학력평가·수능과 "시험 범위 안내" 같은 것은 치지 않는다. 시험기간 테마는 첫날의 7일 전부터 마지막 날까지
+  const EXAM_DAYS = 7;
+  function isExam(n) { const s = String(n || "").replace(/\s+/g, ""); return /지필|고사|시험/.test(s) && !/모의|학력평가|수능|수학능력|검정|예비|소집|대비|설명|응원|이후|원서|접수|성적|감독|출제|마감|범위|인쇄|확인|정정|이의|발표|공고|듣기|실기|체력|자격/.test(s); }
+  function examSpan(t) {
+    const t0 = new Date(t); t0.setHours(0, 0, 0, 0);
+    const list = data.events.filter(e => isExam(e.name) && e.date >= t0).map(e => ({ from: e.date, to: e.date, name: e.name }));
+    if (data.exam && data.exam.to >= t0) list.push(data.exam);
+    return list.sort((a, b) => a.from - b.from || b.to - a.to)[0] || null; // 같은 날에 시작하면 마지막 날을 아는 쪽
+  }
+  // 시험 첫날까지 남은 날(시험 기간에는 0, 다가오는 시험을 모르면 Infinity)
+  const examLeft = t => { const s = examSpan(t); if (!s) return Infinity; const t0 = new Date(t); t0.setHours(0, 0, 0, 0); return Math.max(0, Math.round((s.from - t0) / DAY)); };
   const nowDate = () => {
     const t = clock(), m = simMinutes();
     if (m != null) t.setHours(Math.floor(m / 60), m % 60, 0, 0);
@@ -3898,6 +3968,7 @@
     renderPetals();
     renderRidges();
     renderOmr();
+    renderSheet();
   }
   // ---- 미니 게임 창: 낙서장, 뽑기, 오늘의 질문, 오목 …. 맨 아래 줄의 단추로 열고, 창 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 단추가 보인다(on.play). 3분 동안 건드리지 않으면 저절로 닫힌다(가고 있는 타이머는 그대로 둔다).
@@ -5535,7 +5606,7 @@
     const was = c.hidden;
     c.hidden = !cover;
     if (cover) { c.textContent = text; c.classList.toggle("done", !!done); }
-    if (was !== c.hidden) renderOmr(); // 수능 응원 테마의 답안지는 타이머가 뜬 높이의 줄을 비운다
+    if (was !== c.hidden) { renderOmr(); renderSheet(); } // 수능 응원 테마의 답안지와 시험기간 테마의 시험지는 타이머가 뜬 높이를 비운다
   }
   function timerTick(on) {
     clearInterval(timer.tick);
@@ -6678,14 +6749,30 @@
   const omrWord = left => left === 0 ? "D-DAY" : `D-${left}`;
   // 답안지의 치수(칠판 너비의 1%): 옆 여백, 줄 간격, 첫 줄, 아래에 비워 둘 높이("알림판 보기" 단추와 맨 아래 줄), 타이밍 마크의 자리
   const OMR_SIDE = 2.6, OMR_ROW = 2, OMR_TOP = 3.4, OMR_FOOT = 12.6, OMR_TRACK = [.55, 1.25];
-  // 머리줄의 빈 곳: 답란 한 줄(7 6 5 4 3 2 1 D). 오늘 남은 날의 칸 하나만 칠한다. 지나간 칸은 흐리게. 그 주가 아니면 아무것도 칠하지 않는다
+  // "수능 대박": 컴퓨터용 사인펜으로 쓴 손글씨. 글자마다 획을 따로 그린다(한 글자의 칸은 10×10, [옆으로 옮길 거리, 아래로 옮길 거리, 획])
+  const OMR_HAND = [
+    [0, 0, "M5.4 .5C5 2.2 3.5 3.8 1.2 4.8M4.9 2C6.1 3.2 7.5 4.1 9.2 4.6M.6 6.5C3.6 6.2 6.6 6.1 9.6 6.2M5.2 6.4C5.3 7.7 5.2 8.9 5 10"],
+    [10.8, .25, "M2.3 .5C2.2 1.6 2.2 2.5 2.4 3.3C4.3 3.4 6.2 3.3 8.3 3M.5 5.2C3.5 4.9 6.5 4.8 9.6 4.9M5.3 6.3C3.5 6.2 2.4 7.1 2.5 8.1C2.6 9.2 3.8 9.9 5.3 9.8C6.8 9.7 7.9 8.9 7.8 7.9C7.7 6.9 6.6 6.2 4.9 6.4"],
+    [24.6, -.15, "M1 2C2.4 1.8 3.7 1.8 5 1.9M1.2 2C1.1 3.8 1.1 5.6 1.3 7.3C2.7 7.5 4 7.4 5.4 7.1M6.7 .8C6.8 3.4 6.7 6 6.6 8.7M6.7 4.5C7.5 4.4 8.2 4.4 9 4.4M9.1 .2C9.2 3.4 9.1 6.7 9 10"],
+    [35.4, .2, "M1.2 .7C1.2 2.2 1.2 3.7 1.3 5.2M4.8 .6C4.8 2.1 4.8 3.7 4.9 5.2M1.3 2.8C2.4 2.7 3.6 2.7 4.8 2.7M1.3 5.2C2.5 5.1 3.7 5.1 4.9 5.1M7.4 .2C7.5 2.1 7.4 4.1 7.3 6.1M7.4 3C8.2 2.9 8.9 2.9 9.7 3M2 7.3C4 7.1 6 7 8.1 7.1C8.1 8.1 8 9.1 7.8 10"],
+  ];
+  const OMR_HAND_W = 45.4;
+  // x, y 는 왼쪽 위, h 는 글자의 키(칠판 너비의 1%)
+  const handWish = (x, y, h) => `<g transform="translate(${+x.toFixed(2)} ${+y.toFixed(2)}) scale(${+(h / 10).toFixed(3)})" fill="none" stroke="var(--mark)" stroke-width="1.02" stroke-linecap="round" stroke-linejoin="round" data-wish="수능 대박">` +
+    OMR_HAND.map(([dx, dy, d]) => `<path transform="translate(${dx} ${dy})" d="${d}"/>`).join("") + `</g>`;
+  // 머리줄의 빈 곳: 답란 한 줄(7 6 5 4 3 2 1 D). 오늘 남은 날의 칸 하나만 칠한다. 지나간 칸은 흐리게. 그 주가 아니면 아무것도 칠하지 않는다.
+  // 자리가 되면 답란 왼쪽에 손글씨 "수능 대박"을 함께 놓는다(둘을 함께 줄여 8할까지. 그보다 좁으면 답란만)
   function countRow(from, to) {
     const left = suneungLeft(nowDate()), LABELS = ["7", "6", "5", "4", "3", "2", "1", "D"], STEP = 2.7, n2 = v => +v.toFixed(2);
-    const f = Math.min(1, (to - from) / (LABELS.length * STEP));
+    const ROW0 = LABELS.length * STEP, fw = Math.min(1, (to - from) / (ROW0 + 1.5 + OMR_HAND_W * .25)), wish = fw >= .8;
+    const f = wish ? fw : Math.min(1, (to - from) / ROW0);
     if (f < .72) return "";
-    const step = STEP * f, x0 = (from + to) / 2 - (LABELS.length - 1) * step / 2, cy = 3.05, rx = n2(.86 * f), ry = n2(1.16 * f);
+    const ROW = ROW0 * f, WISH_H = 2.5 * f, WISH_W = OMR_HAND_W * WISH_H / 10, WISH_GAP = 1.5 * f;
+    const mid = (from + to) / 2 + (wish ? (WISH_W + WISH_GAP) / 2 : 0); // 손글씨를 함께 놓을 때는 둘을 묶어 가운데에
+    const step = STEP * f, x0 = mid - (LABELS.length - 1) * step / 2, cy = 3.05, rx = n2(.86 * f), ry = n2(1.16 * f);
     const marked = left >= 0 && left <= SUNEUNG_DAYS ? SUNEUNG_DAYS - left : -1;
-    return `<svg viewBox="0 0 100 5.6" xmlns="http://www.w3.org/2000/svg" class="count" data-left="${left}"><g font-size="${n2(1.2 * f)}" font-weight="bold" text-anchor="middle">` + LABELS.map((s, i) => {
+    return `<svg viewBox="0 0 100 5.6" xmlns="http://www.w3.org/2000/svg" class="count" data-left="${left}">` + (wish ? handWish(mid - ROW / 2 - WISH_GAP - WISH_W, cy - WISH_H / 2 - .12 * f, WISH_H) : "") +
+      `<g font-size="${n2(1.2 * f)}" font-weight="bold" text-anchor="middle">` + LABELS.map((s, i) => {
       const x = n2(x0 + i * step);
       if (i === marked) return `<ellipse class="ping" cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="var(--mark)" stroke-width=".1"/><ellipse cx="${x}" cy="${cy}" rx="${n2(rx * 1.04)}" ry="${n2(ry * 1.04)}" fill="var(--mark)" data-marked="${s}"/>`;
       const dim = i < marked ? ` opacity=".45"` : ``;
@@ -6707,7 +6794,9 @@
     const W = board.clientWidth, H = +(board.clientHeight / W * 100).toFixed(2), left = suneungLeft(nowDate()), covered = $("widget").hidden, n2 = v => +v.toFixed(2);
     const tc = $("cover-timer"), b = board.getBoundingClientRect(), r = covered && !tc.hidden ? tc.getBoundingClientRect() : null;
     const band = r && r.height ? [(r.top - b.top - board.clientTop) / W * 100, (r.bottom - b.top - board.clientTop) / W * 100] : null;
-    const key = [H, left, covered ? "c" : "", band ? band.map(v => v.toFixed(1)) : ""].join("|");
+    // "알림판 보기" 단추의 왼쪽 끝: 필적 확인란은 그 왼쪽에 놓는다
+    const sb = covered ? $("btn-show").getBoundingClientRect() : null, btnL = sb && sb.width ? (sb.left - b.left - board.clientLeft) / W * 100 : 100;
+    const key = [H, left, covered ? "c" : "", band ? band.map(v => v.toFixed(1)) : "", btnL.toFixed(1)].join("|");
     if (key === omrKey) return;
     omrKey = key;
     const rows = Math.max(1, Math.floor((H - OMR_FOOT - OMR_TOP) / OMR_ROW) + 1), y = k => n2(OMR_TOP + k * OMR_ROW);
@@ -6734,6 +6823,15 @@
       body += `<g font-size=".74" font-weight="bold" text-anchor="end" fill="var(--print)" opacity=".62" data-groups="${groups}">`;
       for (let g = 0; g < groups; g++) for (let k = 0; k < rows; k++) if (free(k)) body += `<text x="${n2(OMR_SIDE + g * T + gut - .5)}" y="${n2(y(k) + .26)}">${g * rows + k + 1}</text>`;
       body += `</g>`;
+      // 필적 확인란: 답란 아래 왼쪽, "알림판 보기" 단추 옆의 빈 자리에. 사인펜 손글씨로 "수능 대박"
+      const WISH_H = 2.6, CELL = 6.2, PAD = 1.3, boxW = CELL + PAD * 2 + OMR_HAND_W * WISH_H / 10, boxY = y(rows - 1) + OMR_ROW / 2 + .9, boxH = 3.7;
+      if (OMR_SIDE + boxW + 1.5 <= btnL) {
+        body += `<g data-wishbox="${n2(boxW)}"><rect x="${OMR_SIDE}" y="${n2(boxY)}" width="${n2(boxW)}" height="${boxH}" fill="none" stroke="var(--print)" stroke-width=".1" opacity=".8"/>` +
+          `<path d="M${n2(OMR_SIDE + CELL)} ${n2(boxY)}v${boxH}" fill="none" stroke="var(--print)" stroke-width=".1" opacity=".8"/>` +
+          `<text x="${n2(OMR_SIDE + CELL / 2)}" y="${n2(boxY + 1.72)}" font-size=".92" font-weight="bold" text-anchor="middle" fill="var(--print)" opacity=".9">필적</text>` +
+          `<text x="${n2(OMR_SIDE + CELL / 2)}" y="${n2(boxY + 2.86)}" font-size=".92" font-weight="bold" text-anchor="middle" fill="var(--print)" opacity=".9">확인란</text>` +
+          handWish(OMR_SIDE + CELL + PAD, boxY + (boxH - WISH_H) / 2 - .08, WISH_H) + `</g>`;
+      }
       if (!band) {
         // 남은 날: 다섯 칸이 글자 하나, 일곱 줄. 큰 타이머가 뜨는 높이(칠판의 34%)에 맞춘다
         const g0 = (groups - word.length) / 2, k0 = Math.max(1, Math.min(rows - 8, Math.round((H * .34 - OMR_TOP) / OMR_ROW) - 3));
@@ -6782,6 +6880,140 @@
       `<path d="M4.4 -.55H11.6M4.4 .6H9.6M13.2 -.55H19.6M11.4 .6H17.4" fill="none" stroke="#e9ebe4" stroke-width=".42" stroke-linecap="round" opacity=".85"/>` + // 몸통에 찍힌 흰 글씨
       `</g></svg>`;
   })();
+  // ---- 시험기간 테마: 갱지에 찍은 시험지. 찍힌 것은 반듯한 검정, 손으로 적은 것은 빨간 색연필과 연필 ----
+  // 손으로 그은 것들(반지름 1 인 칸에 그린다): 끝이 겹치는 동그라미, 빗금, 체크
+  const EXAM_RING = "M.74 -.66C.22 -1.14 -.76 -1.06 -1.02 -.26C-1.28 .54 -.6 1.1 .18 1.04C.92 .98 1.2 .2 1 -.4C.86 -.8 .48 -1.02 .04 -1.08";
+  const EXAM_SLASH = "M-.82 .96C-.3 .36 .32 -.38 .88 -1.02";
+  const EXAM_CHECK = "M-.9 -.1C-.5 .3 -.25 .62 -.05 .98C.3 .1 .8 -.72 1.36 -1.3";
+  // 손으로 쓴 100(숫자의 키 10, 너비 21.6): 채점한 점수처럼 빨간 색연필로 쓰고 밑줄을 두 번 긋는다
+  const EXAM_100 = "M1.6 2.6C2.8 2 3.7 1.2 4.3 .3C4.4 3.5 4.3 6.7 4.1 9.8M10.5 .5C8.4 .4 7.4 2.9 7.5 5.3C7.6 7.8 8.6 9.7 10.3 9.6C12.1 9.5 13.1 7.4 13 4.9C12.9 2.5 12 .7 10.1 .6M18.1 .6C16.1 .7 15.1 3 15.2 5.5C15.3 7.9 16.5 9.6 18.2 9.5C20 9.4 20.8 7.2 20.7 4.8C20.6 2.4 19.6 .6 17.7 .7";
+  const EXAM_100_LINES = "M-.6 11.7C6.5 11.2 14 11.1 22.4 11.4M.4 13.1C7 12.7 14.4 12.6 21.6 12.8";
+  const EXAM_100_W = 21.6;
+  // x, y 는 왼쪽 위, h 는 숫자의 키(칠판 너비의 1%), turn 은 기울기
+  const hundred = (x, y, h, turn) => `<g transform="translate(${+x.toFixed(2)} ${+y.toFixed(2)}) rotate(${turn}) scale(${+(h / 10).toFixed(3)})" fill="none" stroke="var(--redpen)" stroke-linecap="round" stroke-linejoin="round" data-score="100">` +
+    `<path d="${EXAM_100}" stroke-width="1.05"/><path d="${EXAM_100_LINES}" stroke-width=".72"/></g>`;
+  const examMd = d => `${d.getMonth() + 1}-${d.getDate()}`;
+  // 머리줄의 빈 곳: 날짜 한 줄(위에 요일, 아래에 날짜). 지난 날은 연필 빗금, 오늘은 빨간 동그라미, 시험 날은 검게 찍힌 칸.
+  // 시험 전에는 시험 첫날까지 여드레, 시험 기간에는 마지막 날까지 여드레, 시험이 가깝지 않으면 이번 주(월~일)를 놓는다.
+  // 자리가 넉넉하면 왼쪽에 손으로 쓴 100점을 함께 놓는다
+  function dateStrip(from, to) {
+    const t = nowDate(), t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()), span = examSpan(t), left = examLeft(t), near = left <= EXAM_DAYS, n2 = v => +v.toFixed(2);
+    const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    let days;
+    if (near) {
+      const end = span.from > t0 ? span.from : Math.round((span.to - t0) / DAY) <= 7 ? span.to : add(t0, 7);
+      days = Array.from({ length: 8 }, (_, i) => add(end, i - 7));
+    } else {
+      const mon = add(t0, -((t0.getDay() + 6) % 7));
+      days = Array.from({ length: 7 }, (_, i) => add(mon, i));
+    }
+    const STEP = 2.75, ROW = days.length * STEP, SCORE_H = 2, SCORE_W = EXAM_100_W * SCORE_H / 10, SCORE_GAP = 1.7, score = to - from >= ROW + SCORE_GAP + SCORE_W + .8;
+    const f = score ? 1 : Math.min(1, (to - from) / ROW);
+    if (f < .72) return "";
+    const mid = (from + to) / 2 + (score ? (SCORE_W + SCORE_GAP) / 2 : 0), step = STEP * f, x0 = mid - (days.length - 1) * step / 2, cy = 3.6;
+    const TILT = [-7, 4, -2, 6, -5, 3, -4, 5];
+    return `<svg viewBox="0 0 100 5.6" xmlns="http://www.w3.org/2000/svg" class="strip" data-left="${Number.isFinite(left) ? left : ""}" data-days="${examMd(days[0])}~${examMd(days[days.length - 1])}">` +
+      (score ? hundred(mid - ROW / 2 - SCORE_GAP - SCORE_W, cy - 1.66, SCORE_H, -5) : "") + `<g text-anchor="middle">` + days.map((d, i) => {
+      const x = n2(x0 + i * step), past = d < t0, today = +d === +t0, exam = near && d >= span.from && d <= span.to, wd = d.getDay(), md = examMd(d), dim = past ? ` opacity=".55"` : ``;
+      return `<text x="${x}" y="${n2(cy - 1.58 * f)}" font-size="${n2(.86 * f)}" fill="${wd === 0 ? "var(--redpen-deep)" : wd === 6 ? "var(--sky)" : "var(--sub)"}"${dim}>${"일월화수목금토"[wd]}</text>` +
+        (exam ? `<rect x="${n2(x - 1.1 * f)}" y="${n2(cy - 1.08 * f)}" width="${n2(2.2 * f)}" height="${n2(2.16 * f)}" rx="${n2(.2 * f)}" fill="var(--print)"${dim} data-exam="${md}"/>` : ``) +
+        `<text x="${x}" y="${n2(cy + .58 * f)}" font-size="${n2(1.62 * f)}" font-weight="bold" fill="${exam ? "var(--panel)" : past ? "var(--past)" : "var(--ink)"}" data-day="${md}">${d.getDate()}</text>` +
+        (past ? `<path transform="translate(${x} ${cy}) rotate(${TILT[i % 8]}) scale(${n2(.98 * f)})" d="${EXAM_SLASH}" fill="none" stroke="${exam ? "var(--panel)" : "var(--pencil)"}" stroke-width=".17" stroke-linecap="round" opacity=".9" data-crossed="${md}"/>` : ``) +
+        (today ? `<g transform="translate(${x} ${n2(cy - .06)}) rotate(-9) scale(${n2(1.42 * f)} ${n2(1.24 * f)})" fill="none" stroke="var(--redpen)" stroke-width=".15" stroke-linecap="round" data-today="${md}"><path d="${EXAM_RING}" opacity=".3"/><path class="draw" pathLength="100" d="${EXAM_RING}"/></g>` : ``);
+    }).join("") + `</g></svg>`;
+  }
+  // 시험지를 그린다. 평소에는 왼쪽 위 귀퉁이의 스테이플러 심만, 알림판을 가려 둔 동안에는 채점한 시험지 한 장:
+  // 제목 칸(시험 이름과 남은 날), 가운데 줄로 나눈 두 단의 문항, 문항마다 빨간 동그라미, 구석에 손으로 쓴 100점.
+  // 가려 둔 동안 큰 타이머가 떠 있으면 그 높이의 문항은 비운다
+  const SHEET_SIDE = 3.4, SHEET_TOP = 3, SHEET_FOOT = 12.6, SHEET_Q = 7.4, SHEET_TITLE = 5.4;
+  let sheetKey = "";
+  function renderSheet() {
+    const box = $("exam-sheet"), board = document.querySelector(".board");
+    if (themeNow() !== "exam" || !board.clientWidth) {
+      if (sheetKey) { box.replaceChildren(); sheetKey = ""; }
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const W = board.clientWidth, H = +(board.clientHeight / W * 100).toFixed(2), covered = $("widget").hidden, n2 = v => +v.toFixed(2);
+    const t = nowDate(), span = examSpan(t), left = examLeft(t);
+    const tc = $("cover-timer"), b = board.getBoundingClientRect(), r = covered && !tc.hidden ? tc.getBoundingClientRect() : null;
+    const band = r && r.height ? [(r.top - b.top - board.clientTop) / W * 100, (r.bottom - b.top - board.clientTop) / W * 100] : null;
+    const key = [H, covered ? "c" : "", left, span ? span.name : "", band ? band.map(v => v.toFixed(1)) : ""].join("|");
+    if (key === sheetKey) return;
+    sheetKey = key;
+    // 스테이플러 심: 그늘, 심, 심 위의 빛
+    let body = `<g fill="none" stroke-linecap="round" data-staple="1"><path d="M.7 1.72L1.74 .68" stroke="rgba(29, 28, 26, .26)" stroke-width=".3"/><path d="M.62 1.62L1.66 .58" stroke="#85847f" stroke-width=".2"/><path d="M.76 1.48L1.52 .72" stroke="#d2d1cb" stroke-width=".06"/></g>`;
+    if (covered) {
+      const X0 = SHEET_SIDE, X1 = 100 - SHEET_SIDE, Y0 = SHEET_TOP, boxW = X1 - X0 - 16.5, cellW = 13.5, word = !Number.isFinite(left) ? "" : left === 0 ? "D-DAY" : `D-${left}`;
+      // 제목 칸: 굵고 가는 두 겹 테두리, 왼쪽에 시험 이름, 오른쪽 칸에 남은 날
+      const name = (span && span.name ? span.name : "지필평가").replace(/[<>&"]/g, ""), room = boxW - (word ? cellW : 0) - 3.8;
+      const est = [...name].reduce((w, ch) => w + (/[\u3131-\uD7A3]/.test(ch) ? 2.2 : 1.2), 0);
+      body += `<g data-title="${name}"><rect x="${X0}" y="${Y0}" width="${n2(boxW)}" height="${SHEET_TITLE}" fill="none" stroke="var(--print)" stroke-width=".17"/>` +
+        `<rect x="${n2(X0 + .32)}" y="${n2(Y0 + .32)}" width="${n2(boxW - .64)}" height="${n2(SHEET_TITLE - .64)}" fill="none" stroke="var(--print)" stroke-width=".05"/>` +
+        `<text x="${n2(X0 + 1.9)}" y="${n2(Y0 + 3.5)}" font-size="2.2" font-weight="bold" fill="var(--print)"${est > room ? ` textLength="${n2(room)}" lengthAdjust="spacingAndGlyphs"` : ``}>${name}</text>` +
+        (word ? `<path d="M${n2(X0 + boxW - cellW)} ${n2(Y0 + .32)}V${n2(Y0 + SHEET_TITLE - .32)}" fill="none" stroke="var(--print)" stroke-width=".05"/>` +
+          `<text x="${n2(X0 + boxW - cellW / 2)}" y="${n2(Y0 + 3.68)}" font-size="2.7" font-weight="bold" text-anchor="middle" fill="var(--print)" data-word="${word}">${word}</text>` : ``) + `</g>`;
+      // 점수 자리: 손으로 쓴 100
+      body += hundred(X1 - 12.6, Y0 + .9, 4, -7);
+      // 두 단의 문항. 문항 하나는 번호, 글줄 셋, 선택지 다섯(하나에 연필 체크), 번호 위의 빨간 동그라미
+      const yq = Y0 + SHEET_TITLE + 2.2, rows = Math.max(1, Math.floor((H - SHEET_FOOT - yq) / SHEET_Q));
+      const free = k => !band || yq + (k + 1) * SHEET_Q < band[0] - .4 || yq + k * SHEET_Q > band[1] + .4;
+      let rule = "", marks = "", rings = "", print = "";
+      for (let k = 0; k < rows; k++) {
+        if (!free(k)) continue;
+        let n = 1;
+        while (k + n < rows && free(k + n)) n++;
+        rule += `M50 ${n2(yq + k * SHEET_Q - .5)}V${n2(yq + (k + n) * SHEET_Q - 1.3)}`;
+        k += n;
+      }
+      for (let c = 0; c < 2; c++) for (let k = 0; k < rows; k++) {
+        if (!free(k)) continue;
+        const no = c * rows + k + 1, xc = c ? 51.9 : X0 + .2, y = yq + k * SHEET_Q, full = (c ? X1 : 48.1) - xc - 3.6, bx = xc + 3.6, sp = full / 5, pick = (no * 3 + 1) % 5;
+        print += `<text x="${n2(xc + 2.6)}" y="${n2(y + 1.72)}" font-size="1.7" font-weight="bold" text-anchor="end" opacity=".84">${no}.</text>`;
+        [1, .86 + .12 * (no * 37 % 3) / 2, [.42, .63, .3, .55][no % 4]].forEach((w, i) => { print += `<rect x="${n2(bx)}" y="${n2(y + .62 + i * 1.2)}" width="${n2(full * w)}" height=".36" rx=".18" opacity=".2"/>`; });
+        for (let j = 0; j < 5; j++) {
+          const cx = n2(bx + j * sp + .56), cyq = n2(y + 5.08);
+          print += `<circle cx="${cx}" cy="${cyq}" r=".54" fill="none" stroke="var(--print)" stroke-width=".06" opacity=".62"/><text x="${cx}" y="${n2(y + 5.32)}" font-size=".68" font-weight="bold" text-anchor="middle" opacity=".62">${j + 1}</text>` +
+            `<rect x="${n2(bx + j * sp + 1.5)}" y="${n2(y + 4.92)}" width="${n2(sp * (.34 + .1 * ((no + j) % 3)))}" height=".32" rx=".16" opacity=".16"/>`;
+          if (j === pick) marks += `<path transform="translate(${cx} ${cyq}) scale(.74)" d="${EXAM_CHECK}"/>`;
+        }
+        rings += `<path transform="translate(${n2(xc + 1.6)} ${n2(y + 1.1)}) rotate(${no * 29 % 17 - 8}) scale(2.05 1.62)" d="${EXAM_RING}" data-ring="${no}"/>`;
+      }
+      body += `<path d="${rule}" fill="none" stroke="var(--print)" stroke-width=".07" opacity=".7" data-rule="${rows}"/>` +
+        `<g fill="var(--print)">${print}</g>` +
+        `<g fill="none" stroke="var(--pencil)" stroke-width=".26" stroke-linecap="round" stroke-linejoin="round" opacity=".9">${marks}</g>` +
+        `<g fill="none" stroke="var(--redpen)" stroke-width=".135" stroke-linecap="round" opacity=".92">${rings}</g>`;
+    }
+    box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-left="${Number.isFinite(left) ? left : ""}">${body}</svg>`;
+  }
+  // 아래 구석: 책상 위의 지우개와 연필, 채점하는 빨간 색연필(종이를 돌돌 벗겨 쓰는 것)
+  const PENCILS = (() => {
+    let seam = "";
+    for (let x = 7; x < 34; x += 3.4) seam += `M${x.toFixed(1)} -2.1L${(x + 1.5).toFixed(1)} 2.1`;
+    return `<svg viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg">` +
+      // 연필: 그늘, 나무와 심, 몸통(위아래 두 면), 쇠테와 지우개
+      `<g transform="translate(20 28.6) rotate(-17)">` +
+      `<path d="M-1 2.6H45" fill="none" stroke="rgba(29, 28, 26, .22)" stroke-width="1.4" stroke-linecap="round"/>` +
+      `<path d="M0 -1.6L-5.4 0L0 1.6Z" fill="#d8bb8e"/><path d="M-3.5 -.56L-5.4 0L-3.5 .56Z" fill="#3a3936"/>` +
+      `<rect x="0" y="-1.6" width="37" height="3.2" fill="#c7a544"/><rect x="0" y=".5" width="37" height="1.1" fill="#a3842f"/><path d="M0 -.55H37" fill="none" stroke="#dcc071" stroke-width=".3"/>` +
+      `<rect x="37" y="-1.7" width="3.4" height="3.4" fill="#a8a7a2"/><path d="M38.1 -1.7V1.7M39.3 -1.7V1.7" fill="none" stroke="#7f7e79" stroke-width=".3"/>` +
+      `<rect x="40.4" y="-1.5" width="3.6" height="3" rx="1" fill="#c68d86"/></g>` +
+      // 빨간 색연필: 그늘, 굵은 심, 돌돌 감긴 종이 몸통, 종이의 이음매
+      `<g transform="translate(27 20) rotate(-31)">` +
+      `<path d="M0 3.4H38" fill="none" stroke="rgba(29, 28, 26, .22)" stroke-width="1.6" stroke-linecap="round"/>` +
+      `<path d="M4.6 -1.5L-.6 -.75C-1.5 -.4 -1.5 .4 -.6 .75L4.6 1.5Z" fill="var(--redpen)"/>` +
+      `<rect x="4.4" y="-2.1" width="33.6" height="4.2" rx=".7" fill="#a92f26"/><rect x="4.4" y=".7" width="33.6" height="1.4" rx=".6" fill="#8a231c"/>` +
+      `<path d="${seam}" fill="none" stroke="#d2776d" stroke-width=".32" stroke-linecap="round" opacity=".7"/>` +
+      `<path d="M4.4 -2.1C5.3 -.9 5.3 .9 4.4 2.1" fill="none" stroke="#e7d9c3" stroke-width=".5"/></g>` +
+      // 지우개: 그늘, 닳은 몸통, 종이 띠, 가루
+      `<g transform="translate(11.5 22.8) rotate(-11)">` +
+      `<rect x="-7.4" y="-3.4" width="16.4" height="8.6" rx="1.4" fill="rgba(29, 28, 26, .2)"/>` +
+      `<path d="M-6.6 -4.4H7C7.8 -4.4 8.4 -3.8 8.4 -3V3C8.4 3.8 7.8 4.4 7 4.4H-5.4C-7 4.2 -8.2 2.6 -8.3 .6C-8.4 -1.6 -7.8 -3.6 -6.6 -4.4Z" fill="#f2f0e8"/>` +
+      `<rect x="-2.8" y="-4.7" width="11.5" height="9.4" rx=".7" fill="#35588f"/><rect x="-2.8" y="-1.5" width="11.5" height="3" fill="#e9e7df"/></g>` +
+      `<path d="M2.6 28.6c.7-.5 1.3-.3 1.7.3M21.4 30.9c.5-.6 1.2-.6 1.8-.1M6.4 30.2c.6-.3 1.1-.1 1.4.4" fill="none" stroke="#6b6861" stroke-width=".42" stroke-linecap="round"/>` +
+      `</svg>`;
+  })();
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -6798,6 +7030,7 @@
     hangul: { head: jamoRow, foot: BYEORU },
     maple: { head: mapleHead, foot: BROOM, key: () => String(mapleDay(nowDate())) },
     suneung: { head: countRow, foot: DESK, key: () => String(suneungLeft(nowDate())) },
+    exam: { head: dateStrip, foot: PENCILS, key: () => { const t = nowDate(), x = examSpan(t); return [feedDay(t), x ? +x.from : "", x ? +x.to : ""].join("|"); } },
     snow: { foot: SNOWMAN },
     rain: { head: doodles, foot: UMBRELLA },
     summer: { head: floats, foot: DUCK },
