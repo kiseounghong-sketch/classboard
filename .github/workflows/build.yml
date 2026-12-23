@@ -1,11 +1,19 @@
 # main 에 올릴 때마다: (1) 칠판용 APK 를 만들어 "최신 버전" 릴리스에 올리고 (2) 입력 페이지(web/)를 GitHub Pages 에 게시하고
+# 날마다 새벽(04:40)에도 돈다: 급식과 학사일정을 나이스에서 새로 받아 (2)(3)과 함께 올린다. 이때는 APK 를 만들지 않는다.
 # (3) 같은 것을 파이어베이스 호스팅(<프로젝트>.firebaseapp.com, <프로젝트>.web.app)에도 올린다. 학교망이 github.io 와 web.app 을 막아서 칠판과 교무실은 firebaseapp.com 을 쓴다.
 name: build
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "40 19 * * *" # 한국 시각 04:40
   workflow_dispatch:
+    inputs:
+      feed:
+        description: "급식·학사일정 파일(neis.json)의 내용. 다른 곳에서 미리 받아 둔 것을 바로 올릴 때만 넣는다. 비워 두면 평소처럼 만든다"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -18,6 +26,7 @@ concurrency:
 
 jobs:
   apk:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,11 +72,22 @@ jobs:
         run: |
           cp -r board/fonts web/fonts
           cp board/board.html web/board.html
+      # 급식과 학사일정: 칠판은 학교 인터넷 때문에 나이스에 직접 닿지 못하는 일이 많다. 그래서 여기서 대신 받아 입력 페이지와 같은 곳에 올리고,
+      # 칠판 화면(board.html)이 그 파일(neis.json)을 읽는다. 저장소 비밀값 NEIS_SCHOOL("교육청코드,학교코드")이 없으면 올라 있던 파일을 그대로 둔다 (tools/neis-feed.py)
       - if: steps.pages.outputs.on == 'true'
+        name: Fetch meals and the school calendar
+        id: feed
+        env:
+          NEIS_SCHOOL: ${{ secrets.NEIS_SCHOOL }}
+        run: |
+          python3 tools/neis-feed.py --check
+          python3 tools/neis-feed.py --out web/neis.json --keep https://classboard-82f65.firebaseapp.com/neis.json --keep https://kiseounghong-sketch.github.io/classboard/neis.json
+      # 날마다 도는 때에는 급식을 새로 받았을 때만 다시 게시한다
+      - if: steps.pages.outputs.on == 'true' && (github.event_name != 'schedule' || steps.feed.outputs.fresh == 'true')
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
-      - if: steps.pages.outputs.on == 'true'
+      - if: steps.pages.outputs.on == 'true' && (github.event_name != 'schedule' || steps.feed.outputs.fresh == 'true')
         id: deploy
         uses: actions/deploy-pages@v4
 
@@ -92,11 +112,22 @@ jobs:
         run: |
           cp -r board/fonts web/fonts
           cp board/board.html web/board.html
+      # 급식과 학사일정: 칠판은 학교 인터넷 때문에 나이스에 직접 닿지 못하는 일이 많다. 그래서 여기서 대신 받아 입력 페이지와 같은 곳에 올리고,
+      # 칠판 화면(board.html)이 그 파일(neis.json)을 읽는다. 저장소 비밀값 NEIS_SCHOOL("교육청코드,학교코드")이 없으면 올라 있던 파일을 그대로 둔다 (tools/neis-feed.py)
       - if: steps.key.outputs.on == 'true'
+        name: Fetch meals and the school calendar
+        id: feed
+        env:
+          NEIS_SCHOOL: ${{ secrets.NEIS_SCHOOL }}
+        run: |
+          python3 tools/neis-feed.py --check
+          python3 tools/neis-feed.py --out web/neis.json --keep https://classboard-82f65.firebaseapp.com/neis.json --keep https://kiseounghong-sketch.github.io/classboard/neis.json
+      # 날마다 도는 때에는 급식을 새로 받았을 때만 다시 게시한다
+      - if: steps.key.outputs.on == 'true' && (github.event_name != 'schedule' || steps.feed.outputs.fresh == 'true')
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: steps.key.outputs.on == 'true'
+      - if: steps.key.outputs.on == 'true' && (github.event_name != 'schedule' || steps.feed.outputs.fresh == 'true')
         name: Deploy to Firebase Hosting
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

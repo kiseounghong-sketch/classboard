@@ -68,8 +68,11 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
 
 (async () => {
   const b = await chromium.launch();
-  const open = async (data, when, viewport = { width: 1920, height: 1080 }, dpr = 1) => {
+  // feed: 급식·학사일정 파일(neis.json)을 달라는 요청에 답하는 함수. 주지 않으면 빈 파일로 답한다 (점검이 인터넷에 기대지 않게)
+  const NO_FEED = route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+  const open = async (data, when, viewport = { width: 1920, height: 1080 }, dpr = 1, feed = NO_FEED) => {
     const ctx = await b.newContext({ viewport, deviceScaleFactor: dpr, timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+    await ctx.route(/\/neis\.json(\?|$)/, feed);
     const p = await ctx.newPage();
     p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
     await p.clock.install({ time: new Date(when) });
@@ -1438,9 +1441,12 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     }
     // (https://classboard.local/ 은 앱이 기기 안의 사진 파일로 돌려주는 주소다.
     //  공지 글꼴의 둘째 주소는 이 글꼴이 들어 있지 않은 예전 앱이 받아 쓰는 길이다: 글꼴이 든 이 앱에서는 첫 주소에서 끝나 쓰이지 않는다.
-    //  https://example.com/ 은 예시 공지의 QR코드에 담는 글자다: 칠판은 그 주소를 열지 않는다)
+    //  https://example.com/ 은 예시 공지의 QR코드에 담는 글자다: 칠판은 그 주소를 열지 않는다.
+    //  급식·학사일정 파일(neis.json)을 받는 세 주소는 화면 파일을 받는 곳과 같다: 주소 뒤에 neis.json 만 붙여 읽는다)
     const FONT_BACKUP = 'https://classboard-82f65.firebaseapp.com/fonts/NanumGothicR.woff2';
-    ok(html.split(FONT_BACKUP).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '').replace(/https:\/\/example\.com\/class-tshirt/g, '')), 'the packaged file names no network address but the notice font’s backup');
+    const FEED_LINE = 'const FEED_HOSTS = ["https://classboard-82f65.firebaseapp.com/", "https://classboard-82f65.web.app/", "https://kiseounghong-sketch.github.io/classboard/"];';
+    ok(html.split(FONT_BACKUP).length === 2 && html.split(FEED_LINE).length === 2 && !/https?:\/\//.test(html.replace(FONT_BACKUP, '').replace(FEED_LINE, '').replace(/http:\/\/www\.w3\.org\/[^"']*/g, '').replace(/https:\/\/classboard\.local\//g, '').replace(/https:\/\/example\.com\/class-tshirt/g, '')),
+      'the packaged file names no network address but the notice font’s backup and the three places the meals file is read from');
     const p = await open(real, T('10:35'));
     const asked = []; p.on('request', r => asked.push(r.url()));
     await p.reload(); await p.evaluate(() => document.fonts.ready);
@@ -1648,6 +1654,116 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.clock.runFor(12 * 60000); await p.waitForTimeout(450); // 10:47: 3교시 시작 5분 뒤
     ok(!(await onCal()) && !(await vis(p, '#btn-cal')), 'covered in class: the calendar closes and its button hides', JSON.stringify([await onCal(), await vis(p, '#btn-cal')]));
     ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'calendar: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 급식과 학사일정 파일 (neis.json)
+  // 칠판이 나이스에 닿지 못해 앱이 급식과 학사일정을 주지 못해도, 화면이 입력 페이지 주소에서 파일을 받아 채운다
+  {
+    console.log('[meals and calendar file]');
+    const HOSTS = ['https://classboard-82f65.firebaseapp.com/neis.json', 'https://classboard-82f65.web.app/neis.json', 'https://kiseounghong-sketch.github.io/classboard/neis.json'];
+    const bare = Object.assign({}, real); delete bare.meals; delete bare.events; delete bare.grad;
+    const FEED = { v: 1, madeAt: '2026-12-10T04:40+09:00',
+      meals: { '2026-12-09': { lunch: ['어제밥'], dinner: [] }, '2026-12-10': { lunch: ['보리밥', '된장찌개'], dinner: ['카레라이스'] }, '2026-12-11': { lunch: ['비빔밥'], dinner: [] }, '2026-12-14': { lunch: ['잡곡밥'], dinner: [] } },
+      schedule: { from: '2026-12-10', to: '2027-02-20', events: [
+        { d: '2026-12-12', n: '토요휴업일', o: true, g: [1, 2, 3] },
+        { d: '2026-12-15', n: '전국연합학력평가', o: false, g: [2] },
+        { d: '2026-12-16', n: '2학기 2차 지필평가(1,2학년)', o: false, g: [1, 2] },
+        { d: '2026-12-17', n: '2학기 2차 지필평가(1,2학년)', o: false, g: [1, 2] },
+        { d: '2026-12-30', n: '겨울방학식', o: false, g: [1, 2, 3] },
+        { d: '2026-12-31', n: '겨울방학', o: true, g: [1, 2, 3] },
+        { d: '2027-02-05', n: '제45회 졸업식', o: false, g: [3] },
+      ] } };
+    const give = (body, asked) => route => { if (asked) asked.push(route.request().url().split('?')[0]); return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: typeof body === 'string' ? body : JSON.stringify(body) }); };
+    const wait = async (p, fn, arg) => { for (let i = 0; i < 60; i++) { if (await p.evaluate(fn, arg)) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+    const meal = p => p.evaluate(() => { const b = document.querySelector('#meal-box'); return b.hidden ? '' : b.innerText.replace(/\s+/g, ' ').trim(); });
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    // 급식 판을 넘길 수 있는 데까지 넘기며 바라는 쪽(다음 급식일)을 찾는다
+    const turn = async (p, want) => {
+      let m = await meal(p);
+      for (let i = 0; i < 4 && !want.test(m) && await p.evaluate(() => { const n = document.querySelector('#meal-next'); return !n.disabled && !n.hidden && n.getBoundingClientRect().width > 0; }); i++) {
+        await p.click('#meal-next'); await p.waitForTimeout(450); m = await meal(p);
+      }
+      return m;
+    };
+
+    // 파일을 받지 못하면 예전과 같다: 급식 판도 시험·방학 D-day 도 없다
+    // (끊긴 요청은 브라우저가 스스로 콘솔에 적는다. 화면이 낸 오류가 아니므로 그 줄은 빼고 본다)
+    let p = await open(bare, T('10:35'), undefined, 1, route => route.abort());
+    await new Promise(r => setTimeout(r, 400));
+    ok(await meal(p) === '' && !/지필|방학/.test(await txt(p, '#head')), 'no file: no meal box, no exam or vacation in the header', await txt(p, '#head'));
+    ok(p.errs.filter(e => !/Failed to load resource/.test(e)).length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'no file: a failed download is quiet (nothing reported to the app)', JSON.stringify([p.errs, await calls(p)]));
+    await p.context().close();
+    // 빈 파일도 마찬가지
+    p = await open(bare, T('10:35'));
+    await new Promise(r => setTimeout(r, 400));
+    ok(await meal(p) === '' && !/지필|방학/.test(await txt(p, '#head')) && p.errs.length === 0, 'empty file: nothing changes, no errors', JSON.stringify(p.errs));
+    await p.context().close();
+
+    // 첫 주소에서 받는다: 오늘 급식, 다음 급식일, 가장 가까운 시험과 방학(우리 학년 것만)
+    let asked = [];
+    p = await open(bare, T('10:35'), undefined, 1, give(FEED, asked));
+    ok(await wait(p, () => !document.querySelector('#meal-box').hidden), 'file: the meal box appears once the file arrives');
+    let m = await meal(p);
+    ok(/보리밥/.test(m) && /된장찌개/.test(m) && !/어제밥|비빔밥/.test(m), 'file: today\'s lunch from the file', m);
+    ok(asked.length === 1 && asked[0] === HOSTS[0], 'file: asked the first address only', JSON.stringify(asked));
+    const dd = await txt(p, '#ddays');
+    ok(/2학기 2차 지필평가 D-6/.test(dd) && /겨울방학 D-20/.test(dd) && !/학력평가|토요휴업|졸업/.test(dd), 'file: the nearest exam and vacation of our grade count down in the header (names tidied, other grades left out)', dd);
+    m = await turn(p, /내일의 급식메뉴/);
+    ok(/내일의 급식메뉴/.test(m) && /비빔밥/.test(m), 'file: the next meal day (tomorrow) comes from the file too', m);
+    await fits(p, 'meals from the file');
+    ok(p.errs.length === 0 && !(await calls(p)).some(c => c.startsWith('error:')), 'file: no page errors', JSON.stringify([p.errs, await calls(p)]));
+    // 인터넷이 끊겨도 받아 둔 것으로 그린다
+    await p.context().unroute(/\/neis\.json(\?|$)/);
+    await p.context().route(/\/neis\.json(\?|$)/, route => route.abort());
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    ok(/보리밥/.test(await meal(p)) && /지필평가/.test(await txt(p, '#ddays')), 'file: kept on the device, shown again without the network', await meal(p));
+    await p.context().close();
+
+    // 앱이 준 것이 있으면 그쪽이 먼저다 (급식, D-day)
+    p = await open(real, T('10:35'), undefined, 1, give(FEED));
+    await new Promise(r => setTimeout(r, 400));
+    m = await meal(p);
+    ok(m !== '' && !/보리밥/.test(m), 'app data wins: the app\'s own meals stay', m);
+    ok(await txt(p, '#ddays') === '2학기 2차 지필평가 D-4 겨울방학 D-20', 'app data wins: the app\'s own d-days stay (same names are not doubled)', await txt(p, '#ddays'));
+    await p.context().close();
+
+    // 첫 주소가 막혀 있으면 다음 주소에서 받는다
+    asked = [];
+    p = await open(bare, T('10:35'), undefined, 1, route => { const u = route.request().url().split('?')[0]; asked.push(u); return u === HOSTS[0] ? route.abort() : give(FEED)(route); });
+    ok(await wait(p, () => !document.querySelector('#meal-box').hidden) && asked.join() === HOSTS.slice(0, 2).join(), 'first address blocked: the second one answers', JSON.stringify(asked));
+    await p.context().close();
+
+    // 모양이 틀린 파일은 쓰지 않는다
+    for (const [name, body] of [['not json', '<html>차단되었습니다</html>'], ['a list', '[1,2]'], ['wrong fields', JSON.stringify({ meals: { today: 'x', '2026-12-10': { lunch: 'rice' } }, schedule: { events: [{ d: 'soon', n: 3 }] } })]]) {
+      p = await open(bare, T('10:35'), undefined, 1, give(body));
+      await new Promise(r => setTimeout(r, 400));
+      ok(await meal(p) === '' && !(await vis(p, '#ddays')) && p.errs.length === 0, `bad file (${name}): ignored quietly`, JSON.stringify([await meal(p), p.errs]));
+      await p.context().close();
+    }
+
+    // 금요일: 다음 급식일은 월요일
+    p = await open(bare, '2026-12-11T10:35:00+09:00', undefined, 1, give(FEED));
+    ok(await wait(p, () => !document.querySelector('#meal-box').hidden), 'friday: the meal box appears');
+    m = await meal(p);
+    m = await turn(p, /월요일 급식메뉴/);
+    ok(/월요일 급식메뉴/.test(m) && /잡곡밥/.test(m), 'friday: the next meal day is Monday', m);
+    await p.context().close();
+
+    // 급식이 없는 날(토요일)에는 판을 보이지 않는다
+    p = await open(bare, '2026-12-12T10:35:00+09:00', undefined, 1, give(FEED));
+    ok(await wait(p, () => /지필평가/.test(document.querySelector('#ddays').textContent)) && await meal(p) === '', 'no meal today: the box stays away, the d-days still come', await meal(p));
+    await p.context().close();
+
+    // 졸업식 날도 파일에서: 7일 전부터 졸업 테마
+    p = await open(bare, '2027-02-01T10:35:00+09:00', undefined, 1, give(FEED));
+    ok(await wait(p, () => document.documentElement.dataset.theme === 'grad'), 'graduation day from the file turns the graduation theme on', await theme(p));
+    await p.context().close();
+
+    // 예시 자료를 보이는 중(연결 전)에는 파일을 섞지 않는다
+    p = await open({ demo: true, status: '', home: false }, T('10:35'), undefined, 1, give(FEED));
+    await new Promise(r => setTimeout(r, 400));
+    ok(!/보리밥/.test(await meal(p)), 'demo: the sample data stays as it is', await meal(p));
     await p.context().close();
   }
 

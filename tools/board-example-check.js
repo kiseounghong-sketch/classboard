@@ -2151,6 +2151,17 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[meals and calendar file]');
+  {
+    // 예시 화면에서는 급식·학사일정 파일(neis.json)을 받지 않는다 (예시 자료만 보인다)
+    const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+    const asked = []; p.on('request', r => { if (/neis\.json/.test(r.url())) asked.push(r.url()); });
+    await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    await sim(p, 'break');
+    await p.waitForTimeout(300);
+    ok(asked.length === 0, 'the example page never asks for the meals file', JSON.stringify(asked));
+    await p.close();
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

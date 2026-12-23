@@ -190,6 +190,16 @@ const overflow = (page) => page.evaluate(() => {
 
 (async () => {
   const browser = await chromium.launch();
+  // 미리보기(칠판 화면)가 같은 주소의 급식·학사일정 파일(neis.json)을 달라고 한다. 점검용 서버에는 그 파일이 없으므로 빈 파일로 답한다
+  let feedBody = "{}";
+  {
+    const make = browser.newContext.bind(browser);
+    browser.newContext = async (o) => {
+      const c = await make(o);
+      await c.route(/\/neis\.json(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: feedBody }));
+      return c;
+    };
+  }
   await db("DELETE", "v2");
 
   // ------------------------------------------------------------ 처음 비밀번호 정하기
@@ -1833,6 +1843,22 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => !(await B.locator("#meal-box").isVisible())), "칸을 끄면 미리보기에서도 사라진다");
     await W.check('input[data-on="meal"]');
     ok(await until(async () => B.locator("#meal-box").isVisible()), "다시 켜면 돌아온다");
+    // 급식·학사일정 파일이 같은 주소에 올라 있으면 미리보기도 예시 급식 대신 오늘 급식을 보이고, 시험과 방학 D-day 를 보탠다
+    {
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+      const later = (n) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + n * 86400000));
+      feedBody = JSON.stringify({ v: 1, meals: { [today]: { lunch: ["보리밥", "된장찌개"], dinner: ["카레라이스"] } }, schedule: { events: [{ d: later(200), n: "점검용 방학식", o: false, g: [] }] } });
+      const ctx2 = await browser.newContext({ ...LOOK, viewport: { width: 1500, height: 900 } });
+      const F = await ctx2.newPage(); watch(F, "미리보기(급식 파일)");
+      await F.goto(`${BASE}/?demo`); await shown(F, "#view-main");
+      await F.selectOption("#preview-sim", "break");
+      const FB = inBoard(F);
+      ok(await until(async () => /보리밥/.test(await FB.locator("#meal-box").textContent())), "급식 파일이 있으면 미리보기가 예시 급식 대신 오늘 급식을 보인다", await FB.locator("#meal-box").textContent());
+      // 예시 자료에는 넣어 둔 D-day 가 하나(기말고사)뿐이라, 파일의 방학이 남은 한 자리를 채운다 ("방학식"은 "방학"으로 줄여 보인다)
+      ok(await until(async () => { const d = await FB.locator("#ddays").textContent(); return d.includes("기말고사") && d.includes("점검용 방학 D-200") && !d.includes("방학식"); }), "급식 파일의 학사일정이 D-day 의 빈자리를 채운다 (넣어 둔 것이 먼저)", await FB.locator("#ddays").textContent());
+      feedBody = "{}";
+      await ctx2.close();
+    }
     // 테마와 놀이 칸도 고르는 대로 미리보기에 비친다
     const themeOf = () => B.locator("html").evaluate((h) => h.dataset.theme || "chalk");
     await W.uncheck("#theme-auto"); // 오늘 날짜에 따라 시기별 테마(크리스마스 등)가 저절로 나오지 않게 해 두고 본다

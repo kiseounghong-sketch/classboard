@@ -593,8 +593,24 @@
 - 머리줄이나 구석에 그림을 얹으려면 `DECO` 에 넣는다(`head`: 머리줄의 빈 곳 양 끝을 받아 SVG 를 돌려준다, `foot`: 구석 그림)
 - 구석 그림은 아래 줄 오른쪽 끝 단추(긴급 확인·미니 게임·달력)가 보이면 그 왼쪽에 놓는다(`renderDeco()`). 예전에는 늘 맨 오른쪽 구석이라 달력 단추와 겹쳤다
 - 판의 틈(`--gap`)처럼 자리를 바꾸는 값을 건드리면 모든 화면(평소·모의고사·청소·종례·큰 놀이 판)에서 넘침이 없는지 본다
-- `tools/board-example-check.js` 의 `[themes]`·`[base themes]`·`[snow]`·`[rain theme]`·`[liberty theme]`·`[hangawi theme]`·`[summer theme]` 과 `tools/board-app-check.js` 의 `[themes in the app page]`·`[weather in the app page]` 에 날짜와 빛깔을 더한다
+- `tools/board-example-check.js` 의 `[themes]`·`[base themes]`·`[snow]`·`[rain theme]`·`[liberty theme]`·`[hangawi theme]`·`[meals and calendar file]`·`[summer theme]` 과 `tools/board-app-check.js` 의 `[themes in the app page]`·`[weather in the app page]` 에 날짜와 빛깔을 더한다
 - 움직임은 날씨 테마의 눈송이처럼 `transform`·`opacity` 만 쓰고, 알림판이 가려진 동안에는 없앤다. 바탕 테마는 움직이지 않는다
+
+## 급식과 학사일정 파일 (neis.json)
+
+칠판이 학교 인터넷 때문에 나이스에 직접 닿지 못해도 급식과 시험·방학 D-day 가 보이게 하는 길이다.
+
+- 만드는 곳: 워크플로(`.github/workflows/build.yml`)가 날마다 04:40 과 `main` 에 올릴 때마다 `tools/neis-feed.py` 로 나이스에서 75일 치를 받아 `web/neis.json` 으로 만들고, 입력 페이지와 함께 게시한다(파이어베이스 호스팅, GitHub Pages). 저장소에는 올리지 않는다
+  - 학교는 저장소 비밀값 `NEIS_SCHOOL`("교육청코드,학교코드")로 안다. 없거나 나이스에서 받지 못하면 올라 있던 파일을 그대로 다시 올린다(지난 날짜만 덜어 낸다)
+  - 워크플로를 손으로 돌리면서 파일 내용을 넘기면(inputs.feed) 그것을 그대로 올린다
+  - 모양: `{ v, madeAt, meals: { "날짜": { lunch: [...], dinner: [...] } }, schedule: { from, to, events: [{ d, n, o, g }] } }`. 음식 이름은 앱의 `Meals.cleanDish` 와 같은 규칙으로 다듬고, 일정은 앱이 저장하는 모양(`d` 날짜, `n` 이름, `o` 쉬는 날, `g` 해당 학년)이다. 학교 이름과 코드는 없다
+- 읽는 곳: 칠판 화면(`board.html` 의 `feedFetch`·`withFeed`)
+  - 앱 안에서는 화면 파일을 받는 세 주소에서 차례로, 입력 페이지의 미리보기에서는 같은 주소에서 받는다. 예시 화면에서는 받지 않는다
+  - 받은 지 3시간이 지나면 다시 받고, 받지 못했으면 20분마다 해 본다. 받은 것은 기기에 적어 두어(`localStorage`) 인터넷이 끊겨도 쓴다. 모양이 틀린 파일은 쓰지 않는다
+  - 앱이 준 것이 언제나 먼저다. 채우는 것은 셋이다: 오늘 급식(없을 때)과 다음 급식일(나흘 안), 머리줄 D-day 의 가장 가까운 시험 하나와 방학 하나(우리 학년 것, 같은 이름은 한 번만, 모두 두 개까지), 졸업식 날
+  - 미리보기는 예시 급식을 넘기면서 `mealsExample` 로 알린다. 파일에 오늘 급식이 있으면 예시 대신 그것을 보인다
+  - 앱을 고치지 않아도 되므로(화면 파일만 새로 받으면 된다) 앱을 다시 설치할 필요가 없다. 홈 화면 위젯은 이 파일을 읽지 않는다
+- 점검: `tools/board-app-check.js` 와 `tools/board-example-check.js` 의 `[meals and calendar file]`, `tools/web-check.js` 의 "급식 파일" 줄, `python3 tools/neis-feed.py --check`
 
 ## 학급 달력
 

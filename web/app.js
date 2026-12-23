@@ -735,6 +735,7 @@ function previewBoard() {
     lessons: PREVIEW_LESSONS.map((sub) => ({ sub, changed: false })),
     next: { label: "내일", lessons: PREVIEW_NEXT },
     meals: PREVIEW_MEALS,
+    mealsExample: true, // 예시 급식이라는 표시: 같은 주소에 급식 파일(neis.json)이 올라 있으면 칠판 화면이 오늘 급식으로 바꿔 보인다
   };
   // 지금 보일 공지: 앱과 같은 차례(정하지 않은 것 먼저: 긴급, 최신순. 그 뒤에 정한 차례). 보낸 사람·일정 날짜·교시도 넘긴다
   const live = (n) => !Number(n.expireAt) || now < Number(n.expireAt);
