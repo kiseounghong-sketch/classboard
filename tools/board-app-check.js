@@ -972,6 +972,52 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-10-06'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no hangul theme either');
     await p.context().close();
+    // 단풍(11/1~11/10): 가을 하늘과 종이를 오려 겹친 산등성이 일곱 겹(#ridges), 머리줄 빈 곳의 봉우리와 케이블카, 미색 종이 카드도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    for (const [day, want] of [['2027-10-31', 'chalk'], ['2027-11-01', 'maple'], ['2027-11-06', 'maple'], ['2027-11-10', 'maple'], ['2027-11-11', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'maple' || l.panel === '#f4ecdb'), `${day}: ${want}`, JSON.stringify(l));
+      const art = await p.evaluate(() => {
+        const B = document.querySelector('.board'), u = B.clientWidth / 100, O = B.getBoundingClientRect(), x0 = O.left + B.clientLeft, y0 = O.top + B.clientTop, seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+        const R = document.querySelector('#ridges'), svg = R.querySelector('svg'), rr = R.getBoundingClientRect(), bf = getComputedStyle(B, '::before'), z = getComputedStyle(document.querySelector('.zone-notice'));
+        const head = document.querySelector('#head'), end = head.querySelector('.head-end'), layers = svg ? [...svg.querySelectorAll('[data-peak-alt]')].map(e => e.getBoundingClientRect()) : [];
+        const texts = [...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)), now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now);
+        return { shown: !R.hidden, cover: Math.abs(rr.left - x0) < 1 && Math.abs(rr.top - y0) < 1 && Math.abs(rr.width - B.clientWidth) < 2 && Math.abs(rr.height - B.clientHeight) < 2,
+          box: svg ? svg.getAttribute('viewBox') : null, ratio: B.clientHeight / B.clientWidth * 100, day: svg ? +svg.dataset.day : null,
+          ridges: svg ? [...svg.querySelectorAll('[data-ridge]')].map(e => [e.getAttribute('fill'), +e.dataset.stage, +((e.getBoundingClientRect().top - y0) / u).toFixed(2)]) : [],
+          gap: [Math.max(...texts.map(e => e.getBoundingClientRect().right)), Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left))],
+          textB: (Math.max(...texts.concat([...end.children].filter(seen)).map(e => e.getBoundingClientRect().bottom)) - y0) / u, bodyT: (document.querySelector('.body').getBoundingClientRect().top - y0) / u,
+          peak: layers.length ? [Math.min(...layers.map(r => r.left)), Math.max(...layers.map(r => r.right)), (Math.min(...layers.map(r => r.top)) - y0) / u] : null,
+          car: svg ? svg.querySelectorAll('[data-car] .gondola').length : 0, snow: svg ? svg.querySelectorAll('[data-snow]').length : 0, trees: svg ? svg.querySelectorAll('[data-tree]').length : 0,
+          back: bf.backgroundImage, zone: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / u, shade: z.boxShadow, headInk: getComputedStyle(document.querySelector('#time')).color,
+          now: n && [n.backgroundColor, getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color].join('|'), moving: document.getAnimations().map(a => a.animationName).filter(Boolean) };
+      });
+      if (want === 'maple') {
+        const n = +day.slice(-2);
+        ok(/^linear-gradient/.test(art.back) && !/cqw/.test(art.back) && !/url\(/.test(art.back) && art.zone === 'rgb(244, 236, 219)' && art.r > .6 && art.r < .8 && /^rgba\(43, 28, 21, 0\.24\) 0px [\d.]+px 0px 0px$/.test(art.shade) && art.headInk === 'rgb(43, 28, 21)',
+          `${day}: the autumn sky, the plain paper cards and the dark header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), ridges: 0 })));
+        ok(art.shown && art.cover && art.day === n - 1 && art.ridges.length === 7 && Math.abs(+art.box.split(' ')[3] - art.ratio) < .02
+          && art.ridges.every((r, i) => !i || (r[1] < art.ridges[i - 1][1] && r[2] > art.ridges[i - 1][2])) && art.ridges[0][2] >= art.textB - .05 && art.ridges[1][2] < art.bodyT + .3 && art.trees === 0,
+          `${day}: seven paper ridges cover the board in its own proportions, turning from the top; the far ridges sit under the header text`, JSON.stringify([art.shown, art.cover, art.box, art.ratio, art.day, art.ridges, art.textB, art.bodyT]));
+        ok(art.peak && art.peak[0] >= art.gap[0] && art.peak[1] <= art.gap[1] && art.peak[2] >= 0 && art.peak[2] < art.ridges[0][2] - 1 && art.car === 1, `${day}: the peak and its cable car stand in the free gap of the header`, JSON.stringify([art.gap, art.peak, art.car]));
+        ok(art.snow === (n >= 9 ? 1 : 0), `${day}: ${n >= 9 ? 'first snow on the peak' : 'no snow yet'}`, String(art.snow));
+        ok(!art.now || art.now === 'rgb(143, 42, 31)|rgb(251, 243, 228)', `${day}: the period now is a maple-red band`, String(art.now));
+        ok(art.moving.every(m => ['gondola', 'flit'].includes(m)) && art.moving.includes('gondola'), `${day}: only the cable car (and the leaf, with a dock) moves`, JSON.stringify(art.moving));
+      } else ok(!art.shown && art.ridges.length === 0, `${day}: no mountain`, JSON.stringify([art.shown, art.ridges.length]));
+      if (day === '2027-11-06') {
+        await fits(p, 'maple, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree && await p.evaluate(() => document.querySelectorAll('#deco-foot .flit').length) === 1, 'maple: with a dock the broom and the leaf pile sit at the bottom right', JSON.stringify(l));
+        await fits(p, 'maple with dock');
+        await shot(p, 'theme-maple');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-11-06'));
+    ok((await look(p)).theme === 'night' && await p.evaluate(() => document.querySelector('#ridges').hidden), 'theme.auto = false: no maple theme either, no mountain');
+    await p.context().close();
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-08-10'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no liberty theme either');
     await p.context().close();
@@ -1248,6 +1294,14 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'hangul' && l.panel === '#eeeadd' && p.errs.length === 0 && await p.evaluate(() => getComputedStyle(document.querySelector('.main'), '::before').content !== 'none'),
       'on.themeSprout + on.themeNewyear on 12/20: hangul (not sprout or new year; beats xmas and auto off), the stroke is drawn', JSON.stringify([l, p.errs]));
     await fits(p, 'picked hangul');
+    await p.context().close();
+    // 단풍: 벚꽃과 감사를 함께 참으로. 11/1~11/10 이 아닌 날에 고르면 한창때(엿새째)의 산이다. 꽃잎은 날리지 않는다
+    p = await open(withOn({ themeBlossom: true, themeThanks: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'maple' && l.panel === '#f4ecdb' && p.errs.length === 0
+      && await p.evaluate(() => { const s = document.querySelector('#ridges svg'); return !!s && s.dataset.day === '5' && s.querySelectorAll('[data-ridge]').length === 7 && document.querySelector('#petals').children.length === 0; }),
+      'on.themeBlossom + on.themeThanks on 12/20: maple (not blossom or thanks; beats xmas and auto off), the mountain of the sixth day, no petals', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked maple');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');

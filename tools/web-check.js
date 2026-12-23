@@ -982,6 +982,10 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "hangul");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSprout === true && o.themeNewyear === true && !("themeThanks" in o) && !("themeSnow" in o) && !("themeBlossom" in o) && !("themeXmas" in o); }), "한글날을 고르면 themeSprout 와 themeNewyear 가 함께 true, 감사와 눈 오는 날은 지워진다", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
   ok(await until(async () => (await A.inputValue("#theme-base")) === "hangul" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 한글날로 보인다 (새 학기나 새해가 아니다)", await A.inputValue("#theme-base"));
+  // 단풍은 벚꽃과 감사의 이름을 함께 참으로 적는다. 한글날에서 바꾸면 새 학기와 새해는 지워진다
+  await A.selectOption("#theme-base", "maple");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeBlossom === true && o.themeThanks === true && !("themeSprout" in o) && !("themeNewyear" in o) && !("themeSnow" in o) && !("themeXmas" in o); }), "단풍을 고르면 themeBlossom 과 themeThanks 가 함께 true, 새 학기와 새해는 지워진다", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "maple" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 단풍으로 보인다 (벚꽃이나 감사가 아니다)", await A.inputValue("#theme-base"));
   await A.selectOption("#theme-base", "snow");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeSnow === true && !("themeXmas" in o) && !("themeGrad" in o) && !("themeNewyear" in o) && !("themeSprout" in o) && !("themeThanks" in o) && !("themeBlossom" in o); }), "눈 오는 날로 바꾸면 themeSnow 만 남는다 (여름의 themeBlossom, 비 오는 날의 themeXmas 도 지워진다)");
   await until(async () => (await A.inputValue("#theme-base")) === "snow" && (await text(A, "#theme-msg")).includes("저장했습니다"));
@@ -1897,6 +1901,8 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "hangawi"), "한가위를 고르면 미리보기도 한가위 테마가 된다 (themeThanks + themeSnow)", await themeOf());
     await W.selectOption("#theme-base", "hangul");
     ok(await until(async () => (await themeOf()) === "hangul"), "한글날을 고르면 미리보기도 한글날 테마가 된다 (themeSprout + themeNewyear)", await themeOf());
+    await W.selectOption("#theme-base", "maple");
+    ok(await until(async () => (await themeOf()) === "maple"), "단풍을 고르면 미리보기도 단풍 테마가 된다 (themeBlossom + themeThanks)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night"), "다시 밤하늘", await themeOf());
     await W.check('input[data-on="play"]');

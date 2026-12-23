@@ -50,6 +50,8 @@
      머리줄의 빈 곳에는 날마다 차오르는 달(아래 moonrise: 음력 8일 반달에서 15일 보름달까지, 보름 무렵에는 방아 찧는 토끼), 아래 구석에는 솔잎 위의 송편(아래 SONGPYEON)
      한글날(10/3~10/9, 한글날까지 한 주): 옥색 한지 한 장에 붓으로 쓴 큰 ㄱ 한 획이 본문을 붙든다(가로획은 머리줄 아래, 세로획은 본문과 시간표 사이). 지금 교시는 세로획 곁의 주홍 점(ㆍ).
      빛깔은 청자 바탕·미색 종이·먹·주홍 넷으로 좁혔다. 판은 종이 낱장(가까운 날의 공지일수록 밝다: 미색·옅은 옥색·옥색. 방과후 휴강만 치자, 생일만 홍화). 머리줄의 빈 곳에는 상감처럼 박은 훈민정음 글자(아래 jamoRow), 아래 구석에는 둥근 벼루와 붓(아래 BYEORU)
+     단풍(11/1~11/10): 칠판 한 장이 종이를 오려 겹친 가을 산. 맑은 가을 하늘 아래 산등성이 일곱 겹(아래 renderRidges)이 날마다 위에서부터 한 칸씩 물들어 내려온다(풀빛 → 은행 노랑 → 주황 → 단풍 빨강 → 지는 잎).
+     판은 미색 종이 카드(글자는 밤색)이고 판 사이로 그 높이의 산 빛깔이 비친다. 머리줄의 빈 곳에는 가장 높은 봉우리와 케이블카(아래 peak), 아래 구석에는 대빗자루와 쓸어 모은 낙엽(아래 BROOM)
      비 오는 날(실제로 비가 올 때): 칠판 한 장이 김 서린 교실 유리창. 판은 손으로 김을 닦아 낸 자리라서 바탕보다 어둡고, 아래 끝에 물방울이 맺힌다.
      머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA). 비가 내리는 동안에는 유리의 빗방울이 천천히 흘러내린다
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
@@ -57,7 +59,7 @@
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -1001,6 +1003,50 @@
   @media (prefers-reduced-motion: reduce) {
     :root[data-theme="hangul"] .main::before, :root[data-theme="hangul"] #tt-box::before, :root[data-theme="hangul"] .tt .now::before, #deco .yet { animation: none; }
   }
+  /* 단풍(11/1~11/10): 칠판 한 장이 종이를 오려 겹친 가을 산. 단풍은 산꼭대기에서부터 물들어 내려오므로, 열흘 동안 날마다 단풍이 조금씩 산을 내려온다.
+     바탕은 맑은 가을 하늘과 산등성이 일곱 겹(아래 renderRidges: 위는 먼 산, 아래는 가까운 산. 겹마다 그날의 빛깔 한 가지를 고르게 칠한다. 풀빛 → 은행 노랑 → 주황 → 단풍 빨강 → 지는 잎).
+     머리줄의 빈 곳에는 가장 높은 봉우리와 천천히 오르내리는 케이블카가 놓이고, 봉우리는 가장 먼저 물든다. 막바지(11/9~10)에는 봉우리에 첫눈이 얹힌다.
+     판은 줄도 그림도 없는 미색 종이 카드(글자는 밤색). 빛깔은 산에, 글자는 종이에 둔다. 판 사이와 가장자리로 그 높이의 산 빛깔이 비친다.
+     수업 중 알림판을 가려 둔 동안에는 산이 통째로 보이고, 그때만 산등성이에 나무가 선다. 아래 구석에는 대빗자루와 쓸어 모은 낙엽(아래 BROOM).
+     반에서 고를 때는 새 이름 없이 themeBlossom 과 themeThanks 를 함께 참으로 적는다(아래 themeOf). 11/1~11/10 이 아닌 날에 고르면 한창때(엿새째)의 산이다 */
+  :root[data-theme="maple"] {
+    color-scheme: light;
+    --page: #a9c3ce; --bg: #fbf6ea; --panel: #f4ecdb; --panel-2: #e7dcc5; --zone: var(--panel);
+    --ink: #2b1c15; --sub: #54423a; --past: #7d6c63; --line: rgba(43, 28, 21, .16);
+    --butter: #7a4a08; --on-butter: #2b1c15; --pink: #932b1d; --on-pink: #ffffff;
+    --sky: #1f5560; --mint: #4d5a16; --lav: #6a3352; --rose: #f3d2bc; --red: #b23a26;
+    --hl: #8f2a1f; --on-hl: #fbf3e4; /* 지금 교시: 한창 물든 단풍 빨강 띠에 종이 빛 글자 */
+    --pen-orange: #c96a1e; --pen-red: #bf3b34; --pen-blue: #3a6fae; --pen-green: #55822d;
+    --maple-deep: #8a2416; /* 하늘 위에 놓이는 D-day 숫자와 달력의 일요일 */
+    --r: .7cqw; --r-s: .5cqw;
+  }
+  /* 가을 하늘: 위는 맑은 하늘빛, 산 가까이는 엷은 안개 빛. 산등성이는 그 위에 따로 그린다(#ridges) */
+  :root[data-theme="maple"] .board::before { background: linear-gradient(180deg, #b3cedb 0, #cddfe2 3.6cqw, #e3ebe0 7cqw, #e3ebe0 100%); }
+  .ridges { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .ridges svg { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  /* 학급 달력을 펼친 동안에는 봉우리가 요일 줄 뒤에 걸리므로 봉우리와 케이블카를 거둔다 */
+  .ridges [data-peak], .ridges [data-car] { transition: opacity .3s; }
+  .board.on-cal .ridges [data-peak], .board.on-cal .ridges [data-car] { opacity: 0; }
+  /* 하늘과 산 위에 놓이는 글자: 머리줄(D-day 숫자는 짙은 단풍 빛), 맨 아래 줄의 상태 글, 학급 달력의 요일 줄 */
+  :root[data-theme="maple"] .head { --butter: var(--maple-deep); }
+  :root[data-theme="maple"] .home-label { color: var(--ink); }
+  :root[data-theme="maple"] .cal-week { color: var(--sub); }
+  :root[data-theme="maple"] .cal-week span:nth-child(6) { color: #1f4470; }
+  :root[data-theme="maple"] .cal-week span:nth-child(7) { color: var(--maple-deep); }
+  /* 가려 둔 동안의 큰 타이머는 산 빛깔 위에 놓이므로 종이 카드에 올린다 */
+  :root[data-theme="maple"] .board .cover-timer { left: 50%; right: auto; transform: translate(-50%, -50%); padding: 1.2cqw 3.4cqw 1.5cqw; background: var(--panel); border-radius: 1.4cqw; box-shadow: 0 .22cqw 0 rgba(43, 28, 21, .24); color: var(--ink); }
+  :root[data-theme="maple"] .board .cover-timer.done { color: var(--pink); }
+  /* 종이 카드: 줄 없이, 아래에 종이 두께만큼의 그늘 한 줄. 머리줄 아래로 먼 산 두 겹이 보이도록 본문을 조금 내린다 */
+  :root[data-theme="maple"] .zone { box-shadow: 0 .16cqw 0 rgba(43, 28, 21, .24); }
+  :root[data-theme="maple"] .body { margin-top: 1.8cqw; }
+  :root[data-theme="maple"] .deco-foot { width: 8cqw; bottom: .5cqw; }
+  /* 움직이는 것: 케이블카가 천천히 오르내리고(--dx, --dy 는 줄의 길이), 낙엽 더미 맨 위의 잎 한 장이 가끔 들썩인다. 수업 중 가려 둔 동안과 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #ridges .gondola { animation: gondola 38s ease-in-out infinite alternate; }
+  .board.covered #ridges .gondola { animation: none; }
+  @keyframes gondola { from { transform: translate(0, 0); } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); } }
+  #deco-foot .flit { transform-box: fill-box; transform-origin: 30% 90%; animation: flit 5.2s ease-in-out infinite; }
+  @keyframes flit { 0%, 62%, 100% { transform: rotate(0deg); } 72% { transform: rotate(-13deg); } 84% { transform: rotate(5deg); } }
+  @media (prefers-reduced-motion: reduce) { #ridges .gondola, #deco-foot .flit { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1751,6 +1797,7 @@
       <option value="liberty">광복 (8/9~8/15)</option>
       <option value="hangawi">한가위 (추석 전 한 주)</option>
       <option value="hangul">한글날 (10/3~10/9)</option>
+      <option value="maple">단풍 (11/1~11/10)</option>
       <option value="dokdo">독도 (10/19~10/25)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
       <option value="rain">비 오는 날 (비가 올 때)</option>
@@ -1782,6 +1829,7 @@
 
 <div class="wrap">
   <div class="board" role="region" aria-label="전자칠판 홈 화면 예시">
+    <div class="ridges" id="ridges" aria-hidden="true" hidden></div>
     <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
     <div class="rainfall" id="rainfall" aria-hidden="true" hidden></div>
     <div class="petals" id="petals" aria-hidden="true" hidden></div>
@@ -2232,6 +2280,7 @@
     { name: "hangawi", on: d => moonDay(d) > 0 }, // 한가위: 음력 8/8~8/15(추석까지 한 주, 아래 moonDay). 해마다 양력 날짜가 다르다
     { name: "hangul", on: d => d.getMonth() === 9 && d.getDate() >= 3 && d.getDate() <= 9 }, // 한글날: 10/3~10/9(한글날까지 한 주). 한가위와 겹치는 해에는 추석까지 한가위가 먼저
     { name: "dokdo", on: d => d.getMonth() === 9 && d.getDate() >= 19 && d.getDate() <= 25 }, // 독도: 10/19~10/25(10/25 독도의 날까지 한 주)
+    { name: "maple", on: d => d.getMonth() === 10 && d.getDate() <= 10 }, // 단풍: 11/1~11/10. 날마다 단풍이 산을 한 칸씩 내려온다(아래 mapleDay)
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
     { name: "thanks", on: d => d.getMonth() === 4 && d.getDate() >= 8 && d.getDate() <= 15 }, // 감사: 5/8(어버이날)~5/15(스승의 날)
@@ -2442,6 +2491,7 @@
   // 광복은 themeNewyear 와 themeSnow 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새해로 보인다
   // 한가위는 themeThanks 와 themeSnow 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 감사로 보인다
   // 한글날은 themeSprout 와 themeNewyear 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
+  // 단풍은 themeBlossom 과 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 벚꽃으로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
@@ -2451,12 +2501,13 @@
     const liberty = on.themeNewyear === true && on.themeSnow === true;
     const hangawi = on.themeThanks === true && on.themeSnow === true;
     const hangul = on.themeSprout === true && on.themeNewyear === true;
+    const maple = on.themeBlossom === true && on.themeThanks === true;
     const summer = on.themeBlossom === true && on.themeSnow === true; // 여름: 새 이름 없이 벚꽃과 눈 오는 날의 이름을 함께 참으로 적는다
-    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : hangawi ? "hangawi" : hangul ? "hangul" : key ? PICKS[key] : null;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : hangawi ? "hangawi" : hangul ? "hangul" : maple ? "maple" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty", "hangawi", "hangul"].includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty", "hangawi", "hangul", "maple"].includes(pick) ? pick : null,
     };
   }
   // ---- 급식과 학사일정 파일(neis.json) ----
@@ -3782,6 +3833,7 @@
     renderSnow();
     renderRain();
     renderPetals();
+    renderRidges();
   }
   // ---- 미니 게임 창: 낙서장, 뽑기, 오늘의 질문, 오목 …. 맨 아래 줄의 단추로 열고, 창 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 단추가 보인다(on.play). 3분 동안 건드리지 않으면 저절로 닫힌다(가고 있는 타이머는 그대로 둔다).
@@ -6422,6 +6474,134 @@
     `<path d="M25.9 16.6C23.2 17 20.4 18.4 17.6 21.6C20.8 21.8 24.4 21 27.2 19C27 18 26.6 17.2 25.9 16.6Z" fill="#0d1312"/>` + // 붓털
     `<path d="M48.3 4.5C49.7 2.7 51.2 3.9 50.1 5.5" fill="none" stroke="var(--juhong)" stroke-width=".65" stroke-linecap="round"/>` + // 붓걸이 끈
     `</svg>`;
+  // ---- 단풍 테마: 종이를 오려 겹친 가을 산. 단풍은 산꼭대기에서부터 내려오므로, 높은 겹일수록 먼저 물든다 ----
+  // 물드는 차례(LEAF_TONES): 풀빛, 연두, 은행 노랑, 주황, 다홍, 단풍 빨강, 검붉은 빛, 지는 잎, 잎이 진 가지. 그 사이는 고르게 섞는다
+  const LEAF_TONES = ["#7f9a66", "#a7ab67", "#d8b65c", "#d49154", "#c5704a", "#ae4c3b", "#8b3b31", "#8b5f4c", "#93827a"];
+  const leafTone = stage => {
+    const t = Math.max(0, Math.min(LEAF_TONES.length - 1, stage)), i = Math.min(LEAF_TONES.length - 2, Math.floor(t)), f = t - i;
+    const at = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+    return "#" + [0, 1, 2].map(k => Math.round(at(LEAF_TONES[i], k) + (at(LEAF_TONES[i + 1], k) - at(LEAF_TONES[i], k)) * f).toString(16).padStart(2, "0")).join("");
+  };
+  // 며칠째인가(0~9). 11/1~11/10 이 아닌 날에 반에서 고르면 한창때인 엿새째로 그린다
+  const mapleDay = t => t.getMonth() === 10 && t.getDate() <= 10 ? t.getDate() - 1 : 5;
+  // 높이(alt: 맨 아래 겹 0, 맨 위 겹 1, 봉우리는 1보다 높다)와 날에 따라 얼마나 물들었는가. 하루에 삼분의 일 칸씩 물들고, 한 겹 아래는 이틀 반쯤 늦다
+  const leafStage = (alt, day) => 3.2 + day * .33 - (1 - alt) * 5;
+  const RIDGES = 7, PAPER_SHADE = "rgba(43, 28, 21, .13)"; // 종이를 겹친 자리의 옅은 그늘
+  // 겹의 윗선의 높이: 위의 두 겹은 머리줄 바로 아래(칠판 위에서 잰 높이), 맨 아래 겹은 아래 줄 뒤(칠판 아래에서 잰 높이), 그 사이는 아래로 갈수록 두껍게.
+  // 먼 산은 낮고 잔잔하게, 가까운 산은 크게 굽이친다
+  function ridgeAt(i, H) {
+    const base = i < 2 ? [5.72, 6.95][i] : 6.95 + (H - 8.4 - 6.95) * ((i - 1) / (RIDGES - 2)) ** 1.15, amp = i < 2 ? .5 : 1.25 + i * .12;
+    return x => base + amp * (.6 * Math.sin(x * (.105 + i * .012) + i * 2.3) + .28 * Math.sin(x * (.27 + i * .021) + i * 1.1 + .6) + .12 * Math.sin(x * .68 + i * 3.7));
+  }
+  function ridgeLine(i, H) {
+    const y = ridgeAt(i, H), pts = [];
+    for (let x = -2; x <= 102; x += 2) pts.push([x, +y(x).toFixed(2)]);
+    // 점과 점 사이를 부드럽게 잇는다(가운데 점을 지나는 이차 곡선)
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let k = 1; k < pts.length - 1; k++) d += `Q${pts[k][0]} ${pts[k][1]} ${(pts[k][0] + pts[k + 1][0]) / 2} ${+((pts[k][1] + pts[k + 1][1]) / 2).toFixed(2)}`;
+    return d + `L102 ${pts[pts.length - 1][1]}`;
+  }
+  // 가장 높은 봉우리: 머리줄의 빈 곳(from~to)에 종이 세 겹으로. 케이블카 줄이 왼쪽 승강장에서 봉우리 어깨까지 걸린다.
+  // 산(hill)과 케이블카(car)를 따로 돌려준다: 산은 먼 산 뒤에, 케이블카는 먼 산 앞에 그려 차가 산등성이에 가리지 않게 한다
+  function peak(from, to, day) {
+    const room = to - from;
+    if (room < 7) return { hill: "", car: "" };
+    const h = Math.min(room / 2, 15.5), c = (from + to) / 2, n2 = v => +v.toFixed(2), X = f => n2(c + f * h);
+    // 겹 하나: 그 높이의 빛깔로 고르게. 앞의 겹은 뒤의 겹 위에만 옅은 그늘을 드리운다(하늘에는 비치지 않게 뒤의 겹 모양으로 오려 낸다)
+    const outline = pts => `M${pts.map(([f, y]) => `${X(f)} ${y}`).join("L")}Z`;
+    const layer = (pts, alt, behind) => {
+      const stage = leafStage(alt, day), col = leafTone(stage), d = outline(pts);
+      return (behind ? `<path d="${d}" fill="none" stroke="${PAPER_SHADE}" stroke-width=".7" stroke-linejoin="round" transform="translate(0 -.1)" clip-path="url(#${behind})"/>` : ``) + `<path d="${d}" fill="${col}" stroke="${col}" stroke-linejoin="round" stroke-width=".5" data-peak-alt="${alt}" data-stage="${stage.toFixed(2)}"/>`;
+    };
+    const BACK = [[-.98, 7.6], [-.62, 4.55], [-.5, 4.8], [-.22, 2.6], [-.1, 3], [.08, 1.35], [.26, 2.75], [.36, 2.5], [.64, 4.6], [.76, 4.4], [1, 7.6]];
+    const MID = [[-1.02, 7.6], [-.76, 5], [-.47, 3.7], [-.3, 4.35], [-.03, 3.95], [.22, 5.1], [.5, 4.8], [.86, 6.1], [1.02, 7.6]];
+    const FRONT = [[-1.06, 7.6], [-.86, 5.6], [-.6, 4.95], [-.3, 5.5], [.06, 5], [.4, 5.6], [.72, 5.3], [1.06, 6.5], [1.06, 7.6]];
+    const hill = `<g data-peak="${n2(h)}"><clipPath id="peak-back"><path d="${outline(BACK)}"/></clipPath><clipPath id="peak-mid"><path d="${outline(BACK)}"/><path d="${outline(MID)}"/></clipPath>` +
+      layer(BACK, 1.34, "") +
+      (day >= 8 ? `<path d="M${X(.08)} 1.35L${X(.185)} 2.2L${X(.115)} 2L${X(.07)} 2.38L${X(.012)} 2.05L${X(-.03)} 2.32Z" fill="#fbf6ea" stroke="#fbf6ea" stroke-linejoin="round" stroke-width=".3" data-snow="1"/>` : ``) + // 막바지에는 봉우리에 첫눈
+      layer(MID, 1.18, "peak-back") + layer(FRONT, 1.06, "peak-mid") + `</g>`;
+    let car = "";
+    if (h >= 9) {
+      // 케이블카: 줄, 기둥 둘, 승강장 둘, 그리고 줄을 따라 오르내리는 차 한 대
+      const ax = X(-.6), ay = 4.12, bx = X(.03), by = 2.05, at = f => [n2(ax + (bx - ax) * f), n2(ay + (by - ay) * f)];
+      const [p1x, p1y] = at(.36), [p2x, p2y] = at(.7), [gx, gy] = at(.14), [ex, ey] = at(.86);
+      const hut = (x, y, w) => `M${n2(x - w)} ${n2(y + .5)}V${n2(y - .12)}L${x} ${n2(y - .4)}L${n2(x + w)} ${n2(y - .12)}V${n2(y + .5)}Z`;
+      car = `<g data-car="1"><path d="M${ax} ${ay}L${bx} ${by}" fill="none" stroke="#3a2a22" stroke-width=".07"/>` +
+        `<path d="M${p1x} ${p1y}V${n2(p1y + .95)}M${n2(p1x - .22)} ${n2(p1y + .04)}H${n2(p1x + .22)}M${p2x} ${p2y}V${n2(p2y + .8)}M${n2(p2x - .22)} ${n2(p2y + .04)}H${n2(p2x + .22)}" fill="none" stroke="#3a2a22" stroke-width=".13" stroke-linecap="round"/>` +
+        `<path d="${hut(ax, ay, .55)}${hut(bx, by, .46)}" fill="#fbf6ea"/>` +
+        `<g class="gondola" style="--dx:${n2(ex - gx)};--dy:${n2(ey - gy)}"><path d="M${gx} ${gy}V${n2(gy + .36)}" fill="none" stroke="#3a2a22" stroke-width=".09"/>` +
+        `<rect x="${n2(gx - .62)}" y="${n2(gy + .34)}" width="1.24" height=".94" rx=".24" fill="#fbf6ea"/>` +
+        `<path d="M${n2(gx - .62)} ${n2(gy + .66)}V${n2(gy + .58)}C${n2(gx - .62)} ${n2(gy + .44)} ${n2(gx - .52)} ${n2(gy + .34)} ${n2(gx - .38)} ${n2(gy + .34)}H${n2(gx + .38)}C${n2(gx + .52)} ${n2(gy + .34)} ${n2(gx + .62)} ${n2(gy + .44)} ${n2(gx + .62)} ${n2(gy + .58)}V${n2(gy + .66)}Z" fill="#b23a26"/>` +
+        `<path d="M${n2(gx - .42)} ${n2(gy + .78)}H${n2(gx - .08)}V${n2(gy + 1.06)}H${n2(gx - .42)}ZM${n2(gx + .08)} ${n2(gy + .78)}H${n2(gx + .42)}V${n2(gy + 1.06)}H${n2(gx + .08)}Z" fill="#54423a"/></g></g>`;
+    }
+    return { hill, car };
+  }
+  // 나무: 알림판을 가려 둔 동안에만 산등성이에 선다(평소에는 판 사이로 조각만 보여 어수선해서). 가까운 산일수록 크다.
+  // 둥근 나무(단풍·은행)는 그 겹보다 한 걸음 앞서 물들고, 소나무는 늘 푸르다. 자리는 늘 같은 순서로 정한다(난수 씨앗 고정)
+  function ridgeTrees(H, day) {
+    let seed = 20271101, out = "";
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, n2 = v => +v.toFixed(2);
+    for (let i = 2; i < RIDGES; i++) {
+      const y = ridgeAt(i, H), k = .5 + (i - 2) * .17, count = 9 - i, trees = [];
+      for (let t = 0; t < count; t++) trees.push([n2(3 + (t + .15 + rnd() * .7) * 94 / count), rnd(), rnd()]);
+      for (const [x, kind, size] of trees) {
+        if (Math.abs(x - 50) < 15 && y(x) > H - 14) continue; // 가운데 아래의 "알림판 보기" 단추와 앱 줄 뒤에는 세우지 않는다
+        const s = k * (.85 + size * .4), top = n2(y(x) - .15);
+        out += kind < .3
+          ? `<path d="M${x} ${n2(top - 3.4 * s)}L${n2(x + 1.05 * s)} ${top}H${n2(x - 1.05 * s)}Z" fill="#55724f" stroke="#55724f" stroke-width="${n2(.3 * s)}" stroke-linejoin="round" data-tree="pine"/>`
+          : `<path d="M${x} ${top}V${n2(top - 1.5 * s)}" fill="none" stroke="#5b4034" stroke-width="${n2(.28 * s)}" stroke-linecap="round"/><ellipse cx="${x}" cy="${n2(top - 2.3 * s)}" rx="${n2(1.15 * s)}" ry="${n2(1.35 * s)}" fill="${leafTone(leafStage(1 - i / (RIDGES - 1), day) + 1.7 + kind * 1.2)}" data-tree="round"/>`;
+      }
+    }
+    return out;
+  }
+  // 산을 그린다. 머리줄의 빈 곳은 renderDeco 가 재서 알려 준다(mapleGap). 알림판을 가려 둔 동안에는 봉우리를 가운데에 둔다
+  let mapleGap = null, ridgesKey = "";
+  function renderRidges() {
+    const box = $("ridges"), board = document.querySelector(".board");
+    if (themeNow() !== "maple" || !board.clientWidth) {
+      if (ridgesKey) { box.replaceChildren(); ridgesKey = ""; }
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const H = +(board.clientHeight / board.clientWidth * 100).toFixed(2), day = mapleDay(nowDate()), covered = $("widget").hidden;
+    const gap = covered || !mapleGap ? [50 - 15.5, 50 + 15.5] : mapleGap, key = [H, day, covered ? "c" : "", gap.map(v => v.toFixed(1))].join("|");
+    if (key === ridgesKey) return;
+    ridgesKey = key;
+    const top = peak(gap[0], gap[1], day);
+    let body = top.hill;
+    for (let i = 0; i < RIDGES; i++) {
+      const line = ridgeLine(i, H), stage = leafStage(1 - i / (RIDGES - 1), day), col = leafTone(stage);
+      // 겹마다 윗선 바로 위에 옅은 그늘 한 줄(종이를 겹친 자리). 맨 위 겹은 하늘과 닿으므로 두지 않는다. 케이블카는 맨 위 겹 바로 앞에
+      body += (i ? `<path d="${line}" fill="none" stroke="${PAPER_SHADE}" stroke-width=".34" transform="translate(0 -.1)"/>` : ``) + `<path d="${line}V${H + 1}H-2Z" fill="${col}" data-ridge="${i}" data-stage="${stage.toFixed(2)}"/>` + (i ? `` : top.car);
+    }
+    box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-day="${day}">${body}${covered ? ridgeTrees(H, day) : ""}</svg>`;
+  }
+  // 머리줄 그림은 따로 없다: 빈 곳의 자리만 받아 봉우리를 그 자리에 다시 그린다(봉우리는 먼 산 뒤에 놓여야 해서 산과 같은 겹에 그린다)
+  function mapleHead(from, to) {
+    mapleGap = [from, to];
+    renderRidges();
+    return "";
+  }
+  // 아래 구석: 쓸어 모은 낙엽 더미(단풍잎과 은행잎)와 기대어 놓은 대빗자루. 맨 위의 잎 한 장이 가끔 들썩인다(.flit)
+  const BROOM = (() => {
+    const MAPLE = ["M0 9L.6 5L7 6L4.2 2.2L10 -1L4.6 -2.4L6 -7L2 -4.4L0 -10L-2 -4.4L-6 -7L-4.6 -2.4L-10 -1L-4.2 2.2L-7 6L-.6 5Z", "M0 5V-8M0 3.4L5 -5.4M0 3.4L-5 -5.4M0 4.4L8 -.6M0 4.4L-8 -.6"];
+    const GINKGO = ["M0 10L.5 3C5 3 10 -1 9 -6C6 -9 2.5 -9 .6 -6.5L0 -4.5L-.6 -6.5C-2.5 -9 -6 -9 -9 -6C-10 -1 -5 3 -.5 3Z", "M0 3L4 -7M0 3L-4 -7M0 3L7.6 -3.6M0 3L-7.6 -3.6"];
+    const leaf = ([d, veins], x, y, k, rot, fill, cls) => `<g${cls ? ` class="${cls}"` : ``}><g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})"><path d="${d}" fill="${fill}"/><path d="${veins}" fill="none" stroke="rgba(43, 28, 21, .26)" stroke-width=".7" stroke-linecap="round"/></g></g>`;
+    return `<svg viewBox="0 0 68 35" xmlns="http://www.w3.org/2000/svg">` +
+      `<ellipse cx="24" cy="33.6" rx="23" ry="1.3" fill="rgba(43, 28, 21, .16)"/>` + // 더미가 땅에 드리운 그늘
+      `<path d="M61 2.5L49.2 25" fill="none" stroke="#b08a4e" stroke-width="1.7" stroke-linecap="round"/>` + // 빗자루 자루(대나무)
+      `<path d="M57.6 7.6L59 8.3M54.8 13L56.2 13.7" fill="none" stroke="#8a6a38" stroke-width=".55" stroke-linecap="round"/>` +
+      `<path d="M50.4 22L42 33.4C46.2 34.4 52.2 34.4 57.6 33L52.6 23Z" fill="#9a7440"/>` + // 빗자루 솔(싸리)
+      `<path d="M49.4 25.6L45.4 33.8M51.2 26L50.2 34.1M52.6 26L54.2 33.6" fill="none" stroke="#7a5a2e" stroke-width=".5" stroke-linecap="round"/>` +
+      `<path d="M49.5 22.6L53.3 24.4" fill="none" stroke="#b23a26" stroke-width="1.5" stroke-linecap="round"/>` + // 솔을 묶은 끈
+      leaf(MAPLE, 20.5, 14, .6, -18, "#dd9045", "flit") + // 맨 위에 막 내려앉은 잎
+      leaf(GINKGO, 9.5, 25.2, .74, -34, "#dfb84f") + leaf(MAPLE, 30, 23, .72, 24, "#8f3329") + leaf(MAPLE, 19.5, 21.5, .86, 8, "#b8432f") +
+      leaf(GINKGO, 37.2, 27.4, .62, 30, "#e6c466") + leaf(MAPLE, 8, 29.4, .5, 38, "#cf6a3c") + leaf(GINKGO, 25.4, 28.2, .66, -10, "#dfb84f") +
+      leaf(MAPLE, 33.4, 30.4, .44, -22, "#dd9045") + leaf(MAPLE, 16.4, 30.6, .46, -30, "#8f3329") +
+      leaf(GINKGO, 63.2, 31.4, .3, 36, "#dfb84f") + // 쓸다 남은 잎
+      `</svg>`;
+  })();
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -6436,6 +6616,7 @@
     liberty: { head: manse, foot: SEAL },
     hangawi: { head: moonrise, foot: SONGPYEON, key: () => String(moonDay(nowDate())) },
     hangul: { head: jamoRow, foot: BYEORU },
+    maple: { head: mapleHead, foot: BROOM, key: () => String(mapleDay(nowDate())) },
     snow: { foot: SNOWMAN },
     rain: { head: doodles, foot: UMBRELLA },
     summer: { head: floats, foot: DUCK },

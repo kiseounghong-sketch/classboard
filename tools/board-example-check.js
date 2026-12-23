@@ -1538,7 +1538,8 @@ const addPerf = async (p, subj, text, inDays) => {
       const board = document.querySelector('.board').getBoundingClientRect();
       const sizes = drops.map(f => f.getBoundingClientRect().width / board.width * 100);
       return { shown: !box.hidden, drops: drops.length, running: anims.filter(a => a.playState === 'running').length, names: [...new Set(anims.map(a => a.animationName))].sort().join(), props: [...props].sort().join(),
-        behind: document.querySelector('.board').children[1] === box, through: getComputedStyle(box).pointerEvents === 'none',
+        // 칠판 안의 차례: 산 그림(#ridges, 단풍 테마의 바탕. 다른 테마에서는 숨는다), 눈송이, 빗방울, 꽃잎, 그다음이 판이다
+        behind: document.querySelector('.board').children[2] === box && document.querySelector('.board').firstElementChild.id === 'ridges', through: getComputedStyle(box).pointerEvents === 'none',
         biggest: sizes.length ? Math.max(...sizes) : 0, kept: drops.length ? drops[0].dataset.kept || '' : '',
         seconds: drops.map(f => parseFloat(getComputedStyle(f).animationDuration)).filter(x => x > 0), flakes: document.querySelector('#snowfall').children.length };
     });
@@ -2353,6 +2354,233 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[maple theme]');
+  {
+    // 단풍: 칠판 한 장이 종이를 오려 겹친 가을 산. 단풍은 산꼭대기에서부터 내려오므로 높은 겹일수록 먼저 물들고, 열흘 동안 날마다 조금씩 더 물든다.
+    // 바탕은 가을 하늘과 산등성이 일곱 겹(#ridges), 머리줄의 빈 곳에는 가장 높은 봉우리와 케이블카, 판은 줄도 그림도 없는 미색 종이 카드, 아래 구석에는 대빗자루와 낙엽 더미
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    // 물드는 차례(board.html 의 LEAF_TONES)와 높이·날에 따른 물든 정도(leafStage)
+    const TONES = ['#7f9a66', '#a7ab67', '#d8b65c', '#d49154', '#c5704a', '#ae4c3b', '#8b3b31', '#8b5f4c', '#93827a'];
+    const toneAt = stage => {
+      const t = Math.max(0, Math.min(TONES.length - 1, stage)), i = Math.min(TONES.length - 2, Math.floor(t)), f = t - i, at = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+      return '#' + [0, 1, 2].map(k => Math.round(at(TONES[i], k) + (at(TONES[i + 1], k) - at(TONES[i], k)) * f).toString(16).padStart(2, '0')).join('');
+    };
+    const stageOf = (alt, day) => 3.2 + day * .33 - (1 - alt) * 5;
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), tt = document.querySelector('#tt-box');
+      // 판 밖의 글자: 머리줄과 달력의 요일 줄은 하늘 위(가장 짙은 자리는 맨 위), 맨 아래 줄의 상태 글은 가장 가까운 산 위
+      const sky = rgb('#b3cedb'), low = document.querySelector('#ridges [data-ridge="6"]'), ground = low ? rgb(low.getAttribute('fill')) : sky;
+      const on = (q, bg) => [...document.querySelectorAll(q)].filter(shown).map(e => ratio(rgb(getComputedStyle(e).color), bg));
+      return { zones: zones.length, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: tt ? ratio(rgb(v('--past')), rgb(getComputedStyle(tt).backgroundColor)) : 9, now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        head: Math.min(9, ...on('#time, #date, #class-name, #ddays, #ddays b, #view-tag, .cal-week span', sky), ...on('.home-label', ground)),
+        darkest: zones.length ? Math.min(...zones.map(lum)) : 1, light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      // 길이는 칠판의 테두리 안쪽을 기준으로 잰다(산이 놓이는 자리. 단위는 그 너비의 1%)
+      const head = document.querySelector('#head'), B = document.querySelector('.board'), outer = B.getBoundingClientRect(), u = B.clientWidth / 100;
+      const board = { left: outer.left + B.clientLeft, top: outer.top + B.clientTop, width: B.clientWidth, height: B.clientHeight, right: outer.left + B.clientLeft + B.clientWidth, bottom: outer.top + B.clientTop + B.clientHeight };
+      const end = head.querySelector('.head-end'), seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const texts = [...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).concat([...end.children].filter(seen));
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const zones = [...document.querySelectorAll('.zone')].filter(seen), top = zones.length ? Math.min(...zones.map(z => z.getBoundingClientRect().top)) : null;
+      const box = e => { const r = e.getBoundingClientRect(); return { l: (r.left - board.left) / u, r: (r.right - board.left) / u, t: (r.top - board.top) / u, b: (r.bottom - board.top) / u }; };
+      const union = list => list.length ? list.map(box).reduce((a, c) => ({ l: Math.min(a.l, c.l), r: Math.max(a.r, c.r), t: Math.min(a.t, c.t), b: Math.max(a.b, c.b) })) : null;
+      const R = document.querySelector('#ridges'), svg = R.querySelector('svg'), rr = R.getBoundingClientRect();
+      const ridges = svg ? [...svg.querySelectorAll('[data-ridge]')].map(e => ({ i: +e.dataset.ridge, fill: e.getAttribute('fill'), stage: +e.dataset.stage, t: box(e).t })) : [];
+      const peakG = svg && svg.querySelector('[data-peak]'), layers = peakG ? [...peakG.querySelectorAll('[data-peak-alt]')] : [], car = svg && svg.querySelector('[data-car]');
+      const z0 = [...document.querySelectorAll('.zone-notice, .closing-main, .mock-now, .zones > .zone')].filter(seen)[0], z = z0 && getComputedStyle(z0);
+      const now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now);
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dock = document.querySelector('#dock').getBoundingClientRect(), bf = getComputedStyle(B, '::before');
+      const trees = svg ? [...svg.querySelectorAll('[data-tree]')] : [], keep = [document.querySelector('#btn-show'), document.querySelector('#dock')].filter(seen).map(e => e.getBoundingClientRect());
+      const hit = (a, c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top, label = document.querySelector('.home-label'), timer = getComputedStyle(document.querySelector('#cover-timer'));
+      return { u, gapL: (left - board.left) / u, gapR: (right - board.left) / u, top: top === null ? null : (top - board.top) / u, textB: (Math.max(...texts.map(e => e.getBoundingClientRect().bottom)) - board.top) / u,
+        // 산: 칠판을 다 덮는 한 장. 길이의 단위는 칠판 너비의 1%
+        shown: !R.hidden, under: B.firstElementChild === R && getComputedStyle(R).pointerEvents === 'none', cover: Math.abs(rr.left - board.left) < 1 && Math.abs(rr.top - board.top) < 1 && Math.abs(rr.width - board.width) < 2 && Math.abs(rr.height - board.height) < 2,
+        box: svg ? svg.getAttribute('viewBox') : null, ratio: B.clientHeight / B.clientWidth * 100, day: svg ? +svg.dataset.day : null, ridges,
+        // 봉우리: 종이 세 겹. 케이블카는 자리가 넉넉할 때만
+        peak: union(layers), peakH: peakG ? +peakG.dataset.peak : null, peakStages: layers.map(e => +e.dataset.stage), peakFills: layers.map(e => e.getAttribute('fill')), peakSeen: peakG ? getComputedStyle(peakG).opacity : null,
+        car: !!car, carSeen: car ? getComputedStyle(car).opacity : null, gondola: svg ? svg.querySelectorAll('.gondola').length : 0, snow: svg ? svg.querySelectorAll('[data-snow]').length : 0,
+        trees: trees.length, pines: trees.filter(t => t.dataset.tree === 'pine').length, treeHit: trees.filter(t => keep.some(k => hit(t.getBoundingClientRect(), k))).length,
+        deco: document.querySelector('#deco').children.length, back: bf.backgroundImage,
+        // 판: 미색 종이 카드. 줄 없이, 아래에 종이 두께만큼의 그늘 한 줄
+        zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
+        nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color,
+        labelT: seen(label) ? box(label).t : null, timerBg: timer.backgroundColor,
+        foot: !foot.hidden && !!foot.querySelector('svg'), flit: foot.querySelectorAll('.flit').length, broom: foot.querySelectorAll('path[stroke="#b08a4e"]').length,
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom } };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations().filter(a => a.animationName);
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    // 달력을 펼치고 접을 때 봉우리가 스르르 사라지고 나타난다: 그 바뀜을 끝까지 돌린 뒤에 본다
+    const settle = p => p.evaluate(() => document.getAnimations().filter(a => !a.animationName).forEach(a => a.finish()));
+    const PAPER = 'rgb(244, 236, 219)';
+    // 산등성이 일곱 겹이 그날의 빛깔로 그려졌는가: 위에서 아래로 덜 물들고, 겹마다 고른 한 빛깔
+    const mountain = (k, day) => k.shown && k.cover && k.ridges.length === 7 && k.day === day && Math.abs(+k.box.split(' ')[3] - k.ratio) < .02 && k.box.startsWith('0 0 100 ')
+      && k.ridges.every((r, i) => r.i === i && Math.abs(r.stage - stageOf(1 - i / 6, day)) < .006 && r.fill === toneAt(+stageOf(1 - i / 6, day).toFixed(6)) && (!i || (r.stage < k.ridges[i - 1].stage && r.t > k.ridges[i - 1].t)));
+    // 봉우리는 머리줄의 빈 곳에: 글자를 가리지 않고, 먼 산보다 높이 솟고, 산등성이보다 먼저 물든다
+    const summit = k => {
+      const room = k.gapR - k.gapL - 3;
+      if (room < 7) return !k.peak && !k.car;
+      return !!k.peak && k.peak.l >= k.gapL && k.peak.r <= k.gapR && k.peak.t >= 0 && k.peak.t < k.ridges[0].t - 1 && Math.abs(k.peakH - Math.min(room / 2, 15.5)) < .3
+        && k.peakStages.length === 3 && k.peakStages[0] > k.peakStages[1] && k.peakStages[1] > k.peakStages[2] && k.peakStages[2] > k.ridges[0].stage
+        && k.peakFills.every((f, i) => f === toneAt(k.peakStages[i]) || f === toneAt(+stageOf([1.34, 1.18, 1.06][i], k.day).toFixed(6)))
+        && k.car === (k.peakH >= 9) && k.gondola === (k.car ? 1 : 0);
+    };
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: chalk before picking maple`);
+      let k = await parts(p);
+      ok(!k.shown && k.ridges.length === 0, `[${width}] 12/10: no mountain outside the theme`, JSON.stringify([k.shown, k.ridges.length]));
+
+      await p.selectOption('#theme-pick', 'maple');
+      const c = await tone(p);
+      ok(await theme(p) === 'maple' && c.panel === '#f4ecdb' && c.light === 'light', `[${width}] picked maple; paper cards (a light theme)`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.darkest > .65,
+        `[${width}] maple: text readable on every card, on the sky and on the nearest hill`, JSON.stringify(c));
+      await fits(p, 'maple break');
+      k = await parts(p);
+      // 11/1~11/10 이 아닌 날에 고르면 한창때(엿새째)의 산
+      ok(mountain(k, 5) && k.under && /^linear-gradient/.test(k.back) && !/url\(/.test(k.back), `[${width}] maple: an autumn sky and seven paper ridges behind everything else, each one flat colour, turning from the top (picked off-season: the sixth day)`, JSON.stringify([k.shown, k.cover, k.box, k.ratio, k.day, k.ridges, k.back.slice(0, 60)]));
+      ok(k.ridges[0].t >= k.textB - .05 && k.ridges[1].t < k.top && k.ridges[6].t > k.top + 20 && (k.labelT === null || k.ridges[6].t < k.labelT),
+        `[${width}] maple: the far ridges sit between the header text and the cards; the nearest hill lies behind the bottom row`, JSON.stringify([k.textB, k.top, k.labelT, k.ridges.map(r => +r.t.toFixed(2))]));
+      ok(summit(k), `[${width}] maple: the highest peak stands in the free gap of the header, three paper layers that turned before the ridges${k.car ? ', with a cable car' : ''}`, JSON.stringify([k.gapL, k.gapR, k.peak, k.peakH, k.peakStages, k.peakFills, k.car, k.gondola]));
+      ok(k.snow === 0 && k.trees === 0 && k.deco === 0, `[${width}] maple: no snow cap on the sixth day, no trees between the cards, nothing else in the header`, JSON.stringify([k.snow, k.trees, k.deco]));
+      ok(k.zoneBg === PAPER && k.zoneImg === 'none' && k.r > .6 && k.r < .8 && /^rgba\(43, 28, 21, 0\.24\) 0px [\d.]+px 0px 0px$/.test(k.shade),
+        `[${width}] maple: cards are plain cream paper with one thin shade under them (no line round them, nothing drawn on them)`, JSON.stringify([k.zoneBg, k.zoneImg, k.r, k.shade]));
+      ok(k.nowBg === 'rgb(143, 42, 31)' && k.nowInk === 'rgb(251, 243, 228)', `[${width}] maple: the period now is a deep maple-red band with paper-coloured text`, JSON.stringify([k.nowBg, k.nowInk]));
+      ok(k.foot && k.flit === 1 && k.broom === 1 && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] maple: a bamboo broom and a swept pile of leaves sit in the corner, clear of the dock`, JSON.stringify([k.foot, k.flit, k.broom, k.footL, k.dockR]));
+      let mv = await moving(p);
+      ok(mv.names.join() === [...(k.car ? ['gondola'] : []), 'flit'].sort().join() && mv.props === 'transform',
+        `[${width}] maple: only the cable car and one leaf on the pile move, with transform alone`, JSON.stringify(mv));
+      if (width === 1400) {
+        ok(k.car && k.peakH > 12, '[1400] maple: a wide board has room for the cable car', JSON.stringify([k.car, k.peakH]));
+        await p.locator('.board').screenshot({ path: `${out}/w-maple.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] maple: everything holds still when motion is reduced`);
+        k = await parts(p);
+        ok(mountain(k, 5) && summit(k) && k.foot, `[${width}] maple: the mountain, the peak and the leaf pile are still drawn when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await st(p, 'mock');
+      await fits(p, 'maple mock');
+      k = await parts(p);
+      let m = await tone(p);
+      ok(await vis(p, '#view-mock') && mountain(k, 5) && summit(k) && m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5 && m.now >= 7, `[${width}] maple mock day: the mountain stays, text readable`, JSON.stringify([m, k.peak, k.gapL, k.gapR]));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      await fits(p, 'maple play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `maple ${s}`);
+        m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] maple ${s}: text readable on every card, on the sky and on the nearest hill`, JSON.stringify(m));
+        k = await parts(p);
+        // 머리줄의 빈 곳이 좁아지면 봉우리도 작아지고, 케이블카는 자리가 넉넉할 때만 걸린다
+        ok(mountain(k, 5) && summit(k) && k.ridges[0].t >= k.textB - .05, `[${width}] maple ${s}: the peak ${k.peak ? 'fits the gap left in the header' : 'is left out of a narrow header'}${k.car ? ' (with the cable car)' : ''}`, JSON.stringify([k.gapL, k.gapR, k.peak, k.peakH, k.car, k.textB, k.ridges[0].t]));
+      }
+      await sim(p, 'break');
+      if (await vis(p, '#btn-cal')) {
+        await p.click('#btn-cal');
+        await settle(p);
+        await fits(p, 'maple calendar');
+        m = await tone(p);
+        k = await parts(p);
+        ok(m.head >= 4.5 && k.ridges.length === 7 && (!k.peak || (k.peakSeen === '0' && (!k.car || k.carSeen === '0'))), `[${width}] maple calendar: the weekday row is readable on the sky; the peak steps aside so it does not poke out behind the row`, JSON.stringify([m.head, k.peakSeen, k.carSeen]));
+        await p.click('#btn-cal');
+        await settle(p);
+        k = await parts(p);
+        ok(!k.peak || k.peakSeen === '1', `[${width}] maple: back on the board the peak is there again`, String(k.peakSeen));
+      }
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] maple: the urgent banner shows`);
+      await p.click('#btn-close');
+      // 수업 중: 알림판을 가려 두면 산이 통째로 보인다. 봉우리는 가운데로 오고, 이때만 산등성이에 나무가 선다. 아무것도 움직이지 않는다
+      await sim(p, 'class');
+      k = await parts(p);
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'maple' && k.shown && k.ridges.length === 7 && k.day === 5,
+        `[${width}] maple class time: the cards and the leaf pile go with the board, the whole mountain stays`, JSON.stringify([k.shown, k.ridges.length, k.day]));
+      ok(k.peak && Math.abs((k.peak.l + k.peak.r) / 2 - 50) < 1.2 && k.car && k.peakH > 15 && k.trees >= 12 && k.pines >= 2 && k.pines < k.trees && k.treeHit === 0,
+        `[${width}] maple class time: the peak moves to the middle and trees stand on the ridges, clear of 알림판 보기 and the dock`, JSON.stringify([k.peak, k.peakH, k.car, k.trees, k.pines, k.treeHit]));
+      ok((await moving(p)).names.length === 0, `[${width}] maple class time: nothing moves behind the cover`);
+      ok(k.timerBg === PAPER, `[${width}] maple class time: the big timer would sit on a paper card, not straight on the hills`, k.timerBg);
+      if (width === 1400) await p.locator('.board').screenshot({ path: `${out}/w-maple-class.png` });
+      await p.click('#btn-show');
+      k = await parts(p);
+      mv = await moving(p);
+      ok(await vis(p, '#widget') && k.trees === 0 && summit(k) && (!k.car || mv.names.includes('gondola')), `[${width}] maple: shown again, the trees are gone, the peak is back in the header gap and the cable car runs`, JSON.stringify([k.trees, k.peak, k.gapL, k.gapR, mv.names]));
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.shown && k.ridges.length === 0 && !k.peak && !k.foot && k.back === 'none' && k.shade === 'none' && k.zoneBg !== PAPER && k.timerBg !== PAPER && (await moving(p)).names.length === 0,
+        `[${width}] 자동 on 12/10: chalk again; no sky, mountain, peak, paper cards or leaf pile left behind`, JSON.stringify([k.shown, k.ridges.length, k.back, k.shade, k.zoneBg, k.timerBg]));
+      ok(errs.length === 0, `[${width}] maple: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 11/1~11/10. 날마다 모든 겹이 조금씩 더 물든다. 첫날에는 봉우리와 먼 산만 물들고 가까운 산은 아직 풀빛, 막바지(11/9~10)에는 봉우리에 첫눈
+    let before = null;
+    for (const [mo, day, want] of [[9, 31, 'chalk'], [10, 1, 'maple'], [10, 2, 'maple'], [10, 5, 'maple'], [10, 8, 'maple'], [10, 9, 'maple'], [10, 10, 'maple'], [10, 11, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2027, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `2027/${mo + 1}/${day}: ${want}`, await theme(p));
+      const k = await parts(p);
+      if (want === 'maple') {
+        ok(mountain(k, day - 1) && summit(k) && k.foot, `11/${day}: the mountain of day ${day}, the peak and the leaf pile are drawn`, JSON.stringify([k.day, k.ridges.map(r => r.fill), k.peak, k.foot]));
+        ok(k.snow === (day >= 9 ? 1 : 0), `11/${day}: ${day >= 9 ? 'first snow on the peak' : 'no snow yet'}`, String(k.snow));
+        ok(!before || k.ridges.every((r, i) => r.stage > before.ridges[i].stage) && k.peakStages.every((s, i) => s > before.peakStages[i]), `11/${day}: every layer has turned further than on the day before`, JSON.stringify([k.ridges.map(r => r.stage), before && before.ridges.map(r => r.stage)]));
+        const c = await tone(p);
+        ok(c.ink >= 7 && c.sub >= 4.5 && c.accent >= 4.5 && c.head >= 4.5, `11/${day}: text readable on the cards, the sky and the nearest hill of that day`, JSON.stringify(c));
+        await fits(p, `maple 11/${day}`);
+        before = k;
+      } else ok(!k.shown && k.ridges.length === 0, `2027/${mo + 1}/${day}: no mountain`, JSON.stringify([k.shown, k.ridges.length]));
+      if (day === 1 && want === 'maple') {
+        // 첫날: 가까운 산 셋은 아직 풀빛 그대로, 맨 위 겹은 주황으로 넘어가는 참, 봉우리는 벌써 단풍 빨강에 가깝다
+        ok(k.ridges.slice(4).every(r => r.fill === TONES[0]) && k.ridges[0].stage > 3 && k.ridges[0].stage < 4 && k.peakStages[0] > 4.5 && k.peakStages[0] < 5.5, '11/1: the near hills are still green, the far ridge is orange, the peak is nearly red', JSON.stringify([k.ridges.map(r => r.fill), k.peakStages]));
+      }
+      if (day === 10 && want === 'maple') {
+        // 마지막 날: 가장 가까운 산도 물들기 시작했고(풀빛이 아니다), 봉우리는 잎이 졌다
+        ok(k.ridges[6].fill !== TONES[0] && k.ridges[6].stage > 1 && k.ridges[0].stage > 6 && k.peakStages[0] > 7, '11/10: even the nearest hill has begun to turn; the peak has shed its leaves', JSON.stringify([k.ridges.map(r => r.stage), k.peakStages]));
+        await p.locator('.board').screenshot({ path: `${out}/w-maple-last.png` });
+      }
+      if (day === 5) {
+        // 바탕 테마를 골라 보는 동안에는 단풍이 아니다. 비가 와도 시기별 테마가 먼저다
+        await p.selectOption('#theme-pick', 'night');
+        ok(await theme(p) === 'night' && !(await parts(p)).shown, '11/5: a picked base theme stays as it is, without the mountain');
+        await p.selectOption('#theme-pick', '');
+        await st(p, 'raining');
+        const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+        ok(await theme(p) === 'maple' && drops === 0, '11/5 while it rains: the season theme stays, no drops', String(drops));
+        await st(p, 'raining', false);
+        // 방과 후에도 산은 그대로다
+        await sim(p, 'after');
+        const a = await parts(p);
+        ok(mountain(a, 4) && summit(a), '11/5 after school: the mountain and the peak stay', JSON.stringify([a.day, a.peak]));
+        await fits(p, 'maple after');
+      }
+      ok(errs.length === 0, `2027/${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+  }
   console.log('[meals and calendar file]');
   {
     // 예시 화면에서는 급식·학사일정 파일(neis.json)을 받지 않는다 (예시 자료만 보인다)
@@ -2569,7 +2797,8 @@ const addPerf = async (p, subj, text, inDays) => {
       return {
         shown: !box.hidden, flakes: flakes.length, running: anims.filter(a => a.playState === 'running').length,
         onlyFlakes: anims.every(a => a.effect.target && a.effect.target.parentElement === box), props: [...props].sort().join(),
-        first: document.querySelector('.board').firstElementChild === box, through: getComputedStyle(box).pointerEvents === 'none',
+        // 눈송이는 산 그림(#ridges, 단풍 테마의 바탕. 다른 테마에서는 숨는다) 바로 다음이고 판보다 앞이다: 단풍 테마에서 눈이 와도 산 앞, 판 뒤로 내린다
+        first: document.querySelector('.board').children[1] === box && document.querySelector('.board').firstElementChild.id === 'ridges', through: getComputedStyle(box).pointerEvents === 'none',
         biggest: sizes.length ? Math.max(...sizes) : 0, kept: flakes.length ? flakes[0].dataset.kept || '' : '',
         seconds: flakes.map(f => parseFloat(getComputedStyle(f).animationDuration)).filter(x => x > 0),
       };
