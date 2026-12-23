@@ -309,7 +309,7 @@ const overflow = (page) => page.evaluate(() => {
   ok((await board(`v2/presence/${code}`, { seen: { ".sv": "timestamp" }, ver: "2.2" })) === 200, "칠판이 켜짐 신호를 쓴다");
   ok((await board(`v2/acks/${code}/${n1[0]}`, { ".sv": "timestamp" })) === 200, "칠판이 전달 확인을 쓴다");
   await wake(A);
-  ok(await until(async () => (await text(A, "#board-status")) === "칠판 켜짐"), "다시 읽으면 ‘칠판 켜짐’으로 바뀐다");
+  ok(await until(async () => (await text(A, "#board-status")) === "칠판 켜짐 · 앱 2.2"), "다시 읽으면 ‘칠판 켜짐’과 칠판에 깔린 앱 버전이 나온다", await text(A, "#board-status"));
   ok((await text(A, `tr[data-id="${n1[0]}"]`)).includes("전달됨") && (await text(A, `tr[data-id="${n2[0]}"]`)).includes("전달 중"), "받은 공지는 ‘전달됨’, 아직인 공지는 ‘전달 중’");
   await B.click("#tabbtn-notice"); await wake(B);
   ok(await until(async () => (await text(B, "#list-active")).includes("김철수 교무실로")), "다른 선생님 화면에도 공지가 보인다");
@@ -1188,7 +1188,7 @@ const overflow = (page) => page.evaluate(() => {
   await board(`v2/presence/${code2}`, { seen: { ".sv": "timestamp" }, ver: "2.2" });
   await board(`v2/acks/${code2}/x1`, { ".sv": "timestamp" });
   await A.selectOption("#class-select", code2);
-  ok(await until(async () => (await text(A, "#board-status")) === "칠판 켜짐"), "반을 바꾸면 그 반의 칠판 상태가 나온다");
+  ok(await until(async () => (await text(A, "#board-status")) === "칠판 켜짐 · 앱 2.2"), "반을 바꾸면 그 반의 칠판 상태가 나온다", await text(A, "#board-status"));
   await A.click("#tabbtn-notice");
   ok(await until(async () => (await text(A, "#list-active")).includes("전달됨")), "반을 바꾸면 그 반의 공지가 나온다");
 
@@ -1558,7 +1558,7 @@ const overflow = (page) => page.evaluate(() => {
     const D = await ctx.newPage(); watch(D, `예시(${name})`);
     await D.goto(url);
     ok(await shown(D, "#view-main") && await D.isVisible("#demo-note") && !(await D.isVisible("#view-password")), `${name}: 비밀번호 없이 바로 열리고 예시라고 알려 준다`);
-    ok((await text(D, "#n-active")) === "(4건)" && (await text(D, "#board-status")) === "칠판 켜짐" && (await text(D, "#list-active")).includes("전달됨"), `${name}: 예시 공지와 칠판 상태가 보인다`);
+    ok((await text(D, "#n-active")) === "(4건)" && (await text(D, "#board-status")) === "칠판 켜짐 · 앱 2.9" && (await text(D, "#list-active")).includes("전달됨"), `${name}: 예시 공지와 칠판 상태가 보인다`);
     await D.fill("#text", "예시로 보낸 공지"); await D.click("#btn-send");
     ok(await until(async () => (await text(D, "#list-active")).includes("예시로 보낸 공지")), `${name}: 공지 보내기`);
     await D.click('#list-active tr:has-text("예시로 보낸 공지") button:has-text("내리기")');

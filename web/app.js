@@ -895,7 +895,9 @@ function showItem(tab) {
 const isOn = (p) => Boolean(p && p.seen) && serverNow() - p.seen < BOARD_ON_MS;
 function boardText(p) {
   if (!p || !p.seen) return "칠판이 아직 연결된 적 없습니다";
-  return isOn(p) ? "칠판 켜짐" : `칠판 꺼짐 (마지막 접속 ${fmtTime(p.seen)})`;
+  // 칠판에 깔린 앱 버전도 함께 보인다: 칠판 앞에 가지 않고도 어느 앱이 깔려 있는지 안다 (화면이 반영되지 않을 때 먼저 볼 것)
+  const ver = typeof p.ver === "string" && /^\d[\d.]{0,9}$/.test(p.ver) ? ` · 앱 ${p.ver}` : "";
+  return isOn(p) ? `칠판 켜짐${ver}` : `칠판 꺼짐 (마지막 접속 ${fmtTime(p.seen)})${ver}`;
 }
 
 function renderHead() {
