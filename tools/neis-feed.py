@@ -139,6 +139,16 @@ def kept(urls):
     return None
 
 
+def reachable():
+    """이 자리에서 나이스가 답하는지 (학교를 정하지 않은 물음 하나로 본다)."""
+    url = "https://open.neis.go.kr/hub/schoolInfo?Type=json&pIndex=1&pSize=1"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "classboard-feed"}), timeout=20) as r:
+            return isinstance(json.loads(r.read(200_000).decode("utf-8")), dict)
+    except Exception:
+        return False
+
+
 def output(**kv):
     path = os.environ.get("GITHUB_OUTPUT", "")
     if path:
@@ -188,6 +198,9 @@ def main():
             feed, how = fresh(school[0], school[1], today, a.days), "나이스에서 새로 받음"
         except (SystemExit, Exception) as e:  # 받지 못해도 게시는 이어 간다
             print("나이스에서 받지 못했습니다:", str(e).replace(school[1], "…")[:200])
+    elif feed is None:
+        # 비밀값을 넣기 전에도, 넣으면 이 자리에서 받을 수 있는지 실행 기록으로 알 수 있게 적어 둔다
+        print("NEIS_SCHOOL 이 없어 새로 받지 않습니다. 여기서 나이스 연결:", "됩니다" if reachable() else "안 됩니다")
     is_fresh = feed is not None
     if feed is None:
         k = kept(a.keep)
