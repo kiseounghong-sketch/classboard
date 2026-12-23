@@ -2111,7 +2111,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 저절로: 음력 8/8~8/15. 2027년에는 9/8~9/15(추석 9/15), 2028년에는 9/26~10/3(추석이 개천절과 겹친다). 달은 날마다 차오른다
     const rx = {};
     for (const [y, mo, day, want, moon] of [[2027, 8, 7, 'chalk', 0], [2027, 8, 8, 'hangawi', 8], [2027, 8, 11, 'hangawi', 11], [2027, 8, 14, 'hangawi', 14], [2027, 8, 15, 'hangawi', 15], [2027, 8, 16, 'chalk', 0],
-      [2028, 8, 25, 'chalk', 0], [2028, 8, 26, 'hangawi', 8], [2028, 9, 3, 'hangawi', 15], [2028, 9, 4, 'chalk', 0]]) {
+      [2028, 8, 25, 'chalk', 0], [2028, 8, 26, 'hangawi', 8], [2028, 9, 3, 'hangawi', 15], [2028, 9, 4, 'hangul', 0]]) { // 2028년에는 추석 다음 날부터 한글날 테마다
       const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e)));
       await p.clock.install({ time: new Date(y, mo, day, 10, 35, 0) });
@@ -2148,6 +2148,201 @@ const addPerf = async (p, subj, text, inDays) => {
       await sim(p, 'break');
       const k = await parts(p);
       ok(await theme(p) === 'hangawi' && k.moon === 10, 'without a lunar calendar: 9/10/2027 is still hangawi, the moon 10 days old (counted back from the table)', JSON.stringify([await theme(p), k.moon]));
+      await p.close();
+    }
+  }
+  console.log('[hangul theme]');
+  {
+    // 한글날: 옥색 한지에 붓으로 쓴 큰 ㄱ. 가로획은 본문 위, 세로획은 본문과 시간표 사이, 지금 교시는 세로획 곁의 주홍 점(ㆍ). 판은 물들인 종이 다섯 빛깔(글자는 먹빛),
+    // 머리줄에는 훈민정음 글자(지금은 쓰지 않는 글자만 주홍), 아래 구석에는 벼루와 붓
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), paper = rgb('#a7bbae'); // 한지의 가장 짙은 자리(아래쪽)
+      const tt = document.querySelector('#tt-box'), on = q => [...document.querySelectorAll(q)].filter(shown).map(e => ratio(rgb(getComputedStyle(e).color), paper));
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: tt ? ratio(rgb(v('--past')), rgb(getComputedStyle(tt).backgroundColor)) : 9, now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        // 한지 위의 글자: 머리줄, 맨 아래 줄의 상태 글, 달력의 요일 줄
+        head: Math.min(...on('#time, #date, #class-name, #ddays, #ddays b, #view-tag, .home-label, .cal-week span')),
+        paper: lum(rgb(v('--jade'))), darkest: Math.min(...zones.map(lum)), light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), B = document.querySelector('.board'), board = B.getBoundingClientRect(), u = B.clientWidth / 100;
+      const end = head.querySelector('.head-end'), seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(seen), top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dock = document.querySelector('#dock').getBoundingClientRect();
+      const main = document.querySelector('.main'), M = main.getBoundingClientRect(), tt = document.querySelector('#tt-box'), T = tt.getBoundingClientRect(), ttOn = seen(tt);
+      const ga = getComputedStyle(main, '::before'), se = getComputedStyle(tt, '::before');
+      const now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now), dot = now && getComputedStyle(now, '::before'), N = now && now.getBoundingClientRect();
+      const z0 = [...document.querySelectorAll('.zone-notice, .closing-main, .mock-now, .zones > .zone')].filter(seen)[0], z = getComputedStyle(z0);
+      const bf = getComputedStyle(B, '::before'), today = document.querySelector('.zone-bday.today'), svg = document.querySelector('#deco svg');
+      const bgOf = q => { const e = document.querySelector(q); return seen(e) ? getComputedStyle(e).backgroundColor : null; };
+      const tiles = s => (s.backgroundImage.match(/url\("data:image\/svg\+xml/g) || []).length;
+      return { left, right, top, pen, u, board: { t: board.top, r: board.right, b: board.bottom },
+        // 바탕: 그림 없이 옥색 한지(볕 든 자리와 위아래의 옅은 짙기 차이)
+        back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length,
+        // 판: 물들인 종이 낱장. 모서리가 거의 모나고, 아래에 종이 두께만큼의 그늘 한 줄
+        zoneBg: z.backgroundColor, zoneImg: z.backgroundImage, shade: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / u,
+        plates: ['.zone-next', '.zone-more', '#ac-box', '#bday-box', '#meal-box', '#bottom', '#tt-box'].map(bgOf),
+        nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color, bday: today && seen(today) ? getComputedStyle(today).backgroundColor : null,
+        // ㄱ: 가로획(본문 위)은 늘 있고, 꺾임과 세로획(시간표 왼쪽)은 시간표가 보일 때만 있다
+        ttOn, ga: ga.content !== 'none' && ga.content !== 'normal' ? { tiles: tiles(ga), h: parseFloat(ga.height) / u, above: -parseFloat(ga.top) / u, w: parseFloat(ga.width) / M.width, turn: ga.transform !== 'none' } : null,
+        se: ttOn && se.content !== 'none' && se.content !== 'normal' ? { tiles: tiles(se), w: parseFloat(se.width) / u, h: parseFloat(se.height) / T.height, l: T.left + parseFloat(se.left) } : null,
+        gutter: ttOn ? (T.left - M.right) / u : null, mainR: M.right, ttL: T.left,
+        // 주홍 점: 세로획 곁, 본문과 시간표 사이
+        dot: dot && dot.content !== 'none' && dot.content !== 'normal' ? { bg: dot.backgroundColor, w: parseFloat(dot.width) / u, round: dot.borderTopLeftRadius, l: N.left + now.clientLeft + parseFloat(dot.left), r: N.left + now.clientLeft + parseFloat(dot.left) + parseFloat(dot.width),
+          mid: parseFloat(dot.top) + parseFloat(dot.marginTop) + parseFloat(dot.height) / 2, rowMid: now.clientHeight / 2 } : null,
+        // 훈민정음 글자: 스물여덟 자, 좁으면 닿소리 열일곱 자, 더 좁으면 홀소리 열한 자. 지금은 쓰지 않는 글자(ㆁ ㆆ ㅿ ㆍ)만 주홍
+        jamo: svg ? +svg.dataset.jamo : null, letters: svg ? svg.querySelectorAll(':scope > g').length : 0, yet: document.querySelectorAll('#deco .yet').length,
+        yetInk: [...new Set([...document.querySelectorAll('#deco .yet [stroke], #deco .yet [fill]:not([fill=none])')].map(e => e.getAttribute('stroke') || e.getAttribute('fill')))].join(),
+        foot: !foot.hidden && !!foot.querySelector('svg'), brush: foot.querySelectorAll('path[stroke="var(--bamboo)"]').length, stone: foot.querySelectorAll('path[fill="var(--stone)"]').length,
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations().filter(a => a.animationName);
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    const DAK = 'rgb(236, 231, 216)', OK = 'rgb(211, 224, 213)', JJOK = 'rgb(209, 219, 228)', CHIJA = 'rgb(234, 223, 180)', HONG = 'rgb(236, 207, 200)', ROSE = 'rgb(239, 196, 184)';
+    const YET = { 28: 4, 17: 3, 11: 1 };
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: chalk before picking hangul`);
+
+      await p.selectOption('#theme-pick', 'hangul');
+      const c = await tone(p);
+      ok(await theme(p) === 'hangul' && c.panel === '#ece7d8' && c.light === 'light', `[${width}] picked hangul; paper panels (a light theme)`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
+        `[${width}] hangul: ink text readable on every sheet and on the jade paper`, JSON.stringify(c));
+      ok(c.paper > .4 && c.paper < .55 && c.darkest > .6, `[${width}] hangul: jade paper behind paler sheets`, JSON.stringify([c.paper, c.darkest]));
+      await fits(p, 'hangul break');
+      let k = await parts(p);
+      ok(k.urls === 0 && /radial-gradient/.test(k.back) && /linear-gradient/.test(k.back), `[${width}] hangul: the jade paper is two gradients, nothing drawn`, k.back.slice(0, 120));
+      ok(k.zoneBg === DAK && k.zoneImg === 'none' && k.r > .4 && k.r < .6 && /^rgba\(31, 42, 40, 0\.13\) 0px [\d.]+px 0px 0px$/.test(k.shade),
+        `[${width}] hangul: sheets are nearly square and plain, with one thin shade under them (no line round them)`, JSON.stringify([k.zoneBg, k.zoneImg, k.r, k.shade]));
+      {
+        const [next, more, ac, bday, meal, bottom, tt] = k.plates, is = (c, want) => !c || want.includes(c);
+        ok(is(next, [OK]) && is(more, [JJOK]) && is(ac, [CHIJA]) && is(bday, [HONG, ROSE]) && is(meal, [DAK]) && is(bottom, [OK]) && is(tt, [DAK]),
+          `[${width}] hangul: the five dyed papers (mulberry, jade, indigo, gardenia, safflower) on their sheets`, JSON.stringify(k.plates));
+      }
+      ok(k.nowBg === 'rgb(31, 42, 40)' && k.nowInk === 'rgb(241, 236, 221)', `[${width}] hangul: the period now is an ink band with paper-coloured text`, JSON.stringify([k.nowBg, k.nowInk]));
+      ok(k.bday === null || k.bday === ROSE, `[${width}] hangul: a birthday today keeps its own sheet colour`, String(k.bday));
+      // 붓으로 쓴 ㄱ: 가로획은 본문 너비만큼, 세로획은 시간표 높이만큼. 저마다 머리·몸·끝 세 토막
+      ok(k.ga && k.ga.tiles === 3 && k.ga.h > 1.1 && k.ga.h < 1.3 && k.ga.above > 1.7 && k.ga.above < 2.1 && k.ga.w > .99 && k.ga.turn,
+        `[${width}] hangul: the brushed ㅡ runs above the whole main column, a touch raised to the right`, JSON.stringify(k.ga));
+      ok(k.ttOn && k.se && k.se.tiles === 3 && k.se.w > 3.6 && k.se.w < 4 && k.se.h > .98 && k.se.l > k.mainR - 2.2 * k.u && k.se.l < k.mainR + 1,
+        `[${width}] hangul: with the timetable the stroke turns down the gutter and makes ㄱ`, JSON.stringify([k.ttOn, k.se, k.mainR]));
+      ok(k.gutter > 3 && k.gutter < 3.4, `[${width}] hangul: the gutter between the main column and the timetable is wide enough for the stroke and the dot`, String(k.gutter));
+      ok(k.dot && k.dot.bg === 'rgb(184, 58, 34)' && k.dot.w > 1 && k.dot.w < 1.2 && k.dot.round === '50%' && k.dot.l >= k.mainR && k.dot.r <= k.ttL + 1 && Math.abs(k.dot.mid - k.dot.rowMid) < 1.5,
+        `[${width}] hangul: a vermilion dot beside the stroke marks the period now (in the gutter, level with the row)`, JSON.stringify([k.dot, k.mainR, k.ttL]));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] hangul: the letters stay in the free gap of the header`, JSON.stringify(k));
+      ok(k.jamo === null ? k.letters === 0 && k.yet === 0 : YET[k.jamo] === k.yet && k.letters === k.jamo && k.yetInk === 'var(--juhong)',
+        `[${width}] hangul: ${k.jamo || 'no'} letters of Hunminjeongeum; only the lost ones are vermilion`, JSON.stringify([k.jamo, k.letters, k.yet, k.yetInk]));
+      ok(k.foot && k.brush === 1 && k.stone === 1 && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] hangul: an inkstone and a brush sit in the corner, clear of the dock`, JSON.stringify(k));
+      let mv = await moving(p);
+      const want = ['araea', 'geut-ga', 'geut-se', ...Array(k.yet).fill('yetgeul')].sort();
+      ok(mv.names.join() === want.join() && mv.props.split(',').every(n => ['clipPath', 'opacity', 'transform'].includes(n)),
+        `[${width}] hangul: only the stroke (once), the dot and the lost letters move, with clip-path, transform and opacity alone`, JSON.stringify(mv));
+      if (width === 1400) {
+        ok(k.jamo >= 17, '[1400] hangul: a wide board has room for at least the seventeen consonants', String(k.jamo));
+        await p.locator('.board').screenshot({ path: `${out}/w-hangul.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] hangul: everything holds still when motion is reduced`);
+        k = await parts(p);
+        ok(k.ga && k.se && k.dot, `[${width}] hangul: the stroke and the dot are still drawn when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      // 시간표를 옆으로 넘겨 내일 것을 보면 지금 교시가 없으니 점도 없다 (획은 그대로)
+      await st(p, 'mock');
+      await fits(p, 'hangul mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.pen || k.pen.b <= k.top + 1) && k.ga && !k.ttOn && !k.se && !k.dot, `[${width}] hangul mock day: only ㅡ is left (no timetable column, so no ㄱ and no dot)`, JSON.stringify([k.ttOn, k.ga, k.se, k.dot]));
+      let m = await tone(p);
+      ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5 && m.now >= 7, `[${width}] hangul mock day: text readable`, JSON.stringify(m));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      await fits(p, 'hangul play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `hangul ${s}`);
+        m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] hangul ${s}: text readable on every sheet and in the header`, JSON.stringify(m));
+        k = await parts(p);
+        ok(k.ga && (k.ttOn ? k.se : !k.se && !k.dot), `[${width}] hangul ${s}: ${k.ttOn ? 'ㄱ beside the timetable' : 'ㅡ alone, without the timetable'}`, JSON.stringify([k.ttOn, k.ga, k.se, k.dot]));
+      }
+      await sim(p, 'break');
+      if (await vis(p, '#btn-cal')) {
+        await p.click('#btn-cal');
+        await fits(p, 'hangul calendar');
+        m = await tone(p);
+        ok(m.head >= 4.5, `[${width}] hangul calendar: the weekday row is readable on the jade paper`, JSON.stringify(m.head));
+        await p.click('#btn-cal');
+      }
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] hangul: the urgent banner shows`);
+      await p.click('#btn-close');
+      await sim(p, 'class');
+      const cover = await p.evaluate(() => getComputedStyle(document.querySelector('.board'), '::before').backgroundImage);
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'hangul' && /linear-gradient/.test(cover),
+        `[${width}] hangul class time: the stroke, the letters and the inkstone go with the board, the jade paper stays`, cover.slice(0, 80));
+      ok((await moving(p)).names.length === 0, `[${width}] hangul class time: nothing moves behind the cover`);
+      await p.click('#btn-show');
+      mv = await moving(p);
+      ok(await vis(p, '#deco') && mv.names.includes('geut-ga') && mv.names.includes('geut-se') && mv.names.includes('araea'), `[${width}] hangul: ㄱ is written again when the board is shown`, JSON.stringify(mv.names));
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.back === 'none' && k.shade === 'none' && !k.ga && !k.se && !k.dot && k.gutter < 1.2 && k.zoneBg !== DAK && (await moving(p)).names.length === 0,
+        `[${width}] 자동 on 12/10: chalk again; no paper, stroke, dot, letters or inkstone left behind`, JSON.stringify([k.back, k.shade, k.zoneBg, k.ga, k.se, k.dot, k.gutter]));
+      ok(errs.length === 0, `[${width}] hangul: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 10/3~10/9(한글날까지 한 주). 추석이 10/3 인 2028년에는 그날까지 한가위가 먼저고, 10/4 부터 한글날이다
+    for (const [y, mo, day, want] of [[2027, 9, 2, 'chalk'], [2027, 9, 3, 'hangul'], [2027, 9, 6, 'hangul'], [2027, 9, 9, 'hangul'], [2027, 9, 10, 'chalk'], [2028, 9, 3, 'hangawi'], [2028, 9, 4, 'hangul'], [2028, 9, 9, 'hangul'], [2028, 9, 10, 'chalk']]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(y, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${y}/${mo + 1}/${day}: ${want}`, await theme(p));
+      if (want === 'hangul') {
+        const k = await parts(p);
+        ok(k.ga && k.se && k.dot && k.foot, `${y}/${mo + 1}/${day}: ㄱ, the dot and the inkstone are drawn`, JSON.stringify([k.ga, k.se, k.dot, k.foot]));
+        await fits(p, `hangul ${y}/${mo + 1}/${day}`);
+      }
+      if (y === 2027 && day === 6) {
+        const dd = await p.evaluate(() => document.querySelector('#ddays').textContent);
+        ok(/한글날\s*D-3/.test(dd), '10/6: the header counts down to 한글날', dd);
+        // 바탕 테마를 골라 보는 동안에는 한글날이 아니다. 비가 와도 시기별 테마가 먼저다
+        await p.selectOption('#theme-pick', 'night');
+        ok(await theme(p) === 'night', '10/6: a picked base theme stays as it is');
+        await p.selectOption('#theme-pick', '');
+        await st(p, 'raining');
+        const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+        ok(await theme(p) === 'hangul' && drops === 0, '10/6 while it rains: the season theme stays, no drops', String(drops));
+        await st(p, 'raining', false);
+        // 방과 후에는 다음 날 시간표라 지금 교시가 없다: 획은 그대로, 점은 없다
+        await sim(p, 'after');
+        const a = await parts(p);
+        ok(a.ga && (!a.ttOn || (a.se && !a.dot)), '10/6 after school: the stroke stays, no dot without a period now', JSON.stringify([a.ttOn, a.se, a.dot]));
+      }
+      ok(errs.length === 0, `${y}/${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
       await p.close();
     }
   }
