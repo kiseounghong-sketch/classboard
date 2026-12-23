@@ -2153,8 +2153,8 @@ const addPerf = async (p, subj, text, inDays) => {
   }
   console.log('[hangul theme]');
   {
-    // 한글날: 옥색 한지에 붓으로 쓴 큰 ㄱ. 가로획은 본문 위, 세로획은 본문과 시간표 사이, 지금 교시는 세로획 곁의 주홍 점(ㆍ). 판은 물들인 종이 다섯 빛깔(글자는 먹빛),
-    // 머리줄에는 훈민정음 글자(지금은 쓰지 않는 글자만 주홍), 아래 구석에는 벼루와 붓
+    // 한글날: 청자 빛 한지에 붓으로 쓴 큰 ㄱ. 가로획은 본문 위, 세로획은 본문과 시간표 사이, 지금 교시는 세로획 곁의 주홍 점(ㆍ). 빛깔은 청자·미색·먹·주홍 넷:
+    // 판은 종이 낱장(가까운 날의 공지일수록 밝다. 방과후 휴강만 치자, 생일만 홍화), 머리줄에는 상감처럼 박은 훈민정음 글자(지금은 쓰지 않는 글자만 주홍), 아래 구석에는 둥근 벼루와 붓
     const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
     const tone = p => p.evaluate(() => {
       const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
@@ -2163,7 +2163,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
       const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
       const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
-      const worst = f => Math.min(...zones.map(f)), paper = rgb('#a7bbae'); // 한지의 가장 짙은 자리(아래쪽)
+      const worst = f => Math.min(...zones.map(f)), paper = rgb('#a4b9ad'); // 한지의 가장 짙은 자리(아래쪽)
       const tt = document.querySelector('#tt-box'), on = q => [...document.querySelectorAll(q)].filter(shown).map(e => ratio(rgb(getComputedStyle(e).color), paper));
       return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
         past: tt ? ratio(rgb(v('--past')), rgb(getComputedStyle(tt).backgroundColor)) : 9, now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
@@ -2189,11 +2189,13 @@ const addPerf = async (p, subj, text, inDays) => {
       const bgOf = q => { const e = document.querySelector(q); return seen(e) ? getComputedStyle(e).backgroundColor : null; };
       const tiles = s => (s.backgroundImage.match(/url\("data:image\/svg\+xml/g) || []).length;
       return { left, right, top, pen, u, board: { t: board.top, r: board.right, b: board.bottom },
-        // 바탕: 그림 없이 옥색 한지(볕 든 자리와 위아래의 옅은 짙기 차이)
-        back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length,
+        // 바탕: 청자 빛 한지. 닥 섬유의 결 한 장(되풀이), 볕 든 자리, 위아래의 옅은 짙기 차이
+        back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, grain: (bf.backgroundImage.match(/url\("data:image\/svg\+xml/g) || []).length,
         // 판: 물들인 종이 낱장. 모서리가 거의 모나고, 아래에 종이 두께만큼의 그늘 한 줄
         zoneBg: z.backgroundColor, zoneImg: z.backgroundImage, shade: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / u,
         plates: ['.zone-next', '.zone-more', '#ac-box', '#bday-box', '#meal-box', '#bottom', '#tt-box'].map(bgOf),
+        // 제목은 그 종이를 물들인 물감의 짙은 빛: 치자 종이에는 황토빛, 홍화 종이에는 주홍
+        titles: ['#ac-box .zone-title', '#bday-box .zone-title'].map(q => { const e = document.querySelector(q); return seen(e) ? getComputedStyle(e).color : null; }),
         nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color, bday: today && seen(today) ? getComputedStyle(today).backgroundColor : null,
         // ㄱ: 가로획(본문 위)은 늘 있고, 꺾임과 세로획(시간표 왼쪽)은 시간표가 보일 때만 있다
         ttOn, ga: ga.content !== 'none' && ga.content !== 'normal' ? { tiles: tiles(ga), h: parseFloat(ga.height) / u, above: -parseFloat(ga.top) / u, w: parseFloat(ga.width) / M.width, turn: ga.transform !== 'none' } : null,
@@ -2205,7 +2207,8 @@ const addPerf = async (p, subj, text, inDays) => {
         // 훈민정음 글자: 스물여덟 자, 좁으면 닿소리 열일곱 자, 더 좁으면 홀소리 열한 자. 지금은 쓰지 않는 글자(ㆁ ㆆ ㅿ ㆍ)만 주홍
         jamo: svg ? +svg.dataset.jamo : null, letters: svg ? svg.querySelectorAll(':scope > g').length : 0, yet: document.querySelectorAll('#deco .yet').length,
         yetInk: [...new Set([...document.querySelectorAll('#deco .yet [stroke], #deco .yet [fill]:not([fill=none])')].map(e => e.getAttribute('stroke') || e.getAttribute('fill')))].join(),
-        foot: !foot.hidden && !!foot.querySelector('svg'), brush: foot.querySelectorAll('path[stroke="var(--bamboo)"]').length, stone: foot.querySelectorAll('path[fill="var(--stone)"]').length,
+        inlay: [...new Set([...document.querySelectorAll('#deco svg > g > g:not(.yet) [stroke], #deco svg > g > g:not(.yet) [fill]:not([fill=none])')].map(e => e.getAttribute('stroke') || e.getAttribute('fill')))].join(),
+        foot: !foot.hidden && !!foot.querySelector('svg'), brush: foot.querySelectorAll('path[stroke="var(--bamboo)"]').length, stone: foot.querySelectorAll('ellipse[fill="var(--stone)"]').length,
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right };
     });
     const moving = p => p.evaluate(() => {
@@ -2213,8 +2216,9 @@ const addPerf = async (p, subj, text, inDays) => {
       for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
       return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
     });
-    const DAK = 'rgb(236, 231, 216)', OK = 'rgb(211, 224, 213)', JJOK = 'rgb(209, 219, 228)', CHIJA = 'rgb(234, 223, 180)', HONG = 'rgb(236, 207, 200)', ROSE = 'rgb(239, 196, 184)';
-    const YET = { 28: 4, 17: 3, 11: 1 };
+    const DAK = 'rgb(238, 234, 221)', OK = 'rgb(220, 231, 222)', BI = 'rgb(203, 219, 208)', CHIJA = 'rgb(235, 227, 196)', HONG = 'rgb(237, 220, 212)', ROSE = 'rgb(239, 208, 196)';
+    const OCHRE = 'rgb(111, 71, 9)', JUHONG = 'rgb(154, 47, 23)';
+    const YET = { 28: 4, 17: 3, 8: 1 }; // 스물여덟 자, 닿소리 열일곱 자, 기본자 여덟(ㄱ ㄴ ㅁ ㅅ ㅇ ㆍ ㅡ ㅣ)
     for (const width of [1400, 760, 390]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
@@ -2225,19 +2229,20 @@ const addPerf = async (p, subj, text, inDays) => {
 
       await p.selectOption('#theme-pick', 'hangul');
       const c = await tone(p);
-      ok(await theme(p) === 'hangul' && c.panel === '#ece7d8' && c.light === 'light', `[${width}] picked hangul; paper panels (a light theme)`, JSON.stringify(c));
+      ok(await theme(p) === 'hangul' && c.panel === '#eeeadd' && c.light === 'light', `[${width}] picked hangul; paper panels (a light theme)`, JSON.stringify(c));
       ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
-        `[${width}] hangul: ink text readable on every sheet and on the jade paper`, JSON.stringify(c));
-      ok(c.paper > .4 && c.paper < .55 && c.darkest > .6, `[${width}] hangul: jade paper behind paler sheets`, JSON.stringify([c.paper, c.darkest]));
+        `[${width}] hangul: ink text readable on every sheet and on the celadon paper`, JSON.stringify(c));
+      ok(c.paper > .4 && c.paper < .55 && c.darkest > .6, `[${width}] hangul: celadon paper behind paler sheets`, JSON.stringify([c.paper, c.darkest]));
       await fits(p, 'hangul break');
       let k = await parts(p);
-      ok(k.urls === 0 && /radial-gradient/.test(k.back) && /linear-gradient/.test(k.back), `[${width}] hangul: the jade paper is two gradients, nothing drawn`, k.back.slice(0, 120));
-      ok(k.zoneBg === DAK && k.zoneImg === 'none' && k.r > .4 && k.r < .6 && /^rgba\(31, 42, 40, 0\.13\) 0px [\d.]+px 0px 0px$/.test(k.shade),
+      ok(k.urls === 1 && k.grain === 1 && /radial-gradient/.test(k.back) && /linear-gradient/.test(k.back), `[${width}] hangul: the celadon paper is one tile of paper fibres over two gradients`, k.back.slice(0, 60) + ' … ' + k.back.slice(-160));
+      ok(k.zoneBg === DAK && k.zoneImg === 'none' && k.r > .4 && k.r < .6 && /^rgba\(31, 42, 40, 0\.14\) 0px [\d.]+px 0px 0px$/.test(k.shade),
         `[${width}] hangul: sheets are nearly square and plain, with one thin shade under them (no line round them)`, JSON.stringify([k.zoneBg, k.zoneImg, k.r, k.shade]));
       {
         const [next, more, ac, bday, meal, bottom, tt] = k.plates, is = (c, want) => !c || want.includes(c);
-        ok(is(next, [OK]) && is(more, [JJOK]) && is(ac, [CHIJA]) && is(bday, [HONG, ROSE]) && is(meal, [DAK]) && is(bottom, [OK]) && is(tt, [DAK]),
-          `[${width}] hangul: the five dyed papers (mulberry, jade, indigo, gardenia, safflower) on their sheets`, JSON.stringify(k.plates));
+        ok(is(next, [OK]) && is(more, [BI]) && is(ac, [CHIJA]) && is(bday, [HONG, ROSE]) && is(meal, [DAK]) && is(bottom, [OK]) && is(tt, [DAK]),
+          `[${width}] hangul: notices go from ivory to pale jade to jade (nearer days are brighter); only the no-class sheet is gardenia and the birthday sheet safflower`, JSON.stringify(k.plates));
+        ok((!ac || k.titles[0] === OCHRE) && (!bday || k.titles[1] === JUHONG), `[${width}] hangul: a title is written in the deep tone of its sheet's dye (ochre on gardenia, vermilion on safflower)`, JSON.stringify(k.titles));
       }
       ok(k.nowBg === 'rgb(31, 42, 40)' && k.nowInk === 'rgb(241, 236, 221)', `[${width}] hangul: the period now is an ink band with paper-coloured text`, JSON.stringify([k.nowBg, k.nowInk]));
       ok(k.bday === null || k.bday === ROSE, `[${width}] hangul: a birthday today keeps its own sheet colour`, String(k.bday));
@@ -2247,12 +2252,12 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(k.ttOn && k.se && k.se.tiles === 3 && k.se.w > 3.6 && k.se.w < 4 && k.se.h > .98 && k.se.l > k.mainR - 2.2 * k.u && k.se.l < k.mainR + 1,
         `[${width}] hangul: with the timetable the stroke turns down the gutter and makes ㄱ`, JSON.stringify([k.ttOn, k.se, k.mainR]));
       ok(k.gutter > 3 && k.gutter < 3.4, `[${width}] hangul: the gutter between the main column and the timetable is wide enough for the stroke and the dot`, String(k.gutter));
-      ok(k.dot && k.dot.bg === 'rgb(184, 58, 34)' && k.dot.w > 1 && k.dot.w < 1.2 && k.dot.round === '50%' && k.dot.l >= k.mainR && k.dot.r <= k.ttL + 1 && Math.abs(k.dot.mid - k.dot.rowMid) < 1.5,
+      ok(k.dot && k.dot.bg === 'rgb(184, 58, 34)' && k.dot.w > .9 && k.dot.w < 1.1 && k.dot.round === '50%' && k.dot.l >= k.mainR && k.dot.r <= k.ttL + 1 && Math.abs(k.dot.mid - k.dot.rowMid) < 1.5,
         `[${width}] hangul: a vermilion dot beside the stroke marks the period now (in the gutter, level with the row)`, JSON.stringify([k.dot, k.mainR, k.ttL]));
       ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] hangul: the letters stay in the free gap of the header`, JSON.stringify(k));
-      ok(k.jamo === null ? k.letters === 0 && k.yet === 0 : YET[k.jamo] === k.yet && k.letters === k.jamo && k.yetInk === 'var(--juhong)',
-        `[${width}] hangul: ${k.jamo || 'no'} letters of Hunminjeongeum; only the lost ones are vermilion`, JSON.stringify([k.jamo, k.letters, k.yet, k.yetInk]));
-      ok(k.foot && k.brush === 1 && k.stone === 1 && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] hangul: an inkstone and a brush sit in the corner, clear of the dock`, JSON.stringify(k));
+      ok(k.jamo === null ? k.letters === 0 && k.yet === 0 : YET[k.jamo] === k.yet && k.letters === k.jamo && k.yetInk === 'var(--juhong)' && k.inlay === 'var(--inlay)',
+        `[${width}] hangul: ${k.jamo || 'no'} letters of Hunminjeongeum inlaid in ivory; only the lost ones are vermilion`, JSON.stringify([k.jamo, k.letters, k.yet, k.yetInk, k.inlay]));
+      ok(k.foot && k.brush === 1 && k.stone === 1 && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] hangul: a round inkstone and a brush sit in the corner, clear of the dock`, JSON.stringify(k));
       let mv = await moving(p);
       const want = ['araea', 'geut-ga', 'geut-se', ...Array(k.yet).fill('yetgeul')].sort();
       ok(mv.names.join() === want.join() && mv.props.split(',').every(n => ['clipPath', 'opacity', 'transform'].includes(n)),
@@ -2284,6 +2289,8 @@ const addPerf = async (p, subj, text, inDays) => {
         m = await tone(p);
         ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] hangul ${s}: text readable on every sheet and in the header`, JSON.stringify(m));
         k = await parts(p);
+        // 머리줄의 빈 곳이 좁아지면 글자 수를 줄인다. 가장 적을 때도 닿소리가 있어 글자로 읽힌다(기본자 여덟)
+        ok(k.jamo === null || (YET[k.jamo] === k.yet && k.letters === k.jamo && (!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1))), `[${width}] hangul ${s}: ${k.jamo || 'no'} letters fit the gap left in the header`, JSON.stringify([k.jamo, k.letters, k.yet, k.left, k.right, k.pen]));
         ok(k.ga && (k.ttOn ? k.se : !k.se && !k.dot), `[${width}] hangul ${s}: ${k.ttOn ? 'ㄱ beside the timetable' : 'ㅡ alone, without the timetable'}`, JSON.stringify([k.ttOn, k.ga, k.se, k.dot]));
       }
       await sim(p, 'break');
@@ -2291,7 +2298,7 @@ const addPerf = async (p, subj, text, inDays) => {
         await p.click('#btn-cal');
         await fits(p, 'hangul calendar');
         m = await tone(p);
-        ok(m.head >= 4.5, `[${width}] hangul calendar: the weekday row is readable on the jade paper`, JSON.stringify(m.head));
+        ok(m.head >= 4.5, `[${width}] hangul calendar: the weekday row is readable on the celadon paper`, JSON.stringify(m.head));
         await p.click('#btn-cal');
       }
       await p.click('#btn-urgent');
@@ -2300,7 +2307,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await sim(p, 'class');
       const cover = await p.evaluate(() => getComputedStyle(document.querySelector('.board'), '::before').backgroundImage);
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'hangul' && /linear-gradient/.test(cover),
-        `[${width}] hangul class time: the stroke, the letters and the inkstone go with the board, the jade paper stays`, cover.slice(0, 80));
+        `[${width}] hangul class time: the stroke, the letters and the inkstone go with the board, the celadon paper stays`, cover.slice(0, 80));
       ok((await moving(p)).names.length === 0, `[${width}] hangul class time: nothing moves behind the cover`);
       await p.click('#btn-show');
       mv = await moving(p);

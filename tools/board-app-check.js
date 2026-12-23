@@ -930,11 +930,11 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-09-10'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no hangawi theme either');
     await p.context().close();
-    // 한글날(10/3~10/9): 옥색 한지, 붓으로 쓴 ㄱ(본문 위의 가로획과 시간표 왼쪽의 세로획), 지금 교시의 주홍 점도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    // 한글날(10/3~10/9): 청자 빛 한지(섬유 결), 붓으로 쓴 ㄱ(본문 위의 가로획과 시간표 왼쪽의 세로획), 지금 교시의 주홍 점도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
     for (const [day, want] of [['2027-10-02', 'chalk'], ['2027-10-03', 'hangul'], ['2027-10-06', 'hangul'], ['2027-10-09', 'hangul'], ['2027-10-10', 'chalk']]) {
       p = await open(real, G(day));
       l = await look(p);
-      ok(l.theme === want && (want !== 'hangul' || (l.panel === '#ece7d8' && l.above !== false)), `${day}: ${want}`, JSON.stringify(l));
+      ok(l.theme === want && (want !== 'hangul' || (l.panel === '#eeeadd' && l.above !== false)), `${day}: ${want}`, JSON.stringify(l));
       if (want === 'hangul') {
         const art = await p.evaluate(() => {
           const B = document.querySelector('.board'), u = B.clientWidth / 100, seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
@@ -949,12 +949,12 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
             dot: dot && dot.content !== 'none' ? [dot.backgroundColor, +(parseFloat(dot.width) / u).toFixed(2), +(-parseFloat(dot.left) / u).toFixed(2)] : null,
             jamo: svg ? +svg.dataset.jamo : null, yet: document.querySelectorAll('#deco .yet').length, moving: document.getAnimations().map(a => a.animationName).filter(Boolean) };
         });
-        ok(/radial-gradient/.test(art.back) && /linear-gradient/.test(art.back) && !/cqw|url\(/.test(art.back) && art.zone === 'rgb(236, 231, 216)' && art.r > .4 && art.r < .6 && /^rgba\(31, 42, 40, 0\.13\) 0px [\d.]+px 0px 0px$/.test(art.shade) && art.head === 'rgb(31, 42, 40)',
-          `${day}: the jade paper, the plain paper sheets and the ink header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60) })));
-        ok(art.ga[0] === 3 && art.ga[1] === 1.2 && art.ga[2] === 1.9 && art.ga[3] > .99, `${day}: the brushed ㅡ runs above the main column in app units`, JSON.stringify(art.ga));
+        ok(/radial-gradient/.test(art.back) && /linear-gradient/.test(art.back) && !/cqw/.test(art.back) && /url\("data:image\/svg\+xml/.test(art.back) && art.zone === 'rgb(238, 234, 221)' && art.r > .4 && art.r < .6 && /^rgba\(31, 42, 40, 0\.14\) 0px [\d.]+px 0px 0px$/.test(art.shade) && art.head === 'rgb(31, 42, 40)',
+          `${day}: the celadon paper with its fibres, the plain paper sheets and the ink header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60) })));
+        ok(art.ga[0] === 3 && art.ga[1] === 1.2 && art.ga[2] === 1.85 && art.ga[3] > .99, `${day}: the brushed ㅡ runs above the main column in app units`, JSON.stringify(art.ga));
         ok(!art.ttOn || (art.se && art.se[0] === 3 && art.se[1] === 3.8 && art.se[2] > .98 && art.gutter > 3 && art.gutter < 3.4), `${day}: beside the timetable the stroke turns down the gutter (ㄱ)`, JSON.stringify([art.ttOn, art.se, art.gutter]));
-        ok(!art.now || (art.now === 'rgb(31, 42, 40)|rgb(241, 236, 221)' && art.dot && art.dot[0] === 'rgb(184, 58, 34)' && art.dot[1] === 1.1 && art.dot[2] === 2.22), `${day}: the period now is an ink band with a vermilion dot beside the stroke`, JSON.stringify([art.now, art.dot]));
-        ok((art.jamo === null ? art.yet === 0 : art.yet === { 28: 4, 17: 3, 11: 1 }[art.jamo]) && art.moving.every(n => ['araea', 'geut-ga', 'geut-se', 'yetgeul'].includes(n)),
+        ok(!art.now || (art.now === 'rgb(31, 42, 40)|rgb(241, 236, 221)' && art.dot && art.dot[0] === 'rgb(184, 58, 34)' && art.dot[1] === 1 && art.dot[2] === 2.48), `${day}: the period now is an ink band with a vermilion dot beside the stroke`, JSON.stringify([art.now, art.dot]));
+        ok((art.jamo === null ? art.yet === 0 : art.yet === { 28: 4, 17: 3, 8: 1 }[art.jamo]) && art.moving.every(n => ['araea', 'geut-ga', 'geut-se', 'yetgeul'].includes(n)),
           `${day}: ${art.jamo || 'no'} letters in the header; only the stroke, the dot and the lost letters move`, JSON.stringify([art.jamo, art.yet, art.moving]));
       }
       if (day === '2027-10-06') {
@@ -962,7 +962,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         await fits(p, 'hangul, real data');
         await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
         l = await look(p);
-        ok(l.tree && await p.evaluate(() => document.querySelectorAll('#deco-foot path[stroke="var(--bamboo)"]').length) === 1, 'hangul: with a dock the inkstone and brush sit at the bottom right', JSON.stringify(l));
+        ok(l.tree && await p.evaluate(() => document.querySelectorAll('#deco-foot path[stroke="var(--bamboo)"]').length) === 1, 'hangul: with a dock the round inkstone and brush sit at the bottom right', JSON.stringify(l));
         await fits(p, 'hangul with dock');
         await shot(p, 'theme-hangul');
       }
@@ -1245,7 +1245,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     // 한글날: 새 학기와 새해를 함께 참으로
     p = await open(withOn({ themeSprout: true, themeNewyear: true, themeAuto: false }), D(20));
     l = await look(p);
-    ok(l.theme === 'hangul' && l.panel === '#ece7d8' && p.errs.length === 0 && await p.evaluate(() => getComputedStyle(document.querySelector('.main'), '::before').content !== 'none'),
+    ok(l.theme === 'hangul' && l.panel === '#eeeadd' && p.errs.length === 0 && await p.evaluate(() => getComputedStyle(document.querySelector('.main'), '::before').content !== 'none'),
       'on.themeSprout + on.themeNewyear on 12/20: hangul (not sprout or new year; beats xmas and auto off), the stroke is drawn', JSON.stringify([l, p.errs]));
     await fits(p, 'picked hangul');
     await p.context().close();
