@@ -1074,9 +1074,70 @@
   }
   :root[data-theme="suneung"] .board::before { background: linear-gradient(180deg, #19253f 0, #162038 100%); }
   .omr { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  /* ---- 가림판 그림: 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다(아래 renderCover). 움직이지 않고, 누르는 것을 막지 않는다 ---- */
+  /* ---- 가림판 그림: 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다(아래 renderCover). 누르는 것을 막지 않는다 ---- */
   .cover-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  .cover-art svg { display: block; width: 100%; height: 100%; }
+  .cover-art > svg { display: block; width: 100%; height: 100%; }
+  /* 몇몇 테마는 작은 조각 몇 개만 아주 천천히 움직인다(.cv-move: 별, 눈송이, 꽃잎, 구름, 튜브 따위). 큰 그림은 그대로 두고 조각만 따로 올려
+     transform 과 opacity 만 바꾸므로 화면을 다시 그리지 않는다. 자리와 크기는 조각마다 적은 수(--x --y --w --h, 칠판 너비의 1%)를 따른다.
+     움직임을 줄이라고 한 기기에서는 멈추고, 떨어지거나 깜빡이는 조각은 숨긴다(멈춘 그림에 같은 것이 이미 있다) */
+  .cv-move { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .cv-move > * { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); width: calc(var(--w) * 1cqw); height: calc(var(--h) * 1cqw); will-change: transform, opacity; }
+  .cv-move > svg { display: block; overflow: visible; }
+  .cv-move .cv-tw { animation: cv-twinkle calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-twinkle { from { opacity: 1; transform: scale(1); } to { opacity: .32; transform: scale(.74); } }
+  .cv-move .cv-glow { border-radius: .5cqw; box-shadow: 0 0 1.5cqw .25cqw var(--butter); opacity: .1; animation: cv-glow 3.8s ease-in-out infinite alternate; }
+  @keyframes cv-glow { from { opacity: .1; } to { opacity: .6; } }
+  .cv-move .cv-lamp { border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .2; animation: cv-lamp calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-lamp { from { opacity: .16; transform: scale(.78); } to { opacity: .8; transform: scale(1.12); } }
+  .cv-move .cv-sway { transform-origin: var(--ox) 100%; animation: cv-sway calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
+  .cv-move .cv-petal { opacity: 0; animation: cv-petal calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite; }
+  @keyframes cv-petal {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: var(--o); }
+    40% { transform: translate3d(-1.6cqw, calc(var(--f) * .4cqw), 0) rotate(120deg); }
+    75% { transform: translate3d(.6cqw, calc(var(--f) * .75cqw), 0) rotate(250deg); }
+    88% { opacity: var(--o); }
+    100% { transform: translate3d(-1cqw, calc(var(--f) * 1cqw), 0) rotate(340deg); opacity: 0; }
+  }
+  .cv-move .cv-flake {
+    border-radius: 50%; background: radial-gradient(circle, rgba(244, 246, 250, .95) 0, rgba(244, 246, 250, .55) 45%, rgba(244, 246, 250, 0) 72%);
+    opacity: 0; animation: cv-flake calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite;
+  }
+  @keyframes cv-flake {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    12% { opacity: var(--o); }
+    45% { transform: translate3d(1cqw, calc(var(--f) * .45cqw), 0); }
+    80% { transform: translate3d(-.5cqw, calc(var(--f) * .8cqw), 0); }
+    90% { opacity: var(--o); }
+    100% { transform: translate3d(.4cqw, calc(var(--f) * 1cqw), 0); opacity: 0; }
+  }
+  .cv-move .cv-drift { animation: cv-drift calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-drift { from { transform: translate3d(calc(var(--d) * -1cqw), 0, 0); } to { transform: translate3d(calc(var(--d) * 1cqw), 0, 0); } }
+  .cv-move .cv-beacon {
+    border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 170, .95) 0, rgba(255, 236, 170, .4) 34%, rgba(255, 236, 170, 0) 70%);
+    opacity: 0; animation: cv-beacon 5.4s ease-in-out infinite;
+  }
+  @keyframes cv-beacon { 0%, 60%, 100% { opacity: 0; transform: scale(.5); } 78% { opacity: .9; transform: scale(1.2); } }
+  .cv-move .cv-ripple { opacity: 0; animation: cv-ripple calc(var(--t) * 1s) ease-out calc(var(--at) * 1s) infinite; }
+  @keyframes cv-ripple { 0% { transform: scale(.4); opacity: 0; } 20% { opacity: var(--o); } 100% { transform: scale(1.18); opacity: 0; } }
+  .cv-move .cv-bead {
+    border-radius: 50%; background: radial-gradient(circle at 36% 30%, rgba(255, 255, 255, .8) 0, rgba(255, 255, 255, .8) 13%, var(--sky) 16%, var(--sky) 100%);
+    opacity: 0; animation: cv-bead calc(var(--t) * 1s) ease-in calc(var(--at) * 1s) infinite;
+  }
+  @keyframes cv-bead {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    8% { opacity: var(--o); }
+    35% { transform: translate3d(0, calc(var(--f) * .08cqw), 0); }
+    86% { opacity: var(--o); }
+    100% { transform: translate3d(0, calc(var(--f) * 1cqw), 0); opacity: 0; }
+  }
+  .cv-move .cv-bob { animation: cv-bob calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-bob { from { transform: translate3d(0, -.26cqw, 0) rotate(calc(var(--r) * -1deg)); } to { transform: translate3d(0, .26cqw, 0) rotate(calc(var(--r) * 1deg)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .cv-move > * { animation: none !important; }
+    .cv-move .cv-glow, .cv-move .cv-lamp, .cv-move .cv-petal, .cv-move .cv-flake, .cv-move .cv-beacon, .cv-move .cv-ripple, .cv-move .cv-bead { display: none; }
+  }
   .omr svg { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   /* 서식의 칸: 가는 인쇄 줄 */
   :root[data-theme="suneung"] .zone { box-shadow: inset 0 0 0 .08cqw rgba(160, 182, 232, .26); }
@@ -7020,9 +7081,10 @@
       `</svg>`;
   })();
   // ---- 가림판 그림: 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다 ----
-  // 한 시간 내내 보이는 화면이라 움직이지 않고 옅게 그린다. 아래 줄(설정, 앱, "알림판 보기")이 놓이는 높이는 가운데 그림을 두지 않고,
+  // 한 시간 내내 보이는 화면이라 옅게 그리고, 움직임은 몇몇 테마의 작은 조각 몇 개만 아주 천천히 둔다. 아래 줄(설정, 앱, "알림판 보기")이 놓이는 높이는 가운데 그림을 두지 않고,
   // 큰 타이머가 뜨면 그 높이를 피해 위아래 가운데 넓은 쪽에 그린다. 길이의 단위는 칠판 너비의 1%.
   // 그림 함수는 { H, y0, y1, band, t } 를 받는다: y0~y1 이 가운데 그림을 놓을 높이, band 는 타이머가 가린 높이(없으면 null), t 는 지금 시각.
+  // 그림 함수는 멈춘 그림(SVG 의 속)을 돌려주거나, 움직이는 조각이 있으면 [멈춘 그림, 조각들] 을 돌려준다.
   // 수능 응원(답안지)·시험기간(시험지)·단풍(산)은 따로 그린다(renderOmr, renderSheet, renderRidges)
   const COVER_TOP = 3, COVER_FOOT = 12.6;
   const c2 = v => +v.toFixed(2);
@@ -7030,6 +7092,11 @@
   const coverClear = (band, y, pad = 0) => !band || y < band[0] - pad || y > band[1] + pad;
   // 다른 그림(아래 구석 그림 따위)을 자리와 너비를 정해 끼워 넣는다
   const coverInset = (svg, x, y, w) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return svg.replace("<svg ", `<svg x="${c2(x)}" y="${c2(y)}" width="${c2(w)}" height="${c2(w * m[2] / m[1])}" `); };
+  // 움직이는 조각 하나(.cv-move 안): 자리 x y 와 크기 w h 는 칠판 너비의 1%. inner 가 있으면 그 자리를 잘라 낸 SVG(안의 좌표는 멈춘 그림과 같다), 없으면 빈 칸(빛, 눈송이처럼 CSS 로 그리는 것)
+  const coverPiece = (cls, x, y, w, h, vars, inner, attrs = "") => {
+    const style = `--x:${c2(x)};--y:${c2(y)};--w:${c2(w)};--h:${c2(h)};${vars}`;
+    return inner ? `<svg class="${cls}" viewBox="${c2(x)} ${c2(y)} ${c2(w)} ${c2(h)}" xmlns="http://www.w3.org/2000/svg" style="${style}"${attrs}>${inner}</svg>` : `<i class="${cls}" style="${style}"${attrs}></i>`;
+  };
   // 분필·크레파스 결: 끝이 떨리고 군데군데 빈다
   const coverTooth = (id, f, k) => `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="2" seed="4" result="n"/>` +
     `<feDisplacementMap in="SourceGraphic" in2="n" scale="${k}" xChannelSelector="R" yChannelSelector="G" result="d"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 0 0 0 2.6" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>`;
@@ -7057,14 +7124,17 @@
   function coverNight({ H, y0, y1, band, t }) {
     const c = SKY[skyOf(t.getMonth())], room = y1 - y0, k = Math.min((room - 7) / c.h, 44 / c.w), x0 = 50 - c.w * k / 2, yy = (y0 + y1) / 2 - c.h * k / 2, cy = c2((y0 + y1) / 2);
     const at = j => [x0 + c.s[j][0] * k, yy + c.s[j][1] * k];
-    let lines = "", stars = "", g = "";
+    let lines = "", stars = "", g = "", move = "";
     for (const [a, b] of c.l) {
       const [x1, y1p] = at(a), [x2, y2] = at(b), d = Math.hypot(x2 - x1, y2 - y1p), cut = Math.min(.45, .9 / d);
       lines += `M${c2(x1 + (x2 - x1) * cut)} ${c2(y1p + (y2 - y1p) * cut)}L${c2(x2 - (x2 - x1) * cut)} ${c2(y2 - (y2 - y1p) * cut)}`;
     }
     c.s.forEach(([, , bright], j) => {
       const [x, y] = at(j);
-      stars += bright === 2 ? `<path d="${sparkle(x, y, 1.05)}" fill="var(--butter)"/>` : `<circle cx="${c2(x)}" cy="${c2(y)}" r="${bright ? .34 : .24}" fill="var(--ink)"/>`;
+      // 밝은 별은 저마다 다른 박자로 반짝인다(멈춘 그림에는 넣지 않고 조각으로 올린다)
+      if (bright) move += coverPiece("cv-tw", x - 1.2, y - 1.2, 2.4, 2.4, `--t:${c2(3.4 + j * 1.9 % 3.1)};--at:${c2(-(j * 2.3 % 5))}`,
+        bright === 2 ? `<path d="${sparkle(x, y, 1.05)}" fill="var(--butter)"/>` : `<circle cx="${c2(x)}" cy="${c2(y)}" r=".34" fill="var(--ink)"/>`, ` data-star="${bright}"`);
+      else stars += `<circle cx="${c2(x)}" cy="${c2(y)}" r=".24" fill="var(--ink)"/>`;
     });
     if (!band) { // 눈금 고리: 가는 고리 둘과 바깥 고리의 눈금
       const R = Math.min(room / 2 - .6, 24);
@@ -7077,7 +7147,7 @@
     const hy = H - 8.6;
     g += `<path d="M0 ${c2(hy + 2)}C10 ${c2(hy - 1.2)} 18 ${c2(hy + 1.6)} 28 ${c2(hy + .2)}S46 ${c2(hy - 2.2)} 58 ${c2(hy + .4)}S82 ${c2(hy + 1.8)} 100 ${c2(hy - .8)}V${H}H0Z" fill="#0b0e1c" opacity=".55"/>` +
       `<path d="M0 ${c2(hy + 4)}C14 ${c2(hy + 2)} 24 ${c2(hy + 4.4)} 40 ${c2(hy + 2.6)}S70 ${c2(hy + 4.6)} 100 ${c2(hy + 2.4)}V${H}H0Z" fill="#080a16" opacity=".6"/>`;
-    return g;
+    return [g, move];
   }
   // 조각보: 칠판 한 장이 조각을 이어 붙인 보자기. 조각마다 옅은 빛을 달리하고 가장자리를 따라 감침질 땀
   function coverJogakbo({ H }) {
@@ -7167,10 +7237,11 @@
   function coverXmas({ y0, y1, t }) {
     const GAP = 1.1, rows = Math.max(2, Math.min(5, Math.floor((y1 - y0 + GAP) / 7.3))), cols = Math.ceil(25 / rows), w = Math.min(13, (88 - (cols - 1) * GAP) / cols), h = Math.min(8.2, (y1 - y0 - (rows - 1) * GAP) / rows);
     const today = t.getMonth() === 11 ? t.getDate() : 0, top = (y0 + y1 - rows * h - (rows - 1) * GAP) / 2;
-    let g = `<g data-advent="${today}" data-rows="${rows}" data-main="1">`;
+    let g = `<g data-advent="${today}" data-rows="${rows}" data-main="1">`, move = "";
     for (let d = 1; d <= 25; d++) {
       const r = Math.floor((d - 1) / cols), inRow = Math.min(cols, 25 - r * cols), c = (d - 1) % cols;
       const x = c2(50 - (inRow * w + (inRow - 1) * GAP) / 2 + c * (w + GAP)), y = c2(top + r * (h + GAP)), open = today && d < today, now = d === today;
+      if (now) move = coverPiece("cv-glow", x, y, w, h, "", "", ` data-glow="${d}"`); // 오늘 문 둘레의 은은한 빛
       g += open
         ? `<g data-door="open"><rect x="${x}" y="${y}" width="${c2(w)}" height="${c2(h)}" rx=".5" fill="#0c1016" fill-opacity=".5" stroke="var(--ink)" stroke-opacity=".22" stroke-width=".08"/>` +
           `<path d="M${x} ${y}l${c2(-w * .1)} ${c2(h * .08)}v${c2(h * .84)}l${c2(w * .1)} ${c2(h * .08)}Z" fill="var(--panel)" stroke="var(--ink)" stroke-opacity=".26" stroke-width=".07"/>` +
@@ -7181,7 +7252,7 @@
           (w >= 8 ? `<circle cx="${c2(x + w - 1)}" cy="${c2(y + h / 2)}" r=".24" fill="var(--butter)" opacity=".7"/>` : ``) +
           `<text x="${c2(x + w / 2)}" y="${c2(y + h / 2 + Math.min(h * .52, w * .44, 3.6) * .36)}" font-size="${c2(Math.min(h * .52, w * .44, 3.6))}" font-weight="bold" text-anchor="middle" fill="${now || d === 25 ? "var(--butter)" : "var(--ink)"}" opacity="${now ? 1 : d === 25 ? .86 : .6}">${d}</text></g>`;
     }
-    return g + `</g>`;
+    return [g + `</g>`, move];
   }
   // 새해: 칠판 한 장이 윷판. 스물아홉 밭과 그 위의 말, 옆에는 던져 놓은 윷가락 네 개(모가 났다)
   function coverNewyear({ y0, y1 }) {
@@ -7246,7 +7317,9 @@
       crowd += `M${n2(x - r)} ${n2(y)}A${n2(r)} ${n2(r)} 0 1 1 ${n2(x + r)} ${n2(y)}L${n2(x + r * 2.1)} ${n2(y + 2.6)}V${H}H${n2(x - r * 2.1)}V${n2(y + 2.6)}Z`;
       if (rand() < .42) { const s = rand() < .5 ? -1 : 1; arms += `M${n2(x + s * r * 1.7)} ${n2(y + 2.4)}L${n2(x + s * r * 2.2)} ${n2(y - 2.6 - rand() * 1.6)}`; }
     }
-    return g + `<path d="${arms}" fill="none" stroke="#0a0816" stroke-opacity=".8" stroke-width=".62" stroke-linecap="round"/><path d="${crowd}" fill="#0a0816" opacity=".8" data-crowd="1"/></g>`;
+    // 조명 네 개가 서로 다른 박자로 밝아졌다 어두워진다
+    const lamps = [14, 38, 62, 86].map((x, k) => coverPiece("cv-lamp", x - 2.6, 3.7 - 2.6, 5.2, 5.2, `--c:${tones[k]};--t:${c2(2.4 + k * .7)};--at:${c2(-k * 1.3)}`, "", ` data-lamp="${k}"`)).join("");
+    return [g + `<path d="${arms}" fill="none" stroke="#0a0816" stroke-opacity=".8" stroke-width=".62" stroke-linecap="round"/><path d="${crowd}" fill="#0a0816" opacity=".8" data-crowd="1"/></g>`, lamps];
   }
   // 학교 축제(낮): 칠판 위를 가로지르는 만국기 세 줄과 양옆의 풍선 다발(색종이는 바탕에 이미 날린다)
   function coverFestday({ y1 }) {
@@ -7262,17 +7335,21 @@
       }
     }
     g += `</g>`;
-    // 풍선 다발: 양옆에 셋씩. 끈은 한데 모아 쥔다
+    // 풍선 다발: 양옆에 셋씩. 끈은 한데 모아 쥔다. 쥔 자리를 축으로 조금 흔들린다(조각)
+    let move = "";
     for (const side of [0, 1]) {
       const bx = side ? 91 : 9, by = y1 - .6;
+      let bunch = "", topY = by;
       [[-3.4, -13.4, 0], [1.6, -17, 1], [3.8, -11.2, 2]].forEach(([dx, dy, c]) => {
         const x = bx + (side ? -dx : dx), y = Math.max(COVER_TOP + 4, by + dy);
-        g += `<path d="M${n2(x)} ${n2(y + 3.4)}Q${n2(x + (bx - x) * .2)} ${n2((y + by) / 2)} ${bx} ${n2(by)}" fill="none" stroke="var(--ink)" stroke-opacity=".4" stroke-width=".08"/>` +
+        topY = Math.min(topY, y - 3.5);
+        bunch += `<path d="M${n2(x)} ${n2(y + 3.4)}Q${n2(x + (bx - x) * .2)} ${n2((y + by) / 2)} ${bx} ${n2(by)}" fill="none" stroke="var(--ink)" stroke-opacity=".4" stroke-width=".08"/>` +
           `<ellipse cx="${n2(x)}" cy="${n2(y)}" rx="2.7" ry="3.3" fill="${BALLOONS[(c + side * 2) % BALLOONS.length]}" opacity=".92" data-balloon="1"/><path d="M${n2(x - .4)} ${n2(y + 3.2)}h.8l.2 .6h-1.2Z" fill="${BALLOONS[(c + side * 2) % BALLOONS.length]}"/>` +
           `<ellipse cx="${n2(x - 1)}" cy="${n2(y - 1.3)}" rx=".5" ry=".9" transform="rotate(28 ${n2(x - 1)} ${n2(y - 1.3)})" fill="#fff" opacity=".5"/>`;
       });
+      move += coverPiece("cv-sway", bx - 7.2, topY, 14.4, by - topY, `--ox:50%;--t:${side ? 6.4 : 5.2};--at:${side ? -2.6 : 0}`, bunch, ` data-main="1" data-bunch="${side}"`);
     }
-    return g;
+    return [g, move];
   }
   // 새 학기: 흙 한 줄에서 씨앗이 싹트고 자라는 차례. 왼쪽 끝은 씨앗, 오른쪽으로 갈수록 잎이 늘고 키가 큰다
   function coverSprout({ y0, y1 }) {
@@ -7309,7 +7386,15 @@
       const x = 5 + rand() * 90, y = 14 + rand() * (H - COVER_FOOT - 13), deg = Math.round(rand() * 360), r = .7 + rand() * .6;
       if (coverClear(band, y, 1)) g += `<path transform="translate(${n2(x)} ${n2(y)}) rotate(${deg}) scale(${n2(r)})" d="${PETAL}" fill="var(--petal)" opacity="${n2(.4 + rand() * .4)}"/>`;
     }
-    return g + `</g>`;
+    // 꽃잎 몇 장은 가지에서 천천히 떨어진다(조각). 타이머 숫자 뒤로 지나간다
+    const lift = band ? Math.min(0, band[0] - 15.2) : 0, fall = coverRand(29);
+    let move = "";
+    for (let j = 0; j < 7; j++) {
+      const x = 36 + (j * 8.6 + fall() * 5) % 58, y = Math.max(1, 6 + fall() * 6 + lift), t = 17 + fall() * 9;
+      move += coverPiece("cv-petal", x - .9, y - .9, 1.8, 1.8, `--f:${n2(H - COVER_FOOT - 2 - y)};--t:${n2(t)};--at:${n2(-fall() * t)};--o:${n2(.5 + fall() * .35)}`,
+        `<path transform="translate(${n2(x)} ${n2(y + .75)}) scale(${n2(.8 + fall() * .3)})" d="${PETAL}" fill="var(--petal)"/>`, ` data-fall="1"`);
+    }
+    return [g + `</g>`, move];
   }
   // 감사: 칠판 한 장이 편지 봉투의 뒷면. 뚜껑 끝을 카네이션으로 봉했다
   function coverThanks({ H, y0, y1, band }) {
@@ -7355,14 +7440,16 @@
     let g = `<defs><radialGradient id="cv-halo"><stop offset=".3" stop-color="#f3dd9a" stop-opacity=".26"/><stop offset="1" stop-color="#f3dd9a" stop-opacity="0"/></radialGradient></defs>` +
       `<circle cx="50" cy="${n2(cy)}" r="${n2(R * 2.7)}" fill="url(#cv-halo)"/><g data-moon="1" data-main="1"><circle cx="50" cy="${n2(cy)}" r="${n2(R)}" fill="var(--moon-lit)" opacity=".9"/>` +
       [[-.34, -.3, .3], [.16, -.42, .2], [.3, .06, .26], [-.16, .28, .22], [-.5, .12, .13], [.02, .58, .12]].map(([dx, dy, r]) => `<circle cx="${n2(50 + dx * R)}" cy="${n2(cy + dy * R)}" r="${n2(r * R)}" fill="var(--moon-mark)" opacity=".42"/>`).join("") + `</g>`;
-    const cloud = (x, y, w, t) => `<path d="M${n2(x - w / 2)} ${n2(y)}C${n2(x - w * .2)} ${n2(y - t)} ${n2(x + w * .2)} ${n2(y - t)} ${n2(x + w / 2)} ${n2(y)}C${n2(x + w * .2)} ${n2(y + t * .6)} ${n2(x - w * .2)} ${n2(y + t * .6)} ${n2(x - w / 2)} ${n2(y)}Z" fill="var(--cloud)" opacity=".3"/>`;
-    g += cloud(44, cy + R * .46, R * 4.4, R * .2) + cloud(58, cy - R * .2, R * 3, R * .14);
+    // 구름 띠 둘은 달 앞을 아주 천천히 오간다(조각)
+    const cloud = (x, y, w, t, d, sec, at) => coverPiece("cv-drift", x - w / 2 - .2, y - t - .2, w + .4, t * 1.6 + .4, `--d:${d};--t:${sec};--at:${at}`,
+      `<path d="M${n2(x - w / 2)} ${n2(y)}C${n2(x - w * .2)} ${n2(y - t)} ${n2(x + w * .2)} ${n2(y - t)} ${n2(x + w / 2)} ${n2(y)}C${n2(x + w * .2)} ${n2(y + t * .6)} ${n2(x - w * .2)} ${n2(y + t * .6)} ${n2(x - w / 2)} ${n2(y)}Z" fill="var(--cloud)" opacity=".3"/>`, ` data-cloud="1"`);
+    const move = cloud(44, cy + R * .46, R * 4.4, R * .2, 2.4, 44, -12) + cloud(58, cy - R * .2, R * 3, R * .14, 1.7, 58, -37);
     g += `<path d="M0 ${n2(hy + 1.6)}C12 ${n2(hy - 1.6)} 22 ${n2(hy + 1.2)} 34 ${n2(hy - .2)}S56 ${n2(hy + 1.8)} 68 ${n2(hy - .6)}S88 ${n2(hy + 1.4)} 100 ${n2(hy - 1)}V${H}H0Z" fill="#0d1126" opacity=".6"/>`;
     // 억새: 휘어진 대와 이삭
     const reed = (x, h, lean) => { const tx = x + lean, ty = hy + 3 - h; return `<path d="M${n2(x)} ${n2(hy + 4)}Q${n2(x + lean * .2)} ${n2(hy + 3 - h * .6)} ${n2(tx)} ${n2(ty)}" fill="none" stroke="var(--on-night-past)" stroke-opacity=".6" stroke-width=".1"/>` +
       `<path d="M${n2(tx)} ${n2(ty)}C${n2(tx + lean * .5 + .5)} ${n2(ty - 1.2)} ${n2(tx + lean * 1.1 + .7)} ${n2(ty - 1)} ${n2(tx + lean * 1.5 + .4)} ${n2(ty + 1.3)}C${n2(tx + lean * .9)} ${n2(ty + .3)} ${n2(tx + lean * .4)} ${n2(ty + .3)} ${n2(tx)} ${n2(ty)}Z" fill="var(--on-night-sub)" opacity=".5"/>`; };
     g += `<g data-reeds="1">` + [[5, 12, 2], [8, 15, 1.2], [11.4, 10, 2.6], [15, 13, -.8], [84, 12, -2], [88, 15.4, -1.2], [91.6, 10.6, -2.6], [95, 13, 1]].map(v => reed(...v)).join("") + `</g>`;
-    return g;
+    return [g, move];
   }
   // 한글날: 칠판 한 장이 훈민정음 스물여덟 자를 줄 맞춰 적은 반절표. 닿소리 열일곱, 홀소리 열하나. 지금은 쓰지 않는 네 글자만 주홍
   function coverHangul({ y0, y1 }) {
@@ -7398,7 +7485,9 @@
     for (let k = 0; k < 16; k++) { const a = -Math.PI / 2 + k * Math.PI / 8, q = k % 4 === 0 ? rr : k % 2 === 0 ? rr * .62 : rr * .2; pts += `${k ? "L" : "M"}${n2(rx + q * Math.cos(a))} ${n2(ry + q * Math.sin(a))}`; }
     g += `<g data-rose="1" data-main="1"><circle cx="${rx}" cy="${n2(ry)}" r="${n2(rr * 1.12)}" fill="none" stroke="var(--sky)" stroke-opacity=".34" stroke-width=".08"/><path d="${pts}Z" fill="var(--sky)" fill-opacity=".16" stroke="var(--sky)" stroke-opacity=".55" stroke-width=".08" stroke-linejoin="round"/>` +
       `<text x="${rx}" y="${n2(ry - rr * 1.24)}" font-size="1.3" font-weight="bold" text-anchor="middle" fill="var(--butter)" opacity=".85">N</text></g>`;
-    return g;
+    // 등대 불빛: 몇 초에 한 번 밝아진다(조각). 등대 꼭대기는 독도 그림(240×60)의 175.5, 9.6
+    const k = w / 240, lr = Math.max(1.1, w * .06);
+    return [g, coverPiece("cv-beacon", 50 - w / 2 + 175.5 * k - lr, cy - w / 8 - .6 + 9.6 * k - lr, lr * 2, lr * 2, "", "", ` data-beacon="1"`)];
   }
   // 눈: 눈 쌓인 언덕과 눈사람, 전나무. 하늘에는 내리다 멈춘 눈송이
   function coverSnow({ H, band }) {
@@ -7414,7 +7503,14 @@
       `<path d="M0 ${n2(hy + 1)}C12 ${n2(hy - 2.4)} 26 ${n2(hy - 1.6)} 38 ${n2(hy + .6)}S62 ${n2(hy + 1.6)} 74 ${n2(hy - 1.2)}S92 ${n2(hy - 1.8)} 100 ${n2(hy)}V${H}H0Z" fill="var(--ink)" opacity=".1" data-drift="1"/>` +
       `<g data-main="1">${coverInset(FIR, 13, hy - 9.2, 7.4) + coverInset(FIR, 21.4, hy - 6, 5)}</g><g data-main="1" data-snowman="1">${coverInset(SNOWMAN, 71, hy - 9.8, 8.6)}</g>` +
       `<path d="M0 ${n2(hy + 3.4)}C16 ${n2(hy + 1.2)} 30 ${n2(hy + 3.2)} 46 ${n2(hy + 2.2)}S78 ${n2(hy + .8)} 100 ${n2(hy + 2.6)}V${H}H0Z" fill="var(--ink)" opacity=".1"/>`;
-    return g;
+    // 눈송이 열두 개는 천천히 내려 언덕에 닿는다(조각). 타이머 숫자 뒤로 지나간다
+    const fall = coverRand(71);
+    let move = "";
+    for (let j = 0; j < 12; j++) {
+      const d = j % 4 === 1 ? .8 + fall() * .25 : .4 + fall() * .3, t = 24 + fall() * 14;
+      move += coverPiece("cv-flake", (j + .15 + fall() * .7) * 100 / 12, -1.2, d, d, `--f:${n2(hy + 1.6)};--t:${n2(t)};--at:${n2(-fall() * t)};--o:${n2(.45 + fall() * .35)}`, "", ` data-fall="1"`);
+    }
+    return [g, move];
   }
   // 비: 빗방울이 맺혀 흘러내린 유리창. 아래에는 물웅덩이의 동심원과 펴 둔 우산
   function coverRain({ H, band }) {
@@ -7428,7 +7524,21 @@
     }
     g += `</g><path d="${trails}" fill="none" stroke="var(--sky)" stroke-opacity=".2" stroke-width=".1" stroke-linecap="round"/><g fill="none" stroke="var(--sky)" data-puddle="1">`;
     for (const [x, w] of [[24, 7], [56, 5], [88, 4]]) for (let k = 0; k < 3; k++) g += `<ellipse cx="${x}" cy="${n2(hy + 2.2)}" rx="${n2(w * (1 - k * .3))}" ry="${n2(w * (1 - k * .3) * .16)}" stroke-opacity="${n2(.16 + k * .08)}" stroke-width=".09"/>`;
-    return g + `</g><g data-main="1" data-umbrella="1">${coverInset(UMBRELLA, 70, hy - 7.6, 11)}</g>`;
+    // 웅덩이마다 물결 하나가 퍼졌다 사라지고, 유리의 물방울 넷은 맺혀 있다가 흘러내린다(조각)
+    let move = "";
+    [[24, 7], [56, 5], [88, 4]].forEach(([x, w], k) => {
+      move += coverPiece("cv-ripple", x - w, hy + 2.2 - w * .16, w * 2, w * .32, `--t:${n2(4.4 + k * .9)};--at:${n2(-k * 1.7)};--o:.5`,
+        `<ellipse cx="${x}" cy="${n2(hy + 2.2)}" rx="${n2(w - .1)}" ry="${n2(w * .16 - .06)}" fill="none" stroke="var(--sky)" stroke-width=".1"/>`, ` data-ripple="1"`);
+    });
+    const slide = coverRand(83);
+    for (let j = 0; j < 4; j++) {
+      const x = 8 + (j * 23 + slide() * 14) % 86, len = 7 + slide() * 6, top = H - COVER_FOOT - 9 - len;
+      let y = 3 + slide() * (top - 3);
+      if (band && !(coverClear(band, y, 1) && coverClear(band, y + len, 1))) y = band[1] + 1.4 + slide() * Math.max(0, top - band[1] - 1.4);
+      const t = 11 + slide() * 7;
+      move += coverPiece("cv-bead", x - .28, y, .56, .72, `--f:${n2(len)};--t:${n2(t)};--at:${n2(-slide() * t)};--o:.6`, "", ` data-bead="1"`);
+    }
+    return [g + `</g><g data-main="1" data-umbrella="1">${coverInset(UMBRELLA, 70, hy - 7.6, 11)}</g>`, move];
   }
   // 여름: 수영장 물 위. 일렁이는 물결 무늬와 물 위에 뜬 튜브, 그 옆의 오리
   function coverSummer({ H, y0, y1, band }) {
@@ -7442,11 +7552,17 @@
       g += `<path d="${d}" stroke-opacity="${k % 2 ? .13 : .2}" stroke-width=".13" stroke-dasharray="${k % 2 ? "5 7" : "9 3"}"/>`;
     }
     const c = 2 * Math.PI * R * .78;
-    g += `</g><g data-main="1" data-duck="1">${coverInset(DUCK, 50 + R * 2.5, cy - R * .2, R * 1.5)}</g><g data-tube="1" data-main="1"><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 1.7)}" ry="${n2(R * 1.2)}" fill="none" stroke="var(--sky)" stroke-opacity=".2" stroke-width=".1"/><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 2.3)}" ry="${n2(R * 1.6)}" fill="none" stroke="var(--sky)" stroke-opacity=".12" stroke-width=".1"/>` +
-      `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--ink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}"/>` +
-      `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--pink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}" stroke-dasharray="${n2(c / 12)} ${n2(c / 12)}" transform="rotate(12 50 ${n2(cy)})"/>` +
-      `<path d="M${n2(50 - R * .62)} ${n2(cy - R * .56)}A${n2(R * .86)} ${n2(R * .86)} 0 0 1 ${n2(50 - R * .1)} ${n2(cy - R * .86)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${n2(R * .08)}" stroke-linecap="round"/></g>`;
-    return g;
+    g += `</g><g data-ripples="1"><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 1.7)}" ry="${n2(R * 1.2)}" fill="none" stroke="var(--sky)" stroke-opacity=".2" stroke-width=".1"/><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 2.3)}" ry="${n2(R * 1.6)}" fill="none" stroke="var(--sky)" stroke-opacity=".12" stroke-width=".1"/></g>`;
+    // 튜브와 오리는 물 위에서 조금 까딱거리고, 튜브 둘레의 물결 하나가 퍼졌다 사라진다(조각)
+    const dw = R * 1.5, dh = dw * 40 / 46, dx = 50 + R * 2.5, dy = cy - R * .2;
+    const move = coverPiece("cv-ripple", 50 - R * 2.3, cy + R * .2 - R * 1.6, R * 4.6, R * 3.2, `--t:7;--at:-2;--o:.3`,
+        `<ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 2.3 - .1)}" ry="${n2(R * 1.6 - .1)}" fill="none" stroke="var(--sky)" stroke-width=".12"/>`, ` data-ripple="1"`) +
+      coverPiece("cv-bob", dx, dy, dw, dh, `--r:2.6;--t:3.1;--at:-1.2`, coverInset(DUCK, dx, dy, dw), ` data-main="1" data-duck="1"`) +
+      coverPiece("cv-bob", 50 - R * 1.04, cy - R * 1.04, R * 2.08, R * 2.08, `--r:3;--t:4.3;--at:0`,
+        `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--ink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}"/>` +
+        `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--pink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}" stroke-dasharray="${n2(c / 12)} ${n2(c / 12)}" transform="rotate(12 50 ${n2(cy)})"/>` +
+        `<path d="M${n2(50 - R * .62)} ${n2(cy - R * .56)}A${n2(R * .86)} ${n2(R * .86)} 0 0 1 ${n2(50 - R * .1)} ${n2(cy - R * .86)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${n2(R * .08)}" stroke-linecap="round"/>`, ` data-main="1" data-tube="1"`);
+    return [g, move];
   }
   const COVERS = {
     chalk: { draw: coverChalk, key: t => [t.getMonth(), t.getDate(), classAt(nowMin())].join(".") },
@@ -7491,7 +7607,9 @@
     // 가운데 그림을 놓을 높이: 타이머가 없으면 위에서 아래 줄 앞까지, 있으면 타이머 위아래 가운데 넓은 쪽
     const top = COVER_TOP, bot = H - COVER_FOOT;
     const [y0, y1] = !band ? [top, bot] : bot - band[1] >= band[0] - top ? [Math.max(top, band[1] + 1), bot] : [top, Math.min(bot, band[0] - 1)];
-    box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-cover="${name}" data-room="${c2(y0)} ${c2(y1)}">${art.draw({ H, y0, y1, band, t })}</svg>`;
+    const made = art.draw({ H, y0, y1, band, t }), still = Array.isArray(made) ? made[0] : made, move = Array.isArray(made) ? made[1] : "";
+    box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-cover="${name}" data-room="${c2(y0)} ${c2(y1)}">${still}</svg>` +
+      (move ? `<div class="cv-move" data-move="${name}">${move}</div>` : ``); // 움직이는 조각은 큰 그림 위에 따로 올린다
   }
   const DECO = {
     xmas: { head: garland, foot: FIR },

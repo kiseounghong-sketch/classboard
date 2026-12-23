@@ -1609,10 +1609,13 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'xmas' && l.flakes === 0 && l.running === 0, '12/21 after the snow stopped: xmas, nothing moves', JSON.stringify(l));
     await p.context().close();
 
-    // 수업 중 가려 둔 동안에는 눈송이도 없다
+    // 수업 중 가려 둔 동안에는 판 뒤로 내리던 눈송이를 지운다. 움직이는 것은 가림판 그림의 눈송이 열두 개뿐이다
+    const coverMoves = q => q.evaluate(() => { const C = document.querySelector('#cover-art'), M = C.querySelector('.cv-move'), all = document.getAnimations();
+      return { all: all.length, mine: all.filter(a => a.effect.target.parentElement === M).length, names: [...new Set(all.map(a => a.animationName))].sort().join(), pieces: M ? M.childElementCount : 0 }; });
     p = await open(Object.assign({}, real, { weather: { kind: 'snow', now: true, at: at(10, 20) } }), D(10, '10:55'));
     l = await look(p);
-    ok(!(await vis(p, '#widget')) && l.theme === 'snow' && l.flakes === 0 && l.running === 0, 'class time while it snows: the board is covered and nothing moves', JSON.stringify(l));
+    let cm = await coverMoves(p);
+    ok(!(await vis(p, '#widget')) && l.theme === 'snow' && l.flakes === 0 && l.props === 'opacity,transform' && cm.all === 12 && cm.mine === 12 && cm.names === 'cv-flake', 'class time while it snows: the falling layer is gone, only the twelve slow flakes of the cover move', JSON.stringify([l, cm]));
     await p.click('#btn-show');
     l = await look(p);
     ok(await vis(p, '#widget') && l.flakes === 26, 'shown again: the snow falls', JSON.stringify(l));
@@ -1684,10 +1687,11 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     r = await wet(p);
     ok(r.theme === 'xmas' && r.drops === 0 && !r.shown && r.flakes === 0, '12/21 while it rains: xmas, no drops over a season theme', JSON.stringify(r));
     await p.context().close();
-    // 수업 중 가려 둔 동안에는 빗방울도 없다
+    // 수업 중 가려 둔 동안에는 흘러내리던 빗방울을 지운다. 움직이는 것은 가림판 그림의 물결 셋과 물방울 넷뿐이다
     p = await open(Object.assign({}, real, { weather: { kind: 'rain', now: true, at: at(10, 20) } }), D(10, '10:55'));
     r = await wet(p);
-    ok(!(await vis(p, '#widget')) && r.theme === 'rain' && r.drops === 0 && r.all === 0, 'class time while it rains: the board is covered and nothing moves', JSON.stringify(r));
+    cm = await coverMoves(p);
+    ok(!(await vis(p, '#widget')) && r.theme === 'rain' && r.drops === 0 && r.running === 0 && cm.all === 7 && cm.mine === 7 && cm.names === 'cv-bead,cv-ripple', 'class time while it rains: the running drops are gone, only the cover\'s three ripples and four beads move', JSON.stringify([r, cm]));
     await p.click('#btn-show');
     r = await wet(p);
     ok(await vis(p, '#widget') && r.drops === 12, 'shown again: the drops run', JSON.stringify(r));
@@ -2008,6 +2012,10 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, calm, { theme: { base: 'chalk', pick: 'xmas', auto: false } }), T('10:55'));
     c = await look(p);
     ok(c.shown && c.theme === 'xmas' && c.name === 'xmas' && c.advent === '10,9,1' && c.clear, 'a picked theme brings its own cover (advent doors open to yesterday)', JSON.stringify(c));
+    // 움직이는 것은 오늘 문 둘레의 빛 하나. 길이 단위를 바꾼 앱 화면에서도 그 문에 꼭 맞는다
+    const glow = await p.evaluate(() => { const C = document.querySelector('#cover-art'), g = C.querySelector('.cv-move .cv-glow'), d = C.querySelector('[data-door="today"] rect'), a = g && g.getBoundingClientRect(), r = d.getBoundingClientRect();
+      return { moving: C.getAnimations({ subtree: true }).map(x => x.animationName).join(), fit: !!a && Math.abs(a.left - r.left) < 2 && Math.abs(a.top - r.top) < 2 && Math.abs(a.width - r.width) < 3 && Math.abs(a.height - r.height) < 3, day: g && g.dataset.glow }; });
+    ok(glow.moving === 'cv-glow' && glow.fit && glow.day === '10', 'only the glow around today\'s door moves, and it sits on that door', JSON.stringify(glow));
     await p.context().close();
     // 제 그림이 따로 있는 테마는 이 층을 비운다
     p = await open(EXAM_DATA, T('10:55'));

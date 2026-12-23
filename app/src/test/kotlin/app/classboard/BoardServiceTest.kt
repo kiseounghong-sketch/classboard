@@ -137,8 +137,8 @@ class BoardServiceTest {
             // 삭제 → 기기에서도 사라진다
             admin("DELETE", "$base/notices/urgent1")
             waitFor("삭제 반영") { Notices.parse(prefs.noticesJson).none { it.id == "urgent1" } }
-            assertFalse("urgent1" in prefs.acked)
-            assertFalse("urgent1" in prefs.seen)
+            // 목록을 적은 바로 뒤에 표시를 정리하므로, 그 사이에 들여다보지 않게 기다린다
+            waitFor("확인 표시 정리") { "urgent1" !in prefs.acked && "urgent1" !in prefs.seen }
 
             // 반을 바꾸면(설정 변경) 이전 반 공지는 지워지고 새 반 것을 받는다
             val code2 = code + "b"

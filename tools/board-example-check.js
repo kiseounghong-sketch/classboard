@@ -966,7 +966,9 @@ const addPerf = async (p, subj, text, inDays) => {
       for (const s of ['clean', 'closing']) { await sim(p, s); await fits(p, `blossom ${s}`); }
       await sim(p, 'class');
       k = await parts(p);
-      ok(!(await vis(p, '#widget')) && k.petals === 0 && k.moving === 0 && !(await vis(p, '#deco')) && await vis(p, '#btn-show'), `[${width}] blossom class time: petals and branch hidden with the board, nothing moves`, JSON.stringify(k));
+      const fallen = await p.evaluate(() => document.getAnimations().map(a => a.animationName + ':' + (a.effect.target.parentElement.className || a.effect.target.parentElement.id)));
+      ok(!(await vis(p, '#widget')) && k.petals === 0 && k.moving === 7 && fallen.every(n => n === 'cv-petal:cv-move') && !(await vis(p, '#deco')) && await vis(p, '#btn-show'),
+        `[${width}] blossom class time: petals and branch hidden with the board, only the cover's seven slow petals move`, JSON.stringify([k, fallen]));
       await p.click('#btn-show');
       k = await parts(p);
       ok(await vis(p, '#deco') && k.petals === 14, `[${width}] blossom: back with the board`, JSON.stringify(k));
@@ -1609,7 +1611,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await sim(p, 'class');
       g = await glass(p);
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && !g.shown && g.drops === 0 && await theme(p) === 'rain', `[${width}] rain class time: decoration and drops gone with the board`, JSON.stringify(g));
-      ok((await moving(p)).length === 0, `[${width}] rain class time: nothing moves behind the cover`);
+      ok((await moving(p)).every(n => n === 'cv-ripple' || n === 'cv-bead') && (await moving(p)).length === 7, `[${width}] rain class time: nothing of the theme moves behind the cover, only the cover's ripples and beads`, JSON.stringify(await moving(p)));
       await p.click('#btn-show');
       g = await glass(p);
       ok(await vis(p, '#deco') && g.shown && g.drops === 12 && g.running === 12, `[${width}] rain: drops run again when the board is shown`, JSON.stringify(g));
@@ -1777,7 +1779,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.click('#btn-close');
       await sim(p, 'class');
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'summer', `[${width}] summer class time: the toys and the duck go with the board, the pool stays`);
-      ok((await moving(p)).names.length === 0, `[${width}] summer class time: nothing moves behind the cover`);
+      ok([...new Set((await moving(p)).names)].join() === 'cv-bob,cv-ripple' && (await moving(p)).names.length === 3, `[${width}] summer class time: nothing of the theme moves behind the cover, only the cover's tube, duck and ripple`, JSON.stringify(await moving(p)));
       const calm = () => p.evaluate(() => { const B = document.querySelector('.board'); return [B.classList.contains('covered'), getComputedStyle(B, '::before').backgroundImage.includes('rgba(9, 62, 88, 0.92)'), getComputedStyle(document.querySelector('#home-label')).color]; });
       ok((await calm()).join() === 'true,true,rgb(141, 186, 203)', `[${width}] summer class time: deep water covers the whole board (the status line turns light again)`, String(await calm()));
       await p.click('#btn-show');
@@ -2099,7 +2101,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const cover = await p.evaluate(() => getComputedStyle(document.querySelector('.board'), '::before').backgroundImage);
       ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'hangawi' && !/radial-gradient/.test(cover),
         `[${width}] hangawi class time: the moon, its glow and the dish go with the board, the night sky stays`, cover.slice(0, 80));
-      ok((await moving(p)).names.length === 0, `[${width}] hangawi class time: nothing moves behind the cover`);
+      ok([...new Set((await moving(p)).names)].join() === 'cv-drift' && (await moving(p)).names.length === 2, `[${width}] hangawi class time: nothing of the theme moves behind the cover, only the cover's two clouds`, JSON.stringify(await moving(p)));
       await p.click('#btn-show');
       ok(await vis(p, '#deco') && (await moving(p)).names.length === want.length, `[${width}] hangawi: the clouds drift again when the board is shown`);
       await sim(p, 'break');
@@ -3337,7 +3339,8 @@ const addPerf = async (p, subj, text, inDays) => {
       // 수업 중: 알림판과 함께 눈도 멈춘다 (가려 둔 화면에서 움직이는 것이 없게)
       await sim(p, 'class');
       k = await sky(p);
-      ok(!(await vis(p, '#widget')) && !k.shown && k.flakes === 0 && k.running === 0 && await theme(p) === 'snow', `[${width}] snow class time: no flakes while the board is covered`, JSON.stringify(k));
+      const slow = await p.evaluate(() => document.getAnimations().map(a => a.animationName + ':' + a.effect.target.parentElement.className));
+      ok(!(await vis(p, '#widget')) && !k.shown && k.flakes === 0 && slow.length === 12 && slow.every(n => n === 'cv-flake:cv-move') && await theme(p) === 'snow', `[${width}] snow class time: the falling layer is empty while the board is covered, only the cover's twelve slow flakes move`, JSON.stringify([k, slow]));
       await p.click('#btn-show');
       k = await sky(p);
       ok(k.shown && k.flakes === 26 && k.running === 26, `[${width}] snow: falls again when the board is shown`, JSON.stringify(k));
@@ -4898,13 +4901,18 @@ const addPerf = async (p, subj, text, inDays) => {
   // 1분 동안 시간표 칸을 건드리지 않으면 먼저 보이는 장(마지막 교시 전에는 오늘, 뒤에는 다음 등교일)으로 돌아온다. 넘겨도 칸은 제자리다
   console.log('[cover art]');
   {
-    // 가림판 그림(#cover-art): 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다. 움직이지 않고, 누르기를 가로채지 않는다.
+    // 가림판 그림(#cover-art): 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다. 누르기를 가로채지 않는다.
+    // 몇몇 테마만 작은 조각 몇 개가 아주 천천히 움직인다(.cv-move: 별, 오늘 문의 빛, 조명, 풍선, 꽃잎, 구름, 등대 불빛, 눈송이, 물결과 물방울, 튜브와 오리). transform·opacity 만 바꾼다.
     // 가운데 그림(data-main)은 "알림판 보기"·앱 줄과 겹치지 않고, 큰 타이머가 뜨면 그 숫자를 피해 위아래 가운데 넓은 쪽으로 옮겨 간다. 흩어 그린 것(data-scatter)은 타이머 자리를 비운다.
     // 수능 응원·시험기간·단풍은 제 그림이 따로 있어서 이 층을 쓰지 않는다
     const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', xmas: '[data-advent]', newyear: '[data-yut]',
       grad: '[data-diploma]', fest: '[data-stage]', festday: '[data-bunting]', sprout: '[data-growth]', blossom: '[data-bough]', thanks: '[data-envelope]', memorial: '[data-wall]', liberty: '[data-taegeuk]',
       hangawi: '[data-moon]', hangul: '[data-chart]', dokdo: '[data-isles]', snow: '[data-flakes]', rain: '[data-drops]', summer: '[data-tube]' };
     const OWN = ['maple', 'suneung', 'exam'];
+    // 움직이는 조각의 수(12월 10일: 겨울 별자리의 별 일곱, 대림절 달력의 오늘 문 하나). 여기에 없는 테마는 움직이지 않는다
+    const MOVES = { night: 7, xmas: 1, fest: 4, festday: 2, blossom: 7, hangawi: 2, dokdo: 1, snow: 12, rain: 7, summer: 3 };
+    // 움직임을 줄이라고 한 기기에서 그대로 보이는 조각(별, 풍선, 구름, 튜브와 오리). 떨어지거나 깜빡이는 조각은 숨는다
+    const STILL = { night: 7, xmas: 0, fest: 0, festday: 2, blossom: 0, hangawi: 2, dokdo: 0, snow: 0, rain: 0, summer: 2 };
     const look = (p, sel) => p.evaluate(sel => {
       const B = document.querySelector('.board'), C = document.querySelector('#cover-art'), svg = C.firstElementChild, W = document.querySelector('#widget');
       const seen = e => e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0, R = e => e.getBoundingClientRect();
@@ -4914,16 +4922,22 @@ const addPerf = async (p, subj, text, inDays) => {
       if (seen(timer)) { range.selectNodeContents(timer); digits = range.getBoundingClientRect(); }
       const keep = [document.querySelector('#btn-show'), document.querySelector('#dock'), document.querySelector('#btn-settings'), document.querySelector('#home-label')].filter(seen).map(R);
       const hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1;
-      const mains = svg ? [...svg.querySelectorAll('[data-main]')].map(R).filter(r => r.width > 0) : [];
+      const mains = svg ? [...C.querySelectorAll('[data-main]')].map(R).filter(r => r.width > 0) : [];
       const bits = svg ? [...svg.querySelectorAll('[data-scatter] > *')].map(R).filter(r => r.width > 0) : [];
+      // 움직이는 조각: 큰 그림 위에 따로 올린 작은 조각들
+      const M = C.querySelector('.cv-move'), pieces = M ? [...M.children] : [], anims = C.getAnimations({ subtree: true }), props = new Set();
+      anims.forEach(a => a.effect.getKeyframes().forEach(f => Object.keys(f).forEach(q => { if (!['offset', 'easing', 'composite', 'computedOffset'].includes(q)) props.add(q); })));
       const before = [];
       for (let e = W.previousElementSibling; e; e = e.previousElementSibling) before.push(e.id);
       return { theme: document.documentElement.dataset.theme || 'chalk', shown: !C.hidden && !!svg, covered: W.hidden, empty: C.childElementCount === 0,
-        name: svg ? svg.dataset.cover : null, own: svg && sel ? svg.querySelectorAll(sel).length : 0, box: svg ? svg.getAttribute('viewBox') : null, ratio: +(B.clientHeight / B.clientWidth * 100).toFixed(2),
+        name: svg ? svg.dataset.cover : null, own: svg && sel ? C.querySelectorAll(sel).length : 0, box: svg ? svg.getAttribute('viewBox') : null, ratio: +(B.clientHeight / B.clientWidth * 100).toFixed(2),
         room: svg ? svg.dataset.room.split(' ').map(Number) : null, H: B.clientHeight / u,
         under: before.includes('cover-art') && getComputedStyle(C).pointerEvents === 'none',
         fills: Math.abs(cr.left - x0) < 1 && Math.abs(cr.top - y0) < 1 && Math.abs(cr.width - B.clientWidth) < 2 && Math.abs(cr.height - B.clientHeight) < 2,
-        moving: C.getAnimations({ subtree: true }).length, mains: mains.length, bits: bits.length,
+        moving: anims.length, mains: mains.length, bits: bits.length, first: C.firstElementChild === svg && (!M || M === svg.nextElementSibling) && C.childElementCount === (M ? 2 : 1),
+        pieces: pieces.length, seen: pieces.filter(e => getComputedStyle(e).display !== 'none' && R(e).width > 0).length, props: [...props].sort().join(), onPieces: anims.every(a => a.effect.target.parentElement === M),
+        slow: Math.min(99, ...anims.map(a => a.effect.getTiming().duration / 1000)), forever: anims.every(a => a.effect.getTiming().iterations === Infinity),
+        big: Math.max(0, ...pieces.map(e => R(e).width * R(e).height / (B.clientWidth * B.clientHeight) * 100)), pass: M ? getComputedStyle(M).pointerEvents : 'none', move: M ? M.dataset.move : null,
         // 가지와 만국기 줄처럼 칠판 밖에서 들어오는 그림은 가장자리를 조금 넘는다
         inside: mains.every(r => r.left >= x0 - 6 * u && r.right <= x0 + B.clientWidth + 6 * u && r.top >= y0 - 6 * u && r.bottom <= y0 + B.clientHeight + 2),
         clear: mains.every(r => keep.every(k => !hit(r, k))),
@@ -4944,7 +4958,10 @@ const addPerf = async (p, subj, text, inDays) => {
         await p.selectOption('#theme-pick', name); await sim(p, 'class'); await p.waitForTimeout(120);
         k = await look(p, sel);
         ok(k.covered && k.shown && k.theme === name && k.name === name && k.own > 0, `[${width}] ${name}: the covered board carries its own picture`, JSON.stringify(k));
-        ok(k.box === `0 0 100 ${k.ratio}` && k.fills && k.under && k.moving === 0, `[${width}] ${name}: one still sheet under the controls`, JSON.stringify(k));
+        ok(k.box === `0 0 100 ${k.ratio}` && k.fills && k.under && k.first, `[${width}] ${name}: one sheet under the controls`, JSON.stringify(k));
+        if (MOVES[name]) ok(k.moving === MOVES[name] && k.pieces === MOVES[name] && k.seen === k.pieces && k.move === name && k.onPieces && /^(opacity|transform|opacity,transform)$/.test(k.props) && k.slow >= 2 && k.forever && k.big < 7 && k.pass === 'none',
+          `[${width}] ${name}: a few small pieces move slowly (transform and opacity only)`, JSON.stringify(k));
+        else ok(k.moving === 0 && k.pieces === 0, `[${width}] ${name}: nothing moves`, JSON.stringify(k));
         ok(k.inside && k.clear && Math.abs(k.room[0] - 3) < .1 && Math.abs(k.room[1] - (k.H - 12.6)) < .1, `[${width}] ${name}: the picture keeps off the button and the app row`, JSON.stringify(k));
         // 큰 타이머가 뜨면 숫자를 피한다
         await timerOn(p, true); await p.waitForTimeout(60);
@@ -4953,7 +4970,7 @@ const addPerf = async (p, subj, text, inDays) => {
           `[${width}] ${name}: with the big timer up the picture moves off the digits`, JSON.stringify(t));
         await timerOn(p, false); await p.waitForTimeout(60);
         const back = await look(p, sel);
-        ok(back.room.join() === k.room.join() && back.mains === k.mains, `[${width}] ${name}: and comes back when the timer goes`, JSON.stringify(back));
+        ok(back.room.join() === k.room.join() && back.mains === k.mains && back.moving === k.moving, `[${width}] ${name}: and comes back when the timer goes`, JSON.stringify(back));
         if (name === 'chalk') {
           // 칠판: 지금 교시와 과목, 날짜 칸
           const c = await p.evaluate(() => { const s = document.querySelector('#cover-art svg'), n = s.querySelector('[data-now]'); return { now: n && n.dataset.now, words: n ? [...n.querySelectorAll('text')].map(t => t.textContent) : [], date: (s.querySelector('[data-date]') || {}).textContent }; });
@@ -4992,6 +5009,20 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(errs.length === 0, `[${width}] cover art: no page errors`, errs.join(' | '));
       await p.close();
     }
+    // 움직임을 줄이라고 한 기기: 아무것도 움직이지 않는다. 별·풍선·구름·튜브와 오리는 제자리에 그대로 보이고, 떨어지거나 깜빡이는 조각은 숨는다
+    {
+      const ctx = await b.newContext({ viewport: { width: 1400, height: 1000 }, reducedMotion: 'reduce' });
+      const p = await ctx.newPage();
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      for (const name of Object.keys(MOVES)) {
+        await p.selectOption('#theme-pick', name); await sim(p, 'class'); await p.waitForTimeout(120);
+        const k = await look(p, COVERED[name]);
+        ok(k.shown && k.moving === 0 && k.pieces === MOVES[name] && k.seen === STILL[name] && k.own > 0 && k.clear, `${name}: holds still when motion is reduced`, JSON.stringify(k));
+        await sim(p, 'break');
+      }
+      await ctx.close();
+    }
     // 철과 날짜를 따르는 그림: 봄에는 봄 별자리, 12월이 아니면 대림절 문이 다 닫혀 있다
     {
       const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
@@ -4999,9 +5030,11 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
       await p.selectOption('#theme-pick', 'night'); await sim(p, 'class'); await p.waitForTimeout(120);
       ok(await p.evaluate(() => document.querySelector('#cover-art [data-sky]').dataset.sky) === '1', 'night in May: the spring constellation');
+      ok(await p.evaluate(() => document.querySelectorAll('#cover-art .cv-move [data-star]').length === 7 && document.querySelectorAll('#cover-art .cv-move [data-star="2"]').length === 1), 'night in May: its seven stars twinkle, one of them the bright one');
       await p.selectOption('#theme-pick', 'xmas'); await p.waitForTimeout(120);
       const d = await p.evaluate(() => [document.querySelector('#cover-art [data-advent]').dataset.advent, document.querySelectorAll('#cover-art [data-door="shut"]').length].join());
       ok(d === '0,25', 'xmas outside December: every door is shut', d);
+      ok(await p.evaluate(() => !document.querySelector('#cover-art .cv-move') && document.querySelector('#cover-art').getAnimations({ subtree: true }).length === 0), 'xmas outside December: no door glows');
       await p.selectOption('#theme-pick', 'chalk'); await p.waitForTimeout(120);
       ok(await p.evaluate(() => document.querySelector('#cover-art [data-date]').textContent) === '5월 12일 화요일', 'chalk: the date follows the day');
       await p.close();
