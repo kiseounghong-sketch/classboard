@@ -1974,6 +1974,183 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.close();
     }
   }
+  console.log('[hangawi theme]');
+  {
+    // 한가위: 달빛 아래 빚어 놓은 오색 송편. 쪽빛 밤하늘(바탕), 송편 다섯 빛깔의 밝고 둥근 판(글자는 짙은 남색), 밤하늘 빛 지금 교시, 날마다 차오르는 달과 방아 찧는 토끼, 솔잎 위의 송편
+    const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
+    const tone = p => p.evaluate(() => {
+      const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const shown = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(shown).map(z => rgb(getComputedStyle(z).backgroundColor));
+      const worst = f => Math.min(...zones.map(f)), night = rgb(v('--night'));
+      const tt = document.querySelector('#tt-box'), on = q => [...document.querySelectorAll(q)].filter(shown).map(e => ratio(rgb(getComputedStyle(e).color), night));
+      return { zones: zones.length, tones: new Set(zones.map(z => z.join())).size, ink: worst(z => ratio(rgb(v('--ink')), z)), sub: worst(z => ratio(rgb(v('--sub')), z)),
+        past: tt ? ratio(rgb(v('--past')), rgb(getComputedStyle(tt).backgroundColor)) : 9, now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))), urgent: ratio(rgb(v('--on-pink')), rgb(v('--pink'))),
+        accent: Math.min(...['--butter', '--pink', '--sky', '--mint', '--lav'].map(k => worst(z => ratio(rgb(v(k)), z)))), bday: ratio(rgb(v('--ink')), rgb(v('--rose'))),
+        // 밤하늘 위의 글자: 머리줄, 맨 아래 줄의 상태 글, 달력의 요일 줄
+        head: Math.min(...on('#time, #date, #class-name, #ddays, #ddays b, #view-tag, .home-label, .cal-week span')),
+        night: lum(night), darkest: Math.min(...zones.map(lum)), light: root.colorScheme, panel: v('--panel') };
+    });
+    const parts = p => p.evaluate(() => {
+      const head = document.querySelector('#head'), B = document.querySelector('.board'), board = B.getBoundingClientRect(), u = B.clientWidth / 100;
+      const end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right));
+      const right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const drawn = [...document.querySelectorAll('#deco svg path, #deco svg circle, #deco svg rect, #deco svg ellipse')].map(e => e.getBoundingClientRect());
+      const pen = drawn.length ? { l: Math.min(...drawn.map(r => r.left)), r: Math.max(...drawn.map(r => r.right)), t: Math.min(...drawn.map(r => r.top)), b: Math.max(...drawn.map(r => r.bottom)) } : null;
+      const zones = [...document.querySelectorAll('.zone')].filter(z => z.getBoundingClientRect().width > 0 && !z.closest('[hidden]'));
+      const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
+      const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
+      const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
+      const bf = getComputedStyle(B, '::before'), today = document.querySelector('.zone-bday.today'), svg = document.querySelector('#deco svg'), lit = svg && svg.querySelector('path.lit');
+      const bgOf = q => { const e = document.querySelector(q); return e && e.getBoundingClientRect().width > 0 && !e.closest('[hidden]') ? getComputedStyle(e).backgroundColor : null; };
+      const disc = svg && svg.querySelector('circle[fill="var(--moon-dark)"]'), mx = parseFloat(B.style.getPropertyValue('--moon-x'));
+      return { left, right, top, pen, u, board: { t: board.top, r: board.right, b: board.bottom },
+        // 바탕: 그림 없이 달무리(radial-gradient)와 쪽빛(linear-gradient). 달무리는 달이 뜬 자리를 따라간다
+        back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, glowAt: mx, moonAt: disc ? (disc.getBoundingClientRect().left + disc.getBoundingClientRect().width / 2 - board.left - B.clientLeft) / B.clientWidth * 100 : null,
+        // 판: 송편 빛깔, 둥근 모서리, 아래쪽 그늘 한 줄
+        zoneBg: z.backgroundColor, zoneImg: z.backgroundImage, shade: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / u,
+        plates: ['.zone-next', '.zone-more', '#ac-box', '#bday-box', '#meal-box', '#bottom', '#tt-box'].map(bgOf),
+        nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color, bday: today && getComputedStyle(today).backgroundColor,
+        // 달: 음력 날짜, 밝은 쪽의 반타원 너비, 토끼(방아공이), 구름
+        moon: svg ? +svg.dataset.moon : null, rx: lit ? +(/A([\d.]+) [\d.]+ 0 0 1 [\d.]+ [\d.]+Z$/.exec(lit.getAttribute('d')) || [0, -1])[1] : null,
+        rabbit: document.querySelectorAll('#deco .pound').length, clouds: document.querySelectorAll('#deco .drift').length,
+        foot: !foot.hidden && !!foot.querySelector('svg'), steam: foot.querySelectorAll('.steam').length, cakes: foot.querySelectorAll('path[fill^="var(--s-"]').length,
+        footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right };
+    });
+    const moving = p => p.evaluate(() => {
+      const props = new Set(), anims = document.getAnimations().filter(a => a.animationName);
+      for (const a of anims) for (const k of a.effect.getKeyframes()) for (const key of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+      return { names: anims.map(a => a.animationName).sort(), props: [...props].sort().join() };
+    });
+    const WHITE = 'rgb(233, 227, 213)', SSUK = 'rgb(195, 210, 173)', PINK = 'rgb(235, 198, 200)', CHIJA = 'rgb(232, 215, 160)', JASAEK = 'rgb(205, 194, 222)';
+    for (const width of [1400, 760, 390]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === 'chalk', `[${width}] 12/10: chalk before picking hangawi`);
+
+      await p.selectOption('#theme-pick', 'hangawi');
+      const c = await tone(p);
+      ok(await theme(p) === 'hangawi' && c.panel === '#e9e3d5' && c.light === 'light', `[${width}] picked hangawi; pale plates (a light theme)`, JSON.stringify(c));
+      ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
+        `[${width}] hangawi: dark text readable on every plate, light text readable on the night sky`, JSON.stringify(c));
+      ok(c.night < .03 && c.darkest > .5, `[${width}] hangawi: a dark night sky behind pale plates`, JSON.stringify([c.night, c.darkest]));
+      await fits(p, 'hangawi break');
+      let k = await parts(p);
+      ok(k.urls === 0 && /radial-gradient/.test(k.back) && /linear-gradient/.test(k.back), `[${width}] hangawi: the night sky is two gradients, nothing drawn`, k.back.slice(0, 120));
+      ok(k.zoneBg === WHITE && k.zoneImg === 'none' && k.r > 1.3 && k.r < 1.7 && /^rgba\(39, 36, 64, 0\.09\) 0px -[\d.]+px 0px 0px inset$/.test(k.shade),
+        `[${width}] hangawi: plates are round and plain, with one soft shade along the bottom (no line round them)`, JSON.stringify([k.zoneBg, k.zoneImg, k.r, k.shade]));
+      {
+        const [next, more, ac, bday, meal, bottom, tt] = k.plates, is = (c, want) => !c || want.includes(c);
+        ok(is(next, [SSUK]) && is(more, [JASAEK]) && is(ac, [CHIJA]) && is(bday, [PINK, 'rgb(240, 181, 192)']) && is(meal, [WHITE]) && is(bottom, [SSUK]) && is(tt, [JASAEK]),
+          `[${width}] hangawi: the five songpyeon colours (white, mugwort, pink, gardenia, purple) on their plates`, JSON.stringify(k.plates));
+      }
+      ok(k.nowBg === 'rgb(38, 45, 90)' && k.nowInk === 'rgb(246, 231, 173)', `[${width}] hangawi: the period now is a night-sky band with moonlight text`, JSON.stringify([k.nowBg, k.nowInk]));
+      ok(k.bday === null || k.bday === 'rgb(240, 181, 192)', `[${width}] hangawi: a birthday today keeps its own plate colour`, String(k.bday));
+      ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] hangawi: the moon and clouds stay in the free gap of the header`, JSON.stringify(k));
+      ok(k.moon === null || (k.moon === 15 && k.rx === 2.05 && k.rabbit === 1), `[${width}] hangawi picked outside the week: a full moon with the rabbit`, JSON.stringify([k.moon, k.rx, k.rabbit]));
+      ok((width < 1400 || (k.moon === 15 && k.clouds === 2)) && (k.moon === null || Math.abs(k.glowAt - k.moonAt) < 1.5), `[${width}] hangawi: the glow in the sky sits behind the moon (two clouds on a wide board)`, JSON.stringify([k.moon, k.clouds, k.glowAt, k.moonAt]));
+      ok(k.foot && k.steam === 3 && k.cakes === 3 && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] hangawi: three songpyeon on a dish sit in the corner, clear of the dock`, JSON.stringify(k));
+      let mv = await moving(p);
+      const want = [...Array(k.clouds).fill('drift'), ...Array(k.rabbit).fill('pound'), ...Array(k.steam).fill('steam')].sort();
+      ok(mv.names.join() === want.join() && ['opacity,transform', 'transform,opacity'].includes(mv.props), `[${width}] hangawi: only the clouds, the mallet and the steam move, with transform and opacity alone`, JSON.stringify(mv));
+      if (width === 1400) {
+        await p.locator('.board').screenshot({ path: `${out}/w-hangawi.png` });
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        ok((await moving(p)).names.length === 0, `[${width}] hangawi: everything holds still when motion is reduced`);
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await st(p, 'mock');
+      await fits(p, 'hangawi mock');
+      k = await parts(p);
+      ok(await vis(p, '#view-mock') && (!k.pen || k.pen.b <= k.top + 1), `[${width}] hangawi mock day: the moon kept clear of the boards`, JSON.stringify(k));
+      let m = await tone(p);
+      ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] hangawi mock day: text readable`, JSON.stringify(m));
+      await st(p, 'mock', false);
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      await fits(p, 'hangawi play big');
+      await p.click('#play-close');
+      await sec(p, 'play', false);
+      for (const s of ['clean', 'morning', 'closing']) {
+        await sim(p, s); await fits(p, `hangawi ${s}`);
+        m = await tone(p);
+        ok(m.ink >= 7 && m.sub >= 4.5 && m.accent >= 4.5 && m.head >= 4.5, `[${width}] hangawi ${s}: text readable on every plate and in the header`, JSON.stringify(m));
+      }
+      await sim(p, 'break');
+      if (await vis(p, '#btn-cal')) {
+        await p.click('#btn-cal');
+        await fits(p, 'hangawi calendar');
+        m = await tone(p);
+        ok(m.head >= 4.5, `[${width}] hangawi calendar: the weekday row is readable on the night sky`, JSON.stringify(m.head));
+        await p.click('#btn-cal');
+      }
+      await p.click('#btn-urgent');
+      ok(await vis(p, '#banner'), `[${width}] hangawi: the urgent banner shows`);
+      await p.click('#btn-close');
+      await sim(p, 'class');
+      const cover = await p.evaluate(() => getComputedStyle(document.querySelector('.board'), '::before').backgroundImage);
+      ok(!(await vis(p, '#widget')) && !(await vis(p, '#deco')) && !(await vis(p, '#deco-foot')) && await vis(p, '#btn-show') && await theme(p) === 'hangawi' && !/radial-gradient/.test(cover),
+        `[${width}] hangawi class time: the moon, its glow and the dish go with the board, the night sky stays`, cover.slice(0, 80));
+      ok((await moving(p)).names.length === 0, `[${width}] hangawi class time: nothing moves behind the cover`);
+      await p.click('#btn-show');
+      ok(await vis(p, '#deco') && (await moving(p)).names.length === want.length, `[${width}] hangawi: the clouds drift again when the board is shown`);
+      await sim(p, 'break');
+      await p.selectOption('#theme-pick', '');
+      k = await parts(p);
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.back === 'none' && k.shade === 'none' && k.zoneBg !== WHITE && (await moving(p)).names.length === 0, `[${width}] 자동 on 12/10: chalk again; no sky, plates, moon or dish left behind`, JSON.stringify([k.back, k.shade, k.zoneBg]));
+      ok(errs.length === 0, `[${width}] hangawi: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    // 저절로: 음력 8/8~8/15. 2027년에는 9/8~9/15(추석 9/15), 2028년에는 9/26~10/3(추석이 개천절과 겹친다). 달은 날마다 차오른다
+    const rx = {};
+    for (const [y, mo, day, want, moon] of [[2027, 8, 7, 'chalk', 0], [2027, 8, 8, 'hangawi', 8], [2027, 8, 11, 'hangawi', 11], [2027, 8, 14, 'hangawi', 14], [2027, 8, 15, 'hangawi', 15], [2027, 8, 16, 'chalk', 0],
+      [2028, 8, 25, 'chalk', 0], [2028, 8, 26, 'hangawi', 8], [2028, 9, 3, 'hangawi', 15], [2028, 9, 4, 'chalk', 0]]) {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(y, mo, day, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      ok(await theme(p) === want, `${y}/${mo + 1}/${day}: ${want}`, await theme(p));
+      if (want === 'hangawi') {
+        const k = await parts(p);
+        ok(k.moon === moon && k.rabbit === (moon >= 14 ? 1 : 0), `${y}/${mo + 1}/${day}: the moon is ${moon} days old${moon >= 14 ? ', the rabbit is out' : ', no rabbit yet'}`, JSON.stringify([k.moon, k.rx, k.rabbit]));
+        if (y === 2027) rx[moon] = k.rx;
+        await fits(p, `hangawi ${y}/${mo + 1}/${day}`);
+      }
+      if (y === 2027 && day === 14) {
+        const dd = await p.evaluate(() => document.querySelector('#ddays').textContent);
+        ok(/추석\s*D-1/.test(dd), '9/14: the header counts down to 추석', dd);
+        // 바탕 테마를 골라 보는 동안에는 한가위가 아니다. 비가 와도 시기별 테마가 먼저다
+        await p.selectOption('#theme-pick', 'night');
+        ok(await theme(p) === 'night', '9/14: a picked base theme stays as it is');
+        await p.selectOption('#theme-pick', '');
+        await st(p, 'raining');
+        const drops = await p.evaluate(() => document.querySelector('#rainfall').children.length);
+        ok(await theme(p) === 'hangawi' && drops === 0, '9/14 while it rains: the season theme stays, no drops', String(drops));
+      }
+      ok(errs.length === 0, `${y}/${mo + 1}/${day}: no page errors`, JSON.stringify(errs));
+      await p.close();
+    }
+    ok(rx[8] < .1 && rx[8] < rx[11] && rx[11] < rx[14] && rx[14] < rx[15] && rx[15] === 2.05, 'the moon fills day by day: a half moon on the 8th, full on the 15th', JSON.stringify(rx));
+    // 음력 달력을 모르는 기기: 추석 날짜 표에서 거꾸로 센다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.addInitScript(() => { const F = Intl.DateTimeFormat; const G = function (l, o) { if (String(l).includes('dangi')) throw new RangeError('no dangi'); return new F(l, o); }; G.supportedLocalesOf = F.supportedLocalesOf; G.prototype = F.prototype; Intl.DateTimeFormat = G; });
+      await p.clock.install({ time: new Date(2027, 8, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      const k = await parts(p);
+      ok(await theme(p) === 'hangawi' && k.moon === 10, 'without a lunar calendar: 9/10/2027 is still hangawi, the moon 10 days old (counted back from the table)', JSON.stringify([await theme(p), k.moon]));
+      await p.close();
+    }
+  }
   console.log('[season theme structure]');
   {
     const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });

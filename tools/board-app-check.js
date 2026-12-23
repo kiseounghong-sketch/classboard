@@ -894,6 +894,39 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
       await p.context().close();
     }
+    // 한가위(음력 8/8~8/15, 2027년에는 9/8~9/15): 밤하늘과 송편 빛깔 판, 차오르는 달도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
+    for (const [day, want, moon] of [['2027-09-07', 'chalk', 0], ['2027-09-08', 'hangawi', 8], ['2027-09-14', 'hangawi', 14], ['2027-09-15', 'hangawi', 15], ['2027-09-16', 'chalk', 0]]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'hangawi' || (l.panel === '#e9e3d5' && l.above !== false)), `${day}: ${want}`, JSON.stringify(l));
+      if (want === 'hangawi') {
+        const art = await p.evaluate(() => {
+          const B = document.querySelector('.board'), z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(B, '::before'), u = B.clientWidth / 100, svg = document.querySelector('#deco svg');
+          const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now), head = getComputedStyle(document.querySelector('#time'));
+          return { back: bf.backgroundImage, zone: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / u, shade: z.boxShadow, now: n && [n.backgroundColor, getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color].join('|'), head: head.color,
+            moon: svg ? +svg.dataset.moon : null, lit: !!(svg && svg.querySelector('path.lit')), above: !svg || svg.querySelector('circle').getBoundingClientRect().bottom < document.querySelector('.body').getBoundingClientRect().top, rabbit: document.querySelectorAll('#deco .pound').length, x: B.style.getPropertyValue('--moon-x'),
+            moving: document.getAnimations().map(a => a.animationName).filter(Boolean) };
+        });
+        ok(/radial-gradient/.test(art.back) && !/cqw/.test(art.back) && art.zone === 'rgb(233, 227, 213)' && art.r > 1.3 && art.r < 1.7 && /inset$/.test(art.shade) && (art.now === null || art.now === 'rgb(38, 45, 90)|rgb(246, 231, 173)') && art.head === 'rgb(244, 239, 226)',
+          `${day}: the night sky, the round pale plates and the light header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60) })));
+        ok(art.moon === moon && art.lit && art.above && art.rabbit === (moon >= 14 ? 1 : 0) && /^[\d.]+%$/.test(art.x) && art.moving.every(n => ['drift', 'pound', 'steam'].includes(n)),
+          `${day}: the moon is ${moon} days old${moon >= 14 ? ', with the rabbit pounding' : ''}; only clouds, the mallet and steam move`, JSON.stringify(art));
+      }
+      if (day === '2027-09-14') {
+        ok(/추석/.test(await p.evaluate(() => document.querySelector('#ddays').textContent)), '9/14: the header counts down to 추석');
+        await fits(p, 'hangawi, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        ok(l.tree && await p.evaluate(() => document.querySelectorAll('#deco-foot .steam').length) === 3, 'hangawi: with a dock the songpyeon dish sits at the bottom right', JSON.stringify(l));
+        await fits(p, 'hangawi with dock');
+        await shot(p, 'theme-hangawi');
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-09-10'));
+    ok((await look(p)).theme === 'night', 'theme.auto = false: no hangawi theme either');
+    await p.context().close();
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-08-10'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no liberty theme either');
     await p.context().close();
@@ -1155,6 +1188,14 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok(l.theme === 'liberty' && l.panel === '#30333a' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length) === 0,
       'on.themeNewyear + on.themeSnow on 12/20: liberty (not new year or snow; beats xmas and auto off), no flakes', JSON.stringify([l, p.errs]));
     await fits(p, 'picked liberty');
+    await p.context().close();
+    // 한가위: 감사와 눈 오는 날을 함께 참으로. 한가위 주가 아닐 때 고르면 보름달을 그린다
+    p = await open(withOn({ themeThanks: true, themeSnow: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'hangawi' && l.panel === '#e9e3d5' && p.errs.length === 0 && await p.evaluate(() => document.querySelector('#snowfall').children.length) === 0
+      && await p.evaluate(() => { const s = document.querySelector('#deco svg'); return !s || s.dataset.moon === '15'; }),
+      'on.themeThanks + on.themeSnow on 12/20: hangawi (not thanks or snow; beats xmas and auto off), a full moon, no flakes', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked hangawi');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');

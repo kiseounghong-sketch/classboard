@@ -46,6 +46,8 @@
      판은 파란 깊은 물이라 바탕보다 어둡다(머리줄 글자는 밝은 물 위라 짙은 남색). 머리줄의 빈 곳에는 물에 뜬 튜브와 공(아래 floats), 아래 구석에는 선글라스를 쓴 오리 튜브(아래 DUCK)
      광복(8/9~8/15, 광복절까지 한 주): 칠판 한 장이 한지에 찍은 다색 목판화. 가장자리에 곧은 한지 여백, 바탕은 칼자국이 남은 먹판, 판은 색판이다(오늘 공지는 태극의 빨강, 내일 공지와 급식은 태극의 파랑, 생일은 무궁화 빛, 나머지는 먹. 둘레는 가는 줄 하나).
      지금 교시는 먹을 묻히지 않은 한지 빛. 머리줄의 빈 곳에는 손태극기를 든 만세 행렬(아래 manse), 아래 구석에는 '대한독립' 낙관과 조각칼(아래 SEAL)
+     한가위(음력 8/8~8/15, 추석까지 한 주): 달빛 아래 빚어 놓은 오색 송편. 바탕은 쪽빛 밤하늘, 판은 송편 다섯 빛깔(흰·쑥·분홍·치자·자색)의 밝고 둥근 판(글자는 짙은 남색).
+     머리줄의 빈 곳에는 날마다 차오르는 달(아래 moonrise: 음력 8일 반달에서 15일 보름달까지, 보름 무렵에는 방아 찧는 토끼), 아래 구석에는 솔잎 위의 송편(아래 SONGPYEON)
      비 오는 날(실제로 비가 올 때): 칠판 한 장이 김 서린 교실 유리창. 판은 손으로 김을 닦아 낸 자리라서 바탕보다 어둡고, 아래 끝에 물방울이 맺힌다.
      머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA). 비가 내리는 동안에는 유리의 빗방울이 천천히 흘러내린다
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
@@ -53,7 +55,7 @@
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
   /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -866,6 +868,60 @@
   #deco .cloth { transform-box: fill-box; transform-origin: 0 50%; animation: flap 2.3s ease-in-out infinite alternate; }
   @keyframes flap { from { transform: skewY(-2.5deg); } to { transform: skewY(2.5deg) scaleX(.95); } }
   @media (prefers-reduced-motion: reduce) { #deco .manse, #deco .cloth { animation: none; } }
+  /* 한가위(음력 8/8~8/15, 추석까지 한 주. 해마다 양력 날짜가 다르다): 달빛 아래 빚어 놓은 오색 송편.
+     바탕은 쪽빛 밤하늘이고 달이 뜬 자리 둘레가 조금 밝다. 판은 송편 다섯 빛깔(흰·쑥·분홍·치자·자색)의 밝고 둥근 판이고 글자는 짙은 남색이다(밝은 판 테마: 축제 낮, 스티커와 같다).
+     판 둘레에는 줄을 두르지 않고, 빚은 떡처럼 아래쪽에만 도톰한 그늘 한 줄을 둔다.
+     --bg 는 판 안에 넣는 칸의 빛깔이라 밝게 두고, 밤하늘은 .board::before 가 칠한다(여름과 반대). 그래서 밤하늘 위에 놓이는 글자(머리줄, 아래 줄, 달력의 요일 줄, 가려 둔 동안의 타이머)는 따로 밝게 쓴다.
+     지금 교시는 밤하늘 빛 띠에 달빛 글자. 머리줄의 빈 곳에는 날마다 차오르는 달과 흐르는 구름, 보름 무렵에는 방아 찧는 토끼(아래 moonrise), 아래 구석에는 솔잎 위의 송편(아래 SONGPYEON).
+     반에서 고를 때는 새 이름 없이 themeThanks 와 themeSnow 를 함께 참으로 적는다(아래 themeOf) */
+  :root[data-theme="hangawi"] {
+    color-scheme: light;
+    --page: #0d1022; --bg: #f4f0e6; --panel: #e9e3d5; --panel-2: #d6cfc0; --zone: var(--panel);
+    --ink: #272440; --sub: #4b4863; --past: #6c6980; --line: rgba(39, 36, 64, .15);
+    --butter: #7c3d0c; --on-butter: #272440; --pink: #952349; --on-pink: #ffffff;
+    --sky: #22508a; --mint: #1f5a43; --lav: #553c98; --rose: #f0b5c0; --red: #b23a52;
+    --hl: #262d5a; --on-hl: #f6e7ad; /* 지금 교시: 밤하늘 빛 띠에 달빛 글자 */
+    /* 밤하늘과 그 위의 글자 */
+    --night: #1a2040; --on-night: #f4efe2; --on-night-sub: #cfcfe0; --on-night-past: #a9a8c0; --moon: #f3dd9a;
+    /* 송편 다섯 빛깔: 흰(쌀), 쑥, 분홍(오미자), 치자, 자색(자색고구마) */
+    --s-white: #e9e3d5; --s-ssuk: #c3d2ad; --s-pink: #ebc6c8; --s-chija: #e8d7a0; --s-jasaek: #cdc2de;
+    /* 그림에만 쓰는 빛깔: 달(밝은 쪽, 어두운 쪽, 토끼), 구름, 솔잎, 접시 */
+    --moon-lit: #f6e6a8; --moon-dark: #39416f; --moon-mark: #d9c076; --cloud: #a3abd6; --pine: #4b8a62; --pine-dark: #2f6245; --dish: #f1ece0; --dish-dark: #cfc7b6;
+    --r: 1.5cqw; --r-s: 1cqw;
+  }
+  :root[data-theme="hangawi"] .board { --gap: .9cqw; }
+  /* 밤하늘: 달이 뜬 자리(--moon-x, 아래 moonrise 가 적는다) 둘레의 달무리, 위가 조금 밝은 쪽빛 */
+  :root[data-theme="hangawi"] .board::before {
+    background:
+      radial-gradient(ellipse 26cqw 11cqw at var(--moon-x, 62%) 2.6cqw, rgba(243, 221, 154, .2), rgba(243, 221, 154, .07) 45%, rgba(243, 221, 154, 0) 72%),
+      linear-gradient(180deg, #232c58 0, var(--night) 36%, #141936 100%);
+  }
+  :root[data-theme="hangawi"] .board.covered::before { background: linear-gradient(180deg, #232c58 0, var(--night) 36%, #141936 100%); } /* 가려 둔 동안에는 달도 숨으므로 달무리도 뺀다 */
+  /* 밤하늘 위에 놓이는 글자: 머리줄(D-day 숫자는 달빛), 맨 아래 줄의 상태 글, 학급 달력의 요일 줄, 가려 둔 동안의 타이머 */
+  :root[data-theme="hangawi"] .head { --ink: var(--on-night); --sub: var(--on-night-sub); --butter: var(--moon); color: var(--ink); }
+  :root[data-theme="hangawi"] .home-label { color: var(--on-night-past); }
+  :root[data-theme="hangawi"] .cal-week { color: var(--on-night-sub); }
+  :root[data-theme="hangawi"] .cal-week span:nth-child(6) { color: #a9c4f0; }
+  :root[data-theme="hangawi"] .cal-week span:nth-child(7) { color: #f0b0b8; }
+  :root[data-theme="hangawi"] .board .cover-timer { color: var(--on-night); }
+  :root[data-theme="hangawi"] .board .cover-timer.done { color: var(--moon); }
+  /* 빚은 송편: 줄 없이 둥근 판, 아래쪽에 도톰한 그늘 한 줄 */
+  :root[data-theme="hangawi"] .zone { box-shadow: inset 0 -.28cqw 0 rgba(39, 36, 64, .09); }
+  /* 판마다 빛깔: 오늘 공지와 급식은 흰, 내일 공지와 아래 판은 쑥, 공지와 시간표는 자색, 방과후 휴강은 치자, 생일은 분홍(오늘이 생일이면 더 짙은 분홍 --rose) */
+  :root[data-theme="hangawi"] :is(.zone-notice, .closing-main, .mock-now, #meal-box, .zones > .zone:nth-child(6n + 1), .zones > .zone:nth-child(6n + 3)) { --zone: var(--s-white); }
+  :root[data-theme="hangawi"] :is(.zone-next, .closing-next, #bottom, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 5)) { --zone: var(--s-ssuk); }
+  :root[data-theme="hangawi"] :is(.zone-more, #tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: var(--s-jasaek); }
+  :root[data-theme="hangawi"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: var(--s-chija); }
+  :root[data-theme="hangawi"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: var(--s-pink); }
+  :root[data-theme="hangawi"] .deco-foot { width: 6.4cqw; }
+  /* 움직이는 것: 달 곁의 구름이 천천히 흐르고, 보름 무렵에는 토끼의 방아공이가 조금 오르내리고, 송편에서 김이 오른다. 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #deco .drift { animation: drift 15s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-.7px); } to { transform: translateX(.7px); } }
+  #deco .pound { transform-box: fill-box; transform-origin: 100% 100%; animation: pound 1.3s ease-in-out infinite alternate; }
+  @keyframes pound { from { transform: rotate(8deg); } to { transform: rotate(-16deg); } }
+  #deco-foot .steam { animation: steam 3.6s ease-in-out infinite; }
+  @keyframes steam { 0% { transform: translateY(1.2px); opacity: 0; } 40% { opacity: .75; } 100% { transform: translateY(-2.6px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #deco .drift, #deco .pound, #deco-foot .steam { animation: none; } }
   /* 꽃잎: 벚꽃 테마인 동안 판 뒤에서 천천히 흩날린다(아래 renderPetals). 왼쪽에서 바람이 부는 듯 비스듬히 내려오며 돈다.
      판 사이와 머리줄, 아래 줄에서만 보이고, 글자 위로는 지나가지 않는다. transform 과 opacity 만 움직이고, 움직임을 줄이라고 한 기기에서는 멈춰 있다 */
   .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1614,6 +1670,7 @@
       <option value="memorial">호국보훈 (6/1~6/6)</option>
       <option value="summer">여름 (여름방학 7일 전~당일)</option>
       <option value="liberty">광복 (8/9~8/15)</option>
+      <option value="hangawi">한가위 (추석 전 한 주)</option>
       <option value="dokdo">독도 (10/19~10/25)</option>
       <option value="snow">눈 오는 날 (눈이 올 때)</option>
       <option value="rain">비 오는 날 (비가 올 때)</option>
@@ -2092,6 +2149,7 @@
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
     { name: "festday", on: d => festNear(d) }, // 학교 축제(낮 운동장): D-day의 축제 이틀 전~그날(아래 festNear). 학교의 날이라 크리스마스 같은 달력 테마보다 먼저. 밤 무대(fest)는 반에서 고를 때만
+    { name: "hangawi", on: d => moonDay(d) > 0 }, // 한가위: 음력 8/8~8/15(추석까지 한 주, 아래 moonDay). 해마다 양력 날짜가 다르다
     { name: "dokdo", on: d => d.getMonth() === 9 && d.getDate() >= 19 && d.getDate() <= 25 }, // 독도: 10/19~10/25(10/25 독도의 날까지 한 주)
     { name: "sprout", on: d => d.getMonth() === 2 && d.getDate() >= 2 && d.getDate() <= 8 }, // 새 학기: 3/2~3/8
     { name: "blossom", on: d => d.getMonth() === 3 && d.getDate() >= 1 && d.getDate() <= 10 }, // 벚꽃: 4/1~4/10
@@ -2301,6 +2359,7 @@
   // 독도는 themeGrad 와 themeXmas 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 졸업으로 보인다
   // 호국보훈은 themeThanks 와 themeNewyear 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 감사로 보인다
   // 광복은 themeNewyear 와 themeSnow 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새해로 보인다
+  // 한가위는 themeThanks 와 themeSnow 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 감사로 보인다
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
@@ -2308,12 +2367,13 @@
     const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true, festday = on.themeSprout === true && on.themeBlossom === true;
     const dokdo = on.themeGrad === true && on.themeXmas === true, memorial = on.themeThanks === true && on.themeNewyear === true, rain = on.themeSnow === true && on.themeXmas === true;
     const liberty = on.themeNewyear === true && on.themeSnow === true;
+    const hangawi = on.themeThanks === true && on.themeSnow === true;
     const summer = on.themeBlossom === true && on.themeSnow === true; // 여름: 새 이름 없이 벚꽃과 눈 오는 날의 이름을 함께 참으로 적는다
-    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : key ? PICKS[key] : null;
+    const pick = t && t.pick !== undefined ? t.pick : fest ? "fest" : festday ? "festday" : dokdo ? "dokdo" : memorial ? "memorial" : rain ? "rain" : summer ? "summer" : liberty ? "liberty" : hangawi ? "hangawi" : key ? PICKS[key] : null;
     return {
       base: BASES.includes(base) ? base : "chalk",
       auto: !((t && t.auto === false) || on.themeAuto === false),
-      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty"].includes(pick) ? pick : null,
+      pick: [...Object.values(PICKS), "fest", "festday", "dokdo", "memorial", "rain", "summer", "liberty", "hangawi"].includes(pick) ? pick : null,
     };
   }
   let data;
@@ -2365,6 +2425,19 @@
   }
   // 여름 테마: D-day(학교 탭의 시험·방학 날짜, 학사일정)에 여름방학이 있으면 그 7일 전부터 그날까지. 없으면 7/15~7/21
   const SUMMER_DAYS = 7;
+  // 한가위: 음력 8월 8일(반달)부터 15일(추석, 보름달)까지. 그 주이면 음력 날짜(8~15)를, 아니면 0 을 준다.
+  // 음력 달력을 모르는 기기에서는 아래 추석 날짜(양력, [달 - 1, 날])에서 거꾸로 센다
+  const CHUSEOK = { 2026: [8, 25], 2027: [8, 15], 2028: [9, 3], 2029: [8, 22], 2030: [8, 12], 2031: [9, 1], 2032: [8, 19], 2033: [8, 8], 2034: [8, 27], 2035: [8, 16],
+    2036: [9, 4], 2037: [8, 24], 2038: [8, 13], 2039: [9, 2], 2040: [8, 21] };
+  function moonDay(t) {
+    const t0 = new Date(t); t0.setHours(0, 0, 0, 0);
+    const moon = lunar(t0);
+    if (moon) { const m = /^8\/(\d+)$/.exec(moon); return m && +m[1] >= 8 && +m[1] <= 15 ? +m[1] : 0; }
+    const c = CHUSEOK[t0.getFullYear()];
+    if (!c) return 0;
+    const n = Math.round((new Date(t0.getFullYear(), c[0], c[1]) - t0) / DAY);
+    return n >= 0 && n <= 7 ? 15 - n : 0;
+  }
   const isSummerBreak = n => { const s = String(n || "").replace(/\s+/g, ""); return s.includes("여름방학") && !s.includes("개학") && !s.includes("끝"); };
   function summerNear(t) {
     const t0 = new Date(t); t0.setHours(0, 0, 0, 0);
@@ -6078,6 +6151,39 @@
     `<path d="M12.9 12.3l1.1 1.3M18.6 12.3l1.1 1.3" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".5" stroke-linecap="round"/>` +
     `<path d="M13 27.4C14.6 31 18.4 32.6 22.6 32.8" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".7" stroke-linecap="round"/></g></svg>`;
   // 테마별 그림: 머리줄에 얹는 것(head), 아래 구석에 놓는 것(foot), 같은 자리여도 다시 그려야 하는 때를 가리는 값(key)
+  // ---- 한가위 테마: 머리줄의 빈 곳 오른쪽에 날마다 차오르는 달. 한가위 주에는 그날의 달 모양(음력 8일 반달 ~ 15일 보름달)을, 반에서 골라 다른 때에 볼 때는 보름달을 그린다
+  // 달이 차오르는 쪽은 오른쪽이다(북반구의 상현 ~ 보름). 어두운 쪽도 흐리게 보인다. 보름 무렵(음력 14, 15일)에는 달 속에 방아 찧는 토끼가 보이고 방아공이가 조금 오르내린다
+  // 달 곁에는 가는 구름 두 줄이 천천히 흐른다(빈 곳이 좁으면 달만). 달무리는 바탕이 그리므로 달의 자리를 칠판에 적어 둔다(--moon-x)
+  function moonrise(from, to) {
+    const room = to - from;
+    if (room < 6) return "";
+    const R = 2.05, cx = +(to - 3.3).toFixed(2), cy = 2.6, day = moonDay(nowDate()) || 15, n2 = v => +v.toFixed(2);
+    const board = document.querySelector(".board"), deco = $("deco").getBoundingClientRect(), b = board.getBoundingClientRect();
+    if (b.width) board.style.setProperty("--moon-x", `${((deco.left + cx / 100 * deco.width - b.left - board.clientLeft) / board.clientWidth * 100).toFixed(1)}%`);
+    // 밝은 쪽: 오른쪽 반원에, 가운데에서 왼쪽으로 부푼 반타원(너비는 달의 나이에 따라)을 더한다
+    const rx = day >= 15 ? R : n2(Math.max(0, -Math.cos(2 * Math.PI * (day - .6) / 29.53)) * R);
+    const lit = `M${cx} ${n2(cy - R)}A${R} ${R} 0 0 1 ${cx} ${n2(cy + R)}A${rx} ${R} 0 0 1 ${cx} ${n2(cy - R)}Z`;
+    const rabbit = day < 14 ? "" : `<g transform="translate(${cx} ${cy})" fill="var(--moon-mark)">` +
+      `<path d="M-1.02 .5H-.2L-.34 1.2H-.88Z"/>` + // 절구
+      `<ellipse cx=".72" cy=".78" rx=".5" ry=".6"/><circle cx=".5" cy="-.02" r=".33"/>` + // 몸, 머리
+      `<ellipse cx=".36" cy="-.62" rx=".1" ry=".36" transform="rotate(-10 .36 -.62)"/><ellipse cx=".64" cy="-.62" rx=".1" ry=".36" transform="rotate(12 .64 -.62)"/><circle cx="1.2" cy="1.02" r=".14"/>` + // 귀 둘, 꼬리
+      `<g class="pound"><path d="M.24 .34L-.5 -.34" fill="none" stroke="var(--moon-mark)" stroke-width=".13" stroke-linecap="round"/><rect x="-.86" y="-.6" width=".64" height=".32" rx=".1" transform="rotate(43 -.54 -.44)"/></g></g>`; // 방아공이(손을 축으로 오르내린다)
+    const cloud = (x, y, w, o, delay) => `<g class="drift" style="animation-delay:${delay}s" fill="var(--cloud)" opacity="${o}">` +
+      `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height=".34" rx=".17"/><rect x="${n2(x + w * .22)}" y="${n2(y - .42)}" width="${n2(w * .56)}" height=".34" rx=".17"/><rect x="${n2(x - w * .12)}" y="${n2(y + .42)}" width="${n2(w * .5)}" height=".34" rx=".17"/></g>`;
+    const clouds = room < 12 ? "" : cloud(cx - R - 3.4, cy + .95, 3.4, .5, 0) + (room < 17 ? "" : cloud(cx - R - 8.2, cy - .9, 2.8, .34, -6));
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" data-moon="${day}">` +
+      `<circle cx="${cx}" cy="${cy}" r="${n2(R + .3)}" fill="var(--moon)" opacity=".13"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--moon-dark)"/><path class="lit" d="${lit}" fill="var(--moon-lit)"/>${rabbit}${clouds}</svg>`;
+  }
+  // 아래 구석: 솔잎을 깐 접시에 송편 셋(흰, 분홍, 쑥)과 오르는 김
+  const SONGPYEON = `<svg viewBox="0 0 46 30" xmlns="http://www.w3.org/2000/svg">` +
+    [[14, 9.5, 0], [23, 7.5, -1.3], [32, 9.5, -2.4]].map(([x, y, d]) => `<path class="steam" style="animation-delay:${d}s" d="M${x} ${y}c-1.6 -1.6 1.6 -2.8 0 -4.4c-1.4 -1.4 1.2 -2.4 .2 -3.6" fill="none" stroke="var(--on-night-sub)" stroke-width=".9" stroke-linecap="round"/>`).join("") +
+    `<ellipse cx="23" cy="24.2" rx="20.5" ry="4.6" fill="var(--dish-dark)"/><ellipse cx="23" cy="22.9" rx="20.5" ry="4.6" fill="var(--dish)"/>` + // 접시
+    `<path d="M6.5 22.6L15 19.4M8 24.2L17.5 20.4M12.5 25.2L20 21.6M39.5 22.6L31 19.4M38 24.2L28.5 20.4M33.5 25.2L26 21.6M19 25.6L22 21M27 25.6L24 21" fill="none" stroke="var(--pine)" stroke-width=".8" stroke-linecap="round"/>` + // 솔잎
+    `<path d="M5.4 21.2C6.6 14.6 15.4 13.4 18.4 19.4C16 23.4 8.4 24 5.4 21.2Z" fill="var(--s-white)" stroke="var(--dish-dark)" stroke-width=".5"/>` +
+    `<path d="M27.6 19.4C30.6 13.4 39.4 14.6 40.6 21.2C37.6 24 30 23.4 27.6 19.4Z" fill="var(--s-ssuk)" stroke="var(--pine-dark)" stroke-opacity=".35" stroke-width=".5"/>` +
+    `<path d="M15.6 22.4C16 14.8 26 12.6 30.4 19.6C28.4 25 19.2 26.2 15.6 22.4Z" fill="var(--s-pink)" stroke="#c9959a" stroke-width=".5"/>` +
+    `</svg>`;
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -6090,6 +6196,7 @@
     dokdo: { head: gulls, foot: DOKDO },
     memorial: { head: mugunghwa, foot: FLAME },
     liberty: { head: manse, foot: SEAL },
+    hangawi: { head: moonrise, foot: SONGPYEON, key: () => String(moonDay(nowDate())) },
     snow: { foot: SNOWMAN },
     rain: { head: doodles, foot: UMBRELLA },
     summer: { head: floats, foot: DUCK },

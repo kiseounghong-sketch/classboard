@@ -60,7 +60,7 @@ const GAME_KEYS = [
 // 크레파스(밝은 테마)도 같은 식으로 조각보와 모눈종이의 것을 함께 참으로 적는다
 // 학교 축제 밤은 새 학기와 감사의 것을, 학교 축제 낮(밝은 테마)은 새 학기와 벚꽃의 것을, 독도는 졸업과 크리스마스의 것을, 호국보훈은 감사와 새해의 것을, 비 오는 날은 눈 오는 날과 크리스마스의 것을, 여름은 벚꽃과 눈 오는 날의 것을, 광복은 새해와 눈 오는 날의 것을 함께 참으로 적는다. 그래서 맨 앞에 둔다
 const THEME_KEYS = {
-  fest: ["themeSprout", "themeThanks"], festday: ["themeSprout", "themeBlossom"], dokdo: ["themeGrad", "themeXmas"], memorial: ["themeThanks", "themeNewyear"], rain: ["themeSnow", "themeXmas"], summer: ["themeBlossom", "themeSnow"], liberty: ["themeNewyear", "themeSnow"],
+  fest: ["themeSprout", "themeThanks"], festday: ["themeSprout", "themeBlossom"], dokdo: ["themeGrad", "themeXmas"], memorial: ["themeThanks", "themeNewyear"], rain: ["themeSnow", "themeXmas"], summer: ["themeBlossom", "themeSnow"], liberty: ["themeNewyear", "themeSnow"], hangawi: ["themeThanks", "themeSnow"],
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
   sticker: ["themeNight", "themeInk"], crayon: ["themeWalnut", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };
