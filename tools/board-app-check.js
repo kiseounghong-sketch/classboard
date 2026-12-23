@@ -862,7 +862,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-06-02'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no memorial theme either');
     await p.context().close();
-    // 광복(8/9~8/15): 한지 여백, 먹판의 칼자국, 판 둘레의 흰 줄과 어긋난 색판도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 하고, 깃발은 바른 태극기여야 한다
+    // 광복(8/9~8/15): 곧은 한지 여백, 먹판의 칼자국, 색판과 둘레의 가는 줄도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 하고, 깃발은 바른 태극기여야 한다
     for (const [day, want] of [['2027-08-08', 'chalk'], ['2027-08-09', 'liberty'], ['2027-08-15', 'liberty'], ['2027-08-16', 'chalk']]) {
       p = await open(real, G(day));
       l = await look(p);
@@ -872,12 +872,15 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
           const B = document.querySelector('.board'), z = getComputedStyle(document.querySelector('.zone-notice')), bf = getComputedStyle(B, '::before'), u = B.clientWidth / 100;
           const now = document.querySelector('.tt .now, .mock-list .now'), n = now && getComputedStyle(now), sizes = bf.backgroundSize.split(',').map(s => s.trim().split(' ').map(x => parseFloat(x) / u));
           const flags = [...document.querySelectorAll('#deco .cloth')].map(c => [...c.querySelectorAll('g[fill="var(--meok)"]')].map(e => { const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(e.getAttribute('transform')); return [Math.sign(+m[1]), Math.sign(+m[2]), e.querySelectorAll('rect').length].join(); }).sort().join(' '));
-          return { back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, margin: sizes[0][1], gouge: sizes[4][0], zone: z.backgroundImage, cuts: (z.backgroundImage.match(/url\(/g) || []).length, cut: z.backgroundSize.split(',')[0].trim().split(' ').map(x => parseFloat(x) / u),
-            plate: z.boxShadow, slip: Math.abs(parseFloat(z.boxShadow.split(') ')[1])) / u, now: n && n.borderLeftColor, flags, moving: document.getAnimations().map(a => a.animationName) };
+          const bgOf = q => { const e = document.querySelector(q); return e && e.getBoundingClientRect().width > 0 && !e.closest('[hidden]') ? getComputedStyle(e).backgroundColor : null; };
+          return { back: bf.backgroundImage, urls: (bf.backgroundImage.match(/url\(/g) || []).length, frame: bf.boxShadow, margin: (/ ([\d.]+)px inset$/.exec(bf.boxShadow) || [0, 0])[1] / u, gouge: sizes[0] && sizes[0][0],
+            cuts: (z.backgroundImage.match(/url\(/g) || []).length, notice: z.backgroundColor, next: bgOf('.zone-next'), meal: bgOf('#meal-box'), tt: bgOf('#tt-box'),
+            plate: z.boxShadow, line: (/ ([\d.]+)px inset$/.exec(z.boxShadow) || [0, 0])[1], now: n && n.borderLeftColor, flags, moving: document.getAnimations().map(a => a.animationName) };
         });
-        ok(art.urls === 5 && !/cqw/.test(art.back) && art.margin > .5 && art.margin < .7 && art.gouge > 8.5 && art.gouge < 9.5 && art.cuts === 5 && !/cqw/.test(art.zone) && art.cut[0] > 5.5 && art.cut[0] < 6.5 && art.cut[1] > .25 && art.cut[1] < .35
-          && art.plate.startsWith('rgb(201, 74, 68)') && art.slip > .15 && art.slip < .25 && (art.now === null || art.now === 'rgb(200, 70, 60)'),
-          '8/9: the paper margin, gouged ink plate, hand-cut blocks and slipped colour plates are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60), zone: art.zone.slice(0, 60) })));
+        ok(art.urls === 1 && !/cqw/.test(art.back) && art.frame.startsWith('rgb(214, 207, 189)') && art.margin > .3 && art.margin < .5 && art.gouge > 8.5 && art.gouge < 9.5 && art.cuts === 0
+          && art.notice === 'rgb(123, 47, 56)' && (art.next === null || art.next === 'rgb(38, 70, 126)') && (art.meal === null || art.meal === 'rgb(38, 70, 126)') && art.tt === 'rgb(42, 45, 51)'
+          && art.plate.startsWith('rgba(243, 238, 226, 0.2)') && +art.line >= 1 && (art.now === null || art.now === 'rgb(200, 70, 60)'),
+          '8/9: the straight paper margin, gouged ink plate and colour plates (red, blue, ink) with one thin line are drawn in app units', JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60) })));
         ok(art.flags.length >= 1 && art.flags.every(f => f === '-1,-1,3 -1,1,4 1,-1,5 1,1,6') && art.moving.filter(n => n === 'manse').length === art.flags.length && art.moving.filter(n => n === 'flap').length === art.flags.length && art.moving.every(n => ['manse', 'flap'].includes(n)),
           '8/9: each marcher waves a true taegukgi; nothing else moves', JSON.stringify([art.flags, art.moving]));
         ok(/광복절/.test(await p.evaluate(() => document.querySelector('#ddays').textContent)), '8/9: the header counts down to 광복절');

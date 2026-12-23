@@ -1813,7 +1813,7 @@ const addPerf = async (p, subj, text, inDays) => {
   }
   console.log('[liberty theme]');
   {
-    // 광복: 칠판 한 장이 한지에 찍은 목판화. 한지 여백, 칼자국이 남은 먹판(바탕), 둘레에 흰 줄을 판 판목(판)과 어긋난 색판, 한지 빛 지금 교시, 손태극기 만세 행렬, '대한독립' 낙관
+    // 광복: 칠판 한 장이 한지에 찍은 다색 목판화. 곧은 한지 여백, 칼자국이 남은 먹판(바탕), 빨강·파랑·무궁화·먹 색판(판, 둘레는 가는 줄 하나), 한지 빛 지금 교시, 손태극기 만세 행렬, '대한독립' 낙관
     const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
     const tone = p => p.evaluate(() => {
       const root = getComputedStyle(document.documentElement), v = k => root.getPropertyValue(k).trim();
@@ -1853,10 +1853,11 @@ const addPerf = async (p, subj, text, inDays) => {
       return { left, right, top, pen, people: document.querySelectorAll('#deco .manse').length, flags, flipped: [...document.querySelectorAll('#deco [transform]')].some(e => /scale\(\s*-/.test(e.getAttribute('transform'))),
         foot: !foot.hidden && !!foot.querySelector('svg'), seal: [...foot.querySelectorAll('text')].map(t => t.textContent).join(''), sealRed: !!foot.querySelector('path[fill="var(--seal)"]'), knife: !!foot.querySelector('[fill="var(--steel)"]'),
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom }, u,
-        // 바탕: 한지 여백 넷(위·아래는 옆으로, 왼쪽·오른쪽은 위아래로 되풀이), 칼자국
-        urls: (bf.backgroundImage.match(/url\(/g) || []).length, repeat: bf.backgroundRepeat.split(',').map(s => s.trim()), margin: [sizes[0] && sizes[0][1], sizes[2] && sizes[2][0]], gouge: sizes[4] && sizes[4][0], side: side / u,
-        // 판: 흰 줄 넷과 칼자국, 어긋난 색판(공지는 빨강이 왼쪽 위로, 시간표는 파랑이 오른쪽 아래로)
-        zoneUrls: (z.backgroundImage.match(/url\(/g) || []).length, zoneRepeat: z.backgroundRepeat, zoneBg: z.backgroundColor, plate: z.boxShadow, plate2: ttBox ? getComputedStyle(ttBox).boxShadow : '', r: parseFloat(z.borderTopLeftRadius) / u,
+        // 바탕: 곧은 한지 여백(안쪽 그림자 한 줄), 칼자국
+        urls: (bf.backgroundImage.match(/url\(/g) || []).length, frame: bf.boxShadow, margin: (/ ([\d.]+)px inset$/.exec(bf.boxShadow) || [0, 0])[1] / u, gouge: sizes[0] && sizes[0][0], side: side / u,
+        // 판: 그림 없이 바탕빛만 다른 색판(오늘 공지 빨강, 내일 공지·급식 파랑, 생일 무궁화, 시간표 먹), 둘레는 가는 줄 하나
+        zoneUrls: (z.backgroundImage.match(/url\(/g) || []).length, zoneBg: z.backgroundColor, plate: z.boxShadow, plate2: ttBox ? getComputedStyle(ttBox).boxShadow : '', r: parseFloat(z.borderTopLeftRadius) / u,
+        plates: ['.zone-next', '#meal-box', '#bday-box', '#tt-box', '.zone-more', '#bottom'].map(q => { const e = document.querySelector(q); return e && e.getBoundingClientRect().width > 0 && !e.closest('[hidden]') ? getComputedStyle(e).backgroundColor : null; }),
         nowBg: n && n.backgroundColor, nowBar: n && n.borderLeftColor, bday: today && getComputedStyle(today).backgroundColor, dock: getComputedStyle(dockEl).boxShadow };
     });
     const moving = p => p.evaluate(() => {
@@ -1879,24 +1880,28 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(await theme(p) === 'liberty' && c.panel === '#30333a' && c.light !== 'light', `[${width}] picked liberty; the board stays dark`, JSON.stringify(c));
       ok(c.ink >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.accent >= 4.5 && c.bday >= 7 && c.head >= 4.5 && c.tones >= 4,
         `[${width}] liberty: text and coloured text readable on every panel and in the header`, JSON.stringify(c));
-      ok(c.bg < c.darkest && c.lightest < .06, `[${width}] liberty: the ink plate is darker than every block; no block is bright`, JSON.stringify([c.bg, c.darkest, c.lightest]));
+      ok(c.bg < c.darkest && c.lightest < .09, `[${width}] liberty: the ink plate is darker than every block; no block is bright`, JSON.stringify([c.bg, c.darkest, c.lightest]));
       await fits(p, 'liberty break');
       let k = await parts(p);
-      ok(k.urls === 5 && k.repeat.slice(0, 4).join() === 'repeat-x,repeat-x,repeat-y,repeat-y' && k.margin[0] > .5 && k.margin[0] < .7 && k.margin[1] > .5 && k.margin[1] < .7 && k.side > k.margin[1] + .5,
-        `[${width}] liberty: a paper margin runs round the board, clear of the panels`, JSON.stringify([k.urls, k.repeat, k.margin, k.side]));
+      ok(k.urls === 1 && /^rgb\(214, 207, 189\) 0px 0px 0px [\d.]+px inset$/.test(k.frame) && k.margin > .3 && k.margin < .5 && k.side > k.margin + .5,
+        `[${width}] liberty: a straight paper margin runs round the board, clear of the panels`, JSON.stringify([k.urls, k.frame, k.margin, k.side]));
       ok(k.gouge > 8.5 && k.gouge < 9.5, `[${width}] liberty: gouge marks on the ink plate`, String(k.gouge));
-      ok(k.zoneUrls === 5 && k.zoneRepeat.startsWith('repeat-x, repeat-x, repeat-y, repeat-y') && k.zoneBg === 'rgb(51, 54, 61)' && k.r > .2 && k.r < .36,
-        `[${width}] liberty: panels are blocks with a hand-cut white line on all four sides`, JSON.stringify([k.zoneUrls, k.zoneRepeat, k.zoneBg, k.r]));
-      ok(/^rgb\(201, 74, 68\) -[\d.]+px -[\d.]+px 0px 0px$/.test(k.plate) && /^rgb\(63, 108, 176\) [\d.]+px [\d.]+px 0px 0px$/.test(k.plate2),
-        `[${width}] liberty: the red plate slips up-left on the notice block, the blue plate down-right on the timetable`, JSON.stringify([k.plate, k.plate2]));
+      ok(k.zoneUrls === 0 && k.zoneBg === 'rgb(123, 47, 56)' && k.r > .2 && k.r < .36, `[${width}] liberty: panels are plain colour plates (today's notices in taegeuk red), nothing drawn on them`, JSON.stringify([k.zoneUrls, k.zoneBg, k.r]));
+      {
+        const [next, meal, bday, tt, more, bottom] = k.plates, BLUE = 'rgb(38, 70, 126)', inky = c => { if (!c) return true; const [r, g, bl] = c.match(/\d+/g).map(Number); return Math.max(r, g, bl) - Math.min(r, g, bl) < 16 && Math.max(r, g, bl) < 70; };
+        ok((!next || next === BLUE) && (!meal || meal === BLUE) && (!bday || bday === 'rgb(94, 59, 96)' || bday === 'rgb(122, 51, 89)') && inky(tt) && inky(more) && inky(bottom),
+          `[${width}] liberty: tomorrow's notices and the meal are taegeuk blue, the birthday mugunghwa, the rest ink`, JSON.stringify(k.plates));
+      }
+      ok(/^rgba\(243, 238, 226, 0\.2\) 0px 0px 0px [\d.]+px inset$/.test(k.plate) && k.plate2 === k.plate,
+        `[${width}] liberty: one thin paper line round every plate, the same on each (no hand-cut edge, no plate off register)`, JSON.stringify([k.plate, k.plate2]));
       ok(k.nowBg === 'rgb(232, 226, 210)' && k.nowBar === 'rgb(200, 70, 60)', `[${width}] liberty: the period now is bare paper with a seal-red bar on the left`, JSON.stringify([k.nowBg, k.nowBar]));
-      ok(k.bday === null || k.bday === 'rgb(90, 56, 64)', `[${width}] liberty: a birthday today keeps its own panel colour`, String(k.bday));
+      ok(k.bday === null || k.bday === 'rgb(122, 51, 89)', `[${width}] liberty: a birthday today keeps its own panel colour`, String(k.bday));
       ok(/rgba\(232, 226, 210, 0\.72\)/.test(k.dock), `[${width}] liberty: the dock has a paper line round it`, k.dock);
       ok(!k.pen || (k.pen.l >= k.left - 1 && k.pen.r <= k.right + 1 && k.pen.b <= k.top + 1 && k.pen.t >= k.board.t), `[${width}] liberty: the march stays in the free gap of the header`, JSON.stringify(k));
       ok((width < 1400 || k.people === 5) && k.people >= 1 && k.flags.length === k.people, `[${width}] liberty: one flag for each marcher (five on a wide board)`, JSON.stringify([k.people, k.flags.length]));
       ok(k.flags.every(f => f.cloth && f.taegeuk && f.gwae === GWAE && f.hoistLeft) && !k.flipped,
         `[${width}] liberty: every flag is a true taegukgi (geon top-left, ri bottom-left, gam top-right, gon bottom-right; hoist on the left, never mirrored)`, JSON.stringify(k.flags));
-      ok(k.flags.every(f => f.top > k.margin[0] * k.u), `[${width}] liberty: the flags stay inside the ink plate, below the paper margin`, JSON.stringify(k.flags.map(f => f.top / k.u)));
+      ok(k.flags.every(f => f.top > k.margin * k.u), `[${width}] liberty: the flags stay inside the ink plate, below the paper margin`, JSON.stringify(k.flags.map(f => f.top / k.u)));
       ok(k.foot && k.seal === '대한독립' && k.sealRed && k.knife && k.footR <= k.board.r && k.footB <= k.board.b && k.footL > k.dockR, `[${width}] liberty: the red seal and the carving knife sit in the corner, clear of the dock`, JSON.stringify(k));
       let mv = await moving(p);
       const want = [...Array(k.people).fill('flap'), ...Array(k.people).fill('manse')].sort();
@@ -1915,7 +1920,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await sec(p, 'play', true);
       await p.click('#btn-play');
       const big = await p.evaluate(() => { const e = document.querySelector('#play.big'); return e ? (getComputedStyle(e).backgroundImage.match(/url\(/g) || []).length : null; });
-      ok(big === 5, `[${width}] liberty: the big play board is a cut block too`, String(big));
+      ok(big === 0, `[${width}] liberty: nothing is drawn on the big play board`, String(big));
       await fits(p, 'liberty play big');
       await p.click('#play-close');
       await sec(p, 'play', false);
@@ -1941,7 +1946,7 @@ const addPerf = async (p, subj, text, inDays) => {
       await sim(p, 'break');
       await p.selectOption('#theme-pick', '');
       k = await parts(p);
-      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.urls === 0 && k.zoneUrls === 0 && k.plate === 'none' && (await moving(p)).names.length === 0, `[${width}] 자동 on 12/10: chalk again; no margin, cut lines, plates, flags or seal left behind`, JSON.stringify([k.urls, k.zoneUrls, k.plate, k.foot]));
+      ok(await theme(p) === 'chalk' && !k.pen && !k.foot && k.urls === 0 && k.frame === 'none' && k.zoneUrls === 0 && k.plate === 'none' && k.zoneBg !== 'rgb(123, 47, 56)' && (await moving(p)).names.length === 0, `[${width}] 자동 on 12/10: chalk again; no margin, plates, flags or seal left behind`, JSON.stringify([k.urls, k.zoneUrls, k.plate, k.foot]));
       ok(errs.length === 0, `[${width}] liberty: no page errors`, JSON.stringify(errs));
       await p.close();
     }

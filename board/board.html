@@ -44,7 +44,7 @@
      머리줄의 빈 곳에는 무궁화 가지와, 비단 띠를 따라 풀어 놓은 태극과 네 괘(아래 mugunghwa), 아래 구석에는 꺼지지 않는 불꽃과 무궁화 한 송이(아래 FLAME)
      여름(여름방학 7일 전~당일, D-day에 여름방학이 없으면 7/15~7/21): 칠판 한 장이 위에서 본 한낮의 수영장 레인 하나. 양옆에 레인 줄, 바탕은 맑은 하늘빛 물에 바닥 타일과 흰 물빛 그물,
      판은 파란 깊은 물이라 바탕보다 어둡다(머리줄 글자는 밝은 물 위라 짙은 남색). 머리줄의 빈 곳에는 물에 뜬 튜브와 공(아래 floats), 아래 구석에는 선글라스를 쓴 오리 튜브(아래 DUCK)
-     광복(8/9~8/15, 광복절까지 한 주): 칠판 한 장이 한지에 찍은 목판화. 가장자리에 한지 여백, 바탕은 칼자국이 남은 먹판, 판은 둘레에 손칼로 흰 줄을 판 판목이고 태극의 빨강·파랑 색판이 조금 어긋나게 찍혀 있다.
+     광복(8/9~8/15, 광복절까지 한 주): 칠판 한 장이 한지에 찍은 다색 목판화. 가장자리에 곧은 한지 여백, 바탕은 칼자국이 남은 먹판, 판은 색판이다(오늘 공지는 태극의 빨강, 내일 공지와 급식은 태극의 파랑, 생일은 무궁화 빛, 나머지는 먹. 둘레는 가는 줄 하나).
      지금 교시는 먹을 묻히지 않은 한지 빛. 머리줄의 빈 곳에는 손태극기를 든 만세 행렬(아래 manse), 아래 구석에는 '대한독립' 낙관과 조각칼(아래 SEAL)
      비 오는 날(실제로 비가 올 때): 칠판 한 장이 김 서린 교실 유리창. 판은 손으로 김을 닦아 낸 자리라서 바탕보다 어둡고, 아래 끝에 물방울이 맺힌다.
      머리줄의 빈 곳에는 김 위에 손가락으로 그린 낙서(아래 doodles), 아래 구석에는 노란 우산과 빨간 장화(아래 UMBRELLA). 비가 내리는 동안에는 유리의 빗방울이 천천히 흘러내린다
@@ -818,54 +818,45 @@
   #deco-foot .halo { animation: halo 2.9s ease-in-out infinite alternate; }
   @keyframes halo { from { opacity: .26; } to { opacity: .62; } }
   @media (prefers-reduced-motion: reduce) { #deco .nod, #deco [data-gwae], #deco .silk, #deco-foot .flame, #deco-foot .halo { animation: none; } }
-  /* 광복(8/9~8/15, 광복절까지 한 주): 칠판 한 장을 한지에 찍은 목판화 한 장으로 본다.
-     가장자리에 한지 여백이 돌고(먹판의 끝이 손으로 깎은 듯 고르지 않다), 그 안의 먹판에는 칼자국이 흐리게 남아 있다.
-     판은 따로 새겨 찍은 판목이다: 둘레에 손칼로 판 흰 줄이 굵기가 고르지 않게 돌고, 그 안쪽에 잔 칼자국이 있다. 판마다 먹빛이 조금씩 다르고,
-     태극의 빨강이나 파랑 색판이 조금 어긋나게 찍혀 판 가장자리로 비어져 나온다(빨강은 왼쪽 위로, 파랑은 오른쪽 아래로). 쨍한 빛깔은 이 색판과 깃발의 태극, 낙관뿐이다.
+  /* 광복(8/9~8/15, 광복절까지 한 주): 칠판 한 장을 한지에 찍은 다색 목판화 한 장으로 본다.
+     가장자리에 한지 여백이 곧게 돌고, 그 안의 먹판에는 칼자국이 흐리게 남아 있다(왼쪽 위는 붉은 기, 오른쪽 아래는 푸른 기가 도는 먹).
+     판은 따로 새겨 찍은 색판이다: 오늘 공지는 태극의 빨강, 내일 공지와 급식은 태극의 파랑, 생일은 무궁화 빛, 나머지는 먹. 판 둘레는 가는 한지 빛 줄 하나뿐이다
+     (손칼 자국 같은 울퉁불퉁한 줄과 어긋나게 찍힌 색 줄은 지저분해 보여서 뺐다).
      지금 교시는 먹을 묻히지 않은 한지 빛(판화에서 가장 밝은 자리)이고 왼쪽에 낙관의 붉은 줄이 있다. D-day 는 누런 한지 빛, 긴급과 공지 제목은 무궁화 분홍.
      머리줄의 빈 곳에는 손태극기를 든 만세 행렬(아래 manse: 깃대가 조금 흔들리고 깃발이 나부낀다), 아래 구석에는 '대한독립' 낙관과 조각칼, 나무 부스러기(아래 SEAL).
      반에서 고를 때는 새 이름 없이 themeNewyear 와 themeSnow 를 함께 참으로 적는다(아래 themeOf) */
   :root[data-theme="liberty"] {
     --page: #0f1013; --bg: #202227; --panel: #30333a; --panel-2: #3f434c;
-    --ink: #ece7da; --sub: #c9c5ba; --past: #9a978f; --line: #4d515b;
-    --butter: #e6cf94; --on-butter: #2a2415; --pink: #eeb0b0; --on-pink: #3a1c1e;
-    --sky: #a9c4ea; --mint: #a8d4c0; --lav: #cfc6e8; --rose: #5a3840; --red: #a83c3c;
+    --ink: #f3eee2; --sub: #d6d2c7; --past: #9a978f; --line: #4d515b;
+    --butter: #ecd69c; --on-butter: #2a2415; --pink: #f4bebe; --on-pink: #3a1c1e;
+    --sky: #b9cff0; --mint: #aedac6; --lav: #d6cfec; --rose: #7a3359; --red: #a83c3c;
     --hl: #e8e2d2; --on-hl: #1d1e22; /* 지금 교시: 먹을 묻히지 않은 한지 */
-    /* 그림에만 쓰는 빛깔: 한지, 먹, 태극의 빨강과 파랑(색판), 낙관, 조각칼(손잡이, 쇠), 나무 부스러기 */
+    /* 색판 셋: 태극의 빨강, 태극의 파랑, 무궁화. 글자가 놓이므로 깃발의 빛깔보다 깊다 */
+    --plate-yang: #7b2f38; --plate-eum: #26467e; --plate-mgh: #5e3b60;
+    /* 그림에만 쓰는 빛깔: 한지, 먹, 태극의 빨강과 파랑, 낙관, 조각칼(손잡이, 쇠), 나무 부스러기 */
     --hanji: #e8e2d2; --meok: #1d1e22; --yang: #c94a44; --eum: #3f6cb0; --seal: #c8463c; --wood: #b08860; --wood-dark: #86643f; --steel: #c4c8cf; --shaving: #dccba4;
     --r: .28cqw; --r-s: .2cqw;
   }
   :root[data-theme="liberty"] .board { --gap: 1cqw; }
-  /* 한지 여백 넷(위, 아래, 왼쪽, 오른쪽), 먹판의 칼자국, 위가 조금 밝은 먹빛 */
+  /* 곧은 한지 여백(안쪽으로 한 줄), 먹판의 칼자국, 붉은 먹에서 푸른 먹으로 넘어가는 바탕 */
   :root[data-theme="liberty"] .board::before {
+    box-shadow: inset 0 0 0 .4cqw #d6cfbd;
     background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'%3E%3Cpath d='M0 0H120V4.3L112.5 3.48L105 4.79L97.5 5.02L90 3.58L82.5 4.01L75 3.59L67.5 4.99L60 4.66L52.5 4.42L45 3.77L37.5 4.57L30 4.42L22.5 4.33L15 5.25L7.5 4.52L0 4.3Z' fill='%23d6cfbd'/%3E%3C/svg%3E") left top / 12cqw .6cqw repeat-x,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'%3E%3Cpath d='M0 6H120V1.65L112.5 .79L105 2.28L97.5 1.72L90 2.31L82.5 1.28L75 1.48L67.5 1.4L60 1.22L52.5 .98L45 2.05L37.5 1.85L30 2.58L22.5 2.31L15 1.27L7.5 1.29L0 1.65Z' fill='%23d6cfbd'/%3E%3C/svg%3E") left bottom / 12cqw .6cqw repeat-x,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 120' preserveAspectRatio='none'%3E%3Cpath d='M0 0V120H3.92L4.62 112.5L5.08 105L4.26 97.5L3.99 90L3.83 82.5L4.46 75L3.66 67.5L4.87 60L3.85 52.5L3.69 45L3.86 37.5L3.77 30L5.1 22.5L4.77 15L4.77 7.5L3.92 0Z' fill='%23d6cfbd'/%3E%3C/svg%3E") left top / .6cqw 12cqw repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 120' preserveAspectRatio='none'%3E%3Cpath d='M6 0V120H2.39L1.88 112.5L.8 105L2.15 97.5L2.36 90L1.04 82.5L1.81 75L1.23 67.5L1.99 60L1.28 52.5L1.13 45L2.09 37.5L2.06 30L.72 22.5L1.3 15L1.19 7.5L2.39 0Z' fill='%23d6cfbd'/%3E%3C/svg%3E") right top / .6cqw 12cqw repeat-y,
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cpath d='M51.65 43.04Q54.62 44.25 57.79 43.78Q54.82 42.58 51.65 43.04ZM44.99 22.46Q44.76 25.03 45.74 27.42Q45.98 24.85 44.99 22.46ZM63.12 25.49Q66.27 25.08 69.18 23.81Q66.03 24.22 63.12 25.49ZM72.01 51.21Q71.41 53.81 72 56.4Q72.6 53.81 72.01 51.21ZM74.7 35.7Q77.75 35.83 80.38 34.3Q77.34 34.17 74.7 35.7ZM38.31 48.04Q41.45 49.6 44.94 49.87Q41.81 48.3 38.31 48.04ZM66.89 26.18Q71.5 25.36 75.79 23.52Q71.19 24.34 66.89 26.18ZM63.77 60.9Q62.54 64.89 62.92 69.05Q64.15 65.06 63.77 60.9ZM63.51 22.36Q68.56 23.17 73.58 22.21Q68.53 21.39 63.51 22.36ZM36.28 36.76Q41.55 36.94 46.71 35.88Q41.44 35.7 36.28 36.76ZM56.96 83.43Q60.87 83.11 64.44 81.48Q60.53 81.8 56.96 83.43ZM21 52.65Q24.87 54.02 28.97 53.9Q25.1 52.54 21 52.65ZM30.69 78.17Q34.22 78.18 37.45 76.75Q33.92 76.74 30.69 78.17ZM9.23 69.98Q13.88 69.44 18.22 67.7Q13.57 68.24 9.23 69.98ZM70.11 79.43Q73.6 80.77 77.3 80.23Q73.81 78.89 70.11 79.43ZM72.25 40.79Q72.04 44.36 72.93 47.83Q73.14 44.26 72.25 40.79ZM12.27 63.91Q13.36 68.45 15.71 72.5Q14.62 67.95 12.27 63.91ZM25.97 25.75Q27.12 29.25 29.18 32.31Q28.03 28.81 25.97 25.75ZM69.21 82.2Q73.81 82.41 78.27 81.28Q73.67 81.07 69.21 82.2ZM44.37 61.64Q46.69 62.88 49.32 63.11Q47 61.86 44.37 61.64ZM72.61 49.03Q71.74 52.67 72.32 56.37Q73.19 52.73 72.61 49.03ZM46.18 23.55Q47.06 28.09 48.77 32.4Q47.88 27.86 46.18 23.55Z' fill='%23e8e2d2' fill-opacity='.1'/%3E%3C/svg%3E") 0 0 / 9cqw 9cqw,
-      linear-gradient(180deg, #25272d 0, var(--bg) 46%, #1b1d21 100%);
+      linear-gradient(135deg, #2d2126 0, var(--bg) 42%, #1a2233 100%);
   }
-  /* 판목: 둘레의 흰 줄 넷(위, 아래, 왼쪽, 오른쪽)과 판 안에 흐리게 남은 칼자국. 바탕빛(background-color)은 그대로 두고 그림만 얹는다 */
-  :root[data-theme="liberty"] :is(.zone, .play.big) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 3' preserveAspectRatio='none'%3E%3Cpath d='M0 0L5 .04L10 .13L15 .23L20 .05L25 .04L30 .08L35 .26L40 .05L45 .25L50 .23L55 .05L60 0L60 1.16L55 1.39L50 1.06L45 1.04L40 .97L35 1.09L30 1.39L25 .87L20 .91L15 1.42L10 1.09L5 1.11L0 1.16Z' fill='%23e8e2d2' fill-opacity='.82'/%3E%3Cpath d='M14.52 2.07L17.05 1.95L15.78 2.47ZM31.37 2.47L34.31 2.35L32.84 2.87ZM21.78 2.06L24.71 1.94L23.24 2.46Z' fill='%23e8e2d2' fill-opacity='.3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 3' preserveAspectRatio='none'%3E%3Cpath d='M0 2.97L5 2.93L10 2.9L15 2.69L20 2.83L25 2.76L30 2.97L35 2.83L40 2.71L45 2.82L50 2.68L55 2.7L60 2.97L60 1.93L55 2.07L50 2.09L45 2.03L40 1.61L35 1.67L30 1.67L25 1.73L20 2.13L15 2.07L10 1.72L5 2.14L0 1.93Z' fill='%23e8e2d2' fill-opacity='.82'/%3E%3Cpath d='M52.89 .99L54.74 1.11L53.81 .59ZM5 1.02L6.67 1.14L5.84 .62ZM21.65 .96L23.75 1.08L22.7 .56Z' fill='%23e8e2d2' fill-opacity='.3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 60' preserveAspectRatio='none'%3E%3Cpath d='M.19 0L.21 5L.28 10L.09 15L.22 20L.3 25L.31 30L.06 35L.22 40L.21 45L.17 50L.33 55L.19 60L1.16 60L1.33 55L1.1 50L1.27 45L1.2 40L.89 35L1.14 30L1.03 25L1.03 20L1.22 15L1.39 10L1.11 5L1.16 0Z' fill='%23e8e2d2' fill-opacity='.82'/%3E%3Cpath d='M2.26 50.4L2.14 53.09L2.66 51.74ZM1.98 9.86L1.86 13.03L2.38 11.45ZM2.07 18.22L1.95 21.26L2.47 19.74Z' fill='%23e8e2d2' fill-opacity='.3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 60' preserveAspectRatio='none'%3E%3Cpath d='M2.82 0L2.8 5L2.71 10L2.69 15L2.7 20L2.88 25L2.68 30L2.86 35L2.9 40L2.97 45L2.83 50L2.95 55L2.82 60L1.99 60L1.81 55L1.62 50L1.69 45L1.67 40L1.83 35L2 30L2.11 25L2.09 20L1.72 15L1.71 10L1.8 5L1.99 0Z' fill='%23e8e2d2' fill-opacity='.82'/%3E%3Cpath d='M.89 35.83L1.01 37.94L.49 36.89ZM.76 14.3L.88 16.87L.36 15.59ZM.83 32.66L.95 34.94L.43 33.8Z' fill='%23e8e2d2' fill-opacity='.3'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M21.9 104.55Q26.03 104.44 29.97 103.18Q25.84 103.3 21.9 104.55ZM78.99 68.44Q83.67 68.67 88.26 67.76Q83.58 67.53 78.99 68.44ZM23.94 18.48Q24.37 22.97 25.69 27.28Q25.26 22.79 23.94 18.48ZM12.49 89.94Q15.02 90.75 17.65 90.33Q15.12 89.52 12.49 89.94ZM82.11 81.95Q82.54 84.82 84.04 87.3Q83.62 84.43 82.11 81.95ZM76.7 110.2Q79.14 111.36 81.82 111.56Q79.39 110.4 76.7 110.2ZM22.76 100.78Q27.54 101.59 32.39 101.43Q27.61 100.62 22.76 100.78ZM46.7 76.91Q50.48 77.82 54.37 77.72Q50.59 76.81 46.7 76.91ZM52.18 85.03Q55.89 84.77 59.33 83.36Q55.62 83.61 52.18 85.03Z' fill='%23e8e2d2' fill-opacity='.03'/%3E%3C/svg%3E");
-    background-position: left top, left bottom, left top, right top, 0 0;
-    background-size: 6cqw .3cqw, 6cqw .3cqw, .3cqw 6cqw, .3cqw 6cqw, 12cqw 12cqw;
-    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y, repeat;
-  }
-  /* 어긋난 색판: 파랑은 오른쪽 아래로, 빨강은 왼쪽 위로 조금 비어져 나온다 */
-  :root[data-theme="liberty"] .zone { box-shadow: var(--px, .2cqw) var(--py, .2cqw) 0 0 var(--plate, var(--eum)); }
-  :root[data-theme="liberty"] :is(.zone-notice, .closing-main, .mock-now, .zone-more, #ac-box, #bday-box, .zones > .zone:nth-child(odd)) { --plate: var(--yang); --px: -.2cqw; --py: -.2cqw; }
+  /* 색판: 둘레는 가는 한지 빛 줄 하나. 판 안의 가름줄과 작은 단추 바탕은 판 빛깔에 묻히지 않게 비치는 빛깔로 둔다 */
+  :root[data-theme="liberty"] .zone { box-shadow: inset 0 0 0 max(1px, .07cqw) rgba(243, 238, 226, .2); --line: rgba(243, 238, 226, .2); }
   :root[data-theme="liberty"] .dock { box-shadow: 0 0 0 max(1.5px, .1cqw) rgba(232, 226, 210, .72); }
-  /* 판마다 먹빛: 공지가 가장 밝고 시간표·아래 판이 가장 어둡다. 수행평가는 푸른 먹, 급식은 보랏빛 먹, 생일은 붉은 기가 도는 먹 */
-  :root[data-theme="liberty"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #33363d; }
-  :root[data-theme="liberty"] :is(.zone-next, .closing-next) { --zone: #30333b; }
-  :root[data-theme="liberty"] .zone-more { --zone: #32353a; }
-  :root[data-theme="liberty"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #2c2f35; }
+  /* 판마다 빛깔: 오늘 공지는 빨강, 내일 공지와 급식은 파랑, 생일은 무궁화, 나머지는 먹(시간표가 가장 어둡다). 모의고사 날의 큰 시계 판은 온종일 보이므로 빨강이 아니라 파랑 */
+  :root[data-theme="liberty"] :is(.zone-notice, .closing-main, .zones > .zone:nth-child(6n + 1)) { --zone: var(--plate-yang); }
+  :root[data-theme="liberty"] :is(.zone-next, .closing-next, .mock-now, #meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: var(--plate-eum); }
+  :root[data-theme="liberty"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: var(--plate-mgh); }
+  :root[data-theme="liberty"] .zone-more { --zone: #32353c; }
+  :root[data-theme="liberty"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #2a2d33; }
   :root[data-theme="liberty"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #2f3539; }
-  :root[data-theme="liberty"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #363439; }
-  :root[data-theme="liberty"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #3a3538; }
   :root[data-theme="liberty"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #2e3036; }
+  :root[data-theme="liberty"] :is(.zone-notice, .closing-main, .mock-now, .zone-next, .closing-next, #meal-box, #bday-box) { --panel-2: rgba(15, 16, 19, .34); }
   /* 지금 교시: 한지 빛 띠, 왼쪽에 낙관의 붉은 줄 */
   :root[data-theme="liberty"] :is(.tt, .mock-list) .now { border-left-color: var(--seal); }
   :root[data-theme="liberty"] .deco-foot { width: 5.8cqw; }
