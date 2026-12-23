@@ -1964,6 +1964,64 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- 가림판 그림 (#cover-art)
+  // 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 그림으로 채운다. 칠판 테마는 지금 교시와 과목을 분필로 쓴다.
+  // 수능 응원·시험기간·단풍은 제 그림이 따로 있다
+  {
+    console.log('[cover art in the app page]');
+    const look = p => p.evaluate(() => {
+      const B = document.querySelector('.board'), C = document.querySelector('#cover-art'), svg = C.firstElementChild, R = e => e.getBoundingClientRect();
+      const seen = e => e && !e.closest('[hidden]') && R(e).width > 0, u = B.clientWidth / 100, y0 = R(B).top + B.clientTop, x0 = R(B).left + B.clientLeft;
+      const keep = [document.querySelector('#btn-show'), document.querySelector('#dock'), document.querySelector('#btn-settings')].filter(seen).map(R);
+      const hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1;
+      const mains = svg ? [...svg.querySelectorAll('[data-main]')].map(R).filter(r => r.width > 0) : [];
+      const now = svg && svg.querySelector('[data-now]');
+      return { theme: document.documentElement.dataset.theme || 'chalk', covered: document.querySelector('#widget').hidden, shown: !C.hidden && !!svg, name: svg ? svg.dataset.cover : null,
+        box: svg ? svg.getAttribute('viewBox') : null, ratio: +(B.clientHeight / B.clientWidth * 100).toFixed(2), fills: Math.abs(R(C).width - B.clientWidth) < 2 && Math.abs(R(C).height - B.clientHeight) < 2 && Math.abs(R(C).left - x0) < 1,
+        clear: mains.length > 0 && mains.every(r => keep.every(k => !hit(r, k))), moving: C.getAnimations({ subtree: true }).length, pass: getComputedStyle(C).pointerEvents,
+        now: now ? now.dataset.now : null, words: now ? [...now.querySelectorAll('text')].map(t => t.textContent) : [], date: svg && svg.querySelector('[data-date]') ? svg.querySelector('[data-date]').textContent : null,
+        advent: svg && svg.querySelector('[data-advent]') ? [svg.querySelector('[data-advent]').dataset.advent, svg.querySelectorAll('[data-door="open"]').length, svg.querySelectorAll('[data-door="today"]').length].join() : null };
+    });
+    // 3교시 수업 중(10:55), 칠판 테마
+    let p = await open(calm, T('10:55'));
+    let c = await look(p);
+    ok(c.covered && c.shown && c.theme === 'chalk' && c.name === 'chalk' && c.box === `0 0 100 ${c.ratio}` && c.fills && c.pass === 'none' && c.moving === 0, 'class time: the covered board carries the chalk picture', JSON.stringify(c));
+    ok(c.now === '3' && c.words.join() === '3교시,영어' && c.date === '12월 10일 목요일' && c.clear, 'the lesson now, its subject and the date are written in chalk, clear of the controls', JSON.stringify(c));
+    // 알림판을 보면 그림이 걷히고, 다시 가리면 돌아온다
+    await p.click('#btn-show'); await p.waitForTimeout(100);
+    c = await look(p);
+    ok(!c.covered && !c.shown && await p.evaluate(() => document.querySelector('#cover-art').childElementCount === 0), 'showing the board takes the picture away', JSON.stringify(c));
+    ok(p.errs.length === 0, 'cover art (chalk): no page errors', p.errs.join(' | '));
+    await p.context().close();
+    // 과목이 비어 있는 교시는 교시만 쓴다 (6교시 14:35~)
+    p = await open(calm, T('14:45'));
+    c = await look(p);
+    ok(c.shown && c.now === '6' && c.words.join() === '6교시', 'a lesson with no subject shows only its number', JSON.stringify(c));
+    await p.context().close();
+    // 시간표가 없는 반: 날짜 칸만
+    p = await open(Object.assign({}, calm, { lessons: null }), T('10:55'));
+    c = await look(p);
+    ok((!c.covered && !c.shown) || (c.shown && c.now === null && c.date === '12월 10일 목요일'), 'no timetable: nothing but the date, or no cover at all', JSON.stringify(c));
+    ok(p.errs.length === 0, 'cover art (no timetable): no page errors', p.errs.join(' | '));
+    await p.context().close();
+    // 고른 테마를 따른다. 크리스마스는 그날까지 문이 열린 대림절 달력
+    p = await open(Object.assign({}, calm, { theme: { base: 'chalk', pick: 'xmas', auto: false } }), T('10:55'));
+    c = await look(p);
+    ok(c.shown && c.theme === 'xmas' && c.name === 'xmas' && c.advent === '10,9,1' && c.clear, 'a picked theme brings its own cover (advent doors open to yesterday)', JSON.stringify(c));
+    await p.context().close();
+    // 제 그림이 따로 있는 테마는 이 층을 비운다
+    p = await open(EXAM_DATA, T('10:55'));
+    c = await look(p);
+    ok(c.covered && c.theme === 'exam' && !c.shown && await vis(p, '#exam-sheet'), 'exam period keeps its own sheet and leaves this layer empty', JSON.stringify(c));
+    ok(p.errs.length === 0, 'cover art (exam): no page errors', p.errs.join(' | '));
+    await p.context().close();
+    // 좁은 칠판 화면(입력 페이지 미리보기 크기)에서도 한 장으로 맞는다
+    p = await open(Object.assign({}, calm, { theme: { base: 'jogakbo', auto: false } }), T('10:55'), { width: 960, height: 540 });
+    c = await look(p);
+    ok(c.shown && c.name === 'jogakbo' && c.fills && c.box === `0 0 100 ${c.ratio}`, 'a smaller board: the cover still fills it', JSON.stringify(c));
+    await p.context().close();
+  }
+
   // ---------------------------------------------------------------- 급식과 학사일정 파일 (neis.json)
   // 칠판이 나이스에 닿지 못해 앱이 급식과 학사일정을 주지 못해도, 화면이 입력 페이지 주소에서 파일을 받아 채운다
   {

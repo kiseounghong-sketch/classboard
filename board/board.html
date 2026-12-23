@@ -1074,6 +1074,9 @@
   }
   :root[data-theme="suneung"] .board::before { background: linear-gradient(180deg, #19253f 0, #162038 100%); }
   .omr { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  /* ---- 가림판 그림: 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다(아래 renderCover). 움직이지 않고, 누르는 것을 막지 않는다 ---- */
+  .cover-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .cover-art svg { display: block; width: 100%; height: 100%; }
   .omr svg { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   /* 서식의 칸: 가는 인쇄 줄 */
   :root[data-theme="suneung"] .zone { box-shadow: inset 0 0 0 .08cqw rgba(160, 182, 232, .26); }
@@ -1917,6 +1920,7 @@
     <div class="snowfall" id="snowfall" aria-hidden="true" hidden></div>
     <div class="rainfall" id="rainfall" aria-hidden="true" hidden></div>
     <div class="petals" id="petals" aria-hidden="true" hidden></div>
+    <div class="cover-art" id="cover-art" aria-hidden="true" hidden></div>
     <div class="exam-sheet" id="exam-sheet" aria-hidden="true" hidden></div>
     <div class="omr" id="omr" aria-hidden="true" hidden></div>
     <div class="widget" id="widget">
@@ -3969,6 +3973,7 @@
     renderRidges();
     renderOmr();
     renderSheet();
+    renderCover();
   }
   // ---- 미니 게임 창: 낙서장, 뽑기, 오늘의 질문, 오목 …. 맨 아래 줄의 단추로 열고, 창 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 단추가 보인다(on.play). 3분 동안 건드리지 않으면 저절로 닫힌다(가고 있는 타이머는 그대로 둔다).
@@ -5606,7 +5611,7 @@
     const was = c.hidden;
     c.hidden = !cover;
     if (cover) { c.textContent = text; c.classList.toggle("done", !!done); }
-    if (was !== c.hidden) { renderOmr(); renderSheet(); } // 수능 응원 테마의 답안지와 시험기간 테마의 시험지는 타이머가 뜬 높이를 비운다
+    if (was !== c.hidden) { renderOmr(); renderSheet(); renderCover(); } // 수능 응원 테마의 답안지와 시험기간 테마의 시험지, 다른 테마의 가림판 그림은 타이머가 뜬 높이를 비운다
   }
   function timerTick(on) {
     clearInterval(timer.tick);
@@ -7014,6 +7019,480 @@
       `<path d="M2.6 28.6c.7-.5 1.3-.3 1.7.3M21.4 30.9c.5-.6 1.2-.6 1.8-.1M6.4 30.2c.6-.3 1.1-.1 1.4.4" fill="none" stroke="#6b6861" stroke-width=".42" stroke-linecap="round"/>` +
       `</svg>`;
   })();
+  // ---- 가림판 그림: 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다 ----
+  // 한 시간 내내 보이는 화면이라 움직이지 않고 옅게 그린다. 아래 줄(설정, 앱, "알림판 보기")이 놓이는 높이는 가운데 그림을 두지 않고,
+  // 큰 타이머가 뜨면 그 높이를 피해 위아래 가운데 넓은 쪽에 그린다. 길이의 단위는 칠판 너비의 1%.
+  // 그림 함수는 { H, y0, y1, band, t } 를 받는다: y0~y1 이 가운데 그림을 놓을 높이, band 는 타이머가 가린 높이(없으면 null), t 는 지금 시각.
+  // 수능 응원(답안지)·시험기간(시험지)·단풍(산)은 따로 그린다(renderOmr, renderSheet, renderRidges)
+  const COVER_TOP = 3, COVER_FOOT = 12.6;
+  const c2 = v => +v.toFixed(2);
+  const coverRand = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647; // 늘 같은 순서로 나오는 난수: 다시 그려도 그림이 그대로다
+  const coverClear = (band, y, pad = 0) => !band || y < band[0] - pad || y > band[1] + pad;
+  // 다른 그림(아래 구석 그림 따위)을 자리와 너비를 정해 끼워 넣는다
+  const coverInset = (svg, x, y, w) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return svg.replace("<svg ", `<svg x="${c2(x)}" y="${c2(y)}" width="${c2(w)}" height="${c2(w * m[2] / m[1])}" `); };
+  // 분필·크레파스 결: 끝이 떨리고 군데군데 빈다
+  const coverTooth = (id, f, k) => `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="2" seed="4" result="n"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="n" scale="${k}" xChannelSelector="R" yChannelSelector="G" result="d"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 0 0 0 2.6" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>`;
+
+  // 칠판: 지우개로 닦은 자국이 남은 칠판에 분필로 쓴 지금 교시와 과목. 오른쪽 위 구석에는 칠판마다 있는 날짜 칸과 주번 칸
+  function coverChalk({ H, y0, y1, band, t }) {
+    const bot = H - COVER_FOOT, i = classAt(nowMin()), sub = i >= 0 && data.lessons && data.lessons[i] ? String(data.lessons[i].sub || "").replace(/[<>&"]/g, "") : "";
+    let g = `<defs>${coverTooth("cv-chalk", 3.2, .12)}<filter id="cv-wipe" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation=".9"/></filter></defs><g filter="url(#cv-wipe)" fill="var(--ink)">`;
+    [[6, .1, 50, -2], [34, .26, 56, 1.4], [50, .46, 42, -1.2], [10, .56, 58, 1], [56, .74, 36, -2.4], [4, .86, 46, 1.8], [38, .96, 50, -.8]].forEach(([x, f, w, deg]) => {
+      const y = c2(COVER_TOP + (bot - COVER_TOP) * f);
+      if (coverClear(band, y, 4)) g += `<rect x="${x}" y="${y}" width="${w}" height="3.4" rx="1.7" transform="rotate(${deg} ${x + w / 2} ${y})" opacity=".034"/>`;
+    });
+    g += `</g><g filter="url(#cv-chalk)" data-corner="1" data-main="1">` +
+      `<path d="M79.5 ${COVER_TOP}V${COVER_TOP + 5.1}H97" fill="none" stroke="var(--ink)" stroke-opacity=".5" stroke-width=".14" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<text x="88.4" y="${COVER_TOP + 3.5}" font-size="2.2" font-weight="bold" text-anchor="middle" fill="var(--ink)" opacity=".8" data-date="1">${t.getMonth() + 1}월 ${t.getDate()}일 ${"일월화수목금토"[t.getDay()]}요일</text></g>`;
+    if (i >= 0) {
+      const cy = (y0 + y1) / 2, word = `${i + 1}교시`, size = Math.min(7.4, (y1 - y0) * .34);
+      g += `<g filter="url(#cv-chalk)" data-now="${i + 1}" data-main="1"><text x="50" y="${c2(cy + (sub ? -size * .12 : size * .36))}" font-size="${c2(size)}" font-weight="bold" text-anchor="middle" fill="var(--ink)" opacity=".86">${word}</text>` +
+        (sub ? `<text x="50" y="${c2(cy + size * .82)}" font-size="${c2(size * .62)}" font-weight="bold" text-anchor="middle" fill="var(--butter)" opacity=".86" data-sub="1">${sub}</text>` : ``) +
+        `<path d="M${c2(50 - size * 1.9)} ${c2(cy + size * 1.2)}C${c2(50 - size * .6)} ${c2(cy + size * 1.02)} ${c2(50 + size * .7)} ${c2(cy + size * 1.36)} ${c2(50 + size * 1.9)} ${c2(cy + size * 1.1)}" fill="none" stroke="var(--pink)" stroke-opacity=".7" stroke-width=".3" stroke-linecap="round"/></g>`;
+    }
+    return g;
+  }
+  // 밤하늘: 이 철의 별자리를 크게 건 별자리판. 둘레에 별자리판의 눈금 고리, 아래에는 먼 산등성이
+  function coverNight({ H, y0, y1, band, t }) {
+    const c = SKY[skyOf(t.getMonth())], room = y1 - y0, k = Math.min((room - 7) / c.h, 44 / c.w), x0 = 50 - c.w * k / 2, yy = (y0 + y1) / 2 - c.h * k / 2, cy = c2((y0 + y1) / 2);
+    const at = j => [x0 + c.s[j][0] * k, yy + c.s[j][1] * k];
+    let lines = "", stars = "", g = "";
+    for (const [a, b] of c.l) {
+      const [x1, y1p] = at(a), [x2, y2] = at(b), d = Math.hypot(x2 - x1, y2 - y1p), cut = Math.min(.45, .9 / d);
+      lines += `M${c2(x1 + (x2 - x1) * cut)} ${c2(y1p + (y2 - y1p) * cut)}L${c2(x2 - (x2 - x1) * cut)} ${c2(y2 - (y2 - y1p) * cut)}`;
+    }
+    c.s.forEach(([, , bright], j) => {
+      const [x, y] = at(j);
+      stars += bright === 2 ? `<path d="${sparkle(x, y, 1.05)}" fill="var(--butter)"/>` : `<circle cx="${c2(x)}" cy="${c2(y)}" r="${bright ? .34 : .24}" fill="var(--ink)"/>`;
+    });
+    if (!band) { // 눈금 고리: 가는 고리 둘과 바깥 고리의 눈금
+      const R = Math.min(room / 2 - .6, 24);
+      let ticks = "";
+      for (let a = 0; a < 360; a += 5) { const q = a * Math.PI / 180, r2 = R - (a % 30 ? .5 : 1.1); ticks += `M${c2(50 + R * Math.cos(q))} ${c2(cy + R * Math.sin(q))}L${c2(50 + r2 * Math.cos(q))} ${c2(cy + r2 * Math.sin(q))}`; }
+      g += `<g fill="none" stroke="var(--sub)" data-rings="1"><circle cx="50" cy="${cy}" r="${c2(R)}" stroke-opacity=".3" stroke-width=".07"/><circle cx="50" cy="${cy}" r="${c2(R * .62)}" stroke-opacity=".16" stroke-width=".06" stroke-dasharray=".5 .5"/><path d="${ticks}" stroke-opacity=".34" stroke-width=".07"/></g>`;
+    }
+    g += `<g data-main="1"><path d="${lines}" fill="none" stroke="var(--sub)" stroke-opacity=".6" stroke-width=".11" stroke-linecap="round" data-sky="${skyOf(t.getMonth())}"/>${stars}</g>`;
+    // 산등성이: 두 겹
+    const hy = H - 8.6;
+    g += `<path d="M0 ${c2(hy + 2)}C10 ${c2(hy - 1.2)} 18 ${c2(hy + 1.6)} 28 ${c2(hy + .2)}S46 ${c2(hy - 2.2)} 58 ${c2(hy + .4)}S82 ${c2(hy + 1.8)} 100 ${c2(hy - .8)}V${H}H0Z" fill="#0b0e1c" opacity=".55"/>` +
+      `<path d="M0 ${c2(hy + 4)}C14 ${c2(hy + 2)} 24 ${c2(hy + 4.4)} 40 ${c2(hy + 2.6)}S70 ${c2(hy + 4.6)} 100 ${c2(hy + 2.4)}V${H}H0Z" fill="#080a16" opacity=".6"/>`;
+    return g;
+  }
+  // 조각보: 칠판 한 장이 조각을 이어 붙인 보자기. 조각마다 옅은 빛을 달리하고 가장자리를 따라 감침질 땀
+  function coverJogakbo({ H }) {
+    const rand = coverRand(11), tones = ["var(--butter)", "var(--pink)", "var(--sky)", "var(--mint)", "var(--lav)", "var(--ink)"], out = [];
+    const cut = (x, y, w, h, d) => {
+      if (d === 0 || (w < 11 && h < 8) || (d < 4 && rand() < .16)) { out.push([x, y, w, h]); return; }
+      const f = .36 + rand() * .28;
+      if (w / h > 1.3 || (h / w <= 1.3 && rand() < .5)) { cut(x, y, w * f, h, d - 1); cut(x + w * f, y, w * (1 - f), h, d - 1); }
+      else { cut(x, y, w, h * f, d - 1); cut(x, y + h * f, w, h * (1 - f), d - 1); }
+    };
+    cut(1.4, 1.4, 97.2, H - 2.8, 6);
+    return `<g data-patches="${out.length}">` + out.map(([x, y, w, h], j) => {
+      const tone = tones[Math.floor(rand() * tones.length)], a = c2(.05 + rand() * .09);
+      return `<rect x="${c2(x)}" y="${c2(y)}" width="${c2(w)}" height="${c2(h)}" fill="${tone}" fill-opacity="${a}" stroke="var(--page)" stroke-width=".16"/>` +
+        `<rect x="${c2(x + .42)}" y="${c2(y + .42)}" width="${c2(w - .84)}" height="${c2(h - .84)}" fill="none" stroke="${j % 3 ? "var(--ink)" : tone}" stroke-opacity=".3" stroke-width=".08" stroke-dasharray=".46 .34"/>`;
+    }).join("") + `</g>`;
+  }
+  // 모눈종이: 모눈 위에 자를 대고 그은 좌표축과 연필로 그린 두 그래프(사인 곡선과 포물선)
+  function coverGrid({ y0, y1 }) {
+    const oy = c2((y0 + y1) / 2 + 1), A = (y1 - y0) / 2 - 2.4, X0 = 7, X1 = 93;
+    let ticks = "", sine = "", para = "";
+    for (let x = 14; x <= 86; x += 6) if (x !== 50) ticks += `M${x} ${c2(oy - .5)}V${c2(oy + .5)}`;
+    for (let y = oy - 6; y > y0 + 2; y -= 6) ticks += `M49.5 ${c2(y)}H50.5`;
+    for (let y = oy + 6; y < y1 - 1; y += 6) ticks += `M49.5 ${c2(y)}H50.5`;
+    for (let x = X0 + 2; x <= X1 - 3; x += .8) sine += `${sine ? "L" : "M"}${c2(x)} ${c2(oy - A * .56 * Math.sin((x - 50) / 6))}`;
+    const a = A * .94 / 484; // 꼭짓점이 축 아래에 있고 x = ±22 에서 위 끝에 닿는 포물선
+    for (let x = 28; x <= 72.01; x += .8) para += `${para ? "L" : "M"}${c2(x)} ${c2(oy + A * .5 - a * 1.52 * (x - 50) * (x - 50))}`;
+    return `<g fill="none" stroke-linecap="round" stroke-linejoin="round" data-axes="1" data-main="1">` +
+      `<path d="M${X0} ${oy}H${X1}M${c2(X1 - 1.1)} ${c2(oy - .6)}L${X1} ${oy}L${c2(X1 - 1.1)} ${c2(oy + .6)}M50 ${c2(y1 - .4)}V${c2(y0 + .6)}M49.4 ${c2(y0 + 1.7)}L50 ${c2(y0 + .6)}L50.6 ${c2(y0 + 1.7)}" stroke="var(--ink)" stroke-opacity=".62" stroke-width=".12"/>` +
+      `<path d="${ticks}" stroke="var(--ink)" stroke-opacity=".5" stroke-width=".09"/>` +
+      `<path d="${sine}" stroke="var(--sky)" stroke-opacity=".8" stroke-width=".17" data-curve="sine"/><path d="${para}" stroke="var(--pink)" stroke-opacity=".8" stroke-width=".17" data-curve="parabola"/></g>` +
+      `<g font-size="1.5" font-style="italic" font-weight="bold" fill="var(--sub)" opacity=".8"><text x="${c2(X1 - .4)}" y="${c2(oy + 2.2)}" text-anchor="end">x</text><text x="51.2" y="${c2(y0 + 2)}">y</text><text x="48.9" y="${c2(oy + 2)}" text-anchor="end">O</text></g>` +
+      `<circle cx="50" cy="${c2(oy + A * .5)}" r=".3" fill="var(--pink)" opacity=".9"/>`;
+  }
+  // 스티커: 칠판 한 장이 스티커 판. 오려 낸 스티커가 줄지어 붙어 있고, 떼어 쓴 자리는 점선만 남았다
+  function coverSticker({ y0, y1 }) {
+    const rand = coverRand(5), rows = Math.max(1, Math.floor((y1 - y0 - 1.6) / 7.2)), cols = 11, sx = 88 / cols, sy = (y1 - y0 - 1.6) / rows, x0 = 6, n2 = c2;
+    const star = (R, r) => "M" + [...Array(10)].map((_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r : R; return `${n2(q * Math.cos(a))} ${n2(q * Math.sin(a))}`; }).join("L") + "Z";
+    const SHAPES = [
+      ["M0 1.9C-3.6-.2-2.5-3.1 0-1.5C2.5-3.1 3.6-.2 0 1.9Z", "#dc9cb0"], [star(2.5, 1.14), "#e3c56a"], [sparkle(0, 0, 2.5), "#a898d0"],
+      ["M-2.1 1.3Q-3.2 1.2-3-.1Q-2.9-1.2-1.7-1.1Q-1.2-2.5 .3-2.1Q1.9-2.5 2.2-.9Q3.4-.6 3.1 .5Q3 1.4 2 1.3Z", "#a2bfd8"],
+      ["M0-2.4A1.1 1.1 0 0 1 1.5-1.5A1.1 1.1 0 0 1 2.3 .5A1.1 1.1 0 0 1 .9 2.1A1.1 1.1 0 0 1-.9 2.1A1.1 1.1 0 0 1-2.3 .5A1.1 1.1 0 0 1-1.5-1.5A1.1 1.1 0 0 1 0-2.4Z", "#9fc6ad"],
+      ["M0-2.3A2.3 2.3 0 1 1 0 2.3A2.3 2.3 0 1 1 0-2.3Z", "#e9b48e"],
+    ];
+    let g = `<rect x="${x0 - 1.6}" y="${c2(y0)}" width="${c2(88 + 3.2)}" height="${c2(y1 - y0)}" rx="1.6" fill="#f7f3f1" fill-opacity=".5" stroke="#54384c" stroke-opacity=".12" stroke-width=".1" data-sheet="${rows}" data-main="1"/>`;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const [d, fill] = SHAPES[(r * 4 + c * 5 + (r % 2)) % SHAPES.length], x = c2(x0 + (c + .5) * sx), y = c2(y0 + .8 + (r + .5) * sy), deg = Math.round(rand() * 24 - 12), gone = rand() < .15;
+      g += gone ? `<path d="${d}" transform="translate(${x} ${y}) rotate(${deg})" fill="#54384c" fill-opacity=".05" stroke="#54384c" stroke-opacity=".3" stroke-width=".09" stroke-dasharray=".4 .34" stroke-linejoin="round" data-gone="1"/>`
+        : `<g transform="translate(${x} ${y}) rotate(${deg})"><path d="${d}" transform="translate(.14 .22)" fill="#54384c" fill-opacity=".14" stroke="#54384c" stroke-opacity=".14" stroke-width=".66" stroke-linejoin="round"/>` +
+          `<path d="${d}" fill="${fill}" stroke="#f7f3f1" stroke-width=".66" stroke-linejoin="round" paint-order="stroke" data-sticker="1"/>` +
+          (fill === "#e9b48e" ? `<path d="M-.9-.5V-.1M.9-.5V-.1M-1 .7Q0 1.5 1 .7" fill="none" stroke="#7a4a3a" stroke-width=".26" stroke-linecap="round"/>` : ``) + `</g>`;
+    }
+    return g;
+  }
+  // 크레파스: 색도화지에 크레파스로 그린 그림. 풀밭, 집과 나무, 해와 구름
+  function coverCrayon({ y0, y1, band }) {
+    const u = Math.max(.5, Math.min(1, (y1 - y0) / 40)), gy = y1 - 1.2 * u, q = v => c2(v * u);
+    const hx = 20, tx = 76, sunX = 88, sunY = y0 + 5.4 * u, r = 3 * u;
+    let fillSun = "", up = true, grass = "", rays = "";
+    for (let x = -r + .3; x <= r - .2; x += .62 * u) { const h = Math.sqrt(Math.max(0, r * r - x * x)) - .3; fillSun += `${fillSun ? "L" : "M"}${c2(sunX + x)} ${c2(sunY + (up ? -h : h))}`; up = !up; }
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + .2, p = d => `${c2(sunX + Math.cos(a) * d)} ${c2(sunY + Math.sin(a) * d)}`; rays += `M${p(r + .8 * u)}L${p(r + 2 * u)}`; }
+    for (let x = 3; x < 97; x += 1.9) grass += `M${c2(x)} ${c2(gy + .5)}L${c2(x + .5)} ${c2(gy - 1.3 * u - (x * 7 % 3) * .3)}L${c2(x + 1)} ${c2(gy + .5)}`;
+    const cloud = (x, y, k) => { const p = (a, b) => `${c2(x + a * k * u)} ${c2(y + b * k * u)}`; return `<path d="M${p(-3.2, 1.4)}Q${p(-4.4, -.4)} ${p(-2, -.8)}Q${p(-1.2, -3)} ${p(1, -1.8)}Q${p(3.4, -2)} ${p(3.2, .2)}Q${p(4.4, 1.4)} ${p(2.6, 1.8)}Z" fill="#efebe2" fill-opacity=".8" stroke="#7d9cc0" stroke-width="${c2(.3 * u)}" stroke-linejoin="round"/>`; };
+    let roof = "", wall = "", crown = "";
+    for (let k = 0; k < 9; k++) roof += `M${c2(hx - 6 * u + k * 1.5 * u)} ${c2(gy - 8 * u)}L${c2(hx - 4.4 * u + k * 1.2 * u)} ${c2(gy - 8 * u - Math.max(0, 4.6 - Math.abs(k - 3.6) * 1.25) * u)}`;
+    for (let k = 0; k < 8; k++) wall += `M${c2(hx - 4.4 * u + k * 1.25 * u)} ${c2(gy - 7.4 * u)}V${c2(gy - .6 * u)}`;
+    { const cr = 4.3 * u, ty = gy - 10.4 * u; let top = true; for (let x = -cr + .3; x <= cr - .2; x += .8 * u) { const h = Math.sqrt(Math.max(0, cr * cr - x * x)) - .3; crown += `${crown ? "L" : "M"}${c2(tx + x)} ${c2(ty + (top ? -h : h))}`; top = !top; } }
+    return `<defs>${coverTooth("cv-crayon", 2.6, .16)}</defs><g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#cv-crayon)" data-scene="1" data-main="1">` +
+      `<path d="${fillSun}" stroke="#f0c04e" stroke-width="${q(.7)}"/><circle cx="${sunX}" cy="${c2(sunY)}" r="${c2(r)}" stroke="#e0963a" stroke-width="${q(.4)}"/><path d="${rays}" stroke="#e0963a" stroke-width="${q(.44)}"/>` +
+      (coverClear(band, y0 + 6 * u, 2) ? cloud(34, y0 + 6 * u, 1.3) + cloud(60, y0 + 3.6 * u, 1) : ``) +
+      `<path d="${wall}" stroke="#e7cf9a" stroke-width="${q(1)}"/><path d="M${c2(hx - 5 * u)} ${c2(gy - 8 * u)}V${c2(gy)}H${c2(hx + 5 * u)}V${c2(gy - 8 * u)}" stroke="#8a6a4a" stroke-width="${q(.36)}"/>` +
+      `<path d="${roof}" stroke="#c65a4d" stroke-width="${q(.9)}"/><path d="M${c2(hx - 6.6 * u)} ${c2(gy - 7.8 * u)}L${c2(hx)} ${c2(gy - 13 * u)}L${c2(hx + 6.6 * u)} ${c2(gy - 7.8 * u)}Z" stroke="#9b3f36" stroke-width="${q(.36)}"/>` +
+      `<path d="M${c2(hx - 1 * u)} ${c2(gy)}V${c2(gy - 4 * u)}H${c2(hx + 1.4 * u)}V${c2(gy)}M${c2(hx - 3.8 * u)} ${c2(gy - 5.6 * u)}h${q(2)}v${q(2)}h${q(-2)}Z" stroke="#5a86c2" stroke-width="${q(.36)}"/>` +
+      `<path d="M${c2(tx)} ${c2(gy)}V${c2(gy - 7 * u)}M${c2(tx)} ${c2(gy - 4.4 * u)}L${c2(tx + 1.8 * u)} ${c2(gy - 6.4 * u)}" stroke="#8a6a4a" stroke-width="${q(.9)}"/><path d="${crown}" stroke="#6aa468" stroke-width="${q(.9)}"/><circle cx="${tx}" cy="${c2(gy - 10.4 * u)}" r="${q(4.3)}" stroke="#4f8a52" stroke-width="${q(.4)}"/>` +
+      `<path d="${grass}" stroke="#6aa468" stroke-width="${q(.36)}"/>` +
+      [[42, "#c65a4d"], [48, "#dfb43f"], [56, "#b07cc0"], [90, "#c65a4d"]].map(([x, c]) => `<path d="M${x} ${c2(gy)}V${c2(gy - 2.6 * u)}" stroke="#6aa468" stroke-width="${q(.3)}"/><circle cx="${x}" cy="${c2(gy - 3.2 * u)}" r="${q(.8)}" stroke="${c}" stroke-width="${q(.5)}"/>`).join("") + `</g>`;
+  }
+  // 크리스마스: 칠판 한 장이 대림절 달력. 스물다섯 칸의 문 가운데 지난 날은 열려 작은 그림이 보이고, 오늘 문은 노란 테두리, 남은 날은 닫혀 있다
+  const ADVENT = [
+    d => `<path d="${sparkle(0, 0, 1.5)}" fill="var(--butter)"/>`,
+    () => `<path d="M0 -1.7L1.25 0H.6L1.5 1.2H-1.5L-.6 0H-1.25Z" fill="var(--mint)"/><rect x="-.28" y="1.2" width=".56" height=".5" fill="#8a6a4a"/>`,
+    () => `<path d="M-1.25 .9Q-.95 .4-.95-.3A.95 1.05 0 0 1 .95-.3Q.95 .4 1.25 .9Z" fill="var(--butter)"/><circle cy="1.2" r=".3" fill="var(--butter)"/>`,
+    () => `<path d="M-.6 1.6V-.5A.8 .8 0 0 1 1-.5V-.1" fill="none" stroke="var(--pink)" stroke-width=".52" stroke-linecap="round"/>`,
+    () => `<rect x="-1.3" y="-.5" width="2.6" height="2" rx=".2" fill="var(--pink)"/><path d="M0 -.5V1.5M-1.3 .2H1.3M0 -.5C-1-1.6-1.5-.7 0-.5C1.5-.7 1-1.6 0-.5" fill="none" stroke="var(--ink)" stroke-width=".22"/>`,
+    () => `<path d="M0 -1.5V1.5M-1.3 -.75L1.3 .75M-1.3 .75L1.3 -.75" fill="none" stroke="var(--sky)" stroke-width=".28" stroke-linecap="round"/>`,
+  ];
+  function coverXmas({ y0, y1, t }) {
+    const GAP = 1.1, rows = Math.max(2, Math.min(5, Math.floor((y1 - y0 + GAP) / 7.3))), cols = Math.ceil(25 / rows), w = Math.min(13, (88 - (cols - 1) * GAP) / cols), h = Math.min(8.2, (y1 - y0 - (rows - 1) * GAP) / rows);
+    const today = t.getMonth() === 11 ? t.getDate() : 0, top = (y0 + y1 - rows * h - (rows - 1) * GAP) / 2;
+    let g = `<g data-advent="${today}" data-rows="${rows}" data-main="1">`;
+    for (let d = 1; d <= 25; d++) {
+      const r = Math.floor((d - 1) / cols), inRow = Math.min(cols, 25 - r * cols), c = (d - 1) % cols;
+      const x = c2(50 - (inRow * w + (inRow - 1) * GAP) / 2 + c * (w + GAP)), y = c2(top + r * (h + GAP)), open = today && d < today, now = d === today;
+      g += open
+        ? `<g data-door="open"><rect x="${x}" y="${y}" width="${c2(w)}" height="${c2(h)}" rx=".5" fill="#0c1016" fill-opacity=".5" stroke="var(--ink)" stroke-opacity=".22" stroke-width=".08"/>` +
+          `<path d="M${x} ${y}l${c2(-w * .1)} ${c2(h * .08)}v${c2(h * .84)}l${c2(w * .1)} ${c2(h * .08)}Z" fill="var(--panel)" stroke="var(--ink)" stroke-opacity=".26" stroke-width=".07"/>` +
+          `<g transform="translate(${c2(x + w / 2)} ${c2(y + h / 2)}) scale(${c2(Math.min(w, h) / 5.4)})" opacity=".85">${ADVENT[(d * 5 + 2) % ADVENT.length](d)}</g>` +
+          `<text x="${c2(x + w - .7)}" y="${c2(y + 1.6)}" font-size="1.1" font-weight="bold" text-anchor="end" fill="var(--sub)" opacity=".7">${d}</text></g>`
+        : `<g data-door="${now ? "today" : "shut"}"><rect x="${x}" y="${y}" width="${c2(w)}" height="${c2(h)}" rx=".5" fill="${d % 2 ? "var(--panel)" : "#2b2433"}" fill-opacity="${now ? .95 : .62}" stroke="${now ? "var(--butter)" : "var(--ink)"}" stroke-opacity="${now ? .95 : .2}" stroke-width="${now ? .24 : .08}"/>` +
+          `<rect x="${c2(x + .5)}" y="${c2(y + .5)}" width="${c2(w - 1)}" height="${c2(h - 1)}" rx=".3" fill="none" stroke="var(--ink)" stroke-opacity=".12" stroke-width=".06" stroke-dasharray=".4 .3"/>` +
+          (w >= 8 ? `<circle cx="${c2(x + w - 1)}" cy="${c2(y + h / 2)}" r=".24" fill="var(--butter)" opacity=".7"/>` : ``) +
+          `<text x="${c2(x + w / 2)}" y="${c2(y + h / 2 + Math.min(h * .52, w * .44, 3.6) * .36)}" font-size="${c2(Math.min(h * .52, w * .44, 3.6))}" font-weight="bold" text-anchor="middle" fill="${now || d === 25 ? "var(--butter)" : "var(--ink)"}" opacity="${now ? 1 : d === 25 ? .86 : .6}">${d}</text></g>`;
+    }
+    return g + `</g>`;
+  }
+  // 새해: 칠판 한 장이 윷판. 스물아홉 밭과 그 위의 말, 옆에는 던져 놓은 윷가락 네 개(모가 났다)
+  function coverNewyear({ y0, y1 }) {
+    const S = Math.min(y1 - y0 - 2.4, 34), cx = 50, cy = (y0 + y1) / 2, h = S / 2, spots = [];
+    const P = (fx, fy) => [c2(cx + fx * h), c2(cy + fy * h)];
+    for (let k = 0; k < 5; k++) { const f = -1 + k * .4; spots.push([f, -1], [1, f], [-f, 1], [-1, -f]); } // 둘레 스무 밭
+    for (const f of [1 / 3, 2 / 3]) spots.push([-f, -f], [f, -f], [-f, f], [f, f]); // 가운데로 드는 길
+    spots.push([0, 0]);
+    const big = ([fx, fy]) => (Math.abs(fx) === 1 && Math.abs(fy) === 1) || (!fx && !fy), r = S * .028;
+    let g = `<g data-yut="${spots.length}" data-main="1"><path d="M${P(-1, -1)}H${P(1, -1)[0]}V${P(1, 1)[1]}H${P(-1, 1)[0]}ZM${P(-1, -1)}L${P(1, 1)}M${P(1, -1)}L${P(-1, 1)}" fill="none" stroke="var(--ink)" stroke-opacity=".3" stroke-width=".1"/>`;
+    for (const s of spots) {
+      const [x, y] = P(...s);
+      g += big(s) ? `<circle cx="${x}" cy="${y}" r="${c2(r * 1.9)}" fill="var(--bg)" stroke="var(--butter)" stroke-opacity=".85" stroke-width=".16"/><circle cx="${x}" cy="${y}" r="${c2(r * 1.2)}" fill="none" stroke="var(--butter)" stroke-opacity=".6" stroke-width=".09"/>`
+        : `<circle cx="${x}" cy="${y}" r="${c2(r)}" fill="var(--bg)" stroke="var(--ink)" stroke-opacity=".6" stroke-width=".11"/>`;
+    }
+    // 말: 두 편
+    [[.2, -1, "var(--pink)"], [1, .6, "var(--sky)"], [-1 / 3, 1 / 3, "var(--pink)"], [-1, -.2, "var(--sky)"]].forEach(([fx, fy, c]) => { const [x, y] = P(fx, fy); g += `<circle cx="${x}" cy="${y}" r="${c2(r * 1.5)}" fill="${c}" opacity=".9" data-mal="1"/><circle cx="${x}" cy="${y}" r="${c2(r * .7)}" fill="none" stroke="var(--page)" stroke-opacity=".5" stroke-width=".09"/>`; });
+    g += `</g>`;
+    // 윷가락: 등(둥근 쪽) 넷이 보이면 모. 나뭇결과 가운데 표시
+    const L = Math.min(S * .42, 13), sx = cx + h + Math.min(11, (50 - h) * .5);
+    [[-1.9, -1.2, -16], [.2, .3, 7], [2.3, -.6, -5], [4.3, 1, 19]].forEach(([dx, dy, deg]) => {
+      g += `<g transform="translate(${c2(sx + dx * L / 11)} ${c2(cy + dy * L / 11)}) rotate(${deg})" data-stick="1" data-main="1"><rect x="${c2(-L * .07)}" y="${c2(-L / 2)}" width="${c2(L * .14)}" height="${c2(L)}" rx="${c2(L * .07)}" fill="#a8855e" stroke="#6e5238" stroke-width=".08"/>` +
+        `<path d="M${c2(-L * .03)} ${c2(-L * .4)}V${c2(L * .4)}" fill="none" stroke="#c9a77e" stroke-width="${c2(L * .025)}" stroke-linecap="round"/><path d="M${c2(-L * .07)} ${c2(-L * .06)}H${c2(L * .07)}M${c2(-L * .07)} 0H${c2(L * .07)}M${c2(-L * .07)} ${c2(L * .06)}H${c2(L * .07)}" fill="none" stroke="#6e5238" stroke-width=".07"/></g>`;
+    });
+    return g;
+  }
+  // 졸업: 칠판 한 장이 졸업장. 두 겹 금빛 테두리와 네 귀의 장식, 제목과 글줄, 붉은 직인과 꽃 리본
+  function coverGrad({ y0, y1 }) {
+    const X0 = 16, X1 = 84, h = y1 - y0, big = h >= 26, size = big ? 4.6 : 3, ty = y0 + (big ? 8.6 : 4.6);
+    let g = `<g fill="none" stroke="var(--butter)" data-diploma="1" data-main="1"><rect x="${X0}" y="${c2(y0)}" width="${X1 - X0}" height="${c2(h)}" stroke-opacity=".72" stroke-width=".24"/><rect x="${X0 + .9}" y="${c2(y0 + .9)}" width="${X1 - X0 - 1.8}" height="${c2(h - 1.8)}" stroke-opacity=".45" stroke-width=".07"/>`;
+    for (const [x, y, sx, sy] of [[X0, y0, 1, 1], [X1, y0, -1, 1], [X0, y1, 1, -1], [X1, y1, -1, -1]]) g += `<path transform="translate(${x} ${c2(y)}) scale(${sx} ${sy})" d="M.9 3.6A2.7 2.7 0 0 0 3.6 .9M.9 4.9Q2.3 4.6 2.8 2.8Q4.6 2.3 4.9 .9" stroke-opacity=".62" stroke-width=".1"/>`;
+    g += `</g><g font-size="${size}" font-weight="bold" text-anchor="middle" fill="var(--butter)" opacity=".9" data-title="졸업장">` + [..."졸업장"].map((ch, k) => `<text x="${c2(50 + (k - 1) * size * 1.7)}" y="${c2(ty)}">${ch}</text>`).join("") + `</g>`;
+    const lines = big ? [[44, 0], [50, 2.7], [36, 5.4]] : [[46, 0]];
+    g += `<g fill="var(--ink)" opacity=".16">` + lines.map(([w, dy]) => `<rect x="${50 - w / 2}" y="${c2(ty + (big ? 4.4 : 2.4) + dy)}" width="${w}" height=".5" rx=".25"/>`).join("") +
+      (big ? `<rect x="42" y="${c2(y1 - 9.4)}" width="16" height=".5" rx=".25"/>` : ``) + `<rect x="${X1 - 27}" y="${c2(y1 - 4.2)}" width="15" height=".5" rx=".25"/></g>`;
+    // 직인: 붉은 네모 도장
+    g += `<g transform="translate(${X1 - 8.4} ${c2(y1 - 4.6)}) rotate(-4)" fill="none" stroke="var(--red)" opacity=".92" data-seal="1"><rect x="-2.3" y="-2.3" width="4.6" height="4.6" rx=".3" stroke-width=".3"/><path d="M-1.2 -1.4V1.4M0 -1.4V1.4M1.2 -1.4V1.4M-1.6 0H1.6" stroke-width=".2"/></g>`;
+    // 꽃 리본: 주름 잡힌 둥근 리본과 두 갈래 끈
+    const rx = X0 + 8.4, ry = y1 - 7.4;
+    let frill = "";
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = k % 2 ? 2.1 : 2.5; frill += `${k ? "L" : "M"}${c2(rx + q * Math.cos(a))} ${c2(ry + q * Math.sin(a))}`; }
+    g += `<path d="M${rx - .9} ${c2(ry + 1.6)}L${rx - 2} ${c2(ry + 5.6)}L${rx - .7} ${c2(ry + 4.8)}L${rx + .1} ${c2(ry + 5.9)}ZM${rx + .9} ${c2(ry + 1.6)}L${rx + 2.3} ${c2(ry + 5.4)}L${rx + 1} ${c2(ry + 4.9)}L${rx + .4} ${c2(ry + 5.9)}Z" fill="var(--pink)" opacity=".8"/>` +
+      `<path d="${frill}Z" fill="var(--butter)" opacity=".85"/><circle cx="${rx}" cy="${c2(ry)}" r="1.3" fill="var(--bg)" opacity=".5"/><circle cx="${rx}" cy="${c2(ry)}" r=".7" fill="var(--butter)" opacity=".9"/>`;
+    return g;
+  }
+  // 학교 축제(밤): 칠판 한 장이 공연 무대. 위의 조명 틀에서 내려오는 빛줄기, 양옆의 스피커, 아래에는 손을 든 관객
+  function coverFest({ H }) {
+    const tones = ["var(--butter)", "var(--pink)", "var(--sky)", "var(--mint)"], n2 = c2;
+    let g = `<g data-stage="1">` + [[14, 40], [38, 16], [62, 84], [86, 60]].map(([x, bx], k) => `<path d="M${x - .6} 2.2L${bx - 11} ${H}H${bx + 11}L${x + .6} 2.2Z" fill="${tones[k]}" fill-opacity=".05"/>`).join("");
+    let brace = "";
+    for (let x = 2; x < 98; x += 3.2) brace += `M${n2(x)} .9L${n2(x + 1.6)} 2.3L${n2(x + 3.2)} .9`;
+    g += `<path d="M2 .9H98M2 2.3H98${brace}" fill="none" stroke="var(--sub)" stroke-opacity=".34" stroke-width=".09"/>` +
+      [14, 38, 62, 86].map((x, k) => `<rect x="${x - 1.1}" y="2.1" width="2.2" height="1.5" rx=".3" fill="var(--panel)" stroke="var(--sub)" stroke-opacity=".4" stroke-width=".07"/><ellipse cx="${x}" cy="3.7" rx=".8" ry=".26" fill="${tones[k]}" opacity=".85"/>`).join("");
+    // 스피커: 두 단
+    for (const x of [3.2, 90.4]) g += `<g fill="var(--panel)" stroke="var(--sub)" stroke-opacity=".3" stroke-width=".08"><rect x="${x}" y="${n2(H - 27)}" width="6.4" height="7" rx=".4"/><rect x="${x}" y="${n2(H - 19.6)}" width="6.4" height="7.6" rx=".4"/></g>` +
+      `<g fill="none" stroke="var(--sub)" stroke-opacity=".4" stroke-width=".1"><circle cx="${x + 3.2}" cy="${n2(H - 23.5)}" r="2.1"/><circle cx="${x + 3.2}" cy="${n2(H - 23.5)}" r=".7"/><circle cx="${x + 3.2}" cy="${n2(H - 15.8)}" r="2.5"/><circle cx="${x + 3.2}" cy="${n2(H - 15.8)}" r=".9"/></g>`;
+    // 관객: 머리와 어깨, 몇은 손을 들었다
+    const rand = coverRand(23);
+    let crowd = "", arms = "";
+    for (let x = 1.5; x < 99; x += 3.1 + rand() * 1.5) {
+      const y = H - 4.4 + rand() * 1.8, r = 1.15 + rand() * .3;
+      crowd += `M${n2(x - r)} ${n2(y)}A${n2(r)} ${n2(r)} 0 1 1 ${n2(x + r)} ${n2(y)}L${n2(x + r * 2.1)} ${n2(y + 2.6)}V${H}H${n2(x - r * 2.1)}V${n2(y + 2.6)}Z`;
+      if (rand() < .42) { const s = rand() < .5 ? -1 : 1; arms += `M${n2(x + s * r * 1.7)} ${n2(y + 2.4)}L${n2(x + s * r * 2.2)} ${n2(y - 2.6 - rand() * 1.6)}`; }
+    }
+    return g + `<path d="${arms}" fill="none" stroke="#0a0816" stroke-opacity=".8" stroke-width=".62" stroke-linecap="round"/><path d="${crowd}" fill="#0a0816" opacity=".8" data-crowd="1"/></g>`;
+  }
+  // 학교 축제(낮): 칠판 위를 가로지르는 만국기 세 줄과 양옆의 풍선 다발(색종이는 바탕에 이미 날린다)
+  function coverFestday({ y1 }) {
+    const n2 = c2;
+    let g = `<g data-bunting="1" data-main="1">`, k = 0;
+    for (const [ax, ay, mx, my, bx, by] of [[-2, 1.6, 50, 14.4, 102, 1.6], [-2, 1, 24, 9.2, 50, 2.4], [50, 2.4, 76, 9.2, 102, 1]]) {
+      g += `<path d="M${ax} ${ay}Q${mx} ${my} ${bx} ${by}" fill="none" stroke="var(--ink)" stroke-opacity=".5" stroke-width=".1"/>`;
+      const n = Math.round((bx - ax) / 4.4);
+      for (let j = 0; j < n; j++) {
+        const p = (j + .5) / n, x = (1 - p) * (1 - p) * ax + 2 * p * (1 - p) * mx + p * p * bx, y = (1 - p) * (1 - p) * ay + 2 * p * (1 - p) * my + p * p * by;
+        const dx = 2 * (1 - p) * (mx - ax) + 2 * p * (bx - mx), dy = 2 * (1 - p) * (my - ay) + 2 * p * (by - my), deg = Math.atan2(dy, dx) * 180 / Math.PI;
+        g += `<path transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(deg)})" d="M-1.25 0H1.25L0 2.9Z" fill="${FLAGS[k++ % FLAGS.length]}" opacity=".9"/>`;
+      }
+    }
+    g += `</g>`;
+    // 풍선 다발: 양옆에 셋씩. 끈은 한데 모아 쥔다
+    for (const side of [0, 1]) {
+      const bx = side ? 91 : 9, by = y1 - .6;
+      [[-3.4, -13.4, 0], [1.6, -17, 1], [3.8, -11.2, 2]].forEach(([dx, dy, c]) => {
+        const x = bx + (side ? -dx : dx), y = Math.max(COVER_TOP + 4, by + dy);
+        g += `<path d="M${n2(x)} ${n2(y + 3.4)}Q${n2(x + (bx - x) * .2)} ${n2((y + by) / 2)} ${bx} ${n2(by)}" fill="none" stroke="var(--ink)" stroke-opacity=".4" stroke-width=".08"/>` +
+          `<ellipse cx="${n2(x)}" cy="${n2(y)}" rx="2.7" ry="3.3" fill="${BALLOONS[(c + side * 2) % BALLOONS.length]}" opacity=".92" data-balloon="1"/><path d="M${n2(x - .4)} ${n2(y + 3.2)}h.8l.2 .6h-1.2Z" fill="${BALLOONS[(c + side * 2) % BALLOONS.length]}"/>` +
+          `<ellipse cx="${n2(x - 1)}" cy="${n2(y - 1.3)}" rx=".5" ry=".9" transform="rotate(28 ${n2(x - 1)} ${n2(y - 1.3)})" fill="#fff" opacity=".5"/>`;
+      });
+    }
+    return g;
+  }
+  // 새 학기: 흙 한 줄에서 씨앗이 싹트고 자라는 차례. 왼쪽 끝은 씨앗, 오른쪽으로 갈수록 잎이 늘고 키가 큰다
+  function coverSprout({ y0, y1 }) {
+    const gy = y1 - 1.6, N = 11, maxH = Math.min(y1 - y0 - 4.6, 30), n2 = c2, rand = coverRand(9), LEAF = "M0 0C.3-.8 1.5-1 2.4-.3C1.6 .6 .5 .5 0 0Z";
+    let g = `<path d="M4 ${n2(gy)}H96" fill="none" stroke="var(--sub)" stroke-opacity=".5" stroke-width=".14" stroke-linecap="round"/><g fill="var(--past)" opacity=".5">`;
+    for (let j = 0; j < 46; j++) g += `<circle cx="${n2(5 + rand() * 90)}" cy="${n2(gy + .5 + rand() * 1.5)}" r="${n2(.08 + rand() * .12)}"/>`;
+    g += `</g><g data-growth="${N}" data-main="1">`;
+    for (let k = 0; k < N; k++) {
+      const x = 9 + k * 8.2, f = k / (N - 1), h = maxH * (.02 + .98 * Math.pow(f, 1.7)), s = (k % 2 ? 1 : -1) * (.3 + f * 1.3);
+      g += `<path d="M${n2(x - 1.5)} ${n2(gy)}Q${x} ${n2(gy - .7)} ${n2(x + 1.5)} ${n2(gy)}Z" fill="var(--past)" opacity=".45"/>`;
+      if (k === 0) { g += `<ellipse cx="${x}" cy="${n2(gy + .7)}" rx=".5" ry=".32" transform="rotate(-20 ${x} ${n2(gy + .7)})" fill="var(--butter)" opacity=".8"/>`; continue; }
+      g += `<path d="M${x} ${n2(gy)}C${x} ${n2(gy - h * .45)} ${n2(x + s * 1.5)} ${n2(gy - h * .6)} ${n2(x + s)} ${n2(gy - h)}" fill="none" stroke="var(--mint)" stroke-opacity=".85" stroke-width="${n2(.14 + f * .2)}" stroke-linecap="round"/>`;
+      const pairs = Math.floor(f * 5.2);
+      for (let j = 0; j < pairs; j++) {
+        const p = (j + 1) / (pairs + 1.2), lx = n2(x + s * Math.pow(p, 1.4)), ly = n2(gy - h * p), size = n2(.7 + (1 - p) * f * 1.5), dir = j % 2 ? 1 : -1;
+        g += `<path transform="translate(${lx} ${ly}) scale(${dir * size} ${size}) rotate(-18)" d="${LEAF}" fill="var(--mint)" opacity=".78"/>`;
+      }
+      const top = n2(.5 + f * .9); // 맨 위의 새잎 한 쌍
+      g += `<g transform="translate(${n2(x + s)} ${n2(gy - h)})" fill="var(--butter)" opacity=".9"><path transform="scale(${top}) rotate(-40)" d="${LEAF}"/><path transform="scale(${-top} ${top}) rotate(-40)" d="${LEAF}"/></g>`;
+    }
+    return g + `</g>`;
+  }
+  // 벚꽃: 오른쪽 위에서 뻗어 들어온 벚나무 가지와 흩날리다 멈춘 꽃잎
+  function coverBlossom({ H, band }) {
+    const n2 = c2, rand = coverRand(17), PETAL = "M0 0C-.62-.5-.7-1.3-.16-1.62L0-1.4L.16-1.62C.7-1.3 .62-.5 0 0Z";
+    const flower = (x, y, r, turn) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${r})">` + [0, 72, 144, 216, 288].map(a => `<path transform="rotate(${a})" d="${PETAL}" fill="var(--petal)"/>`).join("") + `<circle r=".34" fill="var(--petal-deep)"/></g>`;
+    // 타이머가 뜨면 가지를 그 위로 조금 올린다
+    let g = `<g transform="translate(0 ${band ? n2(Math.min(0, band[0] - 15.2)) : 0})" data-bough="1" data-main="1"><g fill="none" stroke="var(--bark)" stroke-linecap="round"><path d="M104 1.2C93 3.6 84 2.2 74 5C66 7.2 60 6.2 52 8.4" stroke-width=".9"/><path d="M52 8.4C46 10 41 9.4 34 11.2" stroke-width=".46"/>` +
+      `<path d="M85 2.9C83.4 5.8 81.4 7.6 78.2 9.4M67.6 6.4C65.6 3.8 63 2.6 59.6 1.9M57.6 7.2C55.8 9.4 54 10.6 51 11.6M44.4 9.8C42.6 7.6 40.4 6.8 37.6 6.4M93.4 3.4C92.6 5.8 91.6 7.6 89.8 9.6M76 4.6C74.6 2.6 73 1.6 70.6 1" stroke-width=".3"/></g>`;
+    [[96, 3.2, 1.3], [91.4, 6.6, 1.1], [89.6, 9.9, 1.3], [86.6, 2.4, 1], [82.4, 6.6, 1.2], [78, 9.7, 1.4], [79.4, 3.6, 1], [74.4, 2.8, 1.1], [70.4, .9, 1.2], [70.8, 6.2, 1.1], [65.6, 4, 1.2], [62, 2.4, 1], [59.4, 1.7, 1.3], [61.4, 7, 1], [56.4, 8.8, 1.2], [53.4, 10.6, 1], [50.8, 11.9, 1.3], [48.4, 9.2, 1], [43.6, 8.6, 1.1], [40.4, 6.9, 1.2], [37.4, 6.2, 1.3], [39.6, 10.4, 1], [34, 11.3, 1.2]]
+      .forEach(([x, y, r], j) => { g += j % 5 === 4 ? `<circle cx="${x}" cy="${y}" r="${n2(r * .42)}" fill="var(--petal-deep)" opacity=".9"/>` : flower(x, y, r, j * 37 % 72); });
+    g += `</g><g data-scatter="1">`;
+    for (let j = 0; j < 26; j++) { // 꽃잎
+      const x = 5 + rand() * 90, y = 14 + rand() * (H - COVER_FOOT - 13), deg = Math.round(rand() * 360), r = .7 + rand() * .6;
+      if (coverClear(band, y, 1)) g += `<path transform="translate(${n2(x)} ${n2(y)}) rotate(${deg}) scale(${n2(r)})" d="${PETAL}" fill="var(--petal)" opacity="${n2(.4 + rand() * .4)}"/>`;
+    }
+    return g + `</g>`;
+  }
+  // 감사: 칠판 한 장이 편지 봉투의 뒷면. 뚜껑 끝을 카네이션으로 봉했다
+  function coverThanks({ H, y0, y1, band }) {
+    const n2 = c2, tip = band ? band[0] - 3.8 : (y0 + y1) / 2 + 3, R = band ? 2.2 : Math.min(4.6, (y1 - y0) * .12);
+    let g = `<g fill="none" stroke-linejoin="round" data-envelope="1">`;
+    if (band) g += `<path d="M0 ${H}L50 ${n2(band[1] + 3)}L100 ${H}" stroke="var(--ink)" stroke-opacity=".22" stroke-width=".11"/>`;
+    else { const xi = 50 * H / (H + 5), yi = tip * H / (H + 5); g += `<path d="M0 ${H}L${n2(xi)} ${n2(yi)}M100 ${H}L${n2(100 - xi)} ${n2(yi)}" stroke="var(--ink)" stroke-opacity=".22" stroke-width=".11"/>`; }
+    g += `<path d="M0 0L50 ${n2(tip)}L100 0Z" fill="var(--ink)" fill-opacity=".035" stroke="none"/><path d="M0 .7L50 ${n2(tip + .7)}L100 .7" stroke="var(--page)" stroke-opacity=".6" stroke-width=".3"/>` +
+      `<path d="M0 0L50 ${n2(tip)}L100 0" stroke="var(--ink)" stroke-opacity=".34" stroke-width=".13"/><path d="M5.6 0L50 ${n2(tip - 2.7)}L94.4 0" stroke="var(--butter)" stroke-opacity=".3" stroke-width=".07"/></g>`;
+    // 카네이션: 겹겹의 주름 꽃잎, 꽃받침과 잎
+    const frill = (r, n, turn) => { let d = ""; for (let k = 0; k < n * 2; k++) { const a = turn + k * Math.PI / n, q = k % 2 ? r * .8 : r; d += `${k ? "L" : "M"}${n2(50 + q * Math.cos(a))} ${n2(tip + q * Math.sin(a))}`; } return d + "Z"; };
+    g += `<g data-carnation="1" data-main="1"><path d="M50 ${n2(tip + R * .6)}C${n2(50 - R * .5)} ${n2(tip + R * 1.3)} ${n2(50 - R * 1.5)} ${n2(tip + R * 1.3)} ${n2(50 - R * 1.9)} ${n2(tip + R * .9)}C${n2(50 - R * 1.3)} ${n2(tip + R * .6)} ${n2(50 - R * .6)} ${n2(tip + R * .5)} 50 ${n2(tip + R * .6)}Z" fill="#6f9a7b" opacity=".85"/>` +
+      `<path d="M50 ${n2(tip + R * .6)}C${n2(50 + R * .5)} ${n2(tip + R * 1.3)} ${n2(50 + R * 1.5)} ${n2(tip + R * 1.3)} ${n2(50 + R * 1.9)} ${n2(tip + R * .9)}C${n2(50 + R * 1.3)} ${n2(tip + R * .6)} ${n2(50 + R * .6)} ${n2(tip + R * .5)} 50 ${n2(tip + R * .6)}Z" fill="#6f9a7b" opacity=".85"/>` +
+      `<path d="${frill(R, 13, 0)}" fill="var(--pink)"/><path d="${frill(R * .72, 10, .3)}" fill="#e98488"/><path d="${frill(R * .44, 7, .1)}" fill="var(--red)"/><path d="${frill(R * .2, 5, .5)}" fill="#a83a48"/></g>`;
+    return g;
+  }
+  // 호국보훈: 칠판 한 장이 이름을 새긴 추모의 벽. 돌판 다섯 장에 이름이 줄지어 새겨져 있고, 가운데 황동 명판에 무궁화 한 송이
+  function coverMemorial({ H, y0, y1, band }) {
+    const n2 = c2, cy = (y0 + y1) / 2, R = Math.min(5.2, (y1 - y0) * .19), bot = H - COVER_FOOT + 1;
+    let names = "";
+    [[1.2, .7, 2.2], [1.7, 2.3, 1.6], [.9, 3.9, 2.6]].forEach(([x, y, w], r) => { for (let c = 0; c < 4; c++) { const xx = x + c * 4.6 + (r * 1.3) % 1.1; names += `<rect x="${n2(xx)}" y="${y}" width="${n2(w * (c % 2 ? .8 : 1))}" height=".3" rx=".1"/><rect x="${n2(xx + w * (c % 2 ? .8 : 1) + .4)}" y="${y}" width=".7" height=".3" rx=".1"/>`; } });
+    let g = `<defs><pattern id="cv-names" x="0" y="2.4" width="20" height="4.8" patternUnits="userSpaceOnUse"><g fill="var(--ink)" opacity=".15">${names}</g></pattern></defs><g data-wall="5"><g data-scatter="1">`;
+    for (const [a, b] of band ? [[2.4, band[0] - .6], [band[1] + .6, bot]] : [[2.4, bot]]) if (b - a > 1) g += `<rect x="0" y="${n2(a)}" width="100" height="${n2(b - a)}" fill="url(#cv-names)" data-names="1"/>`;
+    g += `</g>`;
+    for (const x of [20, 40, 60, 80]) g += `<path d="M${x} 0V${H}" fill="none" stroke="var(--page)" stroke-opacity=".9" stroke-width=".24"/><path d="M${x + .2} 0V${H}" fill="none" stroke="var(--ink)" stroke-opacity=".07" stroke-width=".08"/>`;
+    g += `</g><g transform="translate(50 ${n2(cy)})" data-plaque="1" data-main="1"><circle r="${n2(R * 1.72)}" fill="#1a2234"/><circle r="${n2(R * 1.72)}" fill="none" stroke="var(--butter)" stroke-opacity=".7" stroke-width=".2"/><circle r="${n2(R * 1.52)}" fill="none" stroke="var(--butter)" stroke-opacity=".35" stroke-width=".07"/>` +
+      `<g transform="translate(${n2(R * .7)} ${n2(R * .86)}) scale(${n2(R * .62)}) rotate(24)" opacity=".9">${MGH_LEAF}</g><g transform="translate(${n2(-R * .7)} ${n2(R * .86)}) scale(${n2(-R * .62)} ${n2(R * .62)}) rotate(24)" opacity=".9">${MGH_LEAF}</g>${mghFlower(R, -90)}</g>`;
+    return g;
+  }
+  // 광복: 칠판 한 장에 태극기. 가운데 태극과 네 괘, 그 둘레로 퍼지는 빛살
+  function coverLiberty({ H, y0, y1 }) {
+    const n2 = c2, cy = (y0 + y1) / 2, R = Math.min(8.2, (y1 - y0) / 4.6);
+    let rays = "";
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12 + .13, b = a + Math.PI / 30, r1 = R * 3.5, r2 = 130; rays += `M${n2(50 + r1 * Math.cos(a))} ${n2(cy + r1 * Math.sin(a))}L${n2(50 + r2 * Math.cos(a))} ${n2(cy + r2 * Math.sin(a))}L${n2(50 + r2 * Math.cos(b))} ${n2(cy + r2 * Math.sin(b))}L${n2(50 + r1 * Math.cos(b))} ${n2(cy + r1 * Math.sin(b))}Z`; }
+    return `<path d="${rays}" fill="var(--hanji)" opacity=".03" data-rays="24"/>` +
+      `<rect x="${n2(50 - R * 3)}" y="${n2(cy - R * 2)}" width="${n2(R * 6)}" height="${n2(R * 4)}" fill="var(--hanji)" fill-opacity=".06" stroke="var(--hanji)" stroke-opacity=".5" stroke-width=".14" data-flag="1" data-main="1"/>` +
+      GWAE.map(([name, bars, sx, sy, deg]) => `<g transform="translate(${n2(50 + sx * R * 1.525)} ${n2(cy + sy * R * 1.017)}) rotate(${deg})" fill="var(--hanji)" opacity=".86" data-gwae="${name}">${gwae(bars, R)}</g>`).join("") +
+      `<g transform="translate(50 ${n2(cy)})" data-taegeuk="1">${taegeuk(n2(R))}</g>`;
+  }
+  // 한가위: 밤하늘에 뜬 보름달. 달 앞을 지나는 구름 두 줄, 아래에는 먼 산과 억새
+  function coverHangawi({ H, y0, y1 }) {
+    const n2 = c2, R = Math.min(8.6, (y1 - y0) / 2 - 2.6), cy = (y0 + y1) / 2 - .6, hy = H - 9;
+    let g = `<defs><radialGradient id="cv-halo"><stop offset=".3" stop-color="#f3dd9a" stop-opacity=".26"/><stop offset="1" stop-color="#f3dd9a" stop-opacity="0"/></radialGradient></defs>` +
+      `<circle cx="50" cy="${n2(cy)}" r="${n2(R * 2.7)}" fill="url(#cv-halo)"/><g data-moon="1" data-main="1"><circle cx="50" cy="${n2(cy)}" r="${n2(R)}" fill="var(--moon-lit)" opacity=".9"/>` +
+      [[-.34, -.3, .3], [.16, -.42, .2], [.3, .06, .26], [-.16, .28, .22], [-.5, .12, .13], [.02, .58, .12]].map(([dx, dy, r]) => `<circle cx="${n2(50 + dx * R)}" cy="${n2(cy + dy * R)}" r="${n2(r * R)}" fill="var(--moon-mark)" opacity=".42"/>`).join("") + `</g>`;
+    const cloud = (x, y, w, t) => `<path d="M${n2(x - w / 2)} ${n2(y)}C${n2(x - w * .2)} ${n2(y - t)} ${n2(x + w * .2)} ${n2(y - t)} ${n2(x + w / 2)} ${n2(y)}C${n2(x + w * .2)} ${n2(y + t * .6)} ${n2(x - w * .2)} ${n2(y + t * .6)} ${n2(x - w / 2)} ${n2(y)}Z" fill="var(--cloud)" opacity=".3"/>`;
+    g += cloud(44, cy + R * .46, R * 4.4, R * .2) + cloud(58, cy - R * .2, R * 3, R * .14);
+    g += `<path d="M0 ${n2(hy + 1.6)}C12 ${n2(hy - 1.6)} 22 ${n2(hy + 1.2)} 34 ${n2(hy - .2)}S56 ${n2(hy + 1.8)} 68 ${n2(hy - .6)}S88 ${n2(hy + 1.4)} 100 ${n2(hy - 1)}V${H}H0Z" fill="#0d1126" opacity=".6"/>`;
+    // 억새: 휘어진 대와 이삭
+    const reed = (x, h, lean) => { const tx = x + lean, ty = hy + 3 - h; return `<path d="M${n2(x)} ${n2(hy + 4)}Q${n2(x + lean * .2)} ${n2(hy + 3 - h * .6)} ${n2(tx)} ${n2(ty)}" fill="none" stroke="var(--on-night-past)" stroke-opacity=".6" stroke-width=".1"/>` +
+      `<path d="M${n2(tx)} ${n2(ty)}C${n2(tx + lean * .5 + .5)} ${n2(ty - 1.2)} ${n2(tx + lean * 1.1 + .7)} ${n2(ty - 1)} ${n2(tx + lean * 1.5 + .4)} ${n2(ty + 1.3)}C${n2(tx + lean * .9)} ${n2(ty + .3)} ${n2(tx + lean * .4)} ${n2(ty + .3)} ${n2(tx)} ${n2(ty)}Z" fill="var(--on-night-sub)" opacity=".5"/>`; };
+    g += `<g data-reeds="1">` + [[5, 12, 2], [8, 15, 1.2], [11.4, 10, 2.6], [15, 13, -.8], [84, 12, -2], [88, 15.4, -1.2], [91.6, 10.6, -2.6], [95, 13, 1]].map(v => reed(...v)).join("") + `</g>`;
+    return g;
+  }
+  // 한글날: 칠판 한 장이 훈민정음 스물여덟 자를 줄 맞춰 적은 반절표. 닿소리 열일곱, 홀소리 열하나. 지금은 쓰지 않는 네 글자만 주홍
+  function coverHangul({ y0, y1 }) {
+    const h = y1 - y0, cols = h >= 30 ? 7 : 14, rows = 28 / cols, cell = Math.min(h / rows, 88 / cols, 9.9), x0 = 50 - cols * cell / 2, top = (y0 + y1 - rows * cell) / 2, K = cell / 10 * .68, n2 = c2;
+    let grid = "";
+    for (let c = 1; c < cols; c++) grid += `M${n2(x0 + c * cell)} ${n2(top)}V${n2(top + rows * cell)}`;
+    for (let r = 1; r < rows; r++) grid += `M${n2(x0)} ${n2(top + r * cell)}H${n2(x0 + cols * cell)}`;
+    return `<g fill="none" stroke="var(--ink)" data-chart="${cols}" data-main="1"><rect x="${n2(x0 - .7)}" y="${n2(top - .7)}" width="${n2(cols * cell + 1.4)}" height="${n2(rows * cell + 1.4)}" stroke-opacity=".6" stroke-width=".22"/>` +
+      `<rect x="${n2(x0)}" y="${n2(top)}" width="${n2(cols * cell)}" height="${n2(rows * cell)}" stroke-opacity=".4" stroke-width=".07"/><path d="${grid}" stroke-opacity=".22" stroke-width=".07"/></g>` +
+      JAMO.map(([d, rounds = [], yet], j) => {
+        const ink = yet ? "var(--juhong)" : "var(--ink)";
+        return `<g transform="translate(${n2(x0 + (j % cols) * cell + (cell - 10 * K) / 2)} ${n2(top + Math.floor(j / cols) * cell + (cell - 10 * K) / 2)}) scale(${n2(K * 1000) / 1000})" opacity="${yet ? .9 : .74}" data-jamo="${j}">` +
+          (d ? `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>` : "") +
+          rounds.map(([cx, cy, r, dot]) => dot ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${ink}"/>` : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ink}" stroke-width="1.1"/>`).join("") + `</g>`;
+      }).join("");
+  }
+  // 독도: 칠판 한 장이 바다 지도(해도). 경위선과 눈금 테두리, 섬을 두른 수심선, 나침도와 위도·경도
+  function coverDokdo({ H, y0, y1, band }) {
+    const n2 = c2, cy = (y0 + y1) / 2, w = Math.min(30, (y1 - y0) * 1.3), rand = coverRand(41);
+    let lines = "", scale = "", g = "";
+    for (let x = 12.5; x < 100; x += 12.5) lines += `M${x} 1.2V${n2(H - 1.2)}`;
+    for (let y = 8; y < H - 2; y += 11.5) lines += `M1.2 ${n2(y)}H98.8`;
+    for (let x = 1.2; x < 98; x += 5) scale += `M${n2(x)} 1.4H${n2(Math.min(98.8, x + 2.5))}`;
+    g += `<g fill="none" stroke="var(--sky)" data-chart="1"><path d="${lines}" stroke-opacity=".15" stroke-width=".07"/><rect x="1.2" y="1.2" width="97.6" height="${n2(H - 2.4)}" stroke-opacity=".34" stroke-width=".1"/><path d="${scale}" stroke-opacity=".5" stroke-width=".36"/></g>`;
+    g += `<g fill="none" stroke="var(--sky)" data-depth="4">` + [[1.05, .34, -5], [1.45, .2, 4], [1.95, .15, -3], [2.6, .1, 6]].map(([k, a, deg], j) => `<ellipse cx="${n2(50 + j * .6)}" cy="${n2(cy + 1 + j * .3)}" rx="${n2(w * .5 * k)}" ry="${n2(w * .17 * k)}" transform="rotate(${deg} 50 ${n2(cy)})" stroke-opacity="${a}" stroke-width=".09"${j === 3 ? ` stroke-dasharray=".7 .5"` : ``}/>`).join("") + `</g>`;
+    g += `<g data-main="1" data-isles="1">${coverInset(DOKDO, 50 - w / 2, cy - w / 8 - .6, w)}</g>`;
+    g += `<g font-size="1.05" font-style="italic" fill="var(--past)" opacity=".7" data-scatter="1">`;
+    for (let j = 0; j < 16; j++) { const x = 6 + rand() * 88, y = 6 + rand() * (H - COVER_FOOT - 8); if (x > 24 && coverClear(band, y, 1) && Math.hypot((x - 50) / (w * .56), (y - cy) / (w * .2)) > 1.1 && !(y < 5 && Math.abs(x - 55) < 8)) g += `<text x="${n2(x)}" y="${n2(y)}">${Math.round(60 + rand() * 1900)}</text>`; }
+    g += `</g><g font-size="1.15" font-weight="bold" fill="var(--sub)" opacity=".75"><text x="2.2" y="${n2(8 + 11.5 * Math.round((cy - 8) / 11.5) - .5)}">37°14′N</text><text x="${50.5}" y="3.4">131°52′E</text></g>`;
+    // 나침도
+    const rx = 13, ry = Math.min(cy, H - COVER_FOOT - 6), rr = Math.min(4.6, (y1 - y0) * .2);
+    let pts = "";
+    for (let k = 0; k < 16; k++) { const a = -Math.PI / 2 + k * Math.PI / 8, q = k % 4 === 0 ? rr : k % 2 === 0 ? rr * .62 : rr * .2; pts += `${k ? "L" : "M"}${n2(rx + q * Math.cos(a))} ${n2(ry + q * Math.sin(a))}`; }
+    g += `<g data-rose="1" data-main="1"><circle cx="${rx}" cy="${n2(ry)}" r="${n2(rr * 1.12)}" fill="none" stroke="var(--sky)" stroke-opacity=".34" stroke-width=".08"/><path d="${pts}Z" fill="var(--sky)" fill-opacity=".16" stroke="var(--sky)" stroke-opacity=".55" stroke-width=".08" stroke-linejoin="round"/>` +
+      `<text x="${rx}" y="${n2(ry - rr * 1.24)}" font-size="1.3" font-weight="bold" text-anchor="middle" fill="var(--butter)" opacity=".85">N</text></g>`;
+    return g;
+  }
+  // 눈: 눈 쌓인 언덕과 눈사람, 전나무. 하늘에는 내리다 멈춘 눈송이
+  function coverSnow({ H, band }) {
+    const n2 = c2, rand = coverRand(53), hy = H - 9.6;
+    let g = `<g fill="var(--ink)" data-flakes="1" data-scatter="1">`, stars = "";
+    for (let j = 0; j < 58; j++) {
+      const x = 2 + rand() * 96, y = 2 + rand() * (H - COVER_FOOT - 3), r = .1 + rand() * .3;
+      if (!coverClear(band, y, 1)) continue;
+      if (j % 7 === 3) { const s = .7 + rand() * .7; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; stars += `M${n2(x - s * Math.cos(a))} ${n2(y - s * Math.sin(a))}L${n2(x + s * Math.cos(a))} ${n2(y + s * Math.sin(a))}`; } }
+      else g += `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r)}" opacity="${n2(.3 + rand() * .5)}"/>`;
+    }
+    g += `</g><path d="${stars}" fill="none" stroke="var(--ink)" stroke-opacity=".5" stroke-width=".1" stroke-linecap="round"/>` +
+      `<path d="M0 ${n2(hy + 1)}C12 ${n2(hy - 2.4)} 26 ${n2(hy - 1.6)} 38 ${n2(hy + .6)}S62 ${n2(hy + 1.6)} 74 ${n2(hy - 1.2)}S92 ${n2(hy - 1.8)} 100 ${n2(hy)}V${H}H0Z" fill="var(--ink)" opacity=".1" data-drift="1"/>` +
+      `<g data-main="1">${coverInset(FIR, 13, hy - 9.2, 7.4) + coverInset(FIR, 21.4, hy - 6, 5)}</g><g data-main="1" data-snowman="1">${coverInset(SNOWMAN, 71, hy - 9.8, 8.6)}</g>` +
+      `<path d="M0 ${n2(hy + 3.4)}C16 ${n2(hy + 1.2)} 30 ${n2(hy + 3.2)} 46 ${n2(hy + 2.2)}S78 ${n2(hy + .8)} 100 ${n2(hy + 2.6)}V${H}H0Z" fill="var(--ink)" opacity=".1"/>`;
+    return g;
+  }
+  // 비: 빗방울이 맺혀 흘러내린 유리창. 아래에는 물웅덩이의 동심원과 펴 둔 우산
+  function coverRain({ H, band }) {
+    const n2 = c2, rand = coverRand(67), hy = H - 8.4;
+    let trails = "", g = `<g data-drops="1" data-scatter="1">`;
+    for (let j = 0; j < 44; j++) {
+      const x = 2 + rand() * 96, y = 2 + rand() * (H - COVER_FOOT - 9), len = 1 + rand() * 5, r = .2 + rand() * .24;
+      if (!coverClear(band, y, 1) || !coverClear(band, y + len, 1)) continue;
+      trails += `M${n2(x)} ${n2(y)}Q${n2(x + (rand() - .5) * .5)} ${n2(y + len / 2)} ${n2(x)} ${n2(y + len)}`;
+      g += `<ellipse cx="${n2(x)}" cy="${n2(y + len + r)}" rx="${n2(r)}" ry="${n2(r * 1.3)}" fill="var(--sky)" opacity=".42"/><circle cx="${n2(x - r * .3)}" cy="${n2(y + len + r * .6)}" r="${n2(r * .28)}" fill="var(--ink)" opacity=".6"/>`;
+    }
+    g += `</g><path d="${trails}" fill="none" stroke="var(--sky)" stroke-opacity=".2" stroke-width=".1" stroke-linecap="round"/><g fill="none" stroke="var(--sky)" data-puddle="1">`;
+    for (const [x, w] of [[24, 7], [56, 5], [88, 4]]) for (let k = 0; k < 3; k++) g += `<ellipse cx="${x}" cy="${n2(hy + 2.2)}" rx="${n2(w * (1 - k * .3))}" ry="${n2(w * (1 - k * .3) * .16)}" stroke-opacity="${n2(.16 + k * .08)}" stroke-width=".09"/>`;
+    return g + `</g><g data-main="1" data-umbrella="1">${coverInset(UMBRELLA, 70, hy - 7.6, 11)}</g>`;
+  }
+  // 여름: 수영장 물 위. 일렁이는 물결 무늬와 물 위에 뜬 튜브, 그 옆의 오리
+  function coverSummer({ H, y0, y1, band }) {
+    const n2 = c2, cy = (y0 + y1) / 2, R = Math.min(6.4, (y1 - y0) * .24), bot = H - COVER_FOOT;
+    let g = `<g fill="none" stroke="var(--sky)" stroke-linecap="round" data-waves="1" data-scatter="1">`;
+    for (let k = 0; k < 7; k++) {
+      const y = 5 + k * (bot - 5) / 6.4;
+      if (!coverClear(band, y, 1.4)) continue;
+      let d = "";
+      for (let x = (k % 2) * 6 - 4; x < 100; x += 12) d += `M${n2(x)} ${n2(y)}q3 -1.3 6 0t6 0`;
+      g += `<path d="${d}" stroke-opacity="${k % 2 ? .13 : .2}" stroke-width=".13" stroke-dasharray="${k % 2 ? "5 7" : "9 3"}"/>`;
+    }
+    const c = 2 * Math.PI * R * .78;
+    g += `</g><g data-main="1" data-duck="1">${coverInset(DUCK, 50 + R * 2.5, cy - R * .2, R * 1.5)}</g><g data-tube="1" data-main="1"><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 1.7)}" ry="${n2(R * 1.2)}" fill="none" stroke="var(--sky)" stroke-opacity=".2" stroke-width=".1"/><ellipse cx="50" cy="${n2(cy + R * .2)}" rx="${n2(R * 2.3)}" ry="${n2(R * 1.6)}" fill="none" stroke="var(--sky)" stroke-opacity=".12" stroke-width=".1"/>` +
+      `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--ink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}"/>` +
+      `<circle cx="50" cy="${n2(cy)}" r="${n2(R * .78)}" fill="none" stroke="var(--pink)" stroke-opacity=".9" stroke-width="${n2(R * .44)}" stroke-dasharray="${n2(c / 12)} ${n2(c / 12)}" transform="rotate(12 50 ${n2(cy)})"/>` +
+      `<path d="M${n2(50 - R * .62)} ${n2(cy - R * .56)}A${n2(R * .86)} ${n2(R * .86)} 0 0 1 ${n2(50 - R * .1)} ${n2(cy - R * .86)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${n2(R * .08)}" stroke-linecap="round"/></g>`;
+    return g;
+  }
+  const COVERS = {
+    chalk: { draw: coverChalk, key: t => [t.getMonth(), t.getDate(), classAt(nowMin())].join(".") },
+    night: { draw: coverNight, key: t => skyOf(t.getMonth()) },
+    jogakbo: { draw: coverJogakbo },
+    grid: { draw: coverGrid },
+    sticker: { draw: coverSticker },
+    crayon: { draw: coverCrayon },
+    xmas: { draw: coverXmas, key: t => t.getMonth() === 11 ? t.getDate() : 0 },
+    newyear: { draw: coverNewyear },
+    grad: { draw: coverGrad },
+    fest: { draw: coverFest },
+    festday: { draw: coverFestday },
+    sprout: { draw: coverSprout },
+    blossom: { draw: coverBlossom },
+    thanks: { draw: coverThanks },
+    memorial: { draw: coverMemorial },
+    liberty: { draw: coverLiberty },
+    hangawi: { draw: coverHangawi },
+    hangul: { draw: coverHangul },
+    dokdo: { draw: coverDokdo },
+    snow: { draw: coverSnow },
+    rain: { draw: coverRain },
+    summer: { draw: coverSummer },
+  };
+  let coverKey = "";
+  function renderCover() {
+    const box = $("cover-art"), board = document.querySelector(".board"), name = themeNow() || "chalk", art = COVERS[name];
+    if (!art || !$("widget").hidden || !board.clientWidth) {
+      if (coverKey) { box.replaceChildren(); coverKey = ""; }
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const W = board.clientWidth, H = +(board.clientHeight / W * 100).toFixed(2), t = nowDate();
+    const tc = $("cover-timer"), b = board.getBoundingClientRect(), r = !tc.hidden ? tc.getBoundingClientRect() : null;
+    // 숫자는 타이머 칸보다 위아래로 조금 넘친다(줄 높이 1). 그만큼 더 비운다
+    const band = r && r.height ? [(r.top - b.top - board.clientTop) / W * 100 - .8, (r.bottom - b.top - board.clientTop) / W * 100 + .8] : null;
+    const key = [name, H, band ? band.map(v => v.toFixed(1)) : "", art.key ? art.key(t) : ""].join("|");
+    if (key === coverKey) return;
+    coverKey = key;
+    // 가운데 그림을 놓을 높이: 타이머가 없으면 위에서 아래 줄 앞까지, 있으면 타이머 위아래 가운데 넓은 쪽
+    const top = COVER_TOP, bot = H - COVER_FOOT;
+    const [y0, y1] = !band ? [top, bot] : bot - band[1] >= band[0] - top ? [Math.max(top, band[1] + 1), bot] : [top, Math.min(bot, band[0] - 1)];
+    box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-cover="${name}" data-room="${c2(y0)} ${c2(y1)}">${art.draw({ H, y0, y1, band, t })}</svg>`;
+  }
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },

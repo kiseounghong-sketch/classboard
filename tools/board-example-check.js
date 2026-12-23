@@ -4896,6 +4896,118 @@ const addPerf = async (p, subj, text, inDays) => {
   }
   // 시간표: 칸을 옆으로 밀어 다음 등교일 시간표를 넘겨 본다(단추는 없다. 달력은 열리지 않는다).
   // 1분 동안 시간표 칸을 건드리지 않으면 먼저 보이는 장(마지막 교시 전에는 오늘, 뒤에는 다음 등교일)으로 돌아온다. 넘겨도 칸은 제자리다
+  console.log('[cover art]');
+  {
+    // 가림판 그림(#cover-art): 수업 중 알림판을 가려 둔 동안 칠판 한 장을 그 테마의 물건으로 채운다. 움직이지 않고, 누르기를 가로채지 않는다.
+    // 가운데 그림(data-main)은 "알림판 보기"·앱 줄과 겹치지 않고, 큰 타이머가 뜨면 그 숫자를 피해 위아래 가운데 넓은 쪽으로 옮겨 간다. 흩어 그린 것(data-scatter)은 타이머 자리를 비운다.
+    // 수능 응원·시험기간·단풍은 제 그림이 따로 있어서 이 층을 쓰지 않는다
+    const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', xmas: '[data-advent]', newyear: '[data-yut]',
+      grad: '[data-diploma]', fest: '[data-stage]', festday: '[data-bunting]', sprout: '[data-growth]', blossom: '[data-bough]', thanks: '[data-envelope]', memorial: '[data-wall]', liberty: '[data-taegeuk]',
+      hangawi: '[data-moon]', hangul: '[data-chart]', dokdo: '[data-isles]', snow: '[data-flakes]', rain: '[data-drops]', summer: '[data-tube]' };
+    const OWN = ['maple', 'suneung', 'exam'];
+    const look = (p, sel) => p.evaluate(sel => {
+      const B = document.querySelector('.board'), C = document.querySelector('#cover-art'), svg = C.firstElementChild, W = document.querySelector('#widget');
+      const seen = e => e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0, R = e => e.getBoundingClientRect();
+      const x0 = R(B).left + B.clientLeft, y0 = R(B).top + B.clientTop, cr = R(C), u = B.clientWidth / 100;
+      const timer = document.querySelector('#cover-timer'), range = document.createRange();
+      let digits = null;
+      if (seen(timer)) { range.selectNodeContents(timer); digits = range.getBoundingClientRect(); }
+      const keep = [document.querySelector('#btn-show'), document.querySelector('#dock'), document.querySelector('#btn-settings'), document.querySelector('#home-label')].filter(seen).map(R);
+      const hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1;
+      const mains = svg ? [...svg.querySelectorAll('[data-main]')].map(R).filter(r => r.width > 0) : [];
+      const bits = svg ? [...svg.querySelectorAll('[data-scatter] > *')].map(R).filter(r => r.width > 0) : [];
+      const before = [];
+      for (let e = W.previousElementSibling; e; e = e.previousElementSibling) before.push(e.id);
+      return { theme: document.documentElement.dataset.theme || 'chalk', shown: !C.hidden && !!svg, covered: W.hidden, empty: C.childElementCount === 0,
+        name: svg ? svg.dataset.cover : null, own: svg && sel ? svg.querySelectorAll(sel).length : 0, box: svg ? svg.getAttribute('viewBox') : null, ratio: +(B.clientHeight / B.clientWidth * 100).toFixed(2),
+        room: svg ? svg.dataset.room.split(' ').map(Number) : null, H: B.clientHeight / u,
+        under: before.includes('cover-art') && getComputedStyle(C).pointerEvents === 'none',
+        fills: Math.abs(cr.left - x0) < 1 && Math.abs(cr.top - y0) < 1 && Math.abs(cr.width - B.clientWidth) < 2 && Math.abs(cr.height - B.clientHeight) < 2,
+        moving: C.getAnimations({ subtree: true }).length, mains: mains.length, bits: bits.length,
+        // 가지와 만국기 줄처럼 칠판 밖에서 들어오는 그림은 가장자리를 조금 넘는다
+        inside: mains.every(r => r.left >= x0 - 6 * u && r.right <= x0 + B.clientWidth + 6 * u && r.top >= y0 - 6 * u && r.bottom <= y0 + B.clientHeight + 2),
+        clear: mains.every(r => keep.every(k => !hit(r, k))),
+        timer: digits ? [digits.top, digits.bottom].map(v => +((v - y0) / u).toFixed(1)) : null,
+        offDigits: !digits || mains.every(r => !hit(r, digits)), bitsOff: !digits || bits.every(r => !hit(r, digits)),
+        text: svg ? [...svg.querySelectorAll('text')].map(t => t.textContent).join('|') : '' };
+    }, sel || '');
+    const timerOn = (p, on) => p.evaluate(on => { const t = document.querySelector('#cover-timer'); t.hidden = !on; t.textContent = on ? '05:58' : ''; renderCover(); }, on);
+    for (const width of [1400, 760]) {
+      const p = await b.newPage({ viewport: { width, height: 1000 } });
+      const errs = []; p.on('pageerror', e => errs.push(String(e)));
+      await p.clock.install({ time: new Date(2026, 11, 10, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await sim(p, 'break');
+      let k = await look(p);
+      ok(!k.shown && k.empty && !k.covered, `[${width}] break: no cover art while the board shows`, JSON.stringify(k));
+      for (const [name, sel] of Object.entries(COVERED)) {
+        await p.selectOption('#theme-pick', name); await sim(p, 'class'); await p.waitForTimeout(120);
+        k = await look(p, sel);
+        ok(k.covered && k.shown && k.theme === name && k.name === name && k.own > 0, `[${width}] ${name}: the covered board carries its own picture`, JSON.stringify(k));
+        ok(k.box === `0 0 100 ${k.ratio}` && k.fills && k.under && k.moving === 0, `[${width}] ${name}: one still sheet under the controls`, JSON.stringify(k));
+        ok(k.inside && k.clear && Math.abs(k.room[0] - 3) < .1 && Math.abs(k.room[1] - (k.H - 12.6)) < .1, `[${width}] ${name}: the picture keeps off the button and the app row`, JSON.stringify(k));
+        // 큰 타이머가 뜨면 숫자를 피한다
+        await timerOn(p, true); await p.waitForTimeout(60);
+        const t = await look(p, sel);
+        ok(t.shown && t.timer && t.offDigits && t.bitsOff && t.clear && t.inside && (t.room[0] >= t.timer[1] - .1 || t.room[1] <= t.timer[0] + .1) && t.room[1] - t.room[0] < k.room[1] - k.room[0] - 8,
+          `[${width}] ${name}: with the big timer up the picture moves off the digits`, JSON.stringify(t));
+        await timerOn(p, false); await p.waitForTimeout(60);
+        const back = await look(p, sel);
+        ok(back.room.join() === k.room.join() && back.mains === k.mains, `[${width}] ${name}: and comes back when the timer goes`, JSON.stringify(back));
+        if (name === 'chalk') {
+          // 칠판: 지금 교시와 과목, 날짜 칸
+          const c = await p.evaluate(() => { const s = document.querySelector('#cover-art svg'), n = s.querySelector('[data-now]'); return { now: n && n.dataset.now, words: n ? [...n.querySelectorAll('text')].map(t => t.textContent) : [], date: (s.querySelector('[data-date]') || {}).textContent }; });
+          ok(c.now === '3' && c.words[0] === '3교시' && c.words[1] === '영어' && c.date === '12월 10일 목요일', `[${width}] chalk: the lesson now and the date are written in chalk`, JSON.stringify(c));
+        }
+        if (name === 'night') ok(await p.evaluate(() => document.querySelector('#cover-art [data-sky]').dataset.sky) === '0' && await p.evaluate(() => !!document.querySelector('#cover-art [data-rings]')), `[${width}] night: the winter constellation inside the star-chart rings`);
+        if (name === 'xmas') {
+          const d = await p.evaluate(() => { const s = document.querySelector('#cover-art svg'), n = q => s.querySelectorAll(`[data-door="${q}"]`).length; return { day: s.querySelector('[data-advent]').dataset.advent, open: n('open'), today: n('today'), shut: n('shut'), rows: s.querySelector('[data-advent]').dataset.rows }; });
+          ok(d.day === '10' && d.open === 9 && d.today === 1 && d.shut === 15, `[${width}] xmas: advent doors are open up to yesterday and today is marked`, JSON.stringify(d));
+          await timerOn(p, true);
+          const rows = await p.evaluate(() => document.querySelector('#cover-art [data-advent]').dataset.rows);
+          ok(+rows < +d.rows && +rows >= 2, `[${width}] xmas: fewer rows beside the timer`, rows);
+          await timerOn(p, false);
+        }
+        if (name === 'newyear') ok(await p.evaluate(() => document.querySelector('#cover-art [data-yut]').dataset.yut === '29' && document.querySelectorAll('#cover-art [data-stick]').length === 4 && document.querySelectorAll('#cover-art [data-mal]').length === 4), `[${width}] newyear: 29 stations, four sticks, four pieces`);
+        if (name === 'sticker') { const s = await p.evaluate(() => [document.querySelectorAll('#cover-art [data-sticker]').length, document.querySelectorAll('#cover-art [data-gone]').length, +document.querySelector('#cover-art [data-sheet]').dataset.sheet]); ok(s[0] + s[1] === s[2] * 11 && s[1] > 0 && s[0] > s[1] * 3, `[${width}] sticker: a full sheet with a few peeled off`, JSON.stringify(s)); }
+        if (name === 'hangul') {
+          const cols = () => p.evaluate(() => [document.querySelector('#cover-art [data-chart]').dataset.chart, document.querySelectorAll('#cover-art [data-jamo]').length].join());
+          const wide = await cols(); await timerOn(p, true); const flat = await cols(); await timerOn(p, false);
+          ok(wide === '7,28' && flat === '14,28', `[${width}] hangul: twenty-eight letters, seven a row or fourteen beside the timer`, wide + ' ' + flat);
+        }
+        if (name === 'liberty') ok(await p.evaluate(() => document.querySelectorAll('#cover-art [data-gwae]').length === 4 && !!document.querySelector('#cover-art [data-taegeuk]') && !!document.querySelector('#cover-art [data-flag]')), `[${width}] liberty: the taegeuk and four gwae`);
+        if (name === 'memorial') ok(await p.evaluate(() => document.querySelectorAll('#cover-art [data-names]').length === 1 && !!document.querySelector('#cover-art [data-plaque]')), `[${width}] memorial: one wall of names and the plaque`);
+        // "알림판 보기"를 누르면 그림이 걷힌다
+        await p.click('#btn-show'); await p.waitForTimeout(120);
+        const shownAgain = await look(p);
+        ok(!shownAgain.covered && !shownAgain.shown && shownAgain.empty, `[${width}] ${name}: showing the board takes the picture away`, JSON.stringify(shownAgain));
+        await sim(p, 'break');
+      }
+      for (const name of OWN) {
+        await p.selectOption('#theme-pick', name); await sim(p, 'class'); await p.waitForTimeout(120);
+        k = await look(p);
+        ok(k.covered && !k.shown && k.empty && k.theme === name, `[${width}] ${name}: keeps its own cover and leaves this layer empty`, JSON.stringify(k));
+        await sim(p, 'break');
+      }
+      ok(errs.length === 0, `[${width}] cover art: no page errors`, errs.join(' | '));
+      await p.close();
+    }
+    // 철과 날짜를 따르는 그림: 봄에는 봄 별자리, 12월이 아니면 대림절 문이 다 닫혀 있다
+    {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2026, 4, 12, 10, 35, 0) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await p.selectOption('#theme-pick', 'night'); await sim(p, 'class'); await p.waitForTimeout(120);
+      ok(await p.evaluate(() => document.querySelector('#cover-art [data-sky]').dataset.sky) === '1', 'night in May: the spring constellation');
+      await p.selectOption('#theme-pick', 'xmas'); await p.waitForTimeout(120);
+      const d = await p.evaluate(() => [document.querySelector('#cover-art [data-advent]').dataset.advent, document.querySelectorAll('#cover-art [data-door="shut"]').length].join());
+      ok(d === '0,25', 'xmas outside December: every door is shut', d);
+      await p.selectOption('#theme-pick', 'chalk'); await p.waitForTimeout(120);
+      ok(await p.evaluate(() => document.querySelector('#cover-art [data-date]').textContent) === '5월 12일 화요일', 'chalk: the date follows the day');
+      await p.close();
+    }
+  }
+
   console.log('[timetable pages]');
   for (const width of [1400, 760]) {
     const p = await b.newPage({ viewport: { width, height: 1200 } });
