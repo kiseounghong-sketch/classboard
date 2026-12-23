@@ -973,7 +973,8 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     ok((await look(p)).theme === 'night', 'theme.auto = false: no hangul theme either');
     await p.context().close();
     // 단풍(11/1~11/10): 가을 하늘과 종이를 오려 겹친 산등성이 일곱 겹(#ridges), 머리줄 빈 곳의 봉우리와 케이블카, 미색 종이 카드도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다
-    for (const [day, want] of [['2027-10-31', 'chalk'], ['2027-11-01', 'maple'], ['2027-11-06', 'maple'], ['2027-11-10', 'maple'], ['2027-11-11', 'chalk']]) {
+    // (2027년의 수능은 11/18 이라 단풍이 끝난 다음 날인 11/11 부터는 수능 응원이다)
+    for (const [day, want] of [['2027-10-31', 'chalk'], ['2027-11-01', 'maple'], ['2027-11-06', 'maple'], ['2027-11-10', 'maple'], ['2027-11-11', 'suneung']]) {
       p = await open(real, G(day));
       l = await look(p);
       ok(l.theme === want && (want !== 'maple' || l.panel === '#f4ecdb'), `${day}: ${want}`, JSON.stringify(l));
@@ -1017,6 +1018,87 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     }
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-11-06'));
     ok((await look(p)).theme === 'night' && await p.evaluate(() => document.querySelector('#ridges').hidden), 'theme.auto = false: no maple theme either, no mountain');
+    await p.context().close();
+    // 수능 응원(수능 7일 전~당일): 밤 남색 답안지. 왼쪽 가장자리의 타이밍 마크(#omr), 머리줄 빈 곳의 답란 한 줄, 서식의 칸 같은 판, 수능 시계도 앱 단위(--u)로 바꿔 넣은 화면에서 그대로 그려져야 한다.
+    // 앱이 수능 날을 넘기지 않으면 11월 달력 셋째 줄의 목요일(2026년은 11/19)
+    const sheet = p => p.evaluate(() => {
+      const B = document.querySelector('.board'), u = B.clientWidth / 100, O0 = B.getBoundingClientRect(), x0 = O0.left + B.clientLeft, y0 = O0.top + B.clientTop, seen = e => !!e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+      const O = document.querySelector('#omr'), svg = O.querySelector('svg'), or = O.getBoundingClientRect(), track = svg && svg.querySelector('[data-track]'), tb = track && track.getBoundingClientRect();
+      const row = document.querySelector('#deco svg.count'), slots = row ? [...row.querySelectorAll('[data-choice], [data-marked]')] : [], rb = slots.map(e => e.getBoundingClientRect());
+      const head = document.querySelector('#head'), end = head.querySelector('.head-end'), texts = [...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e));
+      const z = getComputedStyle(document.querySelector('.zone-notice')), now = [...document.querySelectorAll('.tt .now')].filter(seen)[0], n = now && getComputedStyle(now), foot = document.querySelector('#deco-foot');
+      const marks = svg ? [...svg.querySelectorAll('[data-mark]')] : [], mb = marks.map(e => e.getBoundingClientRect()), keep = [document.querySelector('#btn-show'), document.querySelector('#dock')].filter(seen).map(e => e.getBoundingClientRect());
+      const hit = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1, wordG = svg && svg.querySelector('[data-word]'), seal = svg && svg.querySelector('[data-seal]');
+      const turn = q => { const e = foot.querySelector(q); if (!e) return null; const m = new DOMMatrix(getComputedStyle(e).transform); return Math.round((Math.atan2(m.b, m.a) * 180 / Math.PI + 360) % 360 * 10) / 10; };
+      return { shown: !O.hidden, cover: Math.abs(or.left - x0) < 1 && Math.abs(or.top - y0) < 1 && Math.abs(or.width - B.clientWidth) < 2 && Math.abs(or.height - B.clientHeight) < 2,
+        box: svg ? svg.getAttribute('viewBox') : null, ratio: B.clientHeight / B.clientWidth * 100, left: svg ? +svg.dataset.left : null,
+        track: track ? +track.dataset.track : 0, trackBox: tb ? [(tb.left - x0) / u, (tb.right - x0) / u, (tb.top - y0) / u, (tb.bottom - y0) / u].map(v => +v.toFixed(2)) : null,
+        bodyL: (document.querySelector('.body').getBoundingClientRect().left - x0) / u,
+        row: row ? slots.map(e => e.dataset.marked ? '●' + e.dataset.marked : e.dataset.choice).join(' ') : null, ping: row ? row.querySelectorAll('.ping').length : 0,
+        rowBox: rb.length ? [Math.min(...rb.map(r => r.left)), Math.max(...rb.map(r => r.right)), (Math.max(...rb.map(r => r.bottom)) - y0) / u] : null,
+        gap: [Math.max(...texts.map(e => e.getBoundingClientRect().right)), Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left))], bodyT: (document.querySelector('.body').getBoundingClientRect().top - y0) / u,
+        back: getComputedStyle(B, '::before').backgroundImage, zone: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / u, shade: z.boxShadow, headInk: getComputedStyle(document.querySelector('#time')).color,
+        now: n && [n.backgroundColor, getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color].join('|'),
+        sheets: svg ? svg.querySelectorAll('[data-sheet]').length : 0, word: wordG ? wordG.dataset.word : null, marks: marks.length, markHit: mb.filter(m => keep.some(k => hit(m, k))).length,
+        markMid: mb.length ? [((Math.min(...mb.map(r => r.left)) + Math.max(...mb.map(r => r.right))) / 2 - x0) / u, ((Math.min(...mb.map(r => r.top)) + Math.max(...mb.map(r => r.bottom))) / 2 - y0) / u].map(v => +v.toFixed(2)) : null, seal: seal ? seal.textContent : null,
+        watch: !foot.hidden && foot.querySelectorAll('.hand-h, .hand-m, .hand-s').length, hour: turn('.hand-h'), min: turn('.hand-m'), moving: document.getAnimations().map(a => a.animationName).filter(Boolean).sort() };
+    });
+    const LABELS = ['7', '6', '5', '4', '3', '2', '1', 'D'], rowOf = left => LABELS.map((s, i) => (i === 7 - left ? '●' : '') + s).join(' ');
+    for (const [day, want, left] of [['2026-11-11', 'chalk'], ['2026-11-12', 'suneung', 7], ['2026-11-16', 'suneung', 3], ['2026-11-19', 'suneung', 0], ['2026-11-20', 'chalk']]) {
+      p = await open(real, G(day));
+      l = await look(p);
+      ok(l.theme === want && (want !== 'suneung' || l.panel === '#213051'), `${day}: ${want}`, JSON.stringify(l));
+      let art = await sheet(p);
+      if (want === 'suneung') {
+        ok(/^linear-gradient/.test(art.back) && !/cqw/.test(art.back) && !/url\(/.test(art.back) && art.zone === 'rgb(33, 48, 81)' && art.r > .4 && art.r < .6 && /^rgba\(160, 182, 232, 0\.26\) 0px 0px 0px [\d.]+px inset$/.test(art.shade) && art.headInk === 'rgb(238, 240, 234)',
+          `${day}: the navy sheet, the form-box cards with a thin printed line and the light header text are drawn in app units`, JSON.stringify(Object.assign({}, art, { back: art.back.slice(0, 60) })));
+        ok(art.shown && art.cover && art.left === left && Math.abs(+art.box.split(' ')[3] - art.ratio) < .02 && art.track === Math.floor((+art.ratio.toFixed(2) - 6.4) / 2) + 1 && art.trackBox[0] > .3 && art.trackBox[1] < 1.5 && art.trackBox[1] < art.bodyL
+          && art.trackBox[2] > 2.9 && art.trackBox[3] < art.ratio - 2.4 && art.sheets === 0 && art.marks === 0 && art.word === null && art.seal === null,
+          `${day}: timing marks run down the left edge of the board in its own proportions, outside the cards; no answer rows behind the cards`, JSON.stringify([art.shown, art.cover, art.box, art.ratio, art.left, art.track, art.trackBox, art.bodyL, art.sheets, art.marks]));
+        ok(art.row === rowOf(left) && art.ping === 1 && art.rowBox[0] >= art.gap[0] && art.rowBox[1] <= art.gap[1] && art.rowBox[2] < art.bodyT + .3, `${day}: the answer row sits in the free gap of the header with "${left || 'D'}" filled in`, JSON.stringify([art.row, art.ping, art.rowBox, art.gap, art.bodyT]));
+        ok(!art.now || art.now === 'rgb(238, 240, 234)|rgb(22, 32, 58)', `${day}: the period now is a paper-white band`, String(art.now));
+        ok(art.moving.join() === 'omr-ping', `${day}: only the ripple on the filled answer moves (no watch without a dock)`, JSON.stringify(art.moving));
+      } else ok(!art.shown && art.track === 0 && art.row === null, `${day}: no answer sheet`, JSON.stringify([art.shown, art.track, art.row]));
+      if (day === '2026-11-16') {
+        await fits(p, 'suneung, real data');
+        await p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+        l = await look(p);
+        art = await sheet(p);
+        // 10:35 → 시침 317.5도, 분침 210도
+        ok(l.tree && art.watch === 3 && Math.abs(art.hour - 317.5) < .6 && Math.abs(art.min - 210) < .6 && art.moving.join() === 'omr-ping,omr-sec', 'suneung: with a dock the exam watch sits at the bottom right, showing 10:35, its second hand ticking', JSON.stringify([l, art.watch, art.hour, art.min, art.moving]));
+        await fits(p, 'suneung with dock');
+        await shot(p, 'theme-suneung');
+        // 수업 중(시작 5분 뒤부터): 알림판이 가려지면 답안지가 통째로 보이고 칠한 답들이 남은 날을 쓴다. 아무것도 움직이지 않는다
+        await p.clock.runFor(10 * 60000 + 1000);
+        art = await sheet(p);
+        ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show') && art.sheets === 1 && art.word === 'D-3' && art.marks === 36 && art.markHit === 0 && art.seal === '합격' && art.track === Math.floor((+art.ratio.toFixed(2) - 16) / 2) + 1
+          && Math.abs(art.markMid[0] - 50) < 1.6 && Math.abs(art.markMid[1] - art.ratio * .34) < 1.6 && art.moving.length === 0,
+          'suneung class time: the whole answer sheet shows, its filled answers spell D-3 in the middle, clear of 알림판 보기 and the dock; nothing moves', JSON.stringify([art.sheets, art.word, art.marks, art.markHit, art.seal, art.track, art.markMid, art.ratio, art.moving]));
+        await shot(p, 'theme-suneung-class');
+        await p.click('#btn-show');
+        art = await sheet(p);
+        ok(await vis(p, '#widget') && art.sheets === 0 && art.marks === 0 && art.row === rowOf(3), 'suneung: shown again, the answer rows are gone and the header row is back', JSON.stringify([art.sheets, art.marks, art.row]));
+      }
+      ok(p.errs.length === 0, `${day}: no page errors`, JSON.stringify(p.errs));
+      await p.context().close();
+    }
+    // 수능 날이 자료에 있으면 그날을 따른다: 앱이 넘긴 suneung, 입력 페이지 D-day 의 "수능"·"대학수학능력시험". 모의평가나 수능 뒤 행사는 아니다
+    for (const [name, data] of [['a suneung day from the app', Object.assign({}, real, { suneung: '2026-11-26' })], ['a D-day named 대학수학능력시험', Object.assign({}, real, { events: (real.events || []).concat([{ name: '2027학년도 대학수학능력시험', date: '2026-11-26' }]) })],
+      ['a D-day named 수능', Object.assign({}, real, { events: (real.events || []).concat([{ name: '수능', date: '2026-11-26' }]) })]]) {
+      for (const [day, want, left] of [['2026-11-18', 'chalk'], ['2026-11-19', 'suneung', 7], ['2026-11-26', 'suneung', 0], ['2026-11-27', 'chalk']]) {
+        p = await open(data, G(day));
+        const art = await sheet(p);
+        ok((await look(p)).theme === want && (want === 'chalk' ? !art.shown : art.left === left && art.row === rowOf(left)) && p.errs.length === 0, `${name} (11/26), ${day}: ${want}${want === 'chalk' ? '' : `, "${left || 'D'}" filled in`}`, JSON.stringify([(await look(p)).theme, art.left, art.row, p.errs]));
+        await p.context().close();
+      }
+    }
+    for (const n of ['수능 대비 모의평가', '수능 이후 프로그램', '수능 응원 행사', '수능 원서 접수']) {
+      p = await open(Object.assign({}, real, { events: (real.events || []).concat([{ name: n, date: '2026-11-30' }]) }), G('2026-11-25'));
+      ok((await look(p)).theme === 'chalk', `a D-day named ${n} is not the exam day`, (await look(p)).theme);
+      await p.context().close();
+    }
+    p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2026-11-16'));
+    ok((await look(p)).theme === 'night' && await p.evaluate(() => document.querySelector('#omr').hidden), 'theme.auto = false: no suneung theme either, no answer sheet');
     await p.context().close();
     p = await open(Object.assign({}, real, { theme: { base: 'night', auto: false } }), G('2027-08-10'));
     ok((await look(p)).theme === 'night', 'theme.auto = false: no liberty theme either');
@@ -1302,6 +1384,14 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       && await p.evaluate(() => { const s = document.querySelector('#ridges svg'); return !!s && s.dataset.day === '5' && s.querySelectorAll('[data-ridge]').length === 7 && document.querySelector('#petals').children.length === 0; }),
       'on.themeBlossom + on.themeThanks on 12/20: maple (not blossom or thanks; beats xmas and auto off), the mountain of the sixth day, no petals', JSON.stringify([l, p.errs]));
     await fits(p, 'picked maple');
+    await p.context().close();
+    // 수능 응원: 졸업과 눈 오는 날을 함께 참으로. 그 주가 아니면 답란은 비워 두고, 눈송이는 내리지 않는다
+    p = await open(withOn({ themeGrad: true, themeSnow: true, themeAuto: false }), D(20));
+    l = await look(p);
+    ok(l.theme === 'suneung' && l.panel === '#213051' && p.errs.length === 0
+      && await p.evaluate(() => { const s = document.querySelector('#omr svg'), r = document.querySelector('#deco svg.count'); return !!s && s.dataset.left === '333' && !!r && r.querySelectorAll('[data-marked]').length === 0 && r.querySelectorAll('[data-choice]').length === 8 && document.querySelector('#snowfall').children.length === 0; }),
+      'on.themeGrad + on.themeSnow on 12/20: suneung (not grad or snow; beats xmas and auto off), a blank answer row, no snowflakes', JSON.stringify([l, p.errs]));
+    await fits(p, 'picked suneung');
     await p.context().close();
     p = await open(withOn({ themeXmas: 'yes' }), D(10));
     ok((await look(p)).theme === 'chalk', 'a non-boolean pick is ignored');
@@ -1861,6 +1951,16 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     // 졸업식 날도 파일에서: 7일 전부터 졸업 테마
     p = await open(bare, '2027-02-01T10:35:00+09:00', undefined, 1, give(FEED));
     ok(await wait(p, () => document.documentElement.dataset.theme === 'grad'), 'graduation day from the file turns the graduation theme on', await theme(p));
+    await p.context().close();
+
+    // 수능 날도 파일에서: 학사일정에 대학수학능력시험이 있으면 그 7일 전부터 수능 응원 테마 (규칙으로 잡은 11/19 가 아니라 파일의 11/26)
+    const EXAM = Object.assign({}, FEED, { schedule: { from: '2026-11-01', to: '2027-02-20', events: [{ d: '2026-11-25', n: '수능 예비소집', o: false, g: [3] }, { d: '2026-11-26', n: '대학수학능력시험', o: true, g: [1, 2, 3] }] } });
+    p = await open(bare, '2026-11-20T10:35:00+09:00', undefined, 1, give(EXAM));
+    ok(await wait(p, () => document.documentElement.dataset.theme === 'suneung' && (document.querySelector('#omr svg') || { dataset: {} }).dataset.left === '6'), 'the exam day from the file turns the suneung theme on (D-6 on 11/20)', await theme(p));
+    await p.context().close();
+    p = await open(bare, '2026-11-20T10:35:00+09:00', undefined, 1, route => route.abort());
+    await new Promise(r => setTimeout(r, 400));
+    ok(await theme(p) === 'chalk', 'no file on 11/20: the rule day (11/19) has passed, so chalk', await theme(p));
     await p.context().close();
 
     // 예시 자료를 보이는 중(연결 전)에는 파일을 섞지 않는다
