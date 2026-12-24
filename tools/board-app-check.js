@@ -675,7 +675,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       const deco = document.querySelector('#deco').getBoundingClientRect(), board = document.querySelector('.board').getBoundingClientRect(), foot = document.querySelector('#deco-foot');
       const low = [...document.querySelectorAll('#deco svg g path')].map(e => e.getBoundingClientRect().bottom).sort((a, c) => c - a)[0];
       return { theme: document.documentElement.dataset.theme || 'chalk', panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
-        bulbs: document.querySelectorAll('#deco svg g').length, wide: Math.abs(deco.width - board.width) < 2 && Math.abs(deco.top - board.top) < 2,
+        bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length, wide: Math.abs(deco.width - board.width) < 2 && Math.abs(deco.top - board.top) < 2,
         above: low ? low < document.querySelector('.body').getBoundingClientRect().top : null, tree: !foot.hidden };
     });
     const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
@@ -1440,6 +1440,45 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await fits(p, 'haneul at night, real data');
     await shot(p, 'theme-haneul-night');
     await p.context().close();
+    // 테마 속 살아 있는 장치: 앱에 넣은 화면에서도 실제 자료(시간표, 급식)를 따라 그려진다. 교시나 급식이 없는 날에는 장치 없이 그린다
+    {
+      const device = p => p.evaluate(() => {
+        const q = s => document.querySelector(s), d = (s, k) => { const e = q(s); return e ? e.dataset[k] : null; };
+        return { tally: d('#deco [data-tally]', 'tally'), week: d('#deco svg[data-week]', 'week'), flight: d('#deco svg[data-flight]', 'flight'), axis: d('#deco [data-axis]', 'axis'), subject: d('#deco [data-subject]', 'subject'), meal: d('#deco [data-meal]', 'meal'), cat: d('#deco [data-cat]', 'cat'),
+          moon: q('#deco-foot').hidden ? null : d('#deco-foot svg', 'moon'), lit: d('#deco-foot svg', 'lit'), past: document.querySelectorAll('#tt li.past').length, svgs: document.querySelectorAll('#deco svg').length, marks: document.querySelectorAll('#deco svg > *').length,
+          units: /cqw/.test(q('#deco').innerHTML + q('#deco-foot').innerHTML) };
+      });
+      const THEMES = { chalk: {}, night: { themeNight: true }, jogakbo: { themeWalnut: true }, grid: { themeInk: true }, sticker: { themeNight: true, themeInk: true }, crayon: { themeWalnut: true, themeInk: true }, catbox: { themeNight: true, themeWalnut: true, themeInk: true } };
+      const dock = p => p.evaluate(a => { window.__apps = a; window.__data.appsKey = 'com.example.web'; window.boardUpdate(); }, [{ pkg: 'com.example.web', label: '인터넷', icon }]);
+      const seen = {}, later = {}, bare = {};
+      for (const [name, on] of Object.entries(THEMES)) {
+        p = await open(withOn(on), D(10));
+        if (name === 'night') await dock(p); // 달은 아래 구석 그림이라 앱 줄이 있어야 놓인다
+        seen[name] = Object.assign(await device(p), { theme: (await look(p)).theme, errs: p.errs.concat((await calls(p)).filter(c => c.startsWith('error:'))) });
+        await fits(p, `${name} with its device, real data`);
+        await p.context().close();
+        // 14:40(6교시): 가려 둔 알림판을 열어 놓고 본다
+        p = await open(withOn(on), D(10, '14:40'));
+        if (await vis(p, '#btn-show')) await p.click('#btn-show');
+        later[name] = Object.assign(await device(p), { errs: p.errs.concat((await calls(p)).filter(c => c.startsWith('error:'))) });
+        await p.context().close();
+        // 교시도 급식도 없는 날
+        p = await open(Object.assign({}, withOn(on), { lessons: [], meals: { lunch: [], dinner: [] } }), D(10));
+        bare[name] = Object.assign(await device(p), { errs: p.errs.concat((await calls(p)).filter(c => c.startsWith('error:'))) });
+        await fits(p, `${name} on a day without lessons or meals`);
+        await p.context().close();
+      }
+      const all = [seen, later, bare].flatMap(o => Object.values(o));
+      ok(Object.entries(THEMES).every(([name]) => seen[name].theme === name) && all.every(d => d.errs.length === 0 && !d.units), 'devices in the app page: each base theme opens, drawn in app units, no page errors', JSON.stringify(all.filter(d => d.errs.length || d.units)));
+      ok(seen.chalk.tally === '2' && seen.chalk.past === 2 && later.chalk.tally === '5' && bare.chalk.tally === null && bare.chalk.svgs === 0, 'chalk: a stroke of 正 for each period that is over (2 at 10:35, 5 at 14:40), nothing on a day without lessons', JSON.stringify([seen.chalk, later.chalk, bare.chalk]));
+      ok(seen.night.moon !== null && +seen.night.lit <= 3 && bare.night.moon === null, 'night on 12/10/2026 with a dock: the new moon in the corner (no corner drawing without a dock)', JSON.stringify([seen.night, bare.night]));
+      ok(seen.jogakbo.week === '3' && bare.jogakbo.week === '3', 'jogakbo on a Thursday: three patches sewn before today\'s, with or without lessons', JSON.stringify([seen.jogakbo, bare.jogakbo]));
+      ok(+seen.grid.flight > 15 && +seen.grid.flight < 40 && +seen.grid.axis === calm.lessons.length && +later.grid.flight > +seen.grid.flight && bare.grid.flight === '100' && bare.grid.axis === null,
+        'grid: the plane is further along at 14:40 than at 10:35, a tick for each period; on a day without lessons it has landed and there are no ticks', JSON.stringify([seen.grid, later.grid, bare.grid]));
+      ok(seen.sticker.subject === 'abc' && later.sticker.subject === 'pencil' && bare.sticker.subject === null && bare.sticker.marks === 3, 'sticker: 영어 at 10:35, a pencil for the period without a subject at 14:40, and on a day without lessons the heart, star and sparkle', JSON.stringify([seen.sticker, later.sticker, bare.sticker]));
+      ok(seen.crayon.meal === 'meat' && later.crayon.meal === 'egg' && bare.crayon.meal === null && bare.crayon.svgs === 1, 'crayon: 돈육보쌈 at lunch, 스크램블드에그 for dinner after lunch time, and the cloud on a day without meals', JSON.stringify([seen.crayon, later.crayon, bare.crayon]));
+      ok(seen.catbox.cat === 'loaf' && later.catbox.cat === 'sleep' && bare.catbox.cat === 'loaf', 'catbox: a loaf in the morning, asleep in the afternoon, a loaf on a day without lessons', JSON.stringify([seen.catbox, later.catbox, bare.catbox]));
+    }
     p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
     l = await look(p);
     ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));
@@ -1564,7 +1603,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         size: flakes.length ? Math.max(...flakes.map(f => f.getBoundingClientRect().width)) / board.width * 100 : 0,
         fall: parseFloat(box.style.getPropertyValue('--fall')) / board.height || 0,
         cap: zone.backgroundImage.includes('svg') ? zone.backgroundSize.split(' ').map(x => parseFloat(x) / board.width * 100).map(x => +x.toFixed(2)).join('x') : '',
-        snowman: !foot.hidden && foot.querySelectorAll('svg circle').length >= 2, bulbs: document.querySelectorAll('#deco svg g').length,
+        snowman: !foot.hidden && foot.querySelectorAll('svg circle').length >= 2, bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length,
       };
     });
     // 지금 눈이 온다: 눈 오는 날 테마와 눈송이
