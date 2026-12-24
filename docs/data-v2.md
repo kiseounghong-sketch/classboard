@@ -52,6 +52,7 @@
       themeNight·themeWalnut·themeInk: 바탕 테마(밤하늘·조각보·모눈종이). 고른 것 하나만 true, 칠판이면 모두 없다.
         스티커(밝은 테마)는 새 이름 없이 themeNight 와 themeInk 를 함께 true 로 적는다(보안 규칙을 다시 붙여 넣지 않게). 이 짝을 모르는 예전 화면에서는 밤하늘로 보인다
         크레파스(밝은 테마)도 같은 식으로 themeWalnut 과 themeInk 를 함께 true 로 적는다. 이 짝을 모르는 예전 화면에서는 조각보로 보인다
+        상자 고양이(밝은 테마)는 themeNight·themeWalnut·themeInk 셋을 모두 true 로, 하늘은 themeNight 와 themeWalnut 둘을 true 로 적는다. 이것을 모르는 예전 화면에서는 스티커(상자 고양이)나 밤하늘(하늘)로 보인다
       themeXmas·themeNewyear·themeGrad·themeSprout·themeBlossom·themeThanks·themeSnow: 시기별 테마를 직접 고른 것. 하나만 true.
         학교 축제 밤은 새 이름 없이 themeSprout 와 themeThanks 를 함께 true 로 적는다. 이 짝을 모르는 예전 화면에서는 새 학기로 보인다
         학교 축제 낮(밝은 테마)은 themeSprout 와 themeBlossom 을 함께 true 로 적는다. 셋 다 true 면 밤이다

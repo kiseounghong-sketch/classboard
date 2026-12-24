@@ -3122,7 +3122,8 @@ const addPerf = async (p, subj, text, inDays) => {
     await p.close();
   }
 
-  // 바탕 테마 다섯: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림. 스티커 하나만 밝은 테마다
+  // 바탕 테마 여덟: 골라 보기, 대비, 테마마다 다른 판의 생김새와 그림. 스티커·크레파스·상자 고양이는 밝은 테마다
+  // 상자 고양이는 머리줄의 고양이가, 하늘은 머리줄의 구름과 전깃줄의 새가 아주 조금 움직인다. 나머지는 움직이지 않는다
   console.log('[base themes]');
   {
     // 보이는 판마다 바탕 빛깔(속이 비치면 칠판 바탕에 겹친 빛깔)과 글자의 밝기 대비를 잰다
@@ -3173,8 +3174,15 @@ const addPerf = async (p, subj, text, inDays) => {
           .every(b => { const f = foot.getBoundingClientRect(); return b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom; }),
       };
     });
-    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef'], ['crayon', '#ece8df']];
-    const LIGHT = ['sticker', 'crayon'], TONED = ['jogakbo', 'sticker', 'crayon'];
+    // 움직이는 것: 어디에 있는지(머리줄·아래 구석), 무엇이 바뀌는지, 한 번에 몇 초인지
+    const motion = p => p.evaluate(() => document.getAnimations().map(a => {
+      const e = a.effect.target, own = k => !['offset', 'easing', 'composite', 'computedOffset'].includes(k);
+      return { where: e.closest('#deco') ? 'head' : e.closest('#deco-foot') ? 'foot' : 'else', props: [...new Set(a.effect.getKeyframes().flatMap(f => Object.keys(f).filter(own)))].join(), secs: a.effect.getComputedTiming().duration / 1000,
+        size: (r => Math.round(r.width * r.height / (document.querySelector('.board').clientWidth ** 2 * 9 / 16) * 10000) / 100)(e.getBoundingClientRect()) };
+    }));
+    // 하늘 테마의 판 빛깔은 시각을 따라 바뀐다: 10:35(쉬는 시간)의 빛깔
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef'], ['crayon', '#ece8df'], ['catbox', '#d8bf99'], ['haneul', '#2d3d5c']];
+    const LIGHT = ['sticker', 'crayon', 'catbox'], TONED = ['jogakbo', 'sticker', 'crayon', 'catbox'], MOVING = { catbox: [3, 4], haneul: [3, 7] }; // [많아야 몇 개, 한 번에 적어도 몇 초]
     for (const width of [1400, 760]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
@@ -3192,7 +3200,11 @@ const addPerf = async (p, subj, text, inDays) => {
         else ok(c.ink >= 7 && c.inkBg >= 7 && c.inkPanel >= 7 && c.sub >= 4.5 && c.past >= 3 && c.now >= 7 && c.urgent >= 7 && c.bg < .03 && c.zones >= 6,
           `[${width}] ${name}: dark, text contrast high enough on every panel`, JSON.stringify(c));
         ok(c.off <= 3, `[${width}] ${name}: --panel matches the see-through panel over the board`, JSON.stringify(c));
-        ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
+        if (MOVING[name]) {
+          const mv = await motion(p);
+          ok(mv.length >= 1 && mv.length <= MOVING[name][0] && mv.every(m => m.where !== 'else' && m.props === 'transform' && m.secs >= MOVING[name][1] && m.size < 1),
+            `[${width}] ${name}: only a few small things in the header and corner drawings move, slowly (transform only)`, JSON.stringify(mv));
+        } else ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
         if (name === 'chalk' || name === 'jogakbo') ok(a.svgs === 0 && !a.foot, `[${width}] ${name}: no drawing in the header or the corner`, JSON.stringify(a));
         if (TONED.includes(name)) ok(c.tones >= 6, `[${width}] ${name}: the panels are coloured differently`, JSON.stringify(c));
         else ok(c.tones <= 2, `[${width}] ${name}: one panel tone (and the birthday panel)`, JSON.stringify(c));
@@ -3218,6 +3230,29 @@ const addPerf = async (p, subj, text, inDays) => {
           ok(k.mask.startsWith('url(') && k.grain.startsWith('url(') && k.shadow === 'none' && k.scheme === 'light' && k.now.startsWith('url(') && k.paper.startsWith('url('),
             `[${width}] crayon: rough crayon edges and wax grain on each panel, no shadow, paper grain behind, the current period scribbled in yellow crayon`, JSON.stringify(k).slice(0, 300));
         }
+        if (name === 'catbox') {
+          ok(a.svgs === 1 && a.inside && a.foot, `[${width}] catbox: a cat sits on a box in the free gap of the header, a kitten in a box in the corner`, JSON.stringify(a));
+          const k = await p.evaluate(() => {
+            const z = getComputedStyle(document.querySelector('#today-box')), n = getComputedStyle(document.querySelector('.tt .now')), cat = document.querySelector('#deco [data-cat]');
+            const zone = [...document.querySelectorAll('#widget .zone')].filter(e => !e.closest('[hidden]')).map(e => e.getBoundingClientRect()), c = cat && cat.getBoundingClientRect();
+            return { lid: /rgb\(236, 220, 188\) 0px -/.test(z.boxShadow), scheme: getComputedStyle(document.documentElement).colorScheme, now: n.backgroundColor, wall: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage.includes('gradient'),
+              sits: !!c && zone.some(r => c.left >= r.left - 1 && c.right <= r.right + 1 && Math.abs(c.bottom - r.top) <= document.querySelector('.board').clientWidth * .006) };
+          });
+          ok(k.lid && k.scheme === 'light' && k.now === 'rgb(253, 248, 238)' && k.wall && k.sits,
+            `[${width}] catbox: every panel is a box with a pale lid edge, the wall and floor behind, a white label on the current period, the cat sits right on the top edge of a panel`, JSON.stringify(k));
+        }
+        if (name === 'haneul') {
+          ok(a.room < 9 ? a.svgs === 0 : a.svgs === 1 && a.inside, `[${width}] haneul: the path of the sun in the free gap of the header`, JSON.stringify(a));
+          ok(a.foot, `[${width}] haneul: birds on a wire in the corner`, JSON.stringify(a));
+          const k = await p.evaluate(() => {
+            const root = document.documentElement, v = n => getComputedStyle(root).getPropertyValue(n).trim(), before = getComputedStyle(document.querySelector('.board'), '::before').backgroundImage;
+            const z = getComputedStyle(document.querySelector('#today-box')), n = getComputedStyle(document.querySelector('.tt .now'));
+            return { sky: root.dataset.sky, top: v('--sky-top'), layers: before.split('gradient(').length - 1, town: before.includes('url('), glass: z.backgroundImage.includes('gradient'), pill: parseFloat(n.borderTopLeftRadius) > parseFloat(z.borderTopLeftRadius),
+              dots: document.querySelectorAll('#deco [data-periods] circle').length, on: document.querySelectorAll('#deco [data-periods] [data-on]').length, sun: !!document.querySelector('#deco [data-sun]') };
+          });
+          ok(k.sky === 'day' && /^#[0-9a-f]{6}$/.test(k.top) && k.layers >= 3 && k.town && k.glass && k.pill && k.sun && k.dots === 7 && k.on === 2,
+            `[${width}] haneul at 10:35: a daytime sky gradient with the town along the bottom, glassy panels, the current period as a pill, the sun on its path with a dot for each period (2 begun)`, JSON.stringify(k));
+        }
         await fits(p, `${name} break`);
         if (width === 1400 && name !== 'chalk') await p.locator('.board').screenshot({ path: `${out}/w-theme-${name}.png` });
         if (name === 'chalk') continue;
@@ -3241,7 +3276,7 @@ const addPerf = async (p, subj, text, inDays) => {
         ok(!(await vis(p, '#widget')) && !ma.deco && !ma.foot && await vis(p, '#btn-show'), `[${width}] ${name} class time: the drawings are hidden with the board`, JSON.stringify(ma));
         await p.click('#btn-show');
         ma = await art(p);
-        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (!['night', 'sticker', 'crayon'].includes(name) || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
+        ok(await vis(p, '#widget') && (name === 'jogakbo' ? ma.svgs === 0 : ma.inside && (!['night', 'sticker', 'crayon', 'catbox', 'haneul'].includes(name) || ma.foot)), `[${width}] ${name}: shown again with the board`, JSON.stringify(ma));
         await sim(p, 'break');
         await st(p, 'short'); await st(p, 'acall');
         await fits(p, `${name} short day, all 방과후 off`);
@@ -3258,9 +3293,10 @@ const addPerf = async (p, subj, text, inDays) => {
         ok(await vis(p, '#banner') && over, `[${width}] ${name}: the urgent banner covers the top edge`);
         await p.click('#btn-close');
       }
-      ok(shapes.size === WANT.length && panels.size === WANT.length, `[${width}] five base themes, each with its own panel shape`, JSON.stringify([...shapes]));
+      ok(shapes.size === WANT.length && panels.size === WANT.length, `[${width}] ${WANT.length} base themes, each with its own panel shape`, JSON.stringify([...shapes]));
       await p.selectOption('#theme-pick', 'chalk');
-      ok((await tone(p)).panel === '#32413a' && (await art(p)).svgs === 0, `[${width}] back to chalk: nothing left behind`);
+      const left = await p.evaluate(() => ({ sky: document.documentElement.dataset.sky || '', vars: ['--panel', '--hl', '--sky-top', '--sun'].map(k => document.documentElement.style.getPropertyValue(k)).join(''), moves: document.getAnimations().length }));
+      ok((await tone(p)).panel === '#32413a' && (await art(p)).svgs === 0 && !left.sky && !left.vars && left.moves === 0, `[${width}] back to chalk: nothing left behind (the sky colours the sky theme wrote are gone)`, JSON.stringify(left));
       ok(errs.length === 0, `[${width}] base themes: no page errors`, JSON.stringify(errs));
       await p.close();
     }
@@ -3273,6 +3309,61 @@ const addPerf = async (p, subj, text, inDays) => {
       await p.selectOption('#theme-pick', 'night');
       const a = await art(p), n = await p.evaluate(() => (document.querySelector('#deco svg > path[fill="none"]').getAttribute('d').match(/M/g) || []).length);
       ok(a.stars === stars && n === lines && a.inside, `night in month ${month + 1}: ${stars} stars, ${lines} lines`, JSON.stringify([a, n]));
+      await p.close();
+    }
+
+    // 하늘 테마는 하루를 따라 바뀐다: 동틀 녘(1교시 70분 전) → 낮 → 해 질 녘 → 밤. 어느 때에도 하늘 위 글자와 판 위 글자가 읽히고, 해(밤에는 달)는 길을 따라 앞으로만 간다
+    {
+      const seen = { panels: new Set(), tops: new Set(), suns: [] };
+      for (const [at, mode] of [['06:30', 'night'], ['07:40', 'dusk'], ['09:20', 'day'], ['10:35', 'day'], ['12:50', 'day'], ['15:15', 'day'], ['17:10', 'dusk'], ['18:30', 'night'], ['23:30', 'night'], ['03:00', 'night']]) {
+        const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+        const errs = []; p.on('pageerror', e => errs.push(String(e)));
+        await p.clock.install({ time: new Date(2026, 11, 10, +at.slice(0, 2), +at.slice(3), 20) });
+        await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+        await p.selectOption('#theme-pick', 'haneul');
+        if (await vis(p, '#btn-show')) await p.click('#btn-show'); // 수업 중이면 알림판을 열어 놓고 본다
+        const a = await art(p), k = await p.evaluate(() => {
+          const root = document.documentElement, cs = getComputedStyle(root), v = n => cs.getPropertyValue(n).trim();
+          const rgb = c => c.startsWith('#') ? [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16)) : c.match(/[\d.]+/g).map(Number);
+          const lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+          const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+          const top = rgb(v('--sky-top')), mid = rgb(v('--sky-mid')), low = rgb(v('--sky-low')), panel = rgb(v('--panel')), near = top.map((x, i) => x + (mid[i] - x) * .2); // 머리줄 높이의 하늘빛
+          const col = q => rgb(getComputedStyle(document.querySelector(q)).color), on = (q, ...under) => Math.min(...under.map(u => ratio(col(q), u)));
+          const sun = document.querySelector('#deco [data-sun]'), moon = document.querySelector('#deco [data-moon]'), dday = document.querySelector('#ddays b');
+          return { sky: root.dataset.sky, panel: v('--panel'), top: v('--sky-top'),
+            time: on('#time', top, near), date: on('#date', top, near), cls: on('#class-name', top, near), dday: dday ? Math.min(ratio(rgb(getComputedStyle(dday).color), top), ratio(rgb(getComputedStyle(dday).color), near)) : 9, label: on('#home-label', low),
+            ink: ratio(rgb(v('--ink')), panel), sub: ratio(rgb(v('--sub')), panel), past: ratio(rgb(v('--past')), panel), now: ratio(rgb(v('--on-hl')), rgb(v('--hl'))),
+            sun: sun ? +sun.dataset.sun : null, moon: !!moon, stars: document.querySelectorAll('#deco svg path[d*="Q"], #deco svg circle').length,
+            dots: document.querySelectorAll('#deco [data-periods] circle').length, moving: document.getAnimations().length };
+        });
+        ok(k.sky === mode && /^#[0-9a-f]{6}$/.test(k.panel), `haneul at ${at}: the sky is ${mode}`, JSON.stringify(k));
+        ok(k.time >= 7 && k.date >= 4.5 && k.cls >= 4.5 && k.dday >= 4.5 && k.label >= 4.5, `haneul at ${at}: the header text and the label at the bottom read on the sky`, JSON.stringify(k));
+        ok(k.ink >= 7 && k.sub >= 4.5 && k.past >= 3 && k.now >= 7, `haneul at ${at}: the text reads on the panels and on the current period`, JSON.stringify(k));
+        ok(a.svgs === 1 && a.inside && a.foot && a.clear && (mode === 'night' ? k.moon && k.sun === null && k.dots === 0 : !k.moon && k.sun !== null && k.dots === 7),
+          `haneul at ${at}: ${mode === 'night' ? 'the moon and stars' : 'the sun and a dot for each period'} on the path, inside the free gap of the header`, JSON.stringify([a, k]));
+        ok(k.moving <= 3, `haneul at ${at}: at most two clouds and one bird move`, JSON.stringify(k));
+        await fits(p, `haneul ${at}`);
+        if (mode !== 'night') seen.suns.push(k.sun);
+        seen.panels.add(k.panel); seen.tops.add(k.top);
+        ok(errs.length === 0, `haneul at ${at}: no page errors`, JSON.stringify(errs));
+        await p.close();
+      }
+      ok(seen.suns.every((x, i) => i === 0 || x > seen.suns[i - 1]) && seen.suns[0] < 10 && seen.suns[seen.suns.length - 1] > 90, 'haneul: the sun only moves forward along its path through the day, from one end to the other', JSON.stringify(seen.suns));
+      ok(seen.tops.size >= 8 && seen.panels.size >= 6, 'haneul: the sky and the panels take a different colour through the day', JSON.stringify([[...seen.tops], [...seen.panels]]));
+      // 1분이 지나면 해가 그만큼 가고, 판 빛깔도 따라 바뀐다. 다른 테마로 바꾸면 써 둔 하늘빛이 지워진다
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      await p.clock.install({ time: new Date(2026, 11, 10, 16, 40, 20) });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await p.selectOption('#theme-pick', 'haneul');
+      if (await vis(p, '#btn-show')) await p.click('#btn-show');
+      const read = () => p.evaluate(() => ({ sun: +(document.querySelector('#deco [data-sun]') || { dataset: { sun: -1 } }).dataset.sun, top: document.documentElement.style.getPropertyValue('--sky-top'), sky: document.documentElement.dataset.sky || '' }));
+      const before = await read();
+      await p.clock.runFor(20 * 60 * 1000);
+      const after = await read();
+      ok(before.sun >= 0 && after.sun > before.sun && after.top !== before.top, 'haneul: twenty minutes later the sun has moved on and the sky has changed', JSON.stringify([before, after]));
+      await p.selectOption('#theme-pick', 'night');
+      const gone = await read();
+      ok(!gone.top && !gone.sky && (await tone(p)).panel === '#222845', 'haneul → night: the sky colours it wrote are removed', JSON.stringify(gone));
       await p.close();
     }
 
@@ -4905,14 +4996,14 @@ const addPerf = async (p, subj, text, inDays) => {
     // 몇몇 테마만 작은 조각 몇 개가 아주 천천히 움직인다(.cv-move: 별, 오늘 문의 빛, 조명, 풍선, 꽃잎, 구름, 등대 불빛, 눈송이, 물결과 물방울, 튜브와 오리). transform·opacity 만 바꾼다.
     // 가운데 그림(data-main)은 "알림판 보기"·앱 줄과 겹치지 않고, 큰 타이머가 뜨면 그 숫자를 피해 위아래 가운데 넓은 쪽으로 옮겨 간다. 흩어 그린 것(data-scatter)은 타이머 자리를 비운다.
     // 수능 응원·시험기간·단풍은 제 그림이 따로 있어서 이 층을 쓰지 않는다
-    const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', xmas: '[data-advent]', newyear: '[data-yut]',
+    const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', catbox: '[data-box]', haneul: '[data-sunpath]', xmas: '[data-advent]', newyear: '[data-yut]',
       grad: '[data-diploma]', fest: '[data-stage]', festday: '[data-bunting]', sprout: '[data-growth]', blossom: '[data-bough]', thanks: '[data-envelope]', memorial: '[data-wall]', liberty: '[data-taegeuk]',
       hangawi: '[data-moon]', hangul: '[data-chart]', dokdo: '[data-isles]', snow: '[data-flakes]', rain: '[data-drops]', summer: '[data-tube]' };
     const OWN = ['maple', 'suneung', 'exam'];
     // 움직이는 조각의 수(12월 10일: 겨울 별자리의 별 일곱, 대림절 달력의 오늘 문 하나). 여기에 없는 테마는 움직이지 않는다
-    const MOVES = { night: 7, xmas: 1, fest: 4, festday: 2, blossom: 7, hangawi: 2, dokdo: 1, snow: 12, rain: 7, summer: 3 };
+    const MOVES = { night: 7, catbox: 2, haneul: 4, xmas: 1, fest: 4, festday: 2, blossom: 7, hangawi: 2, dokdo: 1, snow: 12, rain: 7, summer: 3 };
     // 움직임을 줄이라고 한 기기에서 그대로 보이는 조각(별, 풍선, 구름, 튜브와 오리). 떨어지거나 깜빡이는 조각은 숨는다
-    const STILL = { night: 7, xmas: 0, fest: 0, festday: 2, blossom: 0, hangawi: 2, dokdo: 0, snow: 0, rain: 0, summer: 2 };
+    const STILL = { night: 7, catbox: 2, haneul: 3, xmas: 0, fest: 0, festday: 2, blossom: 0, hangawi: 2, dokdo: 0, snow: 0, rain: 0, summer: 2 };
     const look = (p, sel) => p.evaluate(sel => {
       const B = document.querySelector('.board'), C = document.querySelector('#cover-art'), svg = C.firstElementChild, W = document.querySelector('#widget');
       const seen = e => e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0, R = e => e.getBoundingClientRect();
@@ -4984,6 +5075,25 @@ const addPerf = async (p, subj, text, inDays) => {
           const rows = await p.evaluate(() => document.querySelector('#cover-art [data-advent]').dataset.rows);
           ok(+rows < +d.rows && +rows >= 2, `[${width}] xmas: fewer rows beside the timer`, rows);
           await timerOn(p, false);
+        }
+        if (name === 'catbox') {
+          const c = await p.evaluate(() => { const a = document.querySelector('#cover-art'), q = s => a.querySelectorAll(s).length; return { box: q('[data-box]'), cat: q('.cv-move [data-cat="sleep"]'), tail: q('.cv-move [data-cat="tail"]'), steps: q('[data-step]') }; });
+          ok(c.box === 1 && c.cat === 1 && c.tail === 1 && c.steps >= 2, `[${width}] catbox: a cat asleep in one big box (it breathes, the tail tip stirs), shelves on the wall`, JSON.stringify(c));
+        }
+        if (name === 'haneul') {
+          // 10:50 은 3교시: 해가 3교시 눈금을 조금 지나 있고, 그 숫자가 밝게 켜진다
+          const c = await p.evaluate(() => { const a = document.querySelector('#cover-art'), q = s => a.querySelectorAll(s).length, main = a.querySelector('[data-sunpath]'), now = a.querySelector('[data-now]');
+            const sun = a.querySelector('[data-sun]').getBoundingClientRect(), nums = [...main.querySelectorAll('text')].map(t => t.getBoundingClientRect());
+            return { mode: main.dataset.sunpath, nums: nums.length, now: now && now.textContent, sun: +a.querySelector('[data-sun]').dataset.sun, clouds: q('.cv-move [data-cloud]'), halo: q('.cv-move [data-halo]'), town: q('[data-town]'), moon: q('[data-moon]'),
+              // 해가 교시 숫자를 가리지 않는다
+              free: nums.every(n => n.right <= sun.left || n.left >= sun.right || n.bottom <= sun.top || n.top >= sun.bottom), dim: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage.split('gradient(').length - 1 };
+          });
+          ok(c.mode === 'day' && c.nums === 7 && c.now === '3' && c.sun > 20 && c.sun < 45 && c.halo === 1 && c.town === 1 && c.moon === 0 && c.free && c.dim >= 2,
+            `[${width}] haneul: today's sun path with the seven periods numbered, the sun a little past the third, a dimmed sky over the town`, JSON.stringify(c));
+          await timerOn(p, true); await p.waitForTimeout(60);
+          const low = await p.evaluate(() => { const a = document.querySelector('#cover-art'), t = document.querySelector('#cover-timer').getBoundingClientRect(); return { nums: a.querySelectorAll('[data-sunpath] text').length, clouds: [...a.querySelectorAll('.cv-move [data-cloud]')].every(e => { const r = e.getBoundingClientRect(); return r.bottom <= t.top || r.top >= t.bottom; }) }; });
+          ok(low.nums === 7 && low.clouds, `[${width}] haneul: beside the timer the path is lower and no cloud drifts across the digits`, JSON.stringify(low));
+          await timerOn(p, false); await p.waitForTimeout(60);
         }
         if (name === 'newyear') ok(await p.evaluate(() => document.querySelector('#cover-art [data-yut]').dataset.yut === '29' && document.querySelectorAll('#cover-art [data-stick]').length === 4 && document.querySelectorAll('#cover-art [data-mal]').length === 4), `[${width}] newyear: 29 stations, four sticks, four pieces`);
         if (name === 'sticker') { const s = await p.evaluate(() => [document.querySelectorAll('#cover-art [data-sticker]').length, document.querySelectorAll('#cover-art [data-gone]').length, +document.querySelector('#cover-art [data-sheet]').dataset.sheet]); ok(s[0] + s[1] === s[2] * 11 && s[1] > 0 && s[0] > s[1] * 3, `[${width}] sticker: a full sheet with a few peeled off`, JSON.stringify(s)); }

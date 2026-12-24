@@ -63,9 +63,10 @@
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
      판은 네 귀에 ㄱ자 눈금을 둔 작은 지도. 머리줄의 빈 곳에는 괭이갈매기(아래 gulls), 아래 구석에는 서도와 동도, 동도의 등대(아래 DOKDO)
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
-  /* 늘 고를 수 있는 바탕 테마 셋. 빛깔만이 아니라 판의 생김새도 저마다 다르다. 모두 어둡고 채도가 낮으며 움직이지 않는다.
+  /* 늘 고를 수 있는 바탕 테마(칠판 말고 일곱). 빛깔만이 아니라 판의 생김새도 저마다 다르다. 채도가 낮고, 스티커·크레파스·상자 고양이만 밝다.
+     상자 고양이(머리줄의 고양이)와 하늘(머리줄의 구름, 전깃줄의 새)만 아주 조금 움직이고 나머지는 움직이지 않는다.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="exam"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="catbox"] .board::before, :root[data-theme="haneul"] .board::before, :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="exam"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 초승달을 그린다(아래 constellation, MOON).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -207,6 +208,142 @@
   :root[data-theme="crayon"] .frame { background: #ece8df; }
   :root[data-theme="crayon"] :is(.poster-big, .qr-big) { background: rgba(200, 208, 209, .96); }
   :root[data-theme="crayon"] .cal-day:is(.sat, .sun) { background: rgba(87, 60, 138, .06); }
+
+  /* 상자 고양이: 벽에 기대어 쌓아 둔 종이 상자들. 판은 골판지 빛(크라프트) 상자의 앞면이고, 상자마다 종이 빛이 조금씩 다르다. 위에서 조금 내려다본 것처럼 판 위쪽에
+     밝은 윗면 한 줄(--lid)이 보이고 아래에는 그늘이 진다. 줄이나 무늬는 두르지 않는다. 글자는 짙은 고동색이고, 판 제목은 상자에 찍은 도장 잉크 빛(빨강·초록·보라·남색·밤색)이다.
+     --bg 는 판 안에 넣는 칸의 빛깔이라 밝게 두고, 벽과 마룻바닥은 .board::before 가 칠한다(한가위와 같다). 그래서 벽 위에 놓이는 글자(머리줄, 아래 줄, 달력의 요일 줄, 가려 둔 동안의 타이머)는 따로 밝게 쓴다.
+     지금 교시는 상자에 붙인 흰 송장 딱지(왼쪽 끝에 빨간 띠). 머리줄의 빈 곳에서는 맨 윗줄 상자 위에 치즈 고양이가 식빵 자세로 앉아 있고(아래 boxCat), 아래 구석에는 작은 상자에서 내다보는 아기 고양이(아래 KITTEN_BOX).
+     움직이는 것은 고양이뿐이다: 꼬리 끝이 천천히 흔들리고, 가끔 귀를 털고 눈을 깜빡인다.
+     반에서 고를 때는 새 이름 없이 themeNight, themeWalnut, themeInk 를 모두 참으로 적는다(아래 themeOf). 이것을 모르는 예전 화면에서는 스티커로 보인다 */
+  :root[data-theme="catbox"] {
+    color-scheme: light;
+    --page: #c2b196; --bg: #efe3cb; --panel: #d8bf99; --panel-2: #ead9bb; --zone: var(--panel);
+    --ink: #2b1c12; --sub: #4d3828; --past: #6b5644; --line: rgba(43, 28, 18, .17);
+    --butter: #6a3100; --on-butter: #2b1c12; --pink: #8a1d13; --on-pink: #ffffff;
+    --sky: #1b3f73; --mint: #1a4a2a; --lav: #4a2a6b; --rose: #e7c0ac; --red: #a8322a;
+    --hl: #fdf8ee; --on-hl: #2b1c12; /* 지금 교시: 흰 송장 딱지 */
+    --pen-orange: #cf6f22; --pen-red: #c2413f; --pen-blue: #3f74b8; --pen-green: #4f8a2c;
+    /* 벽과 마룻바닥, 그 위의 글자 */
+    --wall: #2c221d; --floor: #3d2c22; --on-wall: #f5ecde; --on-wall-sub: #d3c3b0; --on-wall-past: #a8988a; --on-wall-point: #f2c46f;
+    /* 상자: 윗면, 그림에 쓰는 앞면·옆 날개·속·테이프 */
+    --lid: #ecdcbc; --box: #cfad7e; --box-flap: #e0c59b; --box-in: #6c4f35; --tape: #ecdcbc; --label: #b63c2d;
+    /* 고양이: 치즈 빛 털, 줄무늬, 크림빛 가슴과 주둥이, 코, 눈과 입 / 아기 고양이: 흰 털, 회갈색 얼룩 */
+    --cat: #e6a45c; --cat-dark: #c5813f; --cat-cream: #f8e8cf; --cat-nose: #d8837a; --cat-line: #3a2416; --kit: #f4eadb; --kit-patch: #9c8674;
+    --r: .45cqw; --r-s: .35cqw;
+  }
+  :root[data-theme="catbox"].app body { background: var(--wall); }
+  /* 상자 윗면이 보일 틈. 바닥 높이는 맨 아래 줄에 놓인 것에 맞춘다: 상자는 바닥에 서 있고, 앱 줄과 단추는 그 앞 바닥에 놓인다.
+     수업 중 가려 둔 동안에는 바닥이 넓게 보여 큰 상자가 벽과 바닥이 만나는 자리에 놓인다(아래 coverCatbox) */
+  :root[data-theme="catbox"] .board { --gap: 1.1cqw; --floor-h: 3.4cqw; }
+  :root[data-theme="catbox"] .board.has-foot { --floor-h: 5.5cqw; }
+  :root[data-theme="catbox"] .board.has-dock { --floor-h: 6.3cqw; }
+  :root[data-theme="catbox"] .board.covered { --floor-h: 13.2cqw; }
+  /* 벽: 위 가운데가 등불빛으로 조금 밝다. 바닥: 벽 그늘이 지는 위쪽 끝, 가까울수록 넓어지는 널 이음매 세 줄 */
+  :root[data-theme="catbox"] .board::before {
+    background:
+      linear-gradient(180deg, rgba(12, 7, 4, .5) 0, rgba(12, 7, 4, 0) .9cqw, rgba(12, 7, 4, 0) 2.3cqw, rgba(12, 7, 4, .26) 2.3cqw, rgba(12, 7, 4, .26) 2.42cqw, rgba(12, 7, 4, 0) 2.42cqw,
+        rgba(12, 7, 4, 0) 5.6cqw, rgba(12, 7, 4, .26) 5.6cqw, rgba(12, 7, 4, .26) 5.74cqw, rgba(12, 7, 4, 0) 5.74cqw, rgba(12, 7, 4, 0) 9.8cqw, rgba(12, 7, 4, .26) 9.8cqw, rgba(12, 7, 4, .26) 9.96cqw, rgba(12, 7, 4, 0) 9.96cqw)
+        0 calc(100% + 13.2cqw - var(--floor-h)) / 100% 13.2cqw no-repeat,
+      linear-gradient(180deg, #47342a 0, var(--floor) 100%) 0 100% / 100% var(--floor-h) no-repeat,
+      radial-gradient(ellipse 62cqw 15cqw at 50% 0, rgba(255, 214, 160, .08), rgba(255, 214, 160, 0) 70%),
+      linear-gradient(180deg, #34281f 0, var(--wall) 42%, #281e19 100%);
+  }
+  /* 벽 위에 놓이는 글자: 머리줄(D-day 숫자는 등불빛 노랑), 맨 아래 줄의 상태 글, 학급 달력의 요일 줄, 가려 둔 동안의 타이머 */
+  :root[data-theme="catbox"] .head { --ink: var(--on-wall); --sub: var(--on-wall-sub); --butter: var(--on-wall-point); color: var(--ink); }
+  :root[data-theme="catbox"] .home-label { color: var(--on-wall-past); }
+  :root[data-theme="catbox"] .cal-week { color: var(--on-wall-sub); }
+  :root[data-theme="catbox"] .cal-week span:nth-child(6) { color: #a9c4f0; }
+  :root[data-theme="catbox"] .cal-week span:nth-child(7) { color: #f0b3a8; }
+  :root[data-theme="catbox"] .board .cover-timer { color: var(--on-wall); }
+  :root[data-theme="catbox"] .board .cover-timer.done { color: var(--on-wall-point); }
+  /* 상자: 반듯한 모서리, 위쪽에 밝은 윗면 한 줄, 아래에 그늘. 앱 줄도 납작한 상자다 */
+  :root[data-theme="catbox"] :is(.zone, .play.big, .dock) { box-shadow: 0 -.34cqw 0 var(--lid), 0 .34cqw .7cqw rgba(10, 6, 4, .45); }
+  :root[data-theme="catbox"] .dock { border-radius: .5cqw; padding: .35cqw .55cqw; }
+  /* 상자마다 종이 빛이 조금씩 다르다: 누런 크라프트, 푸르스름한 재생지, 붉은 기가 도는 것, 밝은 것 */
+  :root[data-theme="catbox"] :is(.zone-notice, .closing-main, .mock-now, .zones > .zone:nth-child(6n + 1)) { --zone: #dcc39c; }
+  :root[data-theme="catbox"] :is(.zone-next, .closing-next) { --zone: #cfc4a2; }
+  :root[data-theme="catbox"] .zone-more { --zone: #dbbd9f; }
+  :root[data-theme="catbox"] :is(#tt-box, #closing-tt-box, #mock-tt, .zones > .zone:nth-child(6n)) { --zone: #d2ba95; }
+  :root[data-theme="catbox"] :is(#ac-box, .tally-cell:nth-child(1), .zones > .zone:nth-child(6n + 2)) { --zone: #d6c7a9; }
+  :root[data-theme="catbox"] :is(#meal-box, .tally-cell:nth-child(2), .zones > .zone:nth-child(6n + 3)) { --zone: #e0cba6; }
+  :root[data-theme="catbox"] :is(#bday-box, .tally-cell:nth-child(3), .zones > .zone:nth-child(6n + 4)) { --zone: #dfbf9f; }
+  :root[data-theme="catbox"] :is(#bottom, .zones > .zone:nth-child(6n + 5)) { --zone: #d5bd96; }
+  /* 지금 교시: 흰 송장 딱지. 왼쪽 끝에 빨간 띠가 있고 상자에서 살짝 떠 보인다 */
+  :root[data-theme="catbox"] :is(.tt, .mock-list) .now { border-left-color: var(--label); box-shadow: 0 .12cqw .32cqw rgba(43, 28, 18, .28); }
+  /* 액자 사진은 흰 테두리, 포스터·QR 을 크게 볼 때는 밝은 종이를 덮는다 */
+  :root[data-theme="catbox"] .frame { background: var(--hl); box-shadow: 0 .3cqw .8cqw rgba(10, 6, 4, .3); }
+  :root[data-theme="catbox"] :is(.poster-big, .qr-big) { background: rgba(239, 227, 203, .96); }
+  :root[data-theme="catbox"] .cal-day:is(.sat, .sun) { background: rgba(74, 42, 107, .07); }
+  :root[data-theme="catbox"] .deco-foot { width: 4.6cqw; }
+  /* 움직이는 것: 꼬리 끝이 천천히 흔들리고, 가끔 한쪽 귀를 털고 눈을 깜빡인다. 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #deco .cat-tail { animation: cat-tail 4.6s ease-in-out infinite alternate; }
+  @keyframes cat-tail { from { transform: rotate(-4deg); } to { transform: rotate(7deg); } }
+  #deco .cat-ear { animation: cat-ear 9s ease-in-out infinite; }
+  @keyframes cat-ear { 0%, 90%, 100% { transform: rotate(0deg); } 93% { transform: rotate(-14deg); } 96% { transform: rotate(4deg); } }
+  #deco .cat-eyes { animation: cat-blink 6.4s ease-in-out infinite; }
+  @keyframes cat-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  @media (prefers-reduced-motion: reduce) { #deco .cat-tail, #deco .cat-ear, #deco .cat-eyes { animation: none; } }
+
+  /* 하늘: 바탕 테마. 칠판 한 장이 동네 위로 펼쳐진 하늘이고, 하늘빛이 하루 일과를 따라 바뀐다. 1교시 70분 전에 동이 트고, 한낮에 가장 푸르고,
+     청소 시간 무렵부터 노랗게 물들어 종례가 끝나고 한 시간 뒤에 해가 진다(아래 paintSky 가 1분마다 --sky-top 들과 --panel, --hl, --sun 을 고쳐 쓴다. 여기 적은 값은 한낮).
+     판은 짙은 남빛 유리창이다: 위 끝에 빛 한 줄, 아래로 옅은 그늘. 판의 빛깔도 하늘을 따라 조금씩 달라진다. --bg 는 판 안의 오목한 자리가 쓰는 짙은 빛이고 하늘은 .board::before 에만 그린다.
+     머리줄의 글자는 판이 아니라 하늘 위에 놓이므로 낮에는 짙은 남색(--on-sky), 밤에는 흰빛으로 쓴다(<html data-sky="day|dusk|night">). 낮과 밤 사이는 한 번에 넘어간다: 어중간한 밝기의 하늘에는 글자를 놓지 않는다.
+     머리줄의 빈 곳에는 오늘의 해길(아래 sunPath): 지평선 위로 반원을 그리고 교시마다 점을 찍어, 해가 지금 몇 교시쯤에 와 있는지 보인다. 밤에는 달이 같은 길을 간다. 지금 교시는 그 시각의 햇빛 빛깔이다.
+     맨 아래에는 낮은 지붕들과 먼 산(--skyline), 아래 구석에는 전깃줄에 앉은 참새 둘(아래 WIRE_BIRDS). 쨍한 빛깔은 해 하나뿐이다 */
+  :root[data-theme="haneul"] {
+    --page: #10162c; --bg: #151c33; --panel: #2c3d5c; --panel-2: #44536f; --zone: var(--panel);
+    --ink: #f1f4fa; --sub: #c5cee0; --past: #8e9ab3; --line: #4b5a78;
+    --butter: #f3d58c; --on-butter: #2a2418; --pink: #f5a8a0; --on-pink: #3b1a1c;
+    --sky: #a8d3ee; --mint: #a6dcc0; --lav: #cbbdf0; --rose: #5a4468; --red: #c2485c;
+    --hl: #fff1bf; --on-hl: #2a2418;
+    --sky-top: #9fc0e0; --sky-mid: #b9d4ea; --sky-low: #d9e6ee; --sun: #ffd04f; --sun-glow: rgba(255, 241, 191, .5);
+    --on-sky: #17233d; --on-sky-sub: #33415c; --on-sky-point: #7f1f12; --on-sky-sat: #12478a; --on-sky-sun: #7f1f12; --sky-cloud: #ffffff; --moon: #f1ead0;
+    --skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 3' preserveAspectRatio='none'%3E%3Cpath d='M0 3V1.75C7 1.25 13 1.8 21 1.45S36 1.2 45 1.6S60 .7 70 1.05S90 .95 100 1.3V3Z' fill='%2341557e' fill-opacity='.17'/%3E%3Cpath d='M0 3V2H2.6V1.75H5.4V2H7L8.5 1.5L10 2H13.2V2.2H16V1.7H17.3V1.42H18.5V1.7H20.2V1.95H22.4L23.8 1.55L25.2 1.95H28V2.25H31.5V1.8H35.6V2.05H37.6L39 1.6L40.4 2.05H44V1.75H48.4V2.2H51.6V1.6H55.8V1.9H57.5L59.2 1.15L60.9 1.9H64.2V2.2H67V1.45H68.5V1.08H69.9V1.45H71.8V1.9H73.6L75.2 1.2L76.8 1.9H80V2.15H83.2V1.55H87.6V1.95H89.4L90.9 1.3L92.4 1.95H95.6V1.7H100V3Z' fill='%2333456b' fill-opacity='.3'/%3E%3Cpath d='M53.6 1.6V.92M53 1.12H54.2M85.4 1.55V.8M84.8 1H86M33.4 1.8V1.25M32.9 1.42H33.9' fill='none' stroke='%2333456b' stroke-opacity='.3' stroke-width='.07'/%3E%3C/svg%3E");
+    --r: 1.5cqw; --r-s: 1.1cqw;
+  }
+  :root[data-theme="haneul"][data-sky="dusk"] { --sky-cloud: #ffeadb; --skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 3' preserveAspectRatio='none'%3E%3Cpath d='M0 3V1.75C7 1.25 13 1.8 21 1.45S36 1.2 45 1.6S60 .7 70 1.05S90 .95 100 1.3V3Z' fill='%235b4368' fill-opacity='.3'/%3E%3Cpath d='M0 3V2H2.6V1.75H5.4V2H7L8.5 1.5L10 2H13.2V2.2H16V1.7H17.3V1.42H18.5V1.7H20.2V1.95H22.4L23.8 1.55L25.2 1.95H28V2.25H31.5V1.8H35.6V2.05H37.6L39 1.6L40.4 2.05H44V1.75H48.4V2.2H51.6V1.6H55.8V1.9H57.5L59.2 1.15L60.9 1.9H64.2V2.2H67V1.45H68.5V1.08H69.9V1.45H71.8V1.9H73.6L75.2 1.2L76.8 1.9H80V2.15H83.2V1.55H87.6V1.95H89.4L90.9 1.3L92.4 1.95H95.6V1.7H100V3Z' fill='%232c213f' fill-opacity='.6'/%3E%3Cpath d='M53.6 1.6V.92M53 1.12H54.2M85.4 1.55V.8M84.8 1H86M33.4 1.8V1.25M32.9 1.42H33.9' fill='none' stroke='%232c213f' stroke-opacity='.6' stroke-width='.07'/%3E%3C/svg%3E"); }
+  :root[data-theme="haneul"][data-sky="night"] {
+    --on-sky: #f1f4fa; --on-sky-sub: #c5cee0; --on-sky-point: #f3d58c; --on-sky-sat: #a9c4f0; --on-sky-sun: #f0b3a8;
+    --skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 3' preserveAspectRatio='none'%3E%3Cpath d='M0 3V1.75C7 1.25 13 1.8 21 1.45S36 1.2 45 1.6S60 .7 70 1.05S90 .95 100 1.3V3Z' fill='%230c1128' fill-opacity='.6'/%3E%3Cpath d='M0 3V2H2.6V1.75H5.4V2H7L8.5 1.5L10 2H13.2V2.2H16V1.7H17.3V1.42H18.5V1.7H20.2V1.95H22.4L23.8 1.55L25.2 1.95H28V2.25H31.5V1.8H35.6V2.05H37.6L39 1.6L40.4 2.05H44V1.75H48.4V2.2H51.6V1.6H55.8V1.9H57.5L59.2 1.15L60.9 1.9H64.2V2.2H67V1.45H68.5V1.08H69.9V1.45H71.8V1.9H73.6L75.2 1.2L76.8 1.9H80V2.15H83.2V1.55H87.6V1.95H89.4L90.9 1.3L92.4 1.95H95.6V1.7H100V3Z' fill='%23070a18' fill-opacity='.88'/%3E%3Cpath d='M53.6 1.6V.92M53 1.12H54.2M85.4 1.55V.8M84.8 1H86M33.4 1.8V1.25M32.9 1.42H33.9' fill='none' stroke='%23070a18' stroke-opacity='.88' stroke-width='.07'/%3E%3Crect x='3.4' y='2.22' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='17.2' y='2.2' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='29.4' y='2.5' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='38.7' y='2.25' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='52.7' y='2.02' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='69' y='1.95' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='75' y='2.1' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='84.7' y='2.05' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3Crect x='97' y='2.15' width='.46' height='.3' fill='%23f3d58c' fill-opacity='.78'/%3E%3C/svg%3E");
+  }
+  :root[data-theme="haneul"] .board { --gap: 1cqw; }
+  /* 하늘: 위에서 아래(지평선)로 세 빛깔. 그 위에 해 둘레의 빛(자리는 sunPath 가 --sun-x, --sun-y 로 알려 준다), 맨 아래에 동네 지붕.
+     수업 중 알림판을 가려 둔 동안(.board.covered)에는 짙은 남빛을 한 겹 덮어 한 시간 내내 보이는 화면을 어둑하게 둔다 */
+  :root[data-theme="haneul"] .board::before {
+    background:
+      linear-gradient(var(--veil, rgba(13, 20, 42, 0)), var(--veil, rgba(13, 20, 42, 0))),
+      var(--skyline) 0 100% / 100% 3cqw no-repeat,
+      radial-gradient(ellipse 16cqw 7cqw at var(--sun-x, -50%) var(--sun-y, 0%), var(--sun-glow) 0, rgba(255, 255, 255, 0) 100%),
+      linear-gradient(180deg, var(--sky-top) 0, var(--sky-mid) 52%, var(--sky-low) 100%);
+  }
+  :root[data-theme="haneul"] .board.covered { --veil: rgba(13, 20, 42, .8); --sun-glow: rgba(255, 255, 255, 0); --skyline: none; }
+  /* 하늘 위에 놓이는 글자: 머리줄, 맨 아래 줄의 상태 글, 학급 달력의 요일 줄 */
+  :root[data-theme="haneul"] .head { --ink: var(--on-sky); --sub: var(--on-sky-sub); --butter: var(--on-sky-point); color: var(--ink); }
+  :root[data-theme="haneul"] .board:not(.covered) .home-label { color: var(--on-sky-sub); }
+  :root[data-theme="haneul"] .board.covered .home-label { color: #b4bdd2; }
+  :root[data-theme="haneul"] .cal-week { color: var(--on-sky-sub); }
+  :root[data-theme="haneul"] .cal-week span:nth-child(6) { color: var(--on-sky-sat); }
+  :root[data-theme="haneul"] .cal-week span:nth-child(7) { color: var(--on-sky-sun); }
+  /* 유리창: 위 끝에 빛 한 줄, 위쪽이 조금 밝고, 하늘에 옅은 그늘을 떨군다 */
+  :root[data-theme="haneul"] :is(.zone, .play.big) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .07) 0, rgba(255, 255, 255, 0) 3.2cqw);
+    box-shadow: inset 0 max(1px, .1cqw) 0 rgba(255, 255, 255, .24), 0 .3cqw .9cqw rgba(24, 34, 66, .3);
+  }
+  :root[data-theme="haneul"] .dock { box-shadow: inset 0 max(1px, .1cqw) 0 rgba(255, 255, 255, .24), 0 .3cqw .9cqw rgba(24, 34, 66, .3); }
+  /* 지금 교시: 그 시각의 햇빛. 둥글게 감싸고 둘레가 은은하게 빛난다 */
+  :root[data-theme="haneul"] :is(.tt, .mock-list) .now { border-radius: 2.1cqw; box-shadow: 0 0 1.1cqw var(--sun-glow); }
+  :root[data-theme="haneul"] .deco-foot { width: 5.6cqw; }
+  :root[data-theme="haneul"] .deco-foot svg { overflow: visible; } /* 전깃줄은 그림 밖으로 이어져 오른쪽 단추들 뒤를 지난다 */
+  /* 움직이는 것: 해길 안의 작은 구름 둘이 아주 천천히 오가고(.sky-cloud), 전깃줄의 참새 하나가 가끔 폴짝 뛴다(.sky-hop). transform 만 바꾼다. 움직임을 줄이라고 한 기기에서는 멈춘다 */
+  #deco .sky-cloud { animation: sky-cloud 34s ease-in-out infinite alternate; }
+  @keyframes sky-cloud { from { transform: translateX(-.6px); } to { transform: translateX(.6px); } }
+  #deco-foot .sky-hop { animation: sky-hop 7.5s ease-in-out infinite; }
+  @keyframes sky-hop { 0%, 86%, 94%, 100% { transform: translateY(0); } 90% { transform: translateY(-1.5px); } }
+  @media (prefers-reduced-motion: reduce) { #deco .sky-cloud, #deco-foot .sky-hop { animation: none; } }
+  /* 가림판의 해 둘레 빛: 숨 쉬듯 아주 천천히 커졌다 작아진다. 움직임을 줄이라고 한 기기에서는 감춘다 */
+  .cv-move .cv-sun { border-radius: 50%; background: radial-gradient(circle, var(--c) 0, rgba(255, 255, 255, 0) 68%); opacity: .2; animation: cv-sun 7s ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  @keyframes cv-sun { from { opacity: .14; transform: scale(.84); } to { opacity: .44; transform: scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { .cv-move .cv-sun { display: none; } }
 
   /* 눈 오는 날: 실제로 눈이 올 때 저절로 켜진다(앱이 받은 날씨, 아래 weather). 눈구름 낀 겨울 하늘 빛 바탕에 성에 낀 유리 같은 판을 놓고,
      판 위쪽에는 눈이 소복이 얹힌다. 아래에는 눈 쌓인 언덕과 눈사람(아래 SNOWMAN). 눈이 그친 뒤에도 두 시간은 이 테마로 둔다 */
@@ -886,7 +1023,7 @@
      반에서 고를 때는 새 이름 없이 themeThanks 와 themeSnow 를 함께 참으로 적는다(아래 themeOf) */
   :root[data-theme="hangawi"] {
     color-scheme: light;
-    --page: #0d1022; --bg: #f4f0e6; --panel: #e9e3d5; --panel-2: #d6cfc0; --zone: var(--panel);
+    --page: #c9c3b6; --bg: #f4f0e6; --panel: #e9e3d5; --panel-2: #d6cfc0; --zone: var(--panel);
     --ink: #272440; --sub: #4b4863; --past: #6c6980; --line: rgba(39, 36, 64, .15);
     --butter: #7c3d0c; --on-butter: #272440; --pink: #952349; --on-pink: #ffffff;
     --sky: #22508a; --mint: #1f5a43; --lav: #553c98; --rose: #f0b5c0; --red: #b23a52;
@@ -1089,7 +1226,7 @@
   @keyframes cv-glow { from { opacity: .1; } to { opacity: .6; } }
   .cv-move .cv-lamp { border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .2; animation: cv-lamp calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
   @keyframes cv-lamp { from { opacity: .16; transform: scale(.78); } to { opacity: .8; transform: scale(1.12); } }
-  .cv-move .cv-sway { transform-origin: var(--ox) 100%; animation: cv-sway calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
+  .cv-move .cv-sway { transform-origin: var(--ox) var(--oy, 100%); animation: cv-sway calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
   @keyframes cv-sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
   .cv-move .cv-petal { opacity: 0; animation: cv-petal calc(var(--t) * 1s) linear calc(var(--at) * 1s) infinite; }
   @keyframes cv-petal {
@@ -1132,6 +1269,8 @@
     86% { opacity: var(--o); }
     100% { transform: translate3d(0, calc(var(--f) * 1cqw), 0); opacity: 0; }
   }
+  .cv-move .cv-breathe { transform-origin: 50% var(--oy); animation: cv-breathe 4.4s ease-in-out infinite alternate; }
+  @keyframes cv-breathe { from { transform: scale(1, 1); } to { transform: scale(1.008, 1.045); } }
   .cv-move .cv-bob { animation: cv-bob calc(var(--t) * 1s) ease-in-out calc(var(--at) * 1s) infinite alternate; }
   @keyframes cv-bob { from { transform: translate3d(0, -.26cqw, 0) rotate(calc(var(--r) * -1deg)); } to { transform: translate3d(0, .26cqw, 0) rotate(calc(var(--r) * 1deg)); } }
   @media (prefers-reduced-motion: reduce) {
@@ -1930,6 +2069,8 @@
       <option value="grid">모눈종이</option>
       <option value="sticker">스티커 (밝은 테마)</option>
       <option value="crayon">크레파스 (밝은 테마)</option>
+      <option value="catbox">상자 고양이</option>
+      <option value="haneul">하늘 (하루를 따라 바뀜)</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
@@ -2384,7 +2525,7 @@
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 아이콘으로 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>위쪽 "미니 게임"을 켜면 맨 아래 줄 오른쪽에 미니 게임 단추가 생기고, 누르면 공지 자리 위로 창이 뜹니다. 창 아래쪽의 ‹ › 를 누르거나 창 안에서 옆으로 밀면 낙서장, 뽑기, 오늘의 질문, 오목, 타이머 같은 것으로 넘어갑니다. 낙서장에서는 펜(분필, 만년필, 붓펜, 연필, 형광펜)과 꾸미기 펜, 지우개 두 가지(부분, 획), 올가미(둘러서 옮기기·크기·복제·빛깔 바꾸기), 도형, 도장, 레이저 포인터, 굵기, 색, 거울 그리기, 바탕 무늬를 고를 수 있고 무르기와 다시 하기가 됩니다. 펜으로 긋고 그대로 잠깐 멈추면 직선·동그라미·네모로 반듯해집니다. 미니 게임을 켜면 위쪽에 "보일 게임" 줄이 생기고, 체크를 뺀 것은 빠집니다. "닫기"나 단추를 다시 누르면 닫히고, 3분 동안 건드리지 않아도 닫힙니다(가고 있는 타이머는 그대로 두고, 닫아 두면 남은 시간이 단추 옆에 적힙니다). 입력 페이지에서 반마다 켜고 끄고, 보일 게임도 반마다 고릅니다.</li>
   <li>알림판을 왼쪽으로 밀거나 맨 아래 줄 오른쪽 끝의 달력 단추를 누르면 학급 달력이 나옵니다. 맨 아래 줄(설정, 앱)은 그대로 있습니다. 달력에는 낙서장과 같은 필기 도구로 글씨를 쓸 수 있고, 쓴 것은 달마다 그 칠판에만 남습니다. 날짜 칸에는 기념일, 머리줄의 D-day 일정, 수행평가, 가정통신문 제출일, 생일이 작게 적힙니다. 수업 중에는 알림판과 함께 가려지고, 10분 동안 건드리지 않으면 알림판으로 돌아갑니다.</li>
-  <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이, 스티커, 크레파스, 상자 고양이, 하늘 가운데 입력 페이지에서 반마다 고릅니다. 밤하늘에는 그 계절의 별자리가, 모눈종이에는 눈금자와 종이비행기가 그려집니다. 상자 고양이는 판마다 종이 상자이고 고양이가 그 위에 앉아 있습니다. 하늘은 하늘빛이 하루 일과를 따라 바뀌고(동틀 녘, 낮, 해 질 녘, 밤) 머리줄의 해가 교시를 따라 길을 갑니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다. 띠의 "확인"이나 맨 아래 오른쪽 "긴급 확인"을 누르면 공지의 "긴급"이 "긴급 ✓"로 바뀌고, 입력 페이지의 보낸 공지에 확인한 시각이 뜹니다.</li>
@@ -2423,7 +2564,7 @@
   }
   const SIMS = ["real", "morning", "break", "lunch", "class", "clean", "closing", "after"];
   // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마와 날씨 테마는 그때만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
-  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker", "crayon"];
+  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker", "crayon", "catbox", "haneul"];
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
@@ -2641,6 +2782,7 @@
   // 저장하는 이름은 처음 만든 테마(호두, 먹)의 것 그대로다: themeWalnut 이 조각보, themeInk 가 모눈종이다 (보안 규칙을 다시 고치지 않으려는 것)
   // 스티커는 새 이름을 쓰지 않고 themeNight 와 themeInk 를 함께 참으로 적는다(입력 페이지는 다른 테마를 고를 때 이 둘을 함께 적지 않는다). 이것을 모르는 예전 화면에서는 밤하늘로 보인다
   // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
+  // 상자 고양이는 themeNight·themeWalnut·themeInk 셋을, 하늘은 themeNight 와 themeWalnut 둘을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 스티커(상자 고양이)나 밤하늘(하늘)로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
   // 학교 축제(밤)는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   // 학교 축제(낮)는 themeSprout 와 themeBlossom 을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
@@ -2655,7 +2797,7 @@
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
-    const base = t ? t.base : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
+    const base = t ? t.base : on.themeNight === true && on.themeWalnut === true ? (on.themeInk === true ? "catbox" : "haneul") : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
     const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true, festday = on.themeSprout === true && on.themeBlossom === true;
     const dokdo = on.themeGrad === true && on.themeXmas === true, memorial = on.themeThanks === true && on.themeNewyear === true, rain = on.themeSnow === true && on.themeXmas === true;
     const liberty = on.themeNewyear === true && on.themeSnow === true;
@@ -4007,6 +4149,7 @@
     $("time").textContent = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
     $("date").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 ${days[t.getDay()]}요일`;
     pickTheme(); // 테마는 판의 틈과 모서리도 바꾸므로 자리를 재기 전에 먼저 정한다
+    paintSky(); // 하늘 테마는 하늘빛(과 판의 빛깔)이 시각을 따라 바뀐다
     renderNotices();
     renderMeals(now);
     renderRest();
@@ -4055,7 +4198,7 @@
   const CHALK_NAMES = ["흰색", "노랑", "분홍", "하늘색", "연두", "보라", "주황", "빨강", "파랑", "풀색"];
   const CHALK_NAMES_LIGHT = ["진한 보라", "귤색", "진분홍", "파랑", "초록", "보라", "주황", "빨강", "하늘색", "풀색"]; // 밝은 테마(스티커)의 종이에서 보이는 빛깔
   const chalkName = i => lightTheme() ? (i === 0 && INK_NAMES[document.documentElement.dataset.theme] || CHALK_NAMES_LIGHT[i]) : CHALK_NAMES[i];
-  const INK_NAMES = { crayon: "고동색", festday: "남색" }; // 밝은 테마마다 글자 빛깔의 이름
+  const INK_NAMES = { crayon: "고동색", festday: "남색", catbox: "고동색" }; // 밝은 테마마다 글자 빛깔의 이름
   const lightTheme = () => getComputedStyle(document.documentElement).colorScheme === "light";
   // 필기 도구(낙서장과 학급 달력이 함께 쓴다). 한 줄(획)은 { c 빛깔, w 굵기, t 도구, m 거울, p 점들, v 점마다의 굵기(만년필·붓) } 로 저장한다.
   // 예전 줄({ c, p })은 보통 굵기의 분필로 그린다. 굵기 번호 0~3 은 예전 그대로이고 4 가 가장 가늘다
@@ -7564,6 +7707,121 @@
         `<path d="M${n2(50 - R * .62)} ${n2(cy - R * .56)}A${n2(R * .86)} ${n2(R * .86)} 0 0 1 ${n2(50 - R * .1)} ${n2(cy - R * .86)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${n2(R * .08)}" stroke-linecap="round"/>`, ` data-main="1" data-tube="1"`);
     return [g, move];
   }
+  // 상자 고양이: 벽과 마룻바닥이 만나는 자리에 놓인 큰 상자, 그 안에서 턱을 걸치고 자는 치즈 고양이. 벽에는 고양이 디딤 선반 셋(맨 위에 아기 고양이, 맨 아래에 털실 뭉치).
+  // 자는 고양이는 숨 쉬듯 아주 조금 부풀었다 가라앉고, 상자 밖으로 늘어진 꼬리 끝이 천천히 흔들린다. 큰 타이머가 뜨면 남은 높이에 맞춰 상자를 줄이고 타이머에 닿는 선반은 뺀다
+  function coverCatbox({ H, y0, y1, band }) {
+    const k = Math.min(1, (y1 - y0) / 16.5), cx = 50, W = 27 * k, Hh = 8.8 * k, yb = c2(y1 - .15), yt = c2(yb - Hh), xl = c2(cx - W / 2), xr = c2(cx + W / 2);
+    const p = (x, y) => `${c2(cx + x * k)} ${c2(yt + y * k)}`; // 상자 가운데·앞면 위 끝에서 잰 자리
+    let g = `<ellipse cx="${cx}" cy="${c2(yb - .1)}" rx="${c2(W * .6)}" ry="${c2(.5 * k)}" fill="#0c0704" fill-opacity=".4"/>` +
+      `<g data-main="1" data-box="1" stroke-linejoin="round" stroke-linecap="round">` +
+      // 상자 속(뒤쪽 벽), 양옆으로 벌어진 날개
+      `<path d="M${p(-12.3, 0)}L${p(-10.9, -2.5)}H${c2(cx + 10.9 * k)}L${p(12.3, 0)}Z" fill="var(--box-in)"/>` +
+      `<path d="M${p(-13.5, 0)}L${p(-18.3, -3.5)}L${p(-15.7, -5.5)}L${p(-10.6, -1.9)}Z" fill="var(--box-flap)"/><path d="M${p(13.5, 0)}L${p(18.3, -3.5)}L${p(15.7, -5.5)}L${p(10.6, -1.9)}Z" fill="var(--box-flap)"/>` +
+      // 앞면: 가운데 테이프, 손잡이 구멍
+      `<rect x="${xl}" y="${yt}" width="${c2(W)}" height="${c2(Hh)}" rx="${c2(.5 * k)}" fill="var(--box)"/>` +
+      `<path d="M${xl} ${yt}H${xr}" fill="none" stroke="var(--box-in)" stroke-opacity=".4" stroke-width="${c2(.22 * k)}"/>` +
+      `<rect x="${c2(cx - 1.5 * k)}" y="${yt}" width="${c2(3 * k)}" height="${c2(3.3 * k)}" fill="var(--tape)" fill-opacity=".75"/>` +
+      `<ellipse cx="${cx}" cy="${c2(yt + 5.6 * k)}" rx="${c2(3.2 * k)}" ry="${c2(1.05 * k)}" fill="var(--box-in)"/></g>`;
+    // 자는 고양이(움직이는 조각): 둥근 등과 줄무늬, 앞면에 턱을 걸친 머리, 감은 눈, 앞면 밖으로 내민 앞발
+    const cat = `<g stroke-linejoin="round" stroke-linecap="round">` +
+      `<path d="M${p(-7, 0)}C${p(-6.4, -5)} ${p(8.4, -5.5)} ${p(10.4, 0)}Z" fill="var(--cat)"/>` +
+      `<path d="M${p(.2, -3.82)}q${c2(.3 * k)} ${c2(.6 * k)} ${c2(.06 * k)} ${c2(1.2 * k)}M${p(2.4, -3.86)}q${c2(.34 * k)} ${c2(.6 * k)} ${c2(.12 * k)} ${c2(1.2 * k)}M${p(4.6, -3.56)}q${c2(.36 * k)} ${c2(.56 * k)} ${c2(.16 * k)} ${c2(1.1 * k)}M${p(6.7, -2.86)}q${c2(.36 * k)} ${c2(.5 * k)} ${c2(.2 * k)} ${c2(.96 * k)}" fill="none" stroke="var(--cat-dark)" stroke-width="${c2(.42 * k)}"/>` +
+      `<path d="M${p(-10.9, -2.2)}L${p(-10.7, -4.6)}L${p(-8.9, -3.4)}Z" fill="var(--cat)" stroke="var(--cat)" stroke-width="${c2(.3 * k)}"/><path d="M${p(-5.1, -2.2)}L${p(-5.3, -4.6)}L${p(-7.1, -3.4)}Z" fill="var(--cat)" stroke="var(--cat)" stroke-width="${c2(.3 * k)}"/>` +
+      `<path d="M${p(-10.45, -2.7)}L${p(-10.35, -3.85)}L${p(-9.5, -3.25)}Z" fill="var(--cat-nose)"/><path d="M${p(-5.55, -2.7)}L${p(-5.65, -3.85)}L${p(-6.5, -3.25)}Z" fill="var(--cat-nose)"/>` +
+      `<ellipse cx="${c2(cx - 8 * k)}" cy="${c2(yt - 1.25 * k)}" rx="${c2(3.2 * k)}" ry="${c2(2.5 * k)}" fill="var(--cat)"/>` +
+      `<path d="M${p(-8.7, -3.62)}v${c2(.6 * k)}M${p(-8, -3.72)}v${c2(.78 * k)}M${p(-7.3, -3.62)}v${c2(.6 * k)}" fill="none" stroke="var(--cat-dark)" stroke-width="${c2(.38 * k)}"/>` +
+      `<ellipse cx="${c2(cx - 8 * k)}" cy="${c2(yt - .42 * k)}" rx="${c2(1.62 * k)}" ry="${c2(1.05 * k)}" fill="var(--cat-cream)"/>` +
+      `<path d="M${p(-9.9, -1.5)}q${c2(.6 * k)} ${c2(.52 * k)} ${c2(1.2 * k)} 0M${p(-7.3, -1.5)}q${c2(.6 * k)} ${c2(.52 * k)} ${c2(1.2 * k)} 0" fill="none" stroke="var(--cat-line)" stroke-width="${c2(.2 * k)}"/>` +
+      `<path d="M${p(-8.3, -.92)}h${c2(.6 * k)}l${c2(-.3 * k)} ${c2(.36 * k)}Z" fill="var(--cat-nose)" stroke="var(--cat-nose)" stroke-width="${c2(.1 * k)}"/>` +
+      `<path d="M${p(-8, -.52)}v${c2(.2 * k)}q${c2(-.32 * k)} ${c2(.4 * k)} ${c2(-.72 * k)} ${c2(.1 * k)}M${p(-8, -.32)}q${c2(.32 * k)} ${c2(.4 * k)} ${c2(.72 * k)} ${c2(.1 * k)}" fill="none" stroke="var(--cat-line)" stroke-width="${c2(.16 * k)}"/>` +
+      `<rect x="${c2(cx - 4.3 * k)}" y="${c2(yt - .5 * k)}" width="${c2(2.2 * k)}" height="${c2(2.5 * k)}" rx="${c2(1.05 * k)}" fill="var(--cat-cream)"/>` +
+      `<path d="M${p(-3.6, 1.5)}v${c2(.4 * k)}M${p(-2.8, 1.5)}v${c2(.4 * k)}" fill="none" stroke="var(--cat-line)" stroke-opacity=".5" stroke-width="${c2(.12 * k)}"/></g>`;
+    const px = cx - 12 * k, py = yt - 6.4 * k, pw = 23.4 * k, ph = 8.9 * k;
+    let move = coverPiece("cv-breathe", px, py, pw, ph, `--oy:${c2(6.4 / 8.9 * 100)}%`, cat, ` data-cat="sleep" data-main="1"`);
+    // 꼬리 끝: 상자 오른쪽에서 앞면 밖으로 늘어져 있다
+    const tx = cx + 9.6 * k, tail = `<path d="M${c2(tx)} ${c2(yt - .9 * k)}C${c2(tx + 1.9 * k)} ${c2(yt - .4 * k)} ${c2(tx + .1 * k)} ${c2(yt + 1.9 * k)} ${c2(tx + 1.1 * k)} ${c2(yt + 3.5 * k)}" fill="none" stroke="var(--cat)" stroke-width="${c2(1.15 * k)}" stroke-linecap="round"/>` +
+      `<path d="M${c2(tx + .86 * k)} ${c2(yt + 2.9 * k)}L${c2(tx + 1.1 * k)} ${c2(yt + 3.5 * k)}" fill="none" stroke="var(--cat-dark)" stroke-width="${c2(1.15 * k)}" stroke-linecap="round"/>`;
+    move += coverPiece("cv-sway", tx - 1.2 * k, yt - 1.6 * k, 4.2 * k, 6 * k, `--ox:38%;--oy:8%;--t:5.2;--at:-1.4`, tail, ` data-cat="tail"`);
+    // 벽의 디딤 선반 셋: 오른쪽 위로 올라가는 계단. 맨 아래에 털실 뭉치, 맨 위에 아기 고양이
+    const shelf = (x, y, w) => `<path d="M${x + 1.4} ${c2(y + .62)}v1.7l1.9 -1.7ZM${x + w - 1.4} ${c2(y + .62)}v1.7l-1.9 -1.7Z" fill="#4a3427"/><rect x="${x}" y="${c2(y)}" width="${w}" height=".62" rx=".2" fill="#75543b"/>`;
+    const steps = [[70.5, y1 - 9.6], [79.3, y1 - 16.4], [88.1, y1 - 23.2]].map(([x, y], i) => ({ x, y: c2(y), i })).filter(s => s.y > COVER_TOP + 5 && coverClear(band, s.y - 1.6, 2.6));
+    for (const s of steps) {
+      let on = "";
+      if (s.i === 0) on = `<circle cx="${c2(s.x + 4.6)}" cy="${c2(s.y - 1.22)}" r="1.25" fill="#c58d86"/><path d="M${s.x + 3.6} ${c2(s.y - 1.7)}q1 -.5 2 .1M${s.x + 3.5} ${c2(s.y - 1.1)}q1.1 -.6 2.3 .2M${s.x + 3.9} ${c2(s.y - .5)}q.8 -.4 1.6 .1" fill="none" stroke="#a46f69" stroke-width=".16" stroke-linecap="round"/>` +
+        `<path d="M${s.x + 5.7} ${c2(s.y - .7)}C${s.x + 6.9} ${c2(s.y - .2)} ${s.x + 6.3} ${c2(s.y + 1.5)} ${s.x + 7.1} ${c2(s.y + 2.6)}" fill="none" stroke="#c58d86" stroke-width=".16" stroke-linecap="round"/>`;
+      if (s.i === 2) on = `<g transform="translate(${s.x + 4.9} ${s.y})" stroke-linejoin="round" stroke-linecap="round">` +
+        `<path d="M1.5 -.2C2.5 -.3 2.9 -.9 2.7 -1.7" fill="none" stroke="var(--kit-patch)" stroke-width=".42"/>` +
+        `<path d="M-1.35 0C-1.55 -1.5 -.9 -2.7 0 -2.7C.9 -2.7 1.55 -1.5 1.35 0Z" fill="var(--kit)"/>` +
+        `<path d="M-.95 -3.3L-.9 -4.3L-.2 -3.75Z" fill="var(--kit)" stroke="var(--kit)" stroke-width=".12"/><path d="M.95 -3.3L.9 -4.3L.2 -3.75Z" fill="var(--kit-patch)" stroke="var(--kit-patch)" stroke-width=".12"/>` +
+        `<ellipse cy="-3.02" rx="1.08" ry=".88" fill="var(--kit)"/><path d="M.1 -3.86C.7 -3.9 1.08 -3.5 1.08 -3.02C1.08 -2.8 1 -2.6 .86 -2.46C.4 -2.7 .1 -3.3 .1 -3.86Z" fill="var(--kit-patch)"/>` +
+        `<circle cx="-.4" cy="-3.05" r=".13" fill="var(--cat-line)"/><circle cx=".42" cy="-3.05" r=".13" fill="var(--cat-line)"/><path d="M-.08 -2.78h.18l-.09 .11Z" fill="var(--cat-nose)"/></g>`;
+      g += `<g data-scatter="1" data-step="${s.i}" opacity=".86">${shelf(s.x, s.y, 9)}${on}</g>`;
+    }
+    return [g, move];
+  }
+  // 하늘: 어둑하게 가라앉힌 하늘에 오늘 일과의 해길을 크게 건다. 동네 지붕 위로 반원 길이 지나고, 길에는 교시마다 눈금과 숫자(지금 교시는 햇빛 빛깔),
+  // 해는 지금 자리에서 은은하게 빛난다. 밤에는 달이 같은 길을 가고 별이 반짝인다. 아래에는 지붕과 전봇대, 전깃줄의 그림자. 구름 몇 점이 아주 천천히 흐른다
+  function coverHaneul({ H, y0, y1, band, t }) {
+    const s = skyNow(t), ps = periods(), room = y1 - y0, base = c2(y1 - .9), rise = c2(Math.max(4, Math.min(room - 7.8, 20))), W = 68, cx = 50;
+    const at = u => [cx - W / 2 * Math.cos(Math.PI * u), base - rise * Math.sin(Math.PI * u)];
+    const out = u => { const a = Math.PI * u, nx = -Math.cos(a) / (W / 2), ny = -Math.sin(a) / rise, d = Math.hypot(nx, ny); return [nx / d, ny / d]; }; // 길의 바깥쪽
+    const arc = (u0, u1) => { const [ax, ay] = at(u0), [bx, by] = at(u1); return `M${c2(ax)} ${c2(ay)}A${W / 2} ${rise} 0 0 1 ${c2(bx)} ${c2(by)}`; };
+    const [sx, sy] = at(s.u);
+    let g = "", move = "";
+    // 구름(낮): 길 바깥 위 두 구석과 길 안쪽에 하나씩. 타이머가 가리는 높이는 비운다
+    const cloud = (x, y, w, o, t2, d) => coverClear(band, y, w * .3) && y - w * .34 > COVER_TOP ? coverPiece("cv-drift", x - d, y - w * .36, w + d * 2, w * .4, `--d:${d};--t:${t2};--at:${skyBeat(t2 * 2)}`,
+      `<g fill="var(--sky-cloud)" opacity="${o}"><rect x="${c2(x)}" y="${c2(y - w * .17)}" width="${c2(w)}" height="${c2(w * .17)}" rx="${c2(w * .085)}"/>` +
+      `<ellipse cx="${c2(x + w * .36)}" cy="${c2(y - w * .2)}" rx="${c2(w * .2)}" ry="${c2(w * .16)}"/><ellipse cx="${c2(x + w * .62)}" cy="${c2(y - w * .17)}" rx="${c2(w * .17)}" ry="${c2(w * .12)}"/></g>`, ` data-cloud="1"`) : "";
+    if (!s.night) move += cloud(5, base - rise - .4, 10.5, .15, 46, 1.2) + cloud(84.5, base - rise * .82, 9, .12, 58, 1) + (rise >= 11 ? cloud(41, base - rise * .3, 12, .11, 52, 1.4) : "");
+    else {
+      // 별(밤): 큰 것은 반짝이는 조각으로, 작은 것은 멈춘 점으로
+      const rand = coverRand(41);
+      let dots = "";
+      for (let i = 0; i < 22; i++) {
+        const x = 5 + rand() * 90, y = y0 + .6 + rand() * Math.max(2, room - 5), big = i % 4 === 0;
+        if (!coverClear(band, y, 1.2) || Math.hypot((x - sx) / 5, (y - sy) / 5) < 1) continue;
+        if (big) move += coverPiece("cv-tw", x - 1, y - 1, 2, 2, `--t:${c2(3.2 + i * 1.7 % 3)};--at:${c2(-(i * 2.3 % 5))}`, `<path d="${sparkle(x, y, .8)}" fill="var(--ink)" opacity=".8"/>`, ` data-star="1"`);
+        else dots += `<circle cx="${c2(x)}" cy="${c2(y)}" r=".16" fill="var(--ink)" opacity=".5"/>`;
+      }
+      g += `<g data-scatter="1">${dots}</g>`;
+    }
+    // 해길: 지평선, 갈 길(점선), 지나온 길(실선), 교시의 눈금과 숫자
+    let path = `<path d="M${cx - W / 2 - 4} ${base}H${cx + W / 2 + 4}" fill="none" stroke="var(--ink)" stroke-opacity=".2" stroke-width=".1" stroke-linecap="round"/>` +
+      `<path d="${arc(0, 1)}" fill="none" stroke="var(--ink)" stroke-opacity=".32" stroke-width=".12" stroke-dasharray=".5 .7" stroke-linecap="round"/>` +
+      (s.u > .01 ? `<path d="${arc(0, s.u)}" fill="none" stroke="var(--ink)" stroke-opacity=".5" stroke-width=".17" stroke-linecap="round"/>` : ``);
+    if (!s.night) {
+      const span = s.set - s.rise;
+      ps.forEach((p, i) => {
+        const u = (p.start - s.rise) / span;
+        if (u <= .02 || u >= .98) return;
+        const [x, y] = at(u), [nx, ny] = out(u), on = s.now >= p.start && s.now < p.end, done = s.now >= p.end;
+        path += `<path d="M${c2(x - nx * .55)} ${c2(y - ny * .55)}L${c2(x + nx * .55)} ${c2(y + ny * .55)}" fill="none" stroke="${on ? "var(--hl)" : "var(--ink)"}" stroke-opacity="${on ? 1 : .55}" stroke-width=".16" stroke-linecap="round"/>` +
+          `<text x="${c2(x + nx * 3.5)}" y="${c2(y + ny * 3.5 + .62)}" font-size="1.75" text-anchor="middle" fill="${on ? "var(--hl)" : "var(--ink)"}" opacity="${on ? 1 : done ? .72 : .48}"${on ? ` font-weight="bold" data-now="${i + 1}"` : ``}>${i + 1}</text>`;
+      });
+      // 해: 둘레의 빛은 숨 쉬듯 커졌다 작아지는 조각으로 올린다
+      path += `<circle cx="${c2(sx)}" cy="${c2(sy)}" r="2.15" fill="var(--sun)" opacity=".94" data-sun="${Math.round(s.u * 100)}"/>`;
+      move += coverPiece("cv-sun", sx - 5.2, sy - 5.2, 10.4, 10.4, `--c:var(--sun);--at:${skyBeat(14)}`, "", ` data-halo="1"`);
+    } else {
+      path += `<path d="M0 -2.05A2.05 2.05 0 0 0 0 2.05A1.25 2.05 0 0 1 0 -2.05Z" transform="translate(${c2(sx)} ${c2(sy)}) rotate(-24)" fill="var(--moon)" opacity=".92" data-moon="1"/>`;
+    }
+    g += `<g data-main="1" data-sunpath="${s.mode}">${path}</g>`;
+    // 동네: 지붕들(박공지붕, 평지붕과 물탱크), 밤에는 불 켜진 창. 전봇대 넷과 그 사이에 늘어진 전깃줄
+    const rand = coverRand(23), tone = "#0a0f22";
+    let town = "", lights = "", x = -1.5;
+    while (x < 101) {
+      const w = 3.6 + rand() * 4, h = 3.4 + rand() * 4.6, top = H - h, kind = rand();
+      town += kind < .36 ? `M${c2(x)} ${H}V${c2(top + 1.1)}L${c2(x + w / 2)} ${c2(top)}L${c2(x + w)} ${c2(top + 1.1)}V${H}Z`
+        : `M${c2(x)} ${H}V${c2(top)}H${c2(x + w)}V${H}Z` + (kind > .78 ? `M${c2(x + w * .55)} ${c2(top)}v-.95h1.25v.95Z` : ``);
+      if (s.night && rand() < .7) lights += `<rect x="${c2(x + w * (.2 + rand() * .45))}" y="${c2(top + 1.6 + rand() * 1.2)}" width=".62" height=".5" fill="#f3d58c" opacity="${c2(.45 + rand() * .4)}"/>`;
+      x += w + (rand() < .3 ? .5 + rand() * 1.2 : 0);
+    }
+    const poles = [8.5, 35.5, 64.5, 91.5], py = c2(H - 13.4);
+    const wires = [-18.5, ...poles, 118.5].map((p, i, a) => i ? `M${a[i - 1]} ${c2(py + .55)}Q${c2((a[i - 1] + p) / 2)} ${c2(py + 2.5)} ${p} ${c2(py + .55)}M${a[i - 1]} ${c2(py + 1.25)}Q${c2((a[i - 1] + p) / 2)} ${c2(py + 3.3)} ${p} ${c2(py + 1.25)}` : ``).join("");
+    g += `<g data-town="1"><path d="${wires}" fill="none" stroke="${tone}" stroke-opacity=".7" stroke-width=".09"/>` +
+      poles.map(p => `<path d="M${p - .17} ${py}h.34V${H}h-.34ZM${p - 1.2} ${c2(py + .4)}h2.4v.3h-2.4ZM${p - .95} ${c2(py + 1.1)}h1.9v.3h-1.9Z" fill="${tone}" fill-opacity=".86"/>`).join("") +
+      `<path d="${town}" fill="${tone}" fill-opacity=".82"/>${lights}</g>`;
+    return [g, move];
+  }
   const COVERS = {
     chalk: { draw: coverChalk, key: t => [t.getMonth(), t.getDate(), classAt(nowMin())].join(".") },
     night: { draw: coverNight, key: t => skyOf(t.getMonth()) },
@@ -7571,6 +7829,8 @@
     grid: { draw: coverGrid },
     sticker: { draw: coverSticker },
     crayon: { draw: coverCrayon },
+    catbox: { draw: coverCatbox },
+    haneul: { draw: coverHaneul, key: t => skyKey(t) },
     xmas: { draw: coverXmas, key: t => t.getMonth() === 11 ? t.getDate() : 0 },
     newyear: { draw: coverNewyear },
     grad: { draw: coverGrad },
@@ -7611,6 +7871,164 @@
     box.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-cover="${name}" data-room="${c2(y0)} ${c2(y1)}">${still}</svg>` +
       (move ? `<div class="cv-move" data-move="${name}">${move}</div>` : ``); // 움직이는 조각은 큰 그림 위에 따로 올린다
   }
+  // ---- 상자 고양이 테마: 머리줄의 빈 곳에서, 맨 윗줄 상자(판) 위에 식빵 자세로 앉은 치즈 고양이 ----
+  // 길이의 단위는 칠판 너비의 1%. 고양이는 상자 윗면에 발이 닿게 놓는다: 맨 윗줄 판들의 자리를 재서(catRow), 머리줄의 빈 곳 아래에 있는 판 가운데 고양이가 온전히 올라가는 자리를 고른다
+  const catRow = () => {
+    const deco = $("deco").getBoundingClientRect(), body = document.querySelector(".body").getBoundingClientRect();
+    if (!deco.width || !body.width) return null;
+    const u = x => (x - deco.left) / deco.width * 100;
+    const zones = [...document.querySelectorAll("#widget .zone")].map(z => z.getBoundingClientRect())
+      .filter(r => r.width > 0 && Math.abs(r.top - body.top) < deco.width * .004).map(r => [u(r.left), u(r.right)]).sort((a, b) => b[1] - a[1]);
+    return { top: (body.top - deco.top) / deco.width * 100, zones };
+  };
+  const catKey = () => { const r = catRow(); return r ? [r.top.toFixed(2), ...r.zones.map(z => z.map(v => v.toFixed(1)).join("~"))].join("|") : ""; };
+  const CAT_K = 1.16, CAT_LEFT = 2.95 * CAT_K, CAT_RIGHT = 4.05 * CAT_K; // 고양이 크기(발밑을 축으로 키운다), 몸 가운데에서 왼쪽 끝(귀·수염)과 오른쪽 끝(꼬리)까지
+  function boxCat(from, to) {
+    const row = catRow(), n2 = v => +v.toFixed(2);
+    if (!row) return "";
+    let x = null; // 고양이 몸 가운데
+    for (const [l, r] of row.zones) { const lo = Math.max(from, l + .6) + CAT_LEFT, hi = Math.min(to, r - .6) - CAT_RIGHT; if (hi >= lo) { x = hi; break; } }
+    if (x === null) return "";
+    const g = n2(row.top - .34); // 상자 윗면의 위 끝
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(${n2(x)} ${g}) scale(${CAT_K})" data-cat="loaf">` +
+      `<ellipse cx=".3" cy="-.03" rx="3" ry=".11" fill="#2b1c12" fill-opacity=".3"/>` +
+      // 꼬리: 몸 오른쪽에서 윗면을 따라 뻗다가 끝이 살짝 들린다
+      `<g class="cat-tail" style="transform-origin:2.2px -.4px"><path d="M2.2 -.4C3 -.34 3.5 -.3 3.62 -.92" fill="none" stroke="var(--cat)" stroke-width=".52"/><path d="M3.57 -.66L3.62 -.92" fill="none" stroke="var(--cat-dark)" stroke-width=".52"/></g>` +
+      // 몸(식빵), 등 줄무늬, 가슴 털, 모아 넣은 앞발
+      `<path d="M-2.5 0C-2.78 -.95 -2.5 -1.95 -1.5 -2.2C-.55 -2.42 .95 -2.42 1.75 -2.12C2.62 -1.78 2.88 -.8 2.6 0Z" fill="var(--cat)"/>` +
+      `<path d="M.5 -2.36q.14 .34 .02 .66M1.16 -2.29q.16 .32 .04 .64M1.8 -2.08q.16 .28 .06 .56" fill="none" stroke="var(--cat-dark)" stroke-width=".2"/>` +
+      `<path d="M-2.08 -1.2C-2.14 -.3 -.56 -.3 -.62 -1.2Z" fill="var(--cat-cream)"/>` +
+      `<ellipse cx="-1.86" cy="-.15" rx=".46" ry=".2" fill="var(--cat-cream)"/><ellipse cx="-.84" cy="-.15" rx=".46" ry=".2" fill="var(--cat-cream)"/>` +
+      // 귀(오른쪽 귀는 가끔 턴다), 머리, 이마 줄무늬
+      `<path d="M-2.5 -2.42L-2.38 -3.5L-1.62 -2.96Z" fill="var(--cat)" stroke="var(--cat)" stroke-width=".14"/><path d="M-2.3 -2.66L-2.25 -3.16L-1.9 -2.9Z" fill="var(--cat-nose)"/>` +
+      `<g class="cat-ear" style="transform-origin:-.72px -2.6px"><path d="M-.2 -2.42L-.32 -3.5L-1.08 -2.96Z" fill="var(--cat)" stroke="var(--cat)" stroke-width=".14"/><path d="M-.4 -2.66L-.45 -3.16L-.8 -2.9Z" fill="var(--cat-nose)"/></g>` +
+      `<ellipse cx="-1.35" cy="-2.02" rx="1.3" ry="1.07" fill="var(--cat)"/>` +
+      `<path d="M-1.63 -3.02v.26M-1.35 -3.07v.34M-1.07 -3.02v.26" fill="none" stroke="var(--cat-dark)" stroke-width=".17"/>` +
+      // 주둥이, 눈(가끔 깜빡인다), 코와 입, 수염
+      `<ellipse cx="-1.35" cy="-1.66" rx=".68" ry=".45" fill="var(--cat-cream)"/>` +
+      `<g class="cat-eyes" style="transform-origin:-1.35px -2.12px" fill="var(--cat-line)"><ellipse cx="-1.88" cy="-2.12" rx=".13" ry=".18"/><ellipse cx="-.82" cy="-2.12" rx=".13" ry=".18"/></g>` +
+      `<path d="M-1.47 -1.86h.24l-.12 .15Z" fill="var(--cat-nose)" stroke="var(--cat-nose)" stroke-width=".05"/>` +
+      `<path d="M-1.35 -1.7v.1q-.13 .17 -.3 .04M-1.35 -1.6q.13 .17 .3 .04" fill="none" stroke="var(--cat-line)" stroke-width=".07"/>` +
+      `<path d="M-2.04 -1.72l-.5 -.1M-2.04 -1.6l-.48 .07M-.66 -1.72l.5 -.1M-.66 -1.6l.48 .07" fill="none" stroke="var(--cat-cream)" stroke-opacity=".75" stroke-width=".05"/>` +
+      `</g></svg>`;
+  }
+  // 아래 구석: 날개를 벌린 작은 상자에서 귀와 눈만 내밀고 내다보는 아기 고양이
+  const KITTEN_BOX = `<svg viewBox="0 0 46 31" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">` +
+    `<ellipse cx="23" cy="29.6" rx="19" ry="1.2" fill="#0c0704" fill-opacity=".35"/>` +
+    `<path d="M10 16L12.4 11.4H33.6L36 16Z" fill="var(--box-in)"/>` +
+    `<path d="M8 16L2.4 11.2L5.6 8.6L12 13.4Z" fill="var(--box-flap)"/><path d="M38 16L43.6 11.2L40.4 8.6L34 13.4Z" fill="var(--box-flap)"/>` +
+    // 아기 고양이: 귀, 머리 위쪽, 한쪽 귀와 눈가의 얼룩, 눈
+    `<path d="M14.6 12.4L15.2 5.2L20 9.4Z" fill="var(--kit)" stroke="var(--kit)" stroke-width=".8"/><path d="M31.4 12.4L30.8 5.2L26 9.4Z" fill="var(--kit-patch)" stroke="var(--kit-patch)" stroke-width=".8"/>` +
+    `<path d="M16 11.2L16.4 7.6L18.8 9.8Z" fill="var(--cat-nose)"/><path d="M30 11.2L29.6 7.6L27.2 9.8Z" fill="var(--cat-nose)"/>` +
+    `<path d="M13.6 16.4C13.6 8.8 32.4 8.8 32.4 16.4Z" fill="var(--kit)"/><path d="M24.6 10.9C28.6 10.4 32.4 12.6 32.4 16.4H25.2C24 14.6 23.8 12.4 24.6 10.9Z" fill="var(--kit-patch)"/>` +
+    `<circle cx="18.9" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="27.1" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="19.3" cy="13.1" r=".36" fill="#fff"/><circle cx="27.5" cy="13.1" r=".36" fill="#fff"/>` +
+    // 상자 앞면과 손잡이 구멍. 앞면 위 끝에 올린 두 앞발
+    `<rect x="8" y="16" width="30" height="13.4" rx=".9" fill="var(--box)"/><path d="M8 16H38" fill="none" stroke="var(--box-in)" stroke-opacity=".45" stroke-width=".5"/>` +
+    `<ellipse cx="23" cy="23.4" rx="4.1" ry="1.5" fill="var(--box-in)"/>` +
+    `<ellipse cx="16.6" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/><ellipse cx="29.4" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/></svg>`;
+  // ---- 하늘 테마: 하루 일과를 따라 바뀌는 하늘 ----
+  // 하늘빛의 표. 한 줄이 [하늘 위, 가운데, 지평선, 판, 지금 교시(햇빛), 해]. 낮은 여섯 때, 밤은 네 때를 정해 두고 그 사이는 섞는다.
+  // 낮의 하늘 위쪽은 짙은 남색 글자가, 밤의 하늘 위쪽은 흰 글자가 또렷이 읽히는 밝기로만 골랐다(낮과 밤 사이는 섞지 않고 한 번에 넘어간다)
+  const SKY_DAY = [
+    ["#cbbfd8", "#e8c6c6", "#f5d3ad", "#3c3b5c", "#ffd0a6", "#ff9a6b"], // 동틀 녘: 1교시 70분 전
+    ["#a9c4e0", "#c4d8e8", "#e6e7da", "#2f3e5b", "#ffe9a8", "#ffc04d"], // 아침: 1교시가 시작할 때
+    ["#9fc0e0", "#b9d4ea", "#d9e6ee", "#2c3d5c", "#fff1bf", "#ffd04f"], // 한낮: 1교시와 청소 시간의 한가운데
+    ["#a6bfdc", "#cbd4dc", "#eddcbe", "#303d59", "#ffe39a", "#ffc24a"], // 오후
+    ["#b9bdd6", "#e4cab6", "#f3c68c", "#3a3a57", "#ffc873", "#ffa544"], // 청소 시간
+    ["#c4b1cf", "#e9b1a0", "#f1a66f", "#41354f", "#ff9f63", "#ff7d4d"], // 해 질 녘: 종례가 끝나고 한 시간 뒤
+  ];
+  const SKY_NIGHT = [
+    ["#2a2f5e", "#523c6a", "#6e4660", "#302c50", "#f1ead0", "#f1ead0"], // 땅거미
+    ["#171e44", "#262a58", "#3e3660", "#272b50", "#f1ead0", "#f1ead0"],
+    ["#0d1330", "#111a3a", "#182245", "#232c4e", "#f1ead0", "#f1ead0"], // 한밤
+    ["#232a56", "#4c3f6d", "#6a4763", "#2c2b4f", "#f1ead0", "#f1ead0"], // 새벽
+  ];
+  const skyRgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const skyMix = (a, b, k) => "#" + skyRgb(a).map((x, i) => Math.round(x + (skyRgb(b)[i] - x) * k).toString(16).padStart(2, "0")).join("");
+  // 지금 하늘: 낮인지 밤인지(mode), 빛깔 여섯(tones), 해나 달이 길의 어디쯤 왔는지(u: 0 은 뜨는 곳, 1 은 지는 곳), 해가 뜨고 지는 시각(분)
+  function skyNow(t) {
+    const now = t.getHours() * 60 + t.getMinutes(), ps = periods(), s = sched();
+    const first = Math.min(600, Math.max(420, ps.length ? ps[0].start : 520)), rise = first - 70;
+    const clean = Math.max(first + 240, mins(s.clean)), set = Math.min(1260, Math.max(clean + 40, mins(s.closingEnd) + 60)), noon = (first + clean) / 2;
+    const blend = (rows, stops, at) => {
+      let i = 0;
+      while (i < stops.length - 2 && at >= stops[i + 1]) i++;
+      const k = Math.min(1, Math.max(0, (at - stops[i]) / (stops[i + 1] - stops[i])));
+      return rows[i].map((c, j) => skyMix(c, rows[i + 1][j], k));
+    };
+    if (now >= rise && now < set) {
+      const u = (now - rise) / (set - rise);
+      return { mode: u < .1 || u > .86 ? "dusk" : "day", night: false, u, rise, set, now, tones: blend(SKY_DAY, [rise, first, noon, noon + (clean - noon) * .55, clean, set], now) };
+    }
+    const len = 1440 - (set - rise), m = (now - set + 1440) % 1440; // 밤의 길이와, 해가 지고 지난 시간
+    return { mode: "night", night: true, u: m / len, rise, set, now, tones: blend([SKY_NIGHT[0], SKY_NIGHT[1], SKY_NIGHT[2], SKY_NIGHT[2], SKY_NIGHT[3]], [0, 50, 130, len - 75, len], m) };
+  }
+  // 그림을 다시 그릴 때를 정하는 열쇠: 해가 1분만큼 움직였거나 교시가 바뀌었을 때
+  const skyKey = t => { const s = skyNow(t); return [s.mode, Math.round(s.u * 1440), periods().filter(p => s.now >= p.start).length].join("."); };
+  // 하늘빛을 칠한다. render 가 테마를 정한 바로 뒤에 부른다. 다른 테마로 바뀌면 써 둔 값을 지운다
+  const SKY_VARS = ["--sky-top", "--sky-mid", "--sky-low", "--panel", "--hl", "--sun", "--sun-glow"];
+  let skyPaint = "";
+  function paintSky() {
+    const root = document.documentElement;
+    if (themeNow() !== "haneul") {
+      if (skyPaint) { SKY_VARS.forEach(v => root.style.removeProperty(v)); delete root.dataset.sky; skyPaint = ""; }
+      return;
+    }
+    const s = skyNow(nowDate()), glow = s.night ? "rgba(241, 234, 208, .13)" : `rgba(${skyRgb(s.tones[4]).join(", ")}, .5)`, key = s.mode + s.tones.join("");
+    if (key === skyPaint) return;
+    skyPaint = key;
+    s.tones.concat(glow).forEach((c, i) => root.style.setProperty(SKY_VARS[i], c));
+    root.dataset.sky = s.mode;
+  }
+  // 가림판과 머리줄 그림이 다시 그려져도 구름이 제자리에서 이어 움직이도록, 시계에서 박자를 얻는다(주기 초 → 이미 지난 초)
+  const skyBeat = period => -(clock().getTime() / 1000 % period).toFixed(1);
+  // 머리줄의 빈 곳: 오늘의 해길. 지평선 위의 반원 길에 교시마다 점을 찍고(시작한 교시는 채운 점), 해가 지금 자리에 놓인다. 지나온 길은 실선, 갈 길은 점선.
+  // 밤에는 달이 같은 길을 가고 길 안에 별이 뜬다. 낮에는 길 안에 작은 구름 둘. 길이의 단위는 칠판 너비의 1%
+  function sunPath(from, to) {
+    const room = to - from, board = document.querySelector(".board"), n2 = v => +v.toFixed(2), s = skyNow(nowDate());
+    if (room < 9) { board.style.setProperty("--sun-x", "-50%"); return ""; }
+    const W = Math.min(room - 2.6, 38), cx = (from + to) / 2, base = 4.72, rise = 3.56, R = .7;
+    const at = u => [cx - W / 2 * Math.cos(Math.PI * u), base - rise * Math.sin(Math.PI * u)];
+    const arc = (u0, u1) => { const [ax, ay] = at(u0), [bx, by] = at(u1); return `M${n2(ax)} ${n2(ay)}A${n2(W / 2)} ${rise} 0 0 1 ${n2(bx)} ${n2(by)}`; };
+    const [sx, sy] = at(s.u), deco = $("deco").getBoundingClientRect(), b = board.getBoundingClientRect();
+    if (b.width) { // 해 둘레의 빛은 바탕(.board::before)이 그린다
+      board.style.setProperty("--sun-x", `${((deco.left + sx / 100 * deco.width - b.left - board.clientLeft) / board.clientWidth * 100).toFixed(1)}%`);
+      board.style.setProperty("--sun-y", `${((deco.top + sy / 100 * deco.width - b.top - board.clientTop) / board.clientHeight * 100).toFixed(1)}%`);
+    }
+    let g = `<defs><clipPath id="sky-above"><rect x="${n2(cx - W / 2 - 2)}" y="-1" width="${n2(W + 4)}" height="${n2(base + 1)}"/></clipPath></defs>` +
+      `<path d="M${n2(cx - W / 2 - .9)} ${base}H${n2(cx + W / 2 + .9)}" fill="none" stroke="var(--on-sky-sub)" stroke-opacity=".5" stroke-width=".07" stroke-linecap="round"/>` +
+      `<path d="${arc(0, 1)}" fill="none" stroke="var(--on-sky-sub)" stroke-opacity=".42" stroke-width=".07" stroke-dasharray=".22 .3" stroke-linecap="round"/>` +
+      (s.u > .01 ? `<path d="${arc(0, s.u)}" fill="none" stroke="var(--on-sky-sub)" stroke-opacity=".62" stroke-width=".08" stroke-linecap="round"/>` : ``);
+    if (s.night) {
+      // 별: 길 안에 흩어 둔다. 큰 것 둘은 네 갈래 별
+      [[-.33, .34, 0], [-.2, .62, 1], [-.06, .3, 0], [.07, .7, 0], [.19, .42, 1], [.31, .22, 0], [.02, .5, 0]].forEach(([dx, h, big]) => {
+        const x = cx + dx * W, y = base - h * rise;
+        g += big ? `<path d="${sparkle(x, y, .34)}" fill="var(--on-sky)" opacity=".8"/>` : `<circle cx="${n2(x)}" cy="${n2(y)}" r=".09" fill="var(--on-sky)" opacity=".7"/>`;
+      });
+      // 달: 초승달
+      g += `<g clip-path="url(#sky-above)" data-moon="1"><path d="M0 ${-R}A${R} ${R} 0 0 0 0 ${R}A${n2(R * .6)} ${R} 0 0 1 0 ${-R}Z" transform="translate(${n2(sx)} ${n2(sy)}) rotate(-24)" fill="var(--moon)"/></g>`;
+    } else {
+      const span = s.set - s.rise;
+      // 교시의 점
+      g += `<g data-periods="1">` + periods().map(p => {
+        const [x, y] = at((p.start - s.rise) / span), on = s.now >= p.start;
+        return `<circle cx="${n2(x)}" cy="${n2(y)}" r=".17" fill="${on ? "var(--on-sky)" : "var(--sky-top)"}" stroke="var(--on-sky)" stroke-width=".06"${on ? ` data-on="1"` : ``}/>`;
+      }).join("") + `</g>`;
+      // 구름: 길 안쪽 아래에 둘. 자리가 좁으면 하나만
+      const cloud = (x, y, w, o, t) => `<g class="sky-cloud" style="animation-duration:${t}s;animation-delay:${skyBeat(t * 2)}s" fill="var(--sky-cloud)" opacity="${o}">` +
+        `<rect x="${n2(x)}" y="${n2(y - w * .17)}" width="${n2(w)}" height="${n2(w * .17)}" rx="${n2(w * .085)}"/><ellipse cx="${n2(x + w * .36)}" cy="${n2(y - w * .2)}" rx="${n2(w * .2)}" ry="${n2(w * .16)}"/><ellipse cx="${n2(x + w * .62)}" cy="${n2(y - w * .17)}" rx="${n2(w * .17)}" ry="${n2(w * .12)}"/></g>`;
+      if (room >= 15) g += cloud(cx - W * .2, base - .55, 2.5, .82, 34) + (room >= 22 ? cloud(cx + W * .1, base - 1.5, 1.9, .66, 46) : ``);
+      // 해: 지평선 아래는 가린다(뜨고 질 때 반쯤 보인다)
+      g += `<g clip-path="url(#sky-above)" data-sun="${Math.round(s.u * 100)}"><circle cx="${n2(sx)}" cy="${n2(sy)}" r="${R}" fill="var(--sun)" stroke="#a3581a" stroke-opacity=".35" stroke-width=".05"/></g>`;
+    }
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" data-sky="${s.mode}">${g}</svg>`;
+  }
+  // 아래 구석: 전봇대 머리와 늘어진 전깃줄, 그 위에 앉은 참새 둘(작은 쪽이 가끔 폴짝 뛴다). 하늘 위의 그림자라 글자와 같은 빛깔로 그린다
+  const WIRE_BIRDS = `<svg viewBox="0 0 56 24" xmlns="http://www.w3.org/2000/svg" fill="var(--on-sky)">` +
+    `<path d="M7.2 4.6h2v19.4h-2zM1.6 7h13.2v1.5H1.6zM2.6 5.2h1.5v1.9H2.6zM12.3 5.2h1.5v1.9h-1.5z"/>` +
+    `<path d="M13 6.1Q171.5 24 330 6.1M3.3 6.1C2.2 7 1.1 7.5 0 7.7" fill="none" stroke="var(--on-sky)" stroke-width=".45" stroke-linecap="round"/>` +
+    `<g><ellipse cx="27.6" cy="5.4" rx="2.9" ry="2.35"/><circle cx="29.7" cy="3.4" r="1.55"/><path d="M30.9 3l1.7 .55l-1.7 .5zM25.6 5.7l-3.3 2.9l1.6 .3l2.9 -1.9z"/></g>` +
+    `<g class="sky-hop"><ellipse cx="39.4" cy="6.95" rx="2.3" ry="1.95"/><circle cx="37.7" cy="5.35" r="1.3"/><path d="M36.7 5.05l-1.5 .45l1.5 .45zM41 7.15l2.8 2.3l-1.4 .3l-2.4 -1.5z"/></g></svg>`;
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -7635,6 +8053,8 @@
     grid: { head: plane },
     sticker: { head: stickers, foot: RAINBOW },
     crayon: { head: crayonSun, foot: CRAYONS },
+    catbox: { head: boxCat, foot: KITTEN_BOX, key: catKey },
+    haneul: { head: sunPath, foot: WIRE_BIRDS, key: () => skyKey(nowDate()) },
   };
   const update = () => { load(); render(); };
   // 글꼴이 다 실리면 글자 폭이 달라지므로 자리 맞춤을 한 번 더 한다

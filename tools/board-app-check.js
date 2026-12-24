@@ -1407,6 +1407,39 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await fits(p, 'crayon, real data');
     await shot(p, 'theme-crayon');
     await p.context().close();
+    // 상자 고양이(밝은 테마): 입력 페이지는 themeNight, themeWalnut, themeInk 셋을 함께 참으로 적는다
+    p = await open(withOn({ themeNight: true, themeWalnut: true, themeInk: true }), D(10));
+    l = await look(p);
+    ok(l.theme === 'catbox' && l.panel === '#d8bf99', 'on.themeNight + on.themeWalnut + on.themeInk → 상자 고양이 (스티커도 크레파스도 아니다)', JSON.stringify(l));
+    const box = await p.evaluate(() => { const z = getComputedStyle(document.querySelector('#today-box')), cat = document.querySelector('#deco [data-cat]'), c = cat && cat.getBoundingClientRect(), B = document.querySelector('.board');
+      const zones = [...document.querySelectorAll('#widget .zone')].filter(e => !e.closest('[hidden]')).map(e => e.getBoundingClientRect());
+      return { scheme: getComputedStyle(document.documentElement).colorScheme, lid: /rgb\(236, 220, 188\) 0px -/.test(z.boxShadow), wall: getComputedStyle(B, '::before').backgroundImage.includes('gradient'),
+        sits: !!c && zones.some(r => c.left >= r.left - 1 && c.right <= r.right + 1 && Math.abs(c.bottom - r.top) <= B.clientWidth * .006), moves: document.getAnimations().length }; });
+    ok(box.scheme === 'light' && box.lid && box.wall && box.sits && box.moves >= 1 && box.moves <= 3, 'catbox in the app page: light colours, box panels with a lid edge on the wall, the cat sits right on a panel', JSON.stringify(box));
+    await fits(p, 'catbox, real data');
+    await shot(p, 'theme-catbox');
+    await p.context().close();
+    // 하늘: 입력 페이지는 themeNight 와 themeWalnut 을 함께 참으로 적는다. 하늘빛과 판 빛깔은 시각을 따라 바뀐다
+    const skyOf = q => q.evaluate(() => { const root = document.documentElement, B = document.querySelector('.board'), before = getComputedStyle(B, '::before').backgroundImage, sun = document.querySelector('#deco [data-sun]');
+      const dot = document.querySelector('#deco [data-periods] circle'), d = dot && dot.getBoundingClientRect(), head = document.querySelector('#head').getBoundingClientRect();
+      return { sky: root.dataset.sky || '', top: root.style.getPropertyValue('--sky-top'), town: before.includes('url('), layers: before.split('gradient(').length - 1, sun: sun ? +sun.dataset.sun : null, moon: !!document.querySelector('#deco [data-moon]'),
+        dots: document.querySelectorAll('#deco [data-periods] circle').length, inHead: !!d && d.top >= head.top - 2 && d.bottom <= head.bottom + B.clientWidth * .01, glow: B.style.getPropertyValue('--sun-x') }; });
+    p = await open(withOn({ themeNight: true, themeWalnut: true }), D(10));
+    l = await look(p);
+    let sk = await skyOf(p);
+    ok(l.theme === 'haneul' && /^#[0-9a-f]{6}$/.test(l.panel) && l.panel !== '#222845' && l.panel !== '#35302c', 'on.themeNight + on.themeWalnut → 하늘 (밤하늘도 조각보도 아니다)', JSON.stringify(l));
+    ok(sk.sky === 'day' && /^#[0-9a-f]{6}$/.test(sk.top) && sk.town && sk.layers >= 3 && sk.sun > 15 && sk.sun < 50 && !sk.moon && sk.dots === calm.lessons.length && sk.inHead && /%$/.test(sk.glow),
+      'haneul in the app page at 10:35: a daytime sky with the town strip, the sun on its path with a dot for each period', JSON.stringify(sk));
+    await fits(p, 'haneul, real data');
+    await shot(p, 'theme-haneul');
+    const dayPanel = l.panel;
+    await p.context().close();
+    p = await open(withOn({ themeNight: true, themeWalnut: true }), D(10, '20:30'));
+    l = await look(p); sk = await skyOf(p);
+    ok(l.theme === 'haneul' && l.panel !== dayPanel && sk.sky === 'night' && sk.moon && sk.sun === null && sk.dots === 0, 'haneul in the app page at 20:30: night sky, the moon on the path, darker panels', JSON.stringify([l, sk]));
+    await fits(p, 'haneul at night, real data');
+    await shot(p, 'theme-haneul-night');
+    await p.context().close();
     p = await open(Object.assign({}, real, { theme: 'broken' }), D(10));
     l = await look(p);
     ok(l.theme === 'chalk' && p.errs.length === 0, 'a broken theme value falls back to chalk', JSON.stringify([l, p.errs]));
@@ -2016,6 +2049,25 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     const glow = await p.evaluate(() => { const C = document.querySelector('#cover-art'), g = C.querySelector('.cv-move .cv-glow'), d = C.querySelector('[data-door="today"] rect'), a = g && g.getBoundingClientRect(), r = d.getBoundingClientRect();
       return { moving: C.getAnimations({ subtree: true }).map(x => x.animationName).join(), fit: !!a && Math.abs(a.left - r.left) < 2 && Math.abs(a.top - r.top) < 2 && Math.abs(a.width - r.width) < 3 && Math.abs(a.height - r.height) < 3, day: g && g.dataset.glow }; });
     ok(glow.moving === 'cv-glow' && glow.fit && glow.day === '10', 'only the glow around today\'s door moves, and it sits on that door', JSON.stringify(glow));
+    await p.context().close();
+    // 하늘: 해길에 교시 숫자, 해와 해무리, 구름. 길이 단위를 바꾼 앱 화면에서도 해무리가 해에 꼭 맞는다
+    p = await open(Object.assign({}, calm, { theme: { base: 'haneul', auto: false } }), T('10:55'));
+    c = await look(p);
+    const sunny = await p.evaluate(() => { const C = document.querySelector('#cover-art'), R = e => e.getBoundingClientRect(), sun = R(C.querySelector('[data-sun]')), halo = R(C.querySelector('.cv-move [data-halo]')), mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+      const nums = [...C.querySelectorAll('[data-sunpath] text')].map(R);
+      return { mode: C.querySelector('[data-sunpath]').dataset.sunpath, nums: nums.length, now: (C.querySelector('[data-now]') || {}).textContent, on: Math.hypot(mid(sun)[0] - mid(halo)[0], mid(sun)[1] - mid(halo)[1]) < sun.width * .2 && halo.width > sun.width,
+        free: nums.every(n => n.right <= sun.left || n.left >= sun.right || n.bottom <= sun.top || n.top >= sun.bottom), names: [...new Set(C.getAnimations({ subtree: true }).map(x => x.animationName))].sort().join() }; });
+    ok(c.shown && c.theme === 'haneul' && c.name === 'haneul' && c.clear && c.fills && c.moving >= 2 && c.moving <= 4, 'haneul brings its own cover: the sun path over the town', JSON.stringify(c));
+    ok(sunny.mode === 'day' && sunny.nums === calm.lessons.length && sunny.now === '3' && sunny.on && sunny.free && sunny.names === 'cv-drift,cv-sun', 'the periods are numbered along the path, the third is lit, the halo sits on the sun, only clouds and the halo move', JSON.stringify(sunny));
+    ok(p.errs.length === 0, 'cover art (haneul): no page errors', p.errs.join(' | '));
+    await p.context().close();
+    // 상자 고양이: 큰 상자에서 자는 고양이. 숨 쉬는 몸과 꼬리 끝만 움직인다
+    p = await open(Object.assign({}, calm, { theme: { base: 'catbox', auto: false } }), T('10:55'));
+    c = await look(p);
+    const nap = await p.evaluate(() => { const C = document.querySelector('#cover-art'), R = e => e.getBoundingClientRect(), box = R(C.querySelector('[data-box]')), cat = R(C.querySelector('.cv-move [data-cat="sleep"]'));
+      return { inBox: cat.left >= box.left - 2 && cat.right <= box.right + 2 && cat.bottom <= box.bottom + 2 && cat.bottom >= box.top, names: [...new Set(C.getAnimations({ subtree: true }).map(x => x.animationName))].sort().join() }; });
+    ok(c.shown && c.theme === 'catbox' && c.name === 'catbox' && c.clear && c.fills && c.moving === 2 && nap.inBox && nap.names === 'cv-breathe,cv-sway', 'catbox brings its own cover: the cat asleep inside the big box, breathing', JSON.stringify([c, nap]));
+    ok(p.errs.length === 0, 'cover art (catbox): no page errors', p.errs.join(' | '));
     await p.context().close();
     // 제 그림이 따로 있는 테마는 이 층을 비운다
     p = await open(EXAM_DATA, T('10:55'));

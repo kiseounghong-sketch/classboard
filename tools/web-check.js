@@ -940,6 +940,16 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "night");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o) && !("themeWalnut" in o); }), "크레파스에서 밤하늘로 바꾸면 themeWalnut 과 themeInk 는 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  // 상자 고양이는 밤하늘·조각보·모눈종이의 이름 셋을, 하늘은 밤하늘·조각보의 이름 둘을 함께 참으로 적는다
+  await A.selectOption("#theme-base", "catbox");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && o.themeWalnut === true && o.themeInk === true; }), "상자 고양이를 고르면 themeNight, themeWalnut, themeInk 가 함께 true");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "catbox" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 상자 고양이로 보인다 (스티커나 크레파스가 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "haneul");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && o.themeWalnut === true && !("themeInk" in o); }), "하늘을 고르면 themeNight 와 themeWalnut 이 함께 true, themeInk 는 지워진다");
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "haneul" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 하늘로 보인다 (밤하늘이나 조각보가 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o) && !("themeWalnut" in o); }), "하늘에서 밤하늘로 바꾸면 themeWalnut 은 지워진다");
+  await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
@@ -1887,8 +1897,12 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "sticker"), "스티커로 바꾸면 미리보기도 밝은 스티커 테마가 된다 (themeNight + themeInk)", await themeOf());
     await W.selectOption("#theme-base", "crayon");
     ok(await until(async () => (await themeOf()) === "crayon"), "크레파스로 바꾸면 미리보기도 크레파스 테마가 된다 (themeWalnut + themeInk)", await themeOf());
+    await W.selectOption("#theme-base", "catbox");
+    ok(await until(async () => (await themeOf()) === "catbox"), "상자 고양이로 바꾸면 미리보기도 상자 고양이 테마가 된다 (themeNight + themeWalnut + themeInk)", await themeOf());
+    await W.selectOption("#theme-base", "haneul");
+    ok(await until(async () => (await themeOf()) === "haneul" && /^(day|dusk|night)$/.test(await B.locator("html").evaluate((h) => h.dataset.sky || ""))), "하늘로 바꾸면 미리보기도 하늘 테마가 되고 지금 시각의 하늘빛이 칠해진다 (themeNight + themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "night");
-    ok(await until(async () => (await themeOf()) === "night"), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다", await themeOf());
+    ok(await until(async () => (await themeOf()) === "night" && !(await B.locator("html").evaluate((h) => h.dataset.sky || h.style.getPropertyValue("--panel")))), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다 (하늘 테마가 써 둔 빛깔은 지워진다)", await themeOf());
     await W.selectOption("#theme-base", "blossom");
     ok(await until(async () => (await themeOf()) === "blossom"), "시기별 테마(벚꽃)를 고르면 미리보기도 바로 벚꽃이다", await themeOf());
     await W.selectOption("#theme-base", "fest");
