@@ -63,12 +63,12 @@
      독도(10/19~10/25, 독도의 날까지 한 주): 칠판 한 장이 독도 둘레의 바다 지도(해도). 가장자리에 해도의 눈금 테두리, 바탕에 섬 자리에서 번지는 등심선,
      판은 네 귀에 ㄱ자 눈금을 둔 작은 지도. 머리줄의 빈 곳에는 괭이갈매기(아래 gulls), 아래 구석에는 서도와 동도, 동도의 등대(아래 DOKDO)
      학교 축제 밤(반에서 고름): 축제 날 밤의 무대. 조명 두 줄기, 네 모서리를 파낸 입장권 판, 머리줄의 삼각 깃발 줄(아래 bunting), 아래 구석의 마이크 */
-  /* 늘 고를 수 있는 바탕 테마(칠판 말고 일곱). 빛깔만이 아니라 판의 생김새도 저마다 다르다. 채도가 낮고, 스티커·크레파스·상자 고양이만 밝다.
+  /* 늘 고를 수 있는 바탕 테마(칠판 말고 여덟). 빛깔만이 아니라 판의 생김새도 저마다 다르다. 채도가 낮고, 스티커·크레파스·상자 고양이만 밝다.
      상자 고양이(머리줄의 고양이)와 하늘(머리줄의 구름, 전깃줄의 새)만 아주 조금 움직이고 나머지는 움직이지 않는다.
      테마마다 시간표나 날짜를 따라 스스로 바뀌는 그림이 하나씩 있다(아래 "테마 속 살아 있는 장치"): 칠판은 끝난 교시를 세는 正 자, 밤하늘은 그날의 달 모양,
-     조각보는 이번 주 조각, 모눈종이는 일과만큼 날아가는 종이비행기, 스티커는 지금 과목의 스티커, 크레파스는 오늘 급식 그림, 상자 고양이는 시간대마다 다른 자세, 하늘은 해길.
+     조각보는 이번 주 조각, 모눈종이는 일과만큼 날아가는 종이비행기, 스티커는 지금 과목의 스티커, 크레파스는 오늘 급식 그림, 상자 고양이는 시간대마다 다른 자세, 하늘은 해길, 도트 게임은 체력 하트.
      바탕 그림은 칠판 맨 아래에 까는 한 겹(.board::before)에 그린다. 배치와 글자 크기는 칠판 테마와 같다 */
-  :root[data-theme="catbox"] .board::before, :root[data-theme="haneul"] .board::before, :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="exam"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme="catbox"] .board::before, :root[data-theme="haneul"] .board::before, :root[data-theme="night"] .board::before, :root[data-theme="grid"] .board::before, :root[data-theme="pixel"] .board::before, :root[data-theme="crayon"] .board::before, :root[data-theme="fest"] .board::before, :root[data-theme="festday"] .board::before, :root[data-theme="dokdo"] .board::before, :root[data-theme="memorial"] .board::before, :root[data-theme="liberty"] .board::before, :root[data-theme="hangawi"] .board::before, :root[data-theme="hangul"] .board::before, :root[data-theme="maple"] .board::before, :root[data-theme="suneung"] .board::before, :root[data-theme="exam"] .board::before, :root[data-theme="snow"] .board::before, :root[data-theme="newyear"] .board::before, :root[data-theme="grad"] .board::before, :root[data-theme="xmas"] .board::before, :root[data-theme="sprout"] .board::before, :root[data-theme="blossom"] .board::before, :root[data-theme="thanks"] .board::before, :root[data-theme="sticker"] .board::before, :root[data-theme="rain"] .board::before, :root[data-theme="summer"] .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 
   /* 밤하늘: 별이 깔린 하늘 위에 속이 반쯤 비치는 둥근 판. 별이 글자의 획처럼 읽히지 않게, 판 안에서는 별이 흐려지고 머리줄에는 바탕 별을 두지 않는다. 머리줄의 빈 곳에는 그 계절의 별자리를, 아래 구석에는 오늘 밤의 달을 실제 달 모양대로 그린다(아래 constellation, nightMoon).
      --panel 은 비치는 판을 바탕에 겹친 빛깔과 같게 두어, 속이 비치면 안 되는 곳(큰 놀이 판, 등록 창, 앱 줄)에 쓴다 */
@@ -139,6 +139,41 @@
     background-repeat: no-repeat;
   }
   :root[data-theme="grid"] .dock { border-radius: .7cqw; box-shadow: inset 0 0 0 max(1px, .06cqw) rgba(160, 190, 220, .22); }
+
+  /* 도트 게임: 옛날 게임기 화면. 판은 귀가 계단처럼 빠진 도트 창이다(바깥의 검은 줄은 네 쪽으로 한 칸씩 민 그림자라 귀가 비고, 안쪽의 밝은 줄과 네 귀의 검은 점은 판의 바탕에 그린다).
+     모서리는 모두 각지고, 지금 교시의 이름 앞에는 ▶ 커서가 선다. 바탕은 짙은 보랏빛 남색에 아주 옅은 바둑판 점(남색 계열인 밤하늘·모눈종이·하늘과 겹치지 않게 보라 쪽으로 잡았다). 머리줄의 빈 곳에는 체력 하트(아래 hpHearts):
+     교시가 끝날 때마다 하나씩 비고 점심시간에 다시 찬다. 아래 구석에는 보물 상자(아래 CHEST). 움직이지 않는다(상자는 누를 때만 열린다).
+     --px 는 도트 한 칸(판의 테두리 굵기), --edge 는 바깥 줄, --rim 은 안쪽 줄 */
+  :root[data-theme="pixel"] {
+    --page: #0e0a19; --bg: #18132c; --panel: #2e2349; --panel-2: #413369; --zone: #2e2349;
+    --ink: #efeaf8; --sub: #b8add6; --past: #857aa8; --line: #4a3c78;
+    --butter: #f0d67a; --on-butter: #2a2410; --pink: #f29cab; --on-pink: #3a1722;
+    --sky: #93d2f0; --mint: #93e0b3; --lav: #c4b8f5; --rose: #553352; --red: #c44d62;
+    --r: 0cqw; --r-s: 0cqw; --px: max(2px, .24cqw); --edge: #0a0613; --rim: #7362b3;
+  }
+  :root[data-theme="pixel"] .board::before {
+    background:
+      linear-gradient(45deg, rgba(160, 136, 232, .05) 25%, transparent 0, transparent 75%, rgba(160, 136, 232, .05) 0) 0 0 / .6cqw .6cqw,
+      linear-gradient(45deg, rgba(160, 136, 232, .05) 25%, transparent 0, transparent 75%, rgba(160, 136, 232, .05) 0) .3cqw .3cqw / .6cqw .6cqw;
+  }
+  :root[data-theme="pixel"] :is(.zone, .play.big) {
+    box-shadow: 0 calc(-1 * var(--px)) var(--edge), 0 var(--px) var(--edge), calc(-1 * var(--px)) 0 var(--edge), var(--px) 0 var(--edge);
+    background-image: linear-gradient(var(--edge), var(--edge)), linear-gradient(var(--edge), var(--edge)), linear-gradient(var(--edge), var(--edge)), linear-gradient(var(--edge), var(--edge)),
+      linear-gradient(var(--rim), var(--rim)), linear-gradient(var(--rim), var(--rim)), linear-gradient(var(--rim), var(--rim)), linear-gradient(var(--rim), var(--rim));
+    background-size: var(--px) var(--px), var(--px) var(--px), var(--px) var(--px), var(--px) var(--px), 100% var(--px), 100% var(--px), var(--px) 100%, var(--px) 100%;
+    background-position: left top, right top, left bottom, right bottom, left top, left bottom, left top, right top;
+    background-repeat: no-repeat;
+  }
+  /* 둥근 것은 모두 각지게: 단추, 입력 칸, 꼬리표, 작은 점까지. 그림판과 놀이판(#draw 따위)은 아이디로 둥글린 것이라 따로 적는다 */
+  :root[data-theme="pixel"] .board :is(button, input, select, .dock, .frame, .frame img, .set-pop, .form, .urgent, .meal-tag, .kind, .num, .quiz-kind, .qr-code, .ball-slots span, .size-pips i, .play-dots i, .dots-score i, .ask-bar),
+  :root[data-theme="pixel"] :is(#draw, #circle, #blocks) { border-radius: 0; }
+  :root[data-theme="pixel"] .board :is(.dock, .small-btn, .set-pop, .form) { box-shadow: 0 calc(-1 * var(--px)) var(--edge), 0 var(--px) var(--edge), calc(-1 * var(--px)) 0 var(--edge), var(--px) 0 var(--edge); }
+  :root[data-theme="pixel"] :is(.tt, .mock-list) .now { box-shadow: 0 calc(-1 * var(--px)) var(--edge), 0 var(--px) var(--edge), calc(-1 * var(--px)) 0 var(--edge), var(--px) 0 var(--edge); }
+  :root[data-theme="pixel"] .tt .now .no::before {
+    content: ""; display: inline-block; width: .5cqw; height: .875cqw; margin-right: .36cqw; vertical-align: -.07cqw;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 7' shape-rendering='crispEdges'%3E%3Cpath fill='%232a2410' d='M0 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  :root[data-theme="pixel"] .deco-foot { width: 3.34cqw; }
 
   /* 스티커: 다이어리를 꾸민(다꾸) 한 쪽. 하나뿐인 밝은 테마다. 눈부시지 않게 회색이 섞인 연분홍 도트 노트 위에, 판마다 빛깔이 다른 바랜 파스텔 스티커를 붙인 것처럼,
      판 둘레에 스티커를 오려 낸 흰 테두리(--rim)를 두르고 살짝 떠 있게 그림자를 깐다. 지금 교시는 노란 형광펜(--hl).
@@ -2106,6 +2141,7 @@
       <option value="crayon">크레파스 (밝은 테마)</option>
       <option value="catbox">상자 고양이</option>
       <option value="haneul">하늘 (하루를 따라 바뀜)</option>
+      <option value="pixel">도트 게임</option>
       <option value="xmas">크리스마스 (12/18~12/25)</option>
       <option value="newyear">새해 (12/26~1/3)</option>
       <option value="grad">졸업 (졸업식 7일 전~당일)</option>
@@ -2562,7 +2598,7 @@
   <li>화면 맨 아래에는 칠판 앱 설정에서 고른 즐겨찾는 앱이 아이콘으로 놓이고, 누르면 그 앱이 열립니다. 옆으로 끌면 자리가 바뀝니다. 수업 중에 알림판이 가려져도 이 줄은 남습니다. 이 예시의 앱 아이콘은 모양만 보여 주는 것이라 눌러도 열리지 않습니다.</li>
   <li>위쪽 "미니 게임"을 켜면 맨 아래 줄 오른쪽에 미니 게임 단추가 생기고, 누르면 공지 자리 위로 창이 뜹니다. 창 아래쪽의 ‹ › 를 누르거나 창 안에서 옆으로 밀면 낙서장, 뽑기, 오늘의 질문, 오목, 타이머 같은 것으로 넘어갑니다. 낙서장에서는 펜(분필, 만년필, 붓펜, 연필, 형광펜)과 꾸미기 펜, 지우개 두 가지(부분, 획), 올가미(둘러서 옮기기·크기·복제·빛깔 바꾸기), 도형, 도장, 레이저 포인터, 굵기, 색, 거울 그리기, 바탕 무늬를 고를 수 있고 무르기와 다시 하기가 됩니다. 펜으로 긋고 그대로 잠깐 멈추면 직선·동그라미·네모로 반듯해집니다. 미니 게임을 켜면 위쪽에 "보일 게임" 줄이 생기고, 체크를 뺀 것은 빠집니다. "닫기"나 단추를 다시 누르면 닫히고, 3분 동안 건드리지 않아도 닫힙니다(가고 있는 타이머는 그대로 두고, 닫아 두면 남은 시간이 단추 옆에 적힙니다). 입력 페이지에서 반마다 켜고 끄고, 보일 게임도 반마다 고릅니다.</li>
   <li>알림판을 왼쪽으로 밀거나 맨 아래 줄 오른쪽 끝의 달력 단추를 누르면 학급 달력이 나옵니다. 맨 아래 줄(설정, 앱)은 그대로 있습니다. 달력에는 낙서장과 같은 필기 도구로 글씨를 쓸 수 있고, 쓴 것은 달마다 그 칠판에만 남습니다. 날짜 칸에는 기념일, 머리줄의 D-day 일정, 수행평가, 가정통신문 제출일, 생일이 작게 적힙니다. 수업 중에는 알림판과 함께 가려지고, 10분 동안 건드리지 않으면 알림판으로 돌아갑니다.</li>
-  <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이, 스티커, 크레파스, 상자 고양이, 하늘 가운데 입력 페이지에서 반마다 고릅니다. 테마마다 시간표나 날짜를 따라 스스로 바뀌는 그림이 하나씩 있습니다. 칠판은 교시가 끝날 때마다 正 자를 한 획씩 긋고, 밤하늘은 그날의 달 모양을 보여 주고, 조각보는 이번 주 조각을 하루에 하나씩 꿰매고, 모눈종이는 종이비행기가 하루 일과만큼 날아가고, 스티커는 지금 과목의 스티커를 붙이고, 크레파스는 오늘 급식을 그리고, 상자 고양이는 시간대마다 자세를 바꾸고, 하늘은 하늘빛과 해가 하루 일과를 따라갑니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
+  <li>바탕 테마는 칠판, 밤하늘, 조각보, 모눈종이, 스티커, 크레파스, 상자 고양이, 하늘, 도트 게임 가운데 입력 페이지에서 반마다 고릅니다. 테마마다 시간표나 날짜를 따라 스스로 바뀌는 그림이 하나씩 있습니다. 칠판은 교시가 끝날 때마다 正 자를 한 획씩 긋고, 밤하늘은 그날의 달 모양을 보여 주고, 조각보는 이번 주 조각을 하루에 하나씩 꿰매고, 모눈종이는 종이비행기가 하루 일과만큼 날아가고, 스티커는 지금 과목의 스티커를 붙이고, 크레파스는 오늘 급식을 그리고, 상자 고양이는 시간대마다 자세를 바꾸고, 하늘은 하늘빛과 해가 하루 일과를 따라가고, 도트 게임은 체력 하트가 교시가 끝날 때마다 하나씩 줄었다가 점심시간에 다시 찹니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>눈이 오면 눈 오는 날 테마로 저절로 바뀌고, 내리는 동안에는 눈송이가 천천히 떨어집니다. 그친 뒤에도 두 시간은 눈 쌓인 화면으로 둡니다. 날씨는 칠판 앱(3.0부터)이 받아 옵니다. 위쪽 "눈 오는 중"이나 "테마"에서 미리 볼 수 있습니다.</li>
   <li>12월 18일부터 25일까지는 크리스마스 테마로, 12월 26일부터 1월 3일까지는 새해 테마(새벽빛 하늘, 방패연, 색동)로, 졸업식 7일 전부터 당일까지는 졸업 테마(금박 테두리, 졸업장, 프리지아 꽃다발)로, 3월 2일부터 8일까지는 새 학기 테마(잎사귀 모양 판, 연필, 새싹)로, 4월 1일부터 10일까지는 벚꽃 테마(꽃등 같은 판, 흩날리는 꽃잎)로, 5월 8일부터 15일까지는 감사 테마(톱니 가장자리 카드, 카네이션, 편지)로 저절로 바뀝니다. 배치와 글자 크기는 그대로입니다. 위쪽 "테마"에서 미리 볼 수 있습니다.</li>
   <li>긴급 공지는 알림판이 가려진 동안에도 빨간 띠로 뜹니다. 실제로는 3분, 이 예시에서는 10초 뒤 사라집니다. 띠의 "확인"이나 맨 아래 오른쪽 "긴급 확인"을 누르면 공지의 "긴급"이 "긴급 ✓"로 바뀌고, 입력 페이지의 보낸 공지에 확인한 시각이 뜹니다.</li>
@@ -2601,7 +2637,7 @@
   }
   const SIMS = ["real", "morning", "break", "lunch", "class", "clean", "closing", "after"];
   // 테마. 바탕 테마는 반에서 고르고(자료의 theme.base), 시기별 테마와 날씨 테마는 그때만 저절로 켜진다(theme.auto 가 false 면 켜지 않는다)
-  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker", "crayon", "catbox", "haneul"];
+  const BASES = ["chalk", "night", "jogakbo", "grid", "sticker", "crayon", "catbox", "haneul", "pixel"];
   const WEATHERS = ["snow", "rain"], WEATHER_FRESH = 90 * 60000; // 받은 지 90분이 넘은 날씨는 믿지 않는다
   const SEASONS = [
     { name: "grad", on: d => gradNear(d) }, // 졸업: 졸업식 7일 전~당일. 학교마다 날이 달라 날짜가 아니라 졸업식 날로 정한다(아래 gradNear). 겹치면 이것이 먼저
@@ -2825,6 +2861,7 @@
   // 스티커는 새 이름을 쓰지 않고 themeNight 와 themeInk 를 함께 참으로 적는다(입력 페이지는 다른 테마를 고를 때 이 둘을 함께 적지 않는다). 이것을 모르는 예전 화면에서는 밤하늘로 보인다
   // 크레파스도 같은 식으로 themeWalnut 과 themeInk 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 조각보로 보인다
   // 상자 고양이는 themeNight·themeWalnut·themeInk 셋을, 하늘은 themeNight 와 themeWalnut 둘을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 스티커(상자 고양이)나 밤하늘(하늘)로 보인다
+  // 도트 게임은 themeInk 를 참으로, themeNight 를 거짓으로 적는다(입력 페이지는 고르지 않은 것을 지우기만 하고 거짓으로 적은 적이 없다). 이것을 모르는 예전 화면에서는 모눈종이로 보인다
   // 시기별 테마도 입력 페이지에서 고를 수 있다(PICKS 가운데 참인 것). 고르면 날짜·날씨와 상관없이 다른 테마로 바꿀 때까지 그 테마다
   // 학교 축제(밤)는 새 이름 없이 themeSprout 와 themeThanks 를 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
   // 학교 축제(낮)는 themeSprout 와 themeBlossom 을 함께 참으로 적는다. 이것을 모르는 예전 화면에서는 새 학기로 보인다
@@ -2839,7 +2876,7 @@
   const PICKS = { themeGrad: "grad", themeSprout: "sprout", themeBlossom: "blossom", themeThanks: "thanks", themeXmas: "xmas", themeNewyear: "newyear", themeSnow: "snow" };
   function themeOf(d) {
     const on = d.on && typeof d.on === "object" ? d.on : {}, t = d.theme && typeof d.theme === "object" ? d.theme : null;
-    const base = t ? t.base : on.themeNight === true && on.themeWalnut === true ? (on.themeInk === true ? "catbox" : "haneul") : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? "grid" : "chalk";
+    const base = t ? t.base : on.themeNight === true && on.themeWalnut === true ? (on.themeInk === true ? "catbox" : "haneul") : on.themeNight === true && on.themeInk === true ? "sticker" : on.themeWalnut === true && on.themeInk === true ? "crayon" : on.themeNight === true ? "night" : on.themeWalnut === true ? "jogakbo" : on.themeInk === true ? (on.themeNight === false ? "pixel" : "grid") : "chalk";
     const key = Object.keys(PICKS).find(k => on[k] === true), fest = on.themeSprout === true && on.themeThanks === true, festday = on.themeSprout === true && on.themeBlossom === true;
     const dokdo = on.themeGrad === true && on.themeXmas === true, memorial = on.themeThanks === true && on.themeNewyear === true, rain = on.themeSnow === true && on.themeXmas === true;
     const liberty = on.themeNewyear === true && on.themeSnow === true;
@@ -3263,10 +3300,11 @@
     sticker: `<path d="${NEWS_SPARK}" fill="#f0c65f" stroke="var(--rim)" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>`,
     crayon: `<path class="ink" pathLength="1" d="M12.2 3.1l2.3 5.7 6.2.5-4.7 4.2 1.5 5.9-5.4-3.1-5.3 3.2 1.3-6-4.6-4 6.1-.7z" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>`,
     catbox: `<path d="M12 20.6c-3.5 0-5.7-1.7-5.7-4 0-2.4 2.6-4.9 5.7-4.9s5.7 2.5 5.7 4.9c0 2.3-2.2 4-5.7 4z" fill="currentColor"/><ellipse cx="5.2" cy="10.6" rx="1.9" ry="2.5" transform="rotate(-22 5.2 10.6)" fill="currentColor"/><ellipse cx="9.4" cy="6.5" rx="2" ry="2.7" transform="rotate(-7 9.4 6.5)" fill="currentColor"/><ellipse cx="14.6" cy="6.5" rx="2" ry="2.7" transform="rotate(7 14.6 6.5)" fill="currentColor"/><ellipse cx="18.8" cy="10.6" rx="1.9" ry="2.5" transform="rotate(22 18.8 10.6)" fill="currentColor"/>`,
+    pixel: `<path d="M9 2h6v12H9zM9 17h6v5H9z" fill="currentColor" shape-rendering="crispEdges"/>`,
     haneul: `<ellipse cx="11" cy="14.6" rx="7.2" ry="5.8" fill="currentColor"/><circle cx="16.3" cy="9.3" r="3.9" fill="currentColor"/><path d="M19.5 8.2l4.1 1.5-4.1 1.3zM5.8 15.2l-5.2 5.3 3.5.5 5.3-3.6z" fill="currentColor"/>`,
   };
-  // 알리는 방식: 날아온다(fly), 별똥별처럼 떨어진다(streak), 그 자리에 그려진다(draw), 고양이가 폴짝 뛴다(hop), 그 밖에는 콕 찍힌다(pop)
-  const NEWS_HOW = { chalk: "draw", crayon: "draw", night: "streak", grid: "fly", haneul: "fly", catbox: "hop" };
+  // 알리는 방식: 날아온다(fly), 별똥별처럼 떨어진다(streak), 그 자리에 그려진다(draw), 고양이가 폴짝 뛴다(hop), 뚝뚝 끊어 깜빡인다(blink), 그 밖에는 콕 찍힌다(pop)
+  const NEWS_HOW = { chalk: "draw", crayon: "draw", night: "streak", grid: "fly", haneul: "fly", catbox: "hop", pixel: "blink" };
   function newsMark(n) {
     const m = el("span", "new-mark"), k = newsKey(n);
     m.setAttribute("role", "img"); m.setAttribute("aria-label", "새 공지"); m.dataset.k = k;
@@ -3342,7 +3380,8 @@
     }
     news.fly = { until: performance.now() + wait, keys };
     // 표시는 그림이 닿을 때 콕 찍히듯 나타난다 (그리는 테마는 그리는 것이 곧 나타나는 것이다)
-    if (how !== "draw") for (const k of marks) k.animate([{ transform: "scale(1.5)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, delay: wait, easing: "ease-out", fill: "backwards" }); // 줄의 왼쪽 끝을 축으로 커졌다 앉는다: 판 밖으로 나가지 않는다
+    if (how === "blink") for (const k of marks) k.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "steps(5, end)" }); // 옛 게임의 알림처럼 세 번 깜빡이고 켜진다
+    else if (how !== "draw") for (const k of marks) k.animate([{ transform: "scale(1.5)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, delay: wait, easing: "ease-out", fill: "backwards" }); // 줄의 왼쪽 끝을 축으로 커졌다 앉는다: 판 밖으로 나가지 않는다
   }
   // ---- 공지: 평소 화면과 종례 화면에 같은 목록 ----
   const qr = { list: [], open: -1, at: 0 }; // list: QR코드가 있는 공지, open: 크게 보고 있는 것의 차례(-1 이면 닫힘), at: 연 때
@@ -8025,6 +8064,7 @@
     crayon: { draw: coverCrayon },
     catbox: { draw: coverCatbox },
     haneul: { draw: coverHaneul, key: t => skyKey(t) },
+    pixel: { draw: coverPixel, key: () => classAt(nowMin()) + "|" + hpKey() },
     xmas: { draw: coverXmas, key: t => t.getMonth() === 11 ? t.getDate() : 0 },
     newyear: { draw: coverNewyear },
     grad: { draw: coverGrad },
@@ -8576,12 +8616,109 @@
       q(".arc").animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .42 }, { strokeDashoffset: 0, opacity: 1, offset: .8 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 1500, easing: "ease-in-out" });
       return busy(1500);
     }
+    if (q(".lid")) { // 뚜껑이 덜컥 열리고, 금화 하나가 튀어 올랐다가 도로 들어가고, 뚜껑이 닫힌다. 도트 그림답게 뚝뚝 끊어 움직인다
+      q(".lid").animate([{ transform: "translateY(0)", easing: "steps(3, end)" }, { transform: "translateY(-3px)", offset: .12 }, { transform: "translateY(-3px)", offset: .84, easing: "steps(3, end)" }, { transform: "translateY(0)" }], { duration: 1400 });
+      q(".coin").animate([{ opacity: 0, transform: "translateY(2px)" }, { opacity: 1, transform: "translateY(2px)", offset: .14, easing: "steps(4, end)" }, { opacity: 1, transform: "translateY(-6px)", offset: .4, easing: "steps(1, end)" },
+        { opacity: 1, transform: "translateY(-6px)", offset: .5, easing: "steps(4, end)" }, { opacity: 1, transform: "translateY(2px)", offset: .76 }, { opacity: 0, transform: "translateY(2px)", offset: .78 }, { opacity: 0, transform: "translateY(2px)" }], { duration: 1400 });
+      return busy(1400);
+    }
     // 그 밖의 그림: 살짝 들썩였다가 내려앉는다 (밑동을 축으로 조금 기운다)
     const up = Math.max(2, foot.offsetHeight * .07);
     art.animate([{ transform: "translateY(0) rotate(0deg)" }, { transform: `translateY(${-up}px) rotate(-3deg)`, offset: .3 }, { transform: "translateY(0) rotate(2deg)", offset: .6 }, { transform: `translateY(${-up * .3}px) rotate(-1deg)`, offset: .8 }, { transform: "translateY(0) rotate(0deg)" }], { duration: 720, easing: "ease-out" });
     busy(720);
   }
   $("deco-foot").addEventListener("click", footTap);
+  // ---- 도트 게임 테마: 옛날 게임기 화면. 그림은 모두 네모난 점으로 찍는다 ----
+  // 도트 그림: 글자 하나가 한 칸이고, 같은 빛깔이 옆으로 이어지면 한 줄로 묶는다(tones 에 없는 글자는 빈칸). x0 y0 은 왼쪽 위, k 는 한 칸의 크기
+  const pxArt = (rows, tones, x0 = 0, y0 = 0, k = 1) => {
+    const n4 = v => +v.toFixed(4);
+    let out = "";
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length;) {
+        const ch = row[x]; let n = 1;
+        while (x + n < row.length && row[x + n] === ch) n++;
+        if (tones[ch]) out += `<rect x="${n4(x0 + x * k)}" y="${n4(y0 + y * k)}" width="${n4(n * k)}" height="${n4(k)}" fill="${tones[ch]}"/>`;
+        x += n;
+      }
+    });
+    return out;
+  };
+  // 체력 하트(9 x 8 칸): 찬 하트는 왼쪽 위가 반짝이고 오른쪽 아래가 짙다. 빈 하트는 테두리만 남는다. 다 깬 날의 별(7 x 7 칸)
+  const HP_FULL = [".oo...oo.", "ooho.oooo", "ohoooooos", "oooooooos", ".oooooos.", "..oooos..", "...oos...", "....s...."];
+  const HP_EMPTY = [".ee...ee.", "eiie.eiie", "eiiieiiie", "eiiiiiiie", ".eiiiiie.", "..eiiie..", "...eie...", "....e...."];
+  const HP_TONES = { o: "#e9819a", h: "#ffd6de", s: "#bd5b74", e: "#5a4c90", i: "#1c1535" };
+  const HP_STAR = ["...x...", "..xxx..", "xxxxxxx", ".xxxxx.", "..xxx..", ".xx.xx.", ".x...x."];
+  // 지금 체력: 하트는 그날 교시 수만큼이고, 교시가 하나 끝날 때마다 하나씩 빈다. 점심시간이 되면 다시 다 차서, 그 뒤로는 오후에 끝난 교시만큼만 빈다.
+  // 마지막 교시까지 끝나면 다 깬 것(clear). 교시가 없는 날에는 없다. 단축수업·모의고사 날에도 그날의 교시를 따른다
+  function hpNow() {
+    const ps = periods(), d = daySpan(), now = nowMin();
+    if (!ps.length || !d) return null;
+    const done = ps.filter(p => now >= p.end).length;
+    const lost = d.lunch && now >= d.lunch[0] ? ps.filter(p => p.start >= d.lunch[1] && now >= p.end).length : done;
+    return { max: ps.length, hp: ps.length - lost, clear: done === ps.length };
+  }
+  const hpKey = () => { const s = hpNow(); return s ? [s.max, s.hp, +s.clear].join(".") : ""; };
+  // 머리줄의 빈 곳 오른쪽 끝에 하트 한 줄(찬 하트가 왼쪽). 한 칸은 칠판 너비 1920 에서 4·3·2 점 가운데 들어가는 가장 큰 것. 자리가 모자라면 그리지 않는다.
+  // 다 깬 뒤에는 하트 왼쪽에 별 하나(자리가 있을 때만. 하트는 제자리에 둔다). 길이의 단위는 칠판 너비의 1%
+  function hpHearts(from, to) {
+    const s = hpNow();
+    if (!s) return "";
+    const cells = s.max * 9 + (s.max - 1) * 2, k = [4, 3, 2].map(p => p / 19.2).find(k => cells * k <= to - from - 2);
+    if (!k) return "";
+    const x0 = to - 1 - cells * k, y0 = 3.45 - 4 * k;
+    let g = "";
+    for (let i = 0; i < s.max; i++) g += `<g data-heart="${i < s.hp ? 1 : 0}">${pxArt(i < s.hp ? HP_FULL : HP_EMPTY, HP_TONES, x0 + i * 11 * k, y0, k)}</g>`;
+    const star = s.clear && x0 - 9 * k >= from + 1 ? `<g data-star="1">${pxArt(HP_STAR, { x: "var(--butter)" }, x0 - 9 * k, y0 + .5 * k, k)}</g>` : "";
+    return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" data-live="hp" data-hp="${s.hp}" data-max="${s.max}" data-clear="${+s.clear}">${star}${g}</svg>`;
+  }
+  // 아래 구석의 보물 상자(16 x 12 칸). 누르면 뚜껑이 열리고 금화 하나가 튀어 올랐다가 들어간다(아래 footTap). 위쪽 여섯 줄은 뚜껑과 금화가 올라갈 자리
+  const CHEST_TONES = { k: "#21140e", b: "#a16b3d", B: "#784c2b", h: "#c08b53", y: "#e2c15e", l: "#3a291b", d: "#160f0b", c: "#e9c85f", w: "#fff0b8" };
+  const CHEST_LID = ["..kkkkkkkkkkkk..", ".khhyhhhhhhyhhk.", ".kbbybbbbbbybbk.", ".kbbybbbbbbybbk.", ".kBByBBBBBByBBk."];
+  const CHEST_BODY = [".kyyyyykkyyyyyk.", ".kbbybkyykbybbk.", ".kbbybkllkbybbk.", ".kbbybbkkbbybbk.", ".kbbybbbbbbybbk.", ".kBByBBBBBByBBk.", ".kkkkkkkkkkkkkk."];
+  const CHEST = `<svg viewBox="0 -6 16 18" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" data-chest="1">` +
+    `<g>${pxArt([".kddddddddddddk.", ".kdccdcccdcccdk.", ".kccccccccccdck."], CHEST_TONES, 0, 2)}</g><g class="lid">${pxArt(CHEST_LID, CHEST_TONES)}</g>` +
+    `<g class="coin" opacity="0">${pxArt([".cc.", "cwcc", "cccc", ".cc."], CHEST_TONES, 6, 0)}</g>${pxArt(CHEST_BODY, CHEST_TONES, 0, 5)}</svg>`;
+  // 가림판: 밤의 언덕 위에 뜬 게임 창. 창에는 지금 교시와 과목, 그 위에 체력 하트 한 줄. 하늘에는 도트 별, 땅에는 나무 한 그루와 보물 상자.
+  // 가운데 그림(하트와 창)은 놓을 자리(y0 ~ y1)의 가운데에 두고, 별은 타이머 숫자 자리를 비운다. 움직이지 않는다
+  const PIXEL_TREE = ["..ggggg..", ".ggGgggg.", "gggggGggg", "ggGgggggg", ".ggggggg.", "..ggggg..", "....t....", "....t...."];
+  function coverPixel({ H, y0, y1, band }) {
+    const bot = H - COVER_FOOT, rand = coverRand(11), i = classAt(nowMin()), s = hpNow(), room = y1 - y0;
+    const sub = i >= 0 && data.lessons && data.lessons[i] ? String(data.lessons[i].sub || "").replace(/[<>&"]/g, "") : "";
+    // 가운데 그림의 자리: 하트 한 줄(높이 hh)과 그 아래의 창(높이 wh)
+    const k = Math.min(.5, room * .028), hh = s ? 8 * k : 0, wh = i >= 0 ? Math.min(13, room * .42) : 0, gap = hh && wh ? Math.min(1.8, room * .05) : 0;
+    const top = (y0 + y1) / 2 - (hh + gap + wh) / 2 - (band ? 0 : 1.5), w = 50;
+    // 별: 작은 점과 + 모양. 가운데 그림과 타이머 숫자 자리는 비운다
+    let sky = "";
+    for (let j = 0; j < 40; j++) {
+      const x = c2(3 + rand() * 94), y = c2(COVER_TOP + 1 + rand() * (bot - COVER_TOP - 9)), big = rand() < .28, dim = c2(.3 + rand() * .35), u = .32;
+      if (!coverClear(band, y, 1.2) || (hh + wh && x > 48 - w / 2 && x < 52 + w / 2 && y > top - 2 && y < top + hh + gap + wh + 2)) continue;
+      sky += big ? `<path d="M${x} ${c2(y - u)}h${u}v${u}h${u}v${u}h-${u}v${u}h-${u}v-${u}h-${u}v-${u}h${u}z" fill="var(--butter)" opacity=".7"/>` : `<rect x="${x}" y="${y}" width="${u}" height="${u}" fill="var(--ink)" opacity="${dim}"/>`;
+    }
+    // 언덕 두 겹: 두 칸 너비의 기둥을 반 칸 단위 높이로 세워 계단처럼 보이게 한다. 그 아래는 땅(맨 아래 줄까지)
+    const ridge = (base, amp, f, ph) => { let d = `M0 ${H}`; for (let x = 0; x < 100; x += 2) d += `V${c2(bot - Math.max(.5, Math.round((base + amp * (Math.sin(x * f + ph) + .5 * Math.sin(x * f * 2.3 + ph * 2))) * 2) / 2))}H${x + 2}`; return d + `V${H}Z`; };
+    const land = `<g data-land="1"><path d="${ridge(3.6, 1.7, .11, 1)}" fill="#211a3e"/><path d="${ridge(1.9, .9, .19, 4)}" fill="#2a214d"/>` +
+      `<rect x="0" y="${c2(bot - .5)}" width="100" height="${c2(H - bot + .5)}" fill="#251c45"/><rect x="0" y="${c2(bot - .5)}" width="100" height=".3" fill="#4a3c78"/>` +
+      `<g>${pxArt(PIXEL_TREE, { g: "#2b5850", G: "#3c7565", t: "#56402f" }, 13, bot - .5 - 8 * .55, .55)}</g>` +
+      `<g>${pxArt(CHEST_LID.concat(CHEST_BODY), CHEST_TONES, 77, bot - .5 - 12 * .42, .42)}</g></g>`;
+    // 가운데: 하트 한 줄과 그 아래의 창
+    let main = "";
+    if (s) {
+      const cells = s.max * 9 + (s.max - 1) * 2, x0 = 50 - cells * k / 2;
+      for (let j = 0; j < s.max; j++) main += `<g data-heart="${j < s.hp ? 1 : 0}">${pxArt(j < s.hp ? HP_FULL : HP_EMPTY, HP_TONES, x0 + j * 11 * k, top, k)}</g>`;
+    }
+    if (i >= 0) {
+      const word = `${i + 1}교시`, wide = t => [...t].reduce((n, ch) => n + (ch === " " ? .32 : ch.charCodeAt(0) < 128 ? .6 : 1), 0), p = .45, x = 50 - w / 2, y = top + hh + gap;
+      const fs = Math.min(wh * .42, (w - 12) / (wide(word) + (sub ? wide(sub) + .45 : 0))), ka = fs * .11, textW = (wide(word) + (sub ? wide(sub) + .45 : 0)) * fs;
+      const xa = 50 - (4 * ka + fs * .5 + textW) / 2, yb = y + wh / 2 + fs * .36;
+      main += `<rect x="${c2(x)}" y="${c2(y - p)}" width="${w}" height="${c2(wh + 2 * p)}" fill="var(--edge)"/><rect x="${c2(x - p)}" y="${c2(y)}" width="${c2(w + 2 * p)}" height="${c2(wh)}" fill="var(--edge)"/>` +
+        `<rect x="${c2(x)}" y="${c2(y)}" width="${w}" height="${c2(wh)}" fill="var(--rim)"/><rect x="${c2(x + p)}" y="${c2(y + p)}" width="${c2(w - 2 * p)}" height="${c2(wh - 2 * p)}" fill="var(--panel)"/>` +
+        [[x, y], [x + w - p, y], [x, y + wh - p], [x + w - p, y + wh - p]].map(([a, b]) => `<rect x="${c2(a)}" y="${c2(b)}" width="${p}" height="${p}" fill="var(--edge)"/>`).join("") +
+        pxArt(["x...", "xx..", "xxx.", "xxxx", "xxx.", "xx..", "x..."], { x: "var(--butter)" }, xa, yb - fs * .36 - 3.5 * ka, ka) +
+        `<text x="${c2(xa + 4 * ka + fs * .5)}" y="${c2(yb)}" font-size="${c2(fs)}" font-weight="bold" shape-rendering="auto" data-now="${i + 1}"><tspan fill="var(--ink)">${word}</tspan>` +
+        (sub ? `<tspan dx="${c2(fs * .45)}" fill="var(--butter)" data-sub="1">${sub}</tspan>` : ``) + `</text>`;
+    }
+    return `<g shape-rendering="crispEdges"><g data-scatter="1">${sky}</g>${land}<g data-main="1" data-quest="${i + 1}">${main}</g></g>`;
+  }
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -8610,6 +8747,7 @@
     crayon: { head: crayonSun, foot: CRAYONS, key: mealKind },
     catbox: { head: boxCat, foot: KITTEN_BOX, key: () => catKey() + "|" + catPose() + (bdayToday() ? "|hat" : "") },
     haneul: { head: sunPath, foot: WIRE_BIRDS, key: () => skyKey(nowDate()) },
+    pixel: { head: hpHearts, foot: CHEST, key: hpKey },
   };
   const update = () => { load(); render(); };
   // 글꼴이 다 실리면 글자 폭이 달라지므로 자리 맞춤을 한 번 더 한다

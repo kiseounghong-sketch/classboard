@@ -59,15 +59,17 @@ const GAME_KEYS = [
 // 스티커(밝은 테마)는 새 이름 없이 밤하늘과 모눈종이의 것을 함께 참으로 적는다(보안 규칙을 다시 붙여 넣지 않게). 그래서 이 둘보다 앞에 둔다
 // 크레파스(밝은 테마)도 같은 식으로 조각보와 모눈종이의 것을 함께 참으로 적는다
 // 상자 고양이는 밤하늘·조각보·모눈종이의 것 셋을, 하늘은 밤하늘과 조각보의 것 둘을 함께 참으로 적는다. 셋짜리가 둘짜리보다, 둘짜리가 하나짜리보다 앞에 와야 제 이름으로 읽힌다
+// 도트 게임은 모눈종이의 것을 참으로, 밤하늘의 것을 거짓으로 적는다. 앞에 "!" 를 붙인 이름은 거짓으로 적고, 거짓일 때만 그 테마로 읽는다(다른 테마는 고르지 않은 이름을 지우기만 하고 거짓으로 적지 않는다).
+// 모눈종이보다 앞에 와야 제 이름으로 읽힌다. 이것을 모르는 예전 칠판 화면에서는 모눈종이로 보인다
 // 학교 축제 밤은 새 학기와 감사의 것을, 학교 축제 낮(밝은 테마)은 새 학기와 벚꽃의 것을, 독도는 졸업과 크리스마스의 것을, 호국보훈은 감사와 새해의 것을, 비 오는 날은 눈 오는 날과 크리스마스의 것을, 여름은 벚꽃과 눈 오는 날의 것을, 광복은 새해와 눈 오는 날의 것을, 한가위는 감사와 눈 오는 날의 것을, 한글날은 새 학기와 새해의 것을, 단풍은 벚꽃과 감사의 것을, 수능 응원은 졸업과 눈 오는 날의 것을, 시험기간은 졸업과 새해의 것을 함께 참으로 적는다. 그래서 맨 앞에 둔다
 const THEME_KEYS = {
   fest: ["themeSprout", "themeThanks"], festday: ["themeSprout", "themeBlossom"], dokdo: ["themeGrad", "themeXmas"], memorial: ["themeThanks", "themeNewyear"], rain: ["themeSnow", "themeXmas"], summer: ["themeBlossom", "themeSnow"], liberty: ["themeNewyear", "themeSnow"], hangawi: ["themeThanks", "themeSnow"], hangul: ["themeSprout", "themeNewyear"], maple: ["themeBlossom", "themeThanks"], suneung: ["themeGrad", "themeSnow"], exam: ["themeGrad", "themeNewyear"],
   xmas: "themeXmas", newyear: "themeNewyear", grad: "themeGrad", sprout: "themeSprout", blossom: "themeBlossom", thanks: "themeThanks", snow: "themeSnow",
   catbox: ["themeNight", "themeWalnut", "themeInk"], haneul: ["themeNight", "themeWalnut"],
-  sticker: ["themeNight", "themeInk"], crayon: ["themeWalnut", "themeInk"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
+  sticker: ["themeNight", "themeInk"], crayon: ["themeWalnut", "themeInk"], pixel: ["themeInk", "!themeNight"], night: "themeNight", jogakbo: "themeWalnut", grid: "themeInk",
 };
 const themeKeys = (name) => [].concat(THEME_KEYS[name] || []);
-const themeIn = (on) => Object.keys(THEME_KEYS).find((t) => themeKeys(t).every((k) => on[k] === true)) || "chalk";
+const themeIn = (on) => Object.keys(THEME_KEYS).find((t) => themeKeys(t).every((k) => (k[0] === "!" ? on[k.slice(1)] === false : on[k] === true))) || "chalk";
 const TEXT_MAX = 300;         // 공지 글자 수 상한 (보안 규칙과 같다). QR 링크를 붙인 뒤의 길이로 센다
 const PHOTO_MAX = 6;          // 반마다 올릴 수 있는 사진 수
 const PHOTO_SIDE = 1280;      // 긴 변을 이만큼으로 줄인다
@@ -2207,7 +2209,7 @@ async function setOn(key, on) {
 async function setTheme() {
   const base = $("theme-base").value, patch = { themeAuto: $("theme-auto").checked ? null : false };
   const want = themeKeys(base);
-  for (const key of new Set(Object.keys(THEME_KEYS).flatMap(themeKeys))) patch[key] = want.includes(key) ? true : null;
+  for (const key of new Set(Object.keys(THEME_KEYS).flatMap(themeKeys).map((k) => k.replace("!", "")))) patch[key] = want.includes(key) ? true : want.includes("!" + key) ? false : null;
   const ok = await saveThen("theme-msg", () => api.patch(`v2/classes/${state.code}/on`, patch), loadClass, "저장했습니다.");
   if (!ok) {
     const on = (state.cls && state.cls.on) || {};

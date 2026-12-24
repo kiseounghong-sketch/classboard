@@ -3184,7 +3184,7 @@ const addPerf = async (p, subj, text, inDays) => {
         size: (r => Math.round(r.width * r.height / (document.querySelector('.board').clientWidth ** 2 * 9 / 16) * 10000) / 100)(e.getBoundingClientRect()) };
     }));
     // 하늘 테마의 판 빛깔은 시각을 따라 바뀐다: 10:35(쉬는 시간)의 빛깔
-    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef'], ['crayon', '#ece8df'], ['catbox', '#d8bf99'], ['haneul', '#2d3d5c']];
+    const WANT = [['chalk', '#32413a'], ['night', '#222845'], ['jogakbo', '#35302c'], ['grid', '#1e2630'], ['sticker', '#f4efef'], ['crayon', '#ece8df'], ['catbox', '#d8bf99'], ['haneul', '#2d3d5c'], ['pixel', '#2e2349']];
     const LIGHT = ['sticker', 'crayon', 'catbox'], TONED = ['jogakbo', 'sticker', 'crayon', 'catbox'], MOVING = { catbox: [3, 4], haneul: [3, 7] }; // [많아야 몇 개, 한 번에 적어도 몇 초]
     for (const width of [1400, 760]) {
       const p = await b.newPage({ viewport: { width, height: 1000 } });
@@ -3225,6 +3225,16 @@ const addPerf = async (p, subj, text, inDays) => {
         if (name === 'grid') { const f = await p.evaluate(() => { const s = document.querySelector('#deco svg'); return s ? [+s.dataset.flight, s.querySelectorAll('[data-axis] path').length, !!s.querySelector('[data-trail]'), !!s.querySelector('[data-plane]')] : null; });
           ok(a.room < 17 ? a.svgs <= 1 : a.svgs === 1 && a.marks === 3 && a.inside && f[0] > 15 && f[0] < 40 && f[1] === 8 && f[2] && f[3], `[${width}] grid at 10:35: the paper plane is part of the way across the free gap of the header, its trail behind, a tick for each period`, JSON.stringify([a, f])); }
         if (name === 'grid') ok(a.foot && a.corner === '0 0 36 36', `[${width}] grid: the compass in the corner`, JSON.stringify(a.corner));
+        if (name === 'pixel') {
+          const k = await p.evaluate(() => {
+            const z = getComputedStyle(document.querySelector('#today-box')), s = document.querySelector('#deco svg[data-live="hp"]');
+            return { edge: (z.boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length, rims: z.backgroundImage.split('gradient').length - 1, scheme: getComputedStyle(document.documentElement).colorScheme,
+              hp: s ? [s.dataset.hp, s.dataset.max, s.dataset.clear, s.querySelectorAll('[data-heart="1"]').length, s.querySelectorAll('[data-heart="0"]').length].join() : '' };
+          });
+          ok(k.edge === 4 && k.rims === 8, `[${width}] pixel: every panel is a pixel window (a dark outline with notched corners, a light rim inside)`, JSON.stringify(k));
+          ok((a.room < 12.8 ? a.svgs === 0 : a.svgs === 1 && a.inside && k.hp === '5,7,0,5,2') && a.foot && a.corner === '0 -6 16 18',
+            `[${width}] pixel at 10:35: five of seven hearts are left after two periods (in the free gap of the header), the treasure chest in the corner`, JSON.stringify([a, k]));
+        }
         ok(a.clear, `[${width}] ${name}: the corner drawing keeps clear of the buttons at the bottom right`, JSON.stringify(a));
         if (name === 'sticker') {
           const sub = await p.evaluate(() => { const g = document.querySelector('#deco [data-subject]'); return g ? g.dataset.subject : null; });
@@ -5265,7 +5275,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 몇몇 테마만 작은 조각 몇 개가 아주 천천히 움직인다(.cv-move: 별, 오늘 문의 빛, 조명, 풍선, 꽃잎, 구름, 등대 불빛, 눈송이, 물결과 물방울, 튜브와 오리). transform·opacity 만 바꾼다.
     // 가운데 그림(data-main)은 "알림판 보기"·앱 줄과 겹치지 않고, 큰 타이머가 뜨면 그 숫자를 피해 위아래 가운데 넓은 쪽으로 옮겨 간다. 흩어 그린 것(data-scatter)은 타이머 자리를 비운다.
     // 수능 응원·시험기간·단풍은 제 그림이 따로 있어서 이 층을 쓰지 않는다
-    const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', catbox: '[data-box]', haneul: '[data-sunpath]', xmas: '[data-advent]', newyear: '[data-yut]',
+    const COVERED = { chalk: '[data-now]', night: '[data-sky]', jogakbo: '[data-patches]', grid: '[data-axes]', sticker: '[data-sheet]', crayon: '[data-scene]', catbox: '[data-box]', haneul: '[data-sunpath]', pixel: '[data-quest]', xmas: '[data-advent]', newyear: '[data-yut]',
       grad: '[data-diploma]', fest: '[data-stage]', festday: '[data-bunting]', sprout: '[data-growth]', blossom: '[data-bough]', thanks: '[data-envelope]', memorial: '[data-wall]', liberty: '[data-taegeuk]',
       hangawi: '[data-moon]', hangul: '[data-chart]', dokdo: '[data-isles]', snow: '[data-flakes]', rain: '[data-drops]', summer: '[data-tube]' };
     const OWN = ['maple', 'suneung', 'exam'];
@@ -5335,6 +5345,12 @@ const addPerf = async (p, subj, text, inDays) => {
           // 칠판: 지금 교시와 과목, 날짜 칸
           const c = await p.evaluate(() => { const s = document.querySelector('#cover-art svg'), n = s.querySelector('[data-now]'); return { now: n && n.dataset.now, words: n ? [...n.querySelectorAll('text')].map(t => t.textContent) : [], date: (s.querySelector('[data-date]') || {}).textContent }; });
           ok(c.now === '3' && c.words[0] === '3교시' && c.words[1] === '영어' && c.date === '12월 10일 목요일', `[${width}] chalk: the lesson now and the date are written in chalk`, JSON.stringify(c));
+        }
+        if (name === 'pixel') {
+          // 도트 게임: 창에 지금 교시와 과목, 그 위에 체력 하트
+          const c = await p.evaluate(() => { const s = document.querySelector('#cover-art svg'), n = s.querySelector('[data-now]'), m = s.querySelector('[data-main]');
+            return { now: n && n.dataset.now, words: n ? [...n.querySelectorAll('tspan')].map(t => t.textContent) : [], quest: m.dataset.quest, full: m.querySelectorAll('[data-heart="1"]').length, empty: m.querySelectorAll('[data-heart="0"]').length, land: !!s.querySelector('[data-land]') }; });
+          ok(c.now === '3' && c.words[0] === '3교시' && c.words[1] === '영어' && c.quest === '3' && c.full === 5 && c.empty === 2 && c.land, `[${width}] pixel: a game window with the lesson now, the hearts left above it, hills and ground below`, JSON.stringify(c));
         }
         if (name === 'night') ok(await p.evaluate(() => document.querySelector('#cover-art [data-sky]').dataset.sky) === '0' && await p.evaluate(() => !!document.querySelector('#cover-art [data-rings]')), `[${width}] night: the winter constellation inside the star-chart rings`);
         if (name === 'xmas') {
@@ -5779,7 +5795,7 @@ const addPerf = async (p, subj, text, inDays) => {
     // 테마마다 표시의 그림이 다르다. 시기별 테마는 점
     {
       const arts = {};
-      for (const name of ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'xmas', 'newyear']) {
+      for (const name of ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'pixel', 'xmas', 'newyear']) {
         const p = await open(T('12:35'), name);
         await p.click('#btn-news');
         await p.waitForTimeout(name === 'catbox' ? 2700 : 2300);
@@ -5794,8 +5810,8 @@ const addPerf = async (p, subj, text, inDays) => {
         await fits(p, `new notice ${name}`);
         await p.close();
       }
-      const base = ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul'].map(n => arts[n]);
-      ok(new Set(base).size === 8 && arts.xmas === arts.newyear && !base.includes(arts.xmas) && /<circle/.test(arts.xmas), 'new notice: each base theme draws its own mark (star, sparkle, patch, paper plane, sticker, crayon star, paw print, bird); season themes use a dot', JSON.stringify(Object.keys(arts).filter(k => !arts[k])));
+      const base = ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'pixel'].map(n => arts[n]);
+      ok(new Set(base).size === 9 && arts.xmas === arts.newyear && !base.includes(arts.xmas) && /<circle/.test(arts.xmas), 'new notice: each base theme draws its own mark (star, sparkle, patch, paper plane, sticker, crayon star, paw print, bird, pixel exclamation mark); season themes use a dot', JSON.stringify(Object.keys(arts).filter(k => !arts[k])));
     }
     // 알리는 방식: 고양이는 발자국이 걸어가고, 밤하늘은 별똥별, 칠판은 그 자리에 그린다
     {
@@ -5814,6 +5830,12 @@ const addPerf = async (p, subj, text, inDays) => {
       const star = await q.evaluate(() => { const c = document.querySelector('#news-fx .courier'); return c ? { tail: c.querySelectorAll('linearGradient').length, ms: c.getAnimations()[0].effect.getTiming().duration } : null; });
       ok(star && star.tail === 1 && star.ms < 1000, 'new notice (night): a shooting star with a fading tail falls to the row in under a second', JSON.stringify(star));
       await q.close();
+      const x = await open(T('12:35'), 'pixel');
+      await x.click('#btn-news');
+      const blink = await x.evaluate(() => { const m = document.querySelector('.rows .new-mark'), a = m && m.getAnimations().filter(v => !v.animationName)[0]; if (!a) return null; const k = a.effect.getKeyframes();
+        return { props: [...new Set(k.flatMap(f => Object.keys(f).filter(v => !['offset', 'easing', 'composite', 'computedOffset'].includes(v))))].join(), ease: a.effect.getTiming().easing, ms: a.effect.getTiming().duration, last: k[k.length - 1].opacity, flying: document.querySelectorAll('#news-fx .courier').length }; });
+      ok(blink && blink.props === 'opacity' && /^steps\(/.test(blink.ease) && blink.ms <= 1000 && blink.last === '1' && blink.flying === 0, 'new notice (pixel): the exclamation mark blinks on in steps, nothing flies over the board', JSON.stringify(blink));
+      await x.close();
       const r = await open(T('12:35'), 'chalk');
       await r.click('#btn-news');
       const drawn = await r.evaluate(() => { const m = document.querySelector('.rows .new-mark'), ink = m.querySelector('.ink'); return { fx: document.querySelectorAll('#news-fx .courier').length, ink: ink.getAnimations().length, props: Object.keys(ink.getAnimations()[0].effect.getKeyframes()[0]).filter(k => /stroke/.test(k)).sort().join() }; });
@@ -5895,7 +5917,7 @@ const addPerf = async (p, subj, text, inDays) => {
       ok(c.errs.length === 0, 'special day (catbox): no page errors', JSON.stringify(c.errs));
       await c.close();
       // 모든 테마에서 머리줄 안에 들고 글자와 겹치지 않는다. 빛깔은 머리줄의 D-day 숫자 빛깔
-      for (const name of ['night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'xmas', 'exam', 'summer', 'hangawi']) {
+      for (const name of ['night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'pixel', 'xmas', 'exam', 'summer', 'hangawi']) {
         const q = await open(T('12:35', 11), name);
         const d = await days(q);
         const tone = await q.evaluate(() => { const s = document.querySelector('#day-art .a'), d = document.querySelector('#ddays b'); return [getComputedStyle(s).stroke, d ? getComputedStyle(d).color : '']; });
@@ -5927,7 +5949,7 @@ const addPerf = async (p, subj, text, inDays) => {
           clear: btns.every(e => e.getBoundingClientRect().left >= r.right + pad - 1) && (dock.width === 0 || dock.right <= r.left - pad + 1), own, pad: +pad.toFixed(1), w: +(r.width / document.querySelector('.board').clientWidth * 100).toFixed(1) }; });
       const press = async p => { await p.locator('#deco-foot').scrollIntoViewIfNeeded(); const r = await p.locator('#deco-foot').boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
       // 제 움직임이 있는 그림 넷 (칠판과 모눈종이에는 구석 그림이 새로 놓였다)
-      for (const [name, part, what] of [['chalk', '.pat', 'the eraser pats and chalk dust rises'], ['grid', '.cmp', 'the compass swings on its needle and draws an arc'], ['catbox', '.kit-head', 'the kitten ducks into the box and looks out again'], ['haneul', '.sky-fly', 'one sparrow flies up and comes back']]) {
+      for (const [name, part, what] of [['chalk', '.pat', 'the eraser pats and chalk dust rises'], ['grid', '.cmp', 'the compass swings on its needle and draws an arc'], ['catbox', '.kit-head', 'the kitten ducks into the box and looks out again'], ['haneul', '.sky-fly', 'one sparrow flies up and comes back'], ['pixel', '.lid', 'the lid of the treasure chest lifts and a coin pops out']]) {
         const p = await open(T('12:35'), name);
         const f0 = await foot(p);
         ok(f0.shown && f0.svg && f0.hit && f0.clear && f0.own && f0.taps === 0 && f0.moves === 0, `corner tap (${name}): the corner drawing is there, can be pressed, and its press area keeps off the buttons and the app row`, JSON.stringify(f0));
@@ -5965,6 +5987,172 @@ const addPerf = async (p, subj, text, inDays) => {
       const fr = await foot(r);
       ok(fr.shown && fr.taps === 0 && fr.moves === 0, 'corner tap: with reduced motion a press moves nothing', JSON.stringify(fr));
       await r.close();
+    }
+  }
+
+  console.log('[pixel theme]');
+  {
+    // 도트 게임 바탕 테마: 판은 도트 창이고, 머리줄의 체력 하트는 교시가 끝날 때마다 하나씩 비었다가 점심시간에 다시 찬다. 아래 구석에는 보물 상자
+    // 시간표(12월 10일 목요일): 1교시 08:40, 2교시 09:40, 3교시 10:40, 4교시 11:40, 점심 12:30~13:20, 5교시 13:20, 6교시 14:20, 7교시 15:20(16:10 끝). 한 교시는 50분
+    const T = (hm, day = 10) => new Date(2026, 11, day, +hm.slice(0, 2), +hm.slice(3), 20);
+    const open = async (when, width = 1400, opts = {}) => {
+      const p = await b.newPage({ viewport: { width, height: 1000 }, ...opts });
+      p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
+      await p.clock.install({ time: when });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await p.selectOption('#theme-pick', 'pixel');
+      if (await vis(p, '#btn-show')) await p.click('#btn-show'); // 수업 중이면 알림판을 열어 놓고 본다
+      return p;
+    };
+    const move = async (p, when) => { await p.clock.setFixedTime(when); await p.evaluate(() => render()); if (await vis(p, '#btn-show')) await p.click('#btn-show'); };
+    const hp = p => p.evaluate(() => {
+      const s = document.querySelector('#deco svg[data-live="hp"]');
+      if (!s) return null;
+      const hs = [...s.querySelectorAll('[data-heart]')], B = document.querySelector('.board'), u = B.clientWidth / 100, cell = +s.querySelector('[data-heart] rect').getAttribute('height');
+      const head = document.querySelector('#head'), end = head.querySelector('.head-end'), seen = e => !e.hidden && e.getBoundingClientRect().width > 0;
+      const left = Math.max(...[...head.children].filter(e => e !== end && e.id !== 'deco' && seen(e)).map(e => e.getBoundingClientRect().right)), right = Math.min(...[...end.children].filter(seen).map(e => e.getBoundingClientRect().left));
+      const boxes = [...s.children].map(e => e.getBoundingClientRect());
+      return { hp: +s.dataset.hp, max: +s.dataset.max, clear: +s.dataset.clear, order: hs.map(h => h.dataset.heart).join(''), star: s.querySelectorAll('[data-star]').length, cell: Math.round(cell * 19.2 * 20) / 20,
+        inside: boxes.every(r => r.left >= left - 1 && r.right <= right + 1), starLeft: !s.querySelector('[data-star]') || s.querySelector('[data-star]').getBoundingClientRect().right <= hs[0].getBoundingClientRect().left + 1,
+        crisp: s.getAttribute('shape-rendering'), svgs: document.querySelectorAll('#deco svg').length, moves: document.getAnimations().length };
+    });
+    {
+      const p = await open(T('08:20'));
+      for (const [tm, left, clear, why] of [['08:20', 7, 0, 'before the first period every heart is full'], ['09:29', 7, 0, 'still full one minute before the first period ends'], ['09:31', 6, 0, 'one heart empties when the first period ends'],
+        ['10:35', 5, 0, 'two are empty after two periods'], ['12:29', 4, 0, 'three are empty by the end of the morning (the fourth period is still on)'], ['12:31', 7, 0, 'lunch fills them all again'],
+        ['13:25', 7, 0, 'still full while the fifth period is on'], ['14:11', 6, 0, 'one empties after the first afternoon period'], ['15:11', 5, 0, 'two are empty after two afternoon periods'],
+        ['16:11', 4, 1, 'after the last period a star marks the day cleared, and the hearts left stay as they are'], ['18:30', 4, 1, 'and it stays so in the evening']]) {
+        await move(p, T(tm));
+        const h = await hp(p);
+        ok(h && h.max === 7 && h.hp === left && h.order === '1'.repeat(left) + '0'.repeat(7 - left) && h.clear === clear && h.star === clear && h.starLeft && h.inside && h.svgs === 1 && h.moves === 0,
+          `pixel hearts at ${tm}: ${why}`, JSON.stringify(h));
+      }
+      const h = await hp(p);
+      ok(h.crisp === 'crispEdges' && [2, 3, 4].includes(h.cell), 'pixel hearts: drawn in whole dots (a cell is 2, 3 or 4 px on a 1920 px board) with crisp edges', JSON.stringify(h));
+      await fits(p, 'pixel after school');
+      ok(p.errs.length === 0, 'pixel hearts: no page errors through the day', JSON.stringify(p.errs));
+      await p.close();
+    }
+    {
+      // 시계가 가면 다시 열지 않아도 바뀐다
+      const p = await open(T('09:29'));
+      const a = await hp(p);
+      await p.clock.runFor(2 * 60000);
+      if (await vis(p, '#btn-show')) await p.click('#btn-show');
+      const c = await hp(p);
+      ok(a && a.hp === 7 && c && c.hp === 6, 'pixel hearts: a heart empties by itself when the period ends (no reload)', JSON.stringify([a, c]));
+      await p.close();
+      // 단축수업 날과 모의고사 날에도 그날의 교시 수만큼
+      const s = await open(T('10:35'));
+      await st(s, 'short');
+      const sh = await hp(s);
+      ok(sh && sh.max === 7 && sh.order.length === 7 && sh.inside, 'pixel on a short day: one heart for each period of that day', JSON.stringify(sh));
+      await st(s, 'short', false); await st(s, 'mock');
+      const mk = await hp(s);
+      const rows = await s.evaluate(() => document.querySelectorAll('#mock-tt li').length);
+      ok(mk === null || (mk.max >= 1 && mk.order.length === mk.max && mk.inside), 'pixel on a mock-exam day: hearts follow that day\'s periods (or none)', JSON.stringify([mk, rows]));
+      await fits(s, 'pixel mock exam');
+      ok(s.errs.length === 0, 'pixel: no page errors on a short day and a mock-exam day', JSON.stringify(s.errs));
+      await s.close();
+    }
+    {
+      // 판과 단추: 각지고, 바깥의 검은 줄(네 쪽으로 한 칸씩 민 그림자)과 안쪽의 밝은 줄(바탕에 그린 여덟 겹)이 있다
+      const p = await open(T('10:35'));
+      const look = () => p.evaluate(() => {
+        const B = document.querySelector('.board'), seen = e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
+        const all = [...B.querySelectorAll('.zone, .dock, .small-btn, button, .urgent, .meal-tag, .frame, .set-pop, .form, .play.big, input, select')].filter(seen);
+        const round = all.filter(e => parseFloat(getComputedStyle(e).borderTopLeftRadius) > 0).map(e => e.id || e.className || e.tagName);
+        const win = e => { const z = getComputedStyle(e); return [(z.boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length, z.backgroundImage === 'none' ? 0 : z.backgroundImage.split('gradient').length - 1, z.backgroundRepeat.split(',')[0].trim()].join(); };
+        const zones = [...B.querySelectorAll('#widget .zone')].filter(seen), now = B.querySelector('.tt .now'), no = now && now.querySelector('.no'), before = no && getComputedStyle(no, '::before');
+        return { n: all.length, round, zones: zones.length, wins: [...new Set(zones.map(win))].join('|'), dock: (getComputedStyle(B.querySelector('#dock')).boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length,
+          btn: (getComputedStyle(B.querySelector('#btn-settings')).boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length, now: now ? (getComputedStyle(now).boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length : -1,
+          cursor: before ? [before.backgroundImage.startsWith('url("data:image/svg+xml'), before.display, parseFloat(before.width) > 0 && parseFloat(before.height) > parseFloat(before.width)].join() : '',
+          others: [...B.querySelectorAll('.tt li:not(.now) .no')].filter(seen).every(e => getComputedStyle(e, '::before').content === 'none'),
+          back: getComputedStyle(B, '::before').backgroundImage.split('gradient').length - 1, px: getComputedStyle(document.documentElement).getPropertyValue('--px').trim() };
+      });
+      const k = await look();
+      ok(k.n > 15 && k.round.length === 0, 'pixel: nothing on the board is rounded (panels, app row, buttons, tags)', JSON.stringify(k.round));
+      ok(k.zones >= 6 && k.wins === '4,8,no-repeat' && k.dock === 4 && k.btn === 4, 'pixel: every panel is a pixel window (a dark outline of four hard shadows that leaves the corners notched, a light rim of eight background layers); the app row and buttons carry the same outline', JSON.stringify(k));
+      ok(k.now === 4 && k.cursor === 'true,inline-block,true' && k.others, 'pixel: a small arrow cursor stands before the name of the current period only', JSON.stringify(k));
+      ok(k.back === 2, 'pixel: a faint checker of dots behind the panels', JSON.stringify(k.back));
+      // 창으로 뜨는 것들도 같은 생김새
+      await p.click('#btn-settings');
+      const set = await p.evaluate(() => { const e = document.querySelector('.set-pop'), z = getComputedStyle(e); return [parseFloat(z.borderTopLeftRadius), (z.boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length, [...e.querySelectorAll('button')].every(b => parseFloat(getComputedStyle(b).borderTopLeftRadius) === 0)]; });
+      ok(set[0] === 0 && set[1] === 4 && set[2], 'pixel: the settings pop-up is a pixel window too', JSON.stringify(set));
+      await p.click('#btn-settings');
+      await sec(p, 'play', true);
+      await p.click('#btn-play');
+      const play = await p.evaluate(() => { const e = document.querySelector('.play.big'); if (!e) return null; const z = getComputedStyle(e); return [parseFloat(z.borderTopLeftRadius), (z.boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length, z.backgroundImage.split('gradient').length - 1,
+        [...e.querySelectorAll('button, canvas')].filter(b => b.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(b).borderTopLeftRadius) > 0).length]; });
+      ok(play && play[0] === 0 && play[1] === 4 && play[2] === 8 && play[3] === 0, 'pixel: the mini-game window is a pixel window, and nothing inside it is rounded', JSON.stringify(play));
+      await fits(p, 'pixel with the game window');
+      ok(p.errs.length === 0, 'pixel windows: no page errors', JSON.stringify(p.errs));
+      await p.close();
+    }
+    {
+      // 보물 상자: 쉬는 동안에는 금화가 보이지 않고, 누르면 뚜껑이 뚝뚝 끊어 올라가고 금화가 튀어 올랐다가 들어간다
+      const p = await open(T('12:35'));
+      const chest = () => p.evaluate(() => { const s = document.querySelector('#deco-foot svg'), lid = s.querySelector('.lid'), coin = s.querySelector('.coin'), own = e => e.getAnimations().filter(a => !a.animationName);
+        const ease = e => own(e).flatMap(a => a.effect.getKeyframes().map(f => f.easing)).filter(v => /^steps\(/.test(v)).length;
+        return { coin: getComputedStyle(coin).opacity, lid: own(lid).length, coins: own(coin).length, steps: ease(lid) + ease(coin), ms: Math.max(0, ...own(lid).map(a => a.effect.getTiming().duration)), crisp: s.getAttribute('shape-rendering'), rects: s.querySelectorAll('rect').length, text: s.querySelectorAll('text').length }; });
+      const c0 = await chest();
+      ok(c0.coin === '0' && c0.lid === 0 && c0.coins === 0 && c0.crisp === 'crispEdges' && c0.rects > 30 && c0.text === 0, 'pixel chest: a small treasure chest of square dots, shut, with no coin showing', JSON.stringify(c0));
+      await p.locator('#deco-foot').scrollIntoViewIfNeeded();
+      const r = await p.locator('#deco-foot').boundingBox();
+      await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+      const c1 = await chest();
+      ok(c1.lid === 1 && c1.coins === 1 && c1.steps >= 3 && c1.ms <= 1500, 'pixel chest: pressed, the lid lifts and a coin pops out, moving in steps like a sprite', JSON.stringify(c1));
+      await p.waitForTimeout(1700);
+      const c2 = await chest();
+      ok(c2.coin === '0' && c2.lid === 0 && c2.coins === 0, 'pixel chest: the coin drops back in and the lid shuts', JSON.stringify(c2));
+      ok(p.errs.length === 0, 'pixel chest: no page errors', JSON.stringify(p.errs));
+      await p.close();
+    }
+    {
+      // 가림판: 밤의 언덕 위에 뜬 창에 지금 교시와 과목, 그 위에 체력 하트. 교시가 바뀌면 따라 바뀐다
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+      p.errs = []; p.on('pageerror', e => p.errs.push(String(e)));
+      await p.clock.install({ time: T('10:50') });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await p.selectOption('#theme-pick', 'pixel');
+      const cover = () => p.evaluate(() => { const C = document.querySelector('#cover-art'), s = C.querySelector('svg'); if (!s || C.hidden) return null; const m = s.querySelector('[data-main]'), n = s.querySelector('[data-now]'), B = document.querySelector('.board'), u = B.clientWidth / 100;
+        const R = e => e.getBoundingClientRect(), mr = R(m), top = R(B).top + B.clientTop, room = s.dataset.room.split(' ').map(Number), stars = [...s.querySelectorAll('[data-scatter] > *')].map(R);
+        return { name: s.dataset.cover, quest: m.dataset.quest, words: n ? [...n.querySelectorAll('tspan')].map(t => t.textContent).join(' ') : '', full: m.querySelectorAll('[data-heart="1"]').length, empty: m.querySelectorAll('[data-heart="0"]').length,
+          inRoom: (mr.top - top) / u >= room[0] - .1 && (mr.bottom - top) / u <= room[1] + .1, centred: Math.abs((mr.left + mr.right) / 2 - (R(B).left + B.clientLeft + B.clientWidth / 2)) < u,
+          stars: stars.length, starsOff: stars.every(r => r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom), land: !!s.querySelector('[data-land]'), moves: C.getAnimations({ subtree: true }).length,
+          fits: n ? R(n).left >= mr.left && R(n).right <= mr.right : true }; });
+      const c3 = await cover();
+      ok(c3 && c3.name === 'pixel' && c3.quest === '3' && c3.words === '3교시 영어' && c3.full === 5 && c3.empty === 2 && c3.inRoom && c3.centred && c3.fits && c3.land && c3.moves === 0,
+        'pixel cover in the 3rd period: a game window names the period and subject, five of seven hearts above it, hills and ground below; nothing moves', JSON.stringify(c3));
+      ok(c3.stars >= 8 && c3.starsOff, 'pixel cover: pixel stars are scattered round the window, none behind it', JSON.stringify([c3.stars, c3.starsOff]));
+      await p.clock.setFixedTime(T('11:50')); await p.evaluate(() => render());
+      const c4 = await cover();
+      ok(c4 && c4.quest === '4' && c4.words === '4교시 한국사' && c4.full === 4 && c4.empty === 3, 'pixel cover in the 4th period: the window and the hearts follow the period', JSON.stringify(c4));
+      // 과목 이름이 길어도 창 안에 든다
+      await p.clock.setFixedTime(T('14:30')); await p.evaluate(() => render());
+      const c6 = await cover();
+      ok(c6 && c6.quest === '6' && /^6교시 /.test(c6.words) && c6.fits && c6.full === 6, 'pixel cover in the 6th period (a four-letter subject): the words stay inside the window, six hearts after the lunch refill', JSON.stringify(c6));
+      ok(p.errs.length === 0, 'pixel cover: no page errors', JSON.stringify(p.errs));
+      await p.close();
+    }
+    {
+      // 움직임을 줄이라고 한 기기: 상자를 눌러도 움직이지 않고, 새 공지 표시는 깜빡임 없이 붙는다
+      const p = await open(T('12:35'), 1400, { reducedMotion: 'reduce' });
+      await p.locator('#deco-foot').scrollIntoViewIfNeeded();
+      const r = await p.locator('#deco-foot').boundingBox();
+      await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+      await p.click('#btn-news');
+      const q = await p.evaluate(() => ({ foot: document.querySelector('#deco-foot svg').getAnimations({ subtree: true }).length, marks: document.querySelectorAll('.rows .new-mark').length, anim: document.getAnimations().length }));
+      ok(q.foot === 0 && q.marks === 1 && q.anim === 0, 'pixel with reduced motion: the chest stays shut and the new-notice mark appears without blinking', JSON.stringify(q));
+      await p.close();
+    }
+    // 좁은 화면: 하트가 작아지거나 빠지고, 글자와 겹치지 않는다
+    for (const width of [760, 1000]) {
+      const p = await open(T('10:35'), width);
+      const h = await hp(p);
+      ok(h === null ? await p.evaluate(() => document.querySelectorAll('#deco svg').length) === 0 : h.inside && [2, 3, 4].includes(h.cell) && h.order === '1111100', `[${width}] pixel: the hearts shrink by whole dots to fit the header gap, or are left out`, JSON.stringify(h));
+      await fits(p, `pixel ${width}`);
+      await p.close();
     }
   }
 

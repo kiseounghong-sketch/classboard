@@ -950,6 +950,24 @@ const overflow = (page) => page.evaluate(() => {
   await A.selectOption("#theme-base", "night");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o) && !("themeWalnut" in o); }), "하늘에서 밤하늘로 바꾸면 themeWalnut 은 지워진다");
   await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  // 도트 게임: 참으로 적는 조합(일곱 가지)은 다 썼으므로 themeInk 는 참, themeNight 는 거짓으로 적는다. 예전 화면을 가진 칠판은 모눈종이로 보인다
+  ok((await A.locator('#theme-base option[value="pixel"]').count()) === 1 && (await A.locator('#theme-base option[value="pixel"]').innerText()).includes("도트 게임"), "테마 목록에 도트 게임이 있다");
+  await A.selectOption("#theme-base", "pixel");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeInk === true && o.themeNight === false && !("themeWalnut" in o); }), "도트 게임을 고르면 themeInk 는 true, themeNight 는 false", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "pixel" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 도트 게임으로 보인다 (모눈종이가 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "grid");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeInk === true && !("themeNight" in o) && !("themeWalnut" in o); }), "도트 게임에서 모눈종이로 바꾸면 themeNight 의 false 는 지워지고 themeInk 만 남는다", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
+  ok(await until(async () => (await A.inputValue("#theme-base")) === "grid" && (await text(A, "#theme-msg")).includes("저장했습니다")), "다시 읽어도 모눈종이로 보인다 (도트 게임이 아니다)", await A.inputValue("#theme-base"));
+  await A.selectOption("#theme-base", "pixel");
+  await until(async () => (await A.inputValue("#theme-base")) === "pixel" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  await A.selectOption("#theme-base", "jogakbo");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeWalnut === true && !("themeNight" in o) && !("themeInk" in o); }), "도트 게임에서 조각보로 바꾸면 themeInk 와 themeNight 는 지워진다", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
+  await until(async () => (await A.inputValue("#theme-base")) === "jogakbo" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  await A.selectOption("#theme-base", "pixel");
+  await until(async () => (await A.inputValue("#theme-base")) === "pixel" && (await text(A, "#theme-msg")).includes("저장했습니다"));
+  await A.selectOption("#theme-base", "night");
+  ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeNight === true && !("themeInk" in o) && !("themeWalnut" in o); }), "도트 게임에서 밤하늘로 바꾸면 themeNight 가 true 가 되고 themeInk 는 지워진다", JSON.stringify(await db("GET", `v2/classes/${code}/on`)));
+  await until(async () => (await A.inputValue("#theme-base")) === "night" && (await text(A, "#theme-msg")).includes("저장했습니다"));
   await A.uncheck("#theme-auto");
   ok(await until(async () => { const o = (await db("GET", `v2/classes/${code}/on`)) || {}; return o.themeAuto === false && o.themeNight === true; }), "시기별 테마를 끄면 themeAuto 가 false, 고른 테마는 그대로");
   await A.check("#theme-auto");
@@ -1907,6 +1925,12 @@ const overflow = (page) => page.evaluate(() => {
     ok(await until(async () => (await themeOf()) === "haneul" && /^(day|dusk|night)$/.test(await B.locator("html").evaluate((h) => h.dataset.sky || ""))), "하늘로 바꾸면 미리보기도 하늘 테마가 되고 지금 시각의 하늘빛이 칠해진다 (themeNight + themeWalnut)", await themeOf());
     await W.selectOption("#theme-base", "night");
     ok(await until(async () => (await themeOf()) === "night" && !(await B.locator("html").evaluate((h) => h.dataset.sky || h.style.getPropertyValue("--panel")))), "테마를 밤하늘로 바꾸면 미리보기도 바뀐다 (하늘 테마가 써 둔 빛깔은 지워진다)", await themeOf());
+    await W.selectOption("#theme-base", "pixel");
+    ok(await until(async () => (await themeOf()) === "pixel"), "도트 게임으로 바꾸면 미리보기도 도트 게임 테마가 된다 (themeInk 참 + themeNight 거짓)", await themeOf());
+    await W.selectOption("#theme-base", "grid");
+    ok(await until(async () => (await themeOf()) === "grid"), "도트 게임에서 모눈종이로 바꾸면 미리보기도 모눈종이로 돌아온다", await themeOf());
+    await W.selectOption("#theme-base", "night");
+    await until(async () => (await themeOf()) === "night");
     await W.selectOption("#theme-base", "blossom");
     ok(await until(async () => (await themeOf()) === "blossom"), "시기별 테마(벚꽃)를 고르면 미리보기도 바로 벚꽃이다", await themeOf());
     await W.selectOption("#theme-base", "fest");

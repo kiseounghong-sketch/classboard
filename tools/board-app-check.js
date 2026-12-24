@@ -2389,6 +2389,77 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- 도트 게임 바탕 테마: 앱이 주는 자료로
+  {
+    console.log('[pixel theme in the app page]');
+    const on = (extra, more) => Object.assign({}, calm, { on: Object.assign({}, calm.on, extra) }, more);
+    const at = (d, hm = '10:35') => `2026-12-${d}T${hm}:00+09:00`;
+    const n = calm.lessons.length;
+    const see = p => p.evaluate(() => {
+      const root = document.documentElement, s = document.querySelector('#deco svg[data-live="hp"]'), f = document.querySelector('#deco-foot'), z = [...document.querySelectorAll('#widget .zone')].find(e => !e.closest('[hidden]'));
+      const C = document.querySelector('#cover-art'), cv = C.querySelector('svg'), m = cv && cv.querySelector('[data-main]'), now = cv && cv.querySelector('[data-now]');
+      return { theme: root.dataset.theme || 'chalk', panel: getComputedStyle(root).getPropertyValue('--panel').trim(), hp: s ? [s.dataset.hp, s.dataset.max, s.dataset.clear].join() : null, hearts: s ? s.querySelectorAll('[data-heart]').length : 0,
+        svgs: document.querySelectorAll('#deco svg').length, chest: !f.hidden && !!f.querySelector('svg[data-chest]'), units: /cqw/.test(document.querySelector('#deco').innerHTML + f.innerHTML + C.innerHTML),
+        edge: z ? (getComputedStyle(z).boxShadow.match(/rgb\(10, 6, 19\)/g) || []).length : -1, radius: z ? parseFloat(getComputedStyle(z).borderTopLeftRadius) : -1,
+        cover: cv && !C.hidden ? [cv.dataset.cover, m.dataset.quest, now ? [...now.querySelectorAll('tspan')].map(t => t.textContent).join(' ') : '', m.querySelectorAll('[data-heart="1"]').length].join('|') : null };
+    });
+    // 입력 페이지는 도트 게임을 themeInk 참, themeNight 거짓으로 적는다 (앱은 on 의 참·거짓을 그대로 넘긴다)
+    let p = await open(on({ themeInk: true, themeNight: false }), at(10));
+    let k = await see(p);
+    ok(k.theme === 'pixel' && k.panel === '#2e2349' && k.edge === 4 && k.radius === 0, 'on.themeInk + on.themeNight = false → 도트 게임 (모눈종이가 아니다): pixel windows', JSON.stringify(k));
+    ok(k.hp === [n - 2, n, 0].join() && k.hearts === n && k.svgs === 1 && !k.units, 'pixel in the app page at 10:35: a heart for each period of the real timetable, two of them empty; drawn in app units', JSON.stringify(k));
+    await fits(p, 'pixel, real data');
+    await shot(p, 'theme-pixel');
+    // 앱 줄이 있으면 보물 상자가 놓이고, 누르면 열린다(앱을 띄우지 않는다)
+    const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#5b8"/></svg>').toString('base64');
+    const noChest = k.chest;
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = a.map(x => x.pkg).join(','); window.boardUpdate(); }, ['web', 'slides', 'notes'].map(q => ({ pkg: 'com.example.' + q, label: q, icon })));
+    await p.waitForTimeout(300);
+    k = await see(p);
+    const tap = await p.evaluate(() => { const f = document.querySelector('#deco-foot'); f.click(); const s = f.querySelector('svg'); return [+f.dataset.taps, s.querySelector('.lid').getAnimations().length, s.querySelector('.coin').getAnimations().length].join(); });
+    ok(!noChest && k.chest && !k.units && tap === '1,1,1' && (await calls(p)).every(c => !/^launch|^openSettings|^openHome/.test(c)), 'pixel in the app page: the treasure chest sits in the corner once there is an app row, and a press opens it without starting anything', JSON.stringify([noChest, k.chest, tap]));
+    await fits(p, 'pixel with the app row');
+    await shot(p, 'theme-pixel-dock');
+    ok(p.errs.length === 0, 'pixel in the app page: no page errors', JSON.stringify(p.errs));
+    await p.context().close();
+    // 오후(6교시 중): 점심에 다시 찬 뒤 5교시만큼만 비어 있다. 가려 둔 화면에는 창과 하트가 있다
+    p = await open(on({ themeInk: true, themeNight: false }), at(10, '14:40'));
+    k = await see(p);
+    ok(k.cover === `pixel|6|${('6교시 ' + (calm.lessons[5].sub || '')).trim()}|${n - 1}` && !k.units, 'pixel in the app page at 14:40: the covered board shows a game window with the 6th period and the hearts left after the lunch refill', JSON.stringify(k));
+    if (await vis(p, '#btn-show')) await p.click('#btn-show');
+    k = await see(p);
+    ok(k.hp === [n - 1, n, 0].join() && k.cover === null, 'pixel in the app page at 14:40: lunch filled the hearts again and one afternoon period has emptied one', JSON.stringify(k));
+    await p.context().close();
+    // 마지막 교시가 끝난 뒤: 다 깬 표시
+    p = await open(on({ themeInk: true, themeNight: false }), at(10, '17:30'));
+    k = await see(p);
+    ok(k.theme === 'pixel' && /^\d+,\d+,1$/.test(k.hp || '') && +k.hp.split(',')[0] < n && p.errs.length === 0, 'pixel in the app page after school: the day is marked cleared', JSON.stringify(k));
+    await fits(p, 'pixel after school, real data');
+    await p.context().close();
+    // 교시가 없는 날: 하트 없이 그린다
+    p = await open(on({ themeInk: true, themeNight: false }, { lessons: [], meals: { lunch: [], dinner: [] } }), at(10));
+    k = await see(p);
+    ok(k.theme === 'pixel' && k.hp === null && k.svgs === 0 && p.errs.length === 0, 'pixel on a day without lessons: no hearts, no errors', JSON.stringify([k, p.errs]));
+    await fits(p, 'pixel on a day without lessons');
+    await p.context().close();
+    // 다른 조합과 헷갈리지 않는다: 밤하늘의 것이 거짓이 아니면(지워져 있으면) 모눈종이, 참이면 스티커, 조각보의 것이 함께 참이면 크레파스
+    for (const [flags, want] of [[{ themeInk: true }, 'grid'], [{ themeInk: true, themeNight: true }, 'sticker'], [{ themeInk: true, themeNight: false, themeWalnut: true }, 'crayon'], [{ themeNight: false }, 'chalk'], [{ themeInk: false, themeNight: false }, 'chalk']]) {
+      p = await open(on(flags), at(10));
+      k = await see(p);
+      ok(k.theme === want, `${JSON.stringify(flags)} → ${want}, not pixel`, JSON.stringify(k));
+      await p.context().close();
+    }
+    // 시기별 테마가 먼저다. 저절로 바꾸기를 끄면 도트 게임 그대로
+    p = await open(on({ themeInk: true, themeNight: false }), at(20));
+    k = await see(p);
+    ok(k.theme === 'xmas', '12/20 with the pixel flags: the season theme wins', JSON.stringify(k));
+    await p.context().close();
+    p = await open(on({ themeInk: true, themeNight: false, themeAuto: false }), at(20));
+    k = await see(p);
+    ok(k.theme === 'pixel' && k.panel === '#2e2349', '12/20 with on.themeAuto = false: stays 도트 게임', JSON.stringify(k));
+    await p.context().close();
+  }
+
   await b.close();
   console.log(fails ? `\n${fails} FAILED of ${count}` : `\nALL PASSED (${count})`);
   process.exit(fails ? 1 : 0);
