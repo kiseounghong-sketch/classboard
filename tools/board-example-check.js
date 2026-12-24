@@ -584,7 +584,7 @@ const addPerf = async (p, subj, text, inDays) => {
     const theme = p => p.evaluate(() => document.documentElement.dataset.theme || 'chalk');
     const look = p => p.evaluate(() => {
       const cs = getComputedStyle(document.documentElement), foot = document.querySelector('#deco-foot');
-      return { panel: cs.getPropertyValue('--panel').trim(), bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length, tree: !foot.hidden && foot.querySelectorAll('svg').length === 1 };
+      return { panel: cs.getPropertyValue('--panel').trim(), bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length, tree: !foot.hidden && foot.querySelectorAll('svg').length === 1 && !foot.querySelector('.pat'), eraser: !foot.hidden && !!foot.querySelector('.pat') };
     });
     // 본문 글자와 판의 밝기 대비 (WCAG)
     const contrast = p => p.evaluate(() => {
@@ -595,8 +595,8 @@ const addPerf = async (p, subj, text, inDays) => {
     });
     const CHALK = '#32413a', XMAS = '#24342f', NEWYEAR = '#2c2536';
     const PANEL = { chalk: CHALK, xmas: XMAS, newyear: NEWYEAR };
-    // 장식이 맞는지: 크리스마스는 전구 스무 개 넘게와 전나무, 새해는 방패연 하나와 복주머니, 칠판은 아무것도 없다
-    const hung = (want, l) => want === 'xmas' ? l.bulbs > 20 && l.tree : want === 'newyear' ? l.bulbs === 1 && l.tree : l.bulbs === 0 && !l.tree;
+    // 장식이 맞는지: 크리스마스는 전구 스무 개 넘게와 전나무, 새해는 방패연 하나와 복주머니, 칠판은 머리줄에 아무것도 없고 구석에는 제 칠판지우개뿐이다
+    const hung = (want, l) => want === 'xmas' ? l.bulbs > 20 && l.tree : want === 'newyear' ? l.bulbs === 1 && l.tree : l.bulbs === 0 && !l.tree && l.eraser;
     for (const [y, m, d, want] of [[2026, 11, 17, 'chalk'], [2026, 11, 18, 'xmas'], [2026, 11, 25, 'xmas'], [2026, 11, 26, 'newyear'], [2026, 11, 31, 'newyear'], [2027, 0, 1, 'newyear'], [2027, 0, 3, 'newyear'], [2027, 0, 4, 'chalk'], [2027, 0, 20, 'chalk']]) {
       const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
       const errs = []; p.on('pageerror', e => errs.push(String(e)));
@@ -609,7 +609,7 @@ const addPerf = async (p, subj, text, inDays) => {
         await fits(p, `${m + 1}/${d} ${want}`);
         await p.selectOption('#theme-pick', 'chalk');
         const c = await look(p);
-        ok(await theme(p) === 'chalk' && c.panel === CHALK && c.bulbs === 0 && !c.tree, `${m + 1}/${d}: picking 칠판 turns the season theme off`, JSON.stringify(c));
+        ok(await theme(p) === 'chalk' && c.panel === CHALK && c.bulbs === 0 && !c.tree && c.eraser, `${m + 1}/${d}: picking 칠판 turns the season theme off`, JSON.stringify(c));
         await p.selectOption('#theme-pick', '');
         ok(await theme(p) === want, `${m + 1}/${d}: 자동 follows the date again`);
       }
@@ -848,7 +848,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
       const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dock = document.querySelector('#dock').getBoundingClientRect();
       const z = getComputedStyle(document.querySelector('.zone-notice')), now = document.querySelector('.tt .now');
-      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom },
+      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom },
         tl: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), tr: +(parseFloat(z.borderTopRightRadius) / u).toFixed(2), br: +(parseFloat(z.borderBottomRightRadius) / u).toFixed(2), bl: +(parseFloat(z.borderBottomLeftRadius) / u).toFixed(2),
         nowBg: now && getComputedStyle(now).backgroundColor, nowTl: now && parseFloat(getComputedStyle(now).borderTopLeftRadius), nowTr: now && parseFloat(getComputedStyle(now).borderTopRightRadius),
         back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
@@ -1021,7 +1021,7 @@ const addPerf = async (p, subj, text, inDays) => {
           if (tight === null || d < tight.d) tight = { d: +d.toFixed(1), id: zone.id || zone.className, text: e.textContent.trim().slice(0, 12) };
         }
       }
-      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+      return { left, right, top, pen, foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
         tl: +(parseFloat(z.borderTopLeftRadius) / u).toFixed(2), mask: mask(document.querySelector('.zone-notice')), dockMask: mask(dockEl), dockR2: +(parseFloat(getComputedStyle(dockEl).borderTopLeftRadius) / u).toFixed(2),
         tooth: +(tooth / u).toFixed(2), tight, gap: +((document.querySelector('#tt-box').getBoundingClientRect().left - document.querySelector('.zone-notice').getBoundingClientRect().right) / u).toFixed(2),
         nowBg: now && getComputedStyle(now).backgroundColor, nowClip: now && getComputedStyle(now).clipPath,
@@ -1111,7 +1111,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const mask = e => { if (!e) return ''; const c = getComputedStyle(e); return c.webkitMaskImage || c.maskImage || ''; };
       const scoops = e => (mask(e).match(/radial-gradient/g) || []).length;
       const now = document.querySelector('.tt .now, .mock-list .now');
-      return { left, right, top, pen, flags: flags.length, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+      return { left, right, top, pen, flags: flags.length, foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
         zone: scoops(document.querySelector('.zone-notice')), dock: scoops(dockEl), now: scoops(now), nowBg: now && getComputedStyle(now).backgroundColor,
         back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
     });
@@ -1196,7 +1196,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const top = Math.min(...zones.map(z => z.getBoundingClientRect().top));
       const foot = document.querySelector('#deco-foot'), f = foot.getBoundingClientRect(), dockEl = document.querySelector('#dock'), dock = dockEl.getBoundingClientRect();
       const now = document.querySelector('.tt .now, .mock-list .now');
-      return { left, right, top, pen, bals: bals.length, foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
+      return { left, right, top, pen, bals: bals.length, foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
         zone: getComputedStyle(document.querySelector('.zone-notice')).boxShadow, dock: getComputedStyle(dockEl).boxShadow, now: now && getComputedStyle(now).boxShadow, nowBg: now && getComputedStyle(now).backgroundColor,
         back: getComputedStyle(document.querySelector('.board'), '::before').backgroundImage };
     });
@@ -1289,7 +1289,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice'));
       const bf = getComputedStyle(document.querySelector('.board'), '::before');
       const today = document.querySelector('.zone-bday.today');
-      return { left, right, top, pen, gulls: gulls.length, foot: !foot.hidden && !!foot.querySelector('svg'), light: !!foot.querySelector('path[fill="#f4d27a"]'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
+      return { left, right, top, pen, gulls: gulls.length, foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), light: !!foot.querySelector('path[fill="#f4d27a"]'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
         board: { t: board.top, r: board.right, b: board.bottom }, ticks: (z.backgroundImage.match(/linear-gradient/g) || []).length, zoneBg: z.backgroundColor, r: parseFloat(z.borderTopLeftRadius) / board.width * 100,
         nowBg: now && getComputedStyle(now).backgroundColor, bday: today && getComputedStyle(today).backgroundColor,
         back: bf.backgroundImage, strips: (bf.backgroundImage.match(/repeating-linear-gradient/g) || []).length, edge: parseFloat(bf.borderTopWidth), inner: bf.outlineStyle, dock: getComputedStyle(dockEl).boxShadow };
@@ -1404,7 +1404,7 @@ const addPerf = async (p, subj, text, inDays) => {
       });
       const silks = [...document.querySelectorAll('#deco .silk')].map(e => { const r = e.getBoundingClientRect(); return { fill: e.getAttribute('fill'), mid: (r.left + r.right) / 2 - (tc ? (tc.left + tc.right) / 2 : 0), w: r.width / board.width * 100 }; });
       return { left, right, top, pen, taegeuk: !!tg && !!tg.parentElement.querySelector('path[fill="var(--yang)"]'), gwae, silks, blooms: document.querySelectorAll('#deco .nod').length, petals: document.querySelectorAll('#deco .nod path[fill="var(--petal)"]').length,
-        foot: !foot.hidden && !!foot.querySelector('svg'), fire: !!foot.querySelector('.flame') && !!foot.querySelector('.halo'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), fire: !!foot.querySelector('.flame') && !!foot.querySelector('.halo'), footR: f.right, footB: f.bottom, footL: f.left, footT: f.top, dockR: dock.right,
         board: { t: board.top, r: board.right, b: board.bottom }, lines: (z.backgroundImage.match(/linear-gradient/g) || []).length, grain: z.backgroundImage.includes('svg'), zoneBg: z.backgroundColor,
         r: parseFloat(z.borderTopLeftRadius) / board.width * 100, cut: parseFloat(z.backgroundPosition) / board.width * 100,
         nowBg: n && n.backgroundColor, nails: n ? (n.backgroundImage.match(/radial-gradient/g) || []).length : 0, bday: today && getComputedStyle(today).backgroundColor,
@@ -1528,7 +1528,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
       const bf = getComputedStyle(document.querySelector('.board'), '::before'), today = document.querySelector('.zone-bday.today');
       return { left, right, top, pen, doodles: document.querySelectorAll('#deco .doodle').length, wiped: [...document.querySelectorAll('#deco .doodle > g > g:last-child')].every(g => g.getAttribute('stroke') === 'var(--wipe)'),
-        foot: !foot.hidden && !!foot.querySelector('svg'), umbrella: !!foot.querySelector('path[fill="var(--umb)"]') && !!foot.querySelector('path[fill="var(--boot)"]') && !!foot.querySelector('.drip') && !!foot.querySelector('.ripple'),
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), umbrella: !!foot.querySelector('path[fill="var(--umb)"]') && !!foot.querySelector('path[fill="var(--boot)"]') && !!foot.querySelector('.drip') && !!foot.querySelector('.ripple'),
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
         beads: z.backgroundImage.startsWith('url(') && z.backgroundImage.includes('linear-gradient'), row: parseFloat(z.backgroundSize) / board.width * 100, at: z.backgroundPosition.split(',')[0].trim(),
         zoneBg: z.backgroundColor, edge: z.boxShadow, r: parseFloat(z.borderTopLeftRadius) / board.width * 100,
@@ -1697,7 +1697,7 @@ const addPerf = async (p, subj, text, inDays) => {
       const now = document.querySelector('.tt .now, .mock-list .now'), z = getComputedStyle(document.querySelector('.zone-notice')), n = now && getComputedStyle(now);
       const bf = getComputedStyle(B, '::before'), today = document.querySelector('.zone-bday.today'), sizes = bf.backgroundSize.split(',').map(s => parseFloat(s) / u), spots = bf.backgroundPosition.split(',').map(s => s.trim());
       return { left, right, top, pen, toys: document.querySelectorAll('#deco .toy').length, glints: document.querySelectorAll('#deco .glint').length,
-        foot: !foot.hidden && !!foot.querySelector('svg'), duck: !!foot.querySelector('.bobber path[fill="var(--duck)"]') && !!foot.querySelector('.bobber rect') && !!foot.querySelector('.wake'),
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), duck: !!foot.querySelector('.bobber path[fill="var(--duck)"]') && !!foot.querySelector('.bobber rect') && !!foot.querySelector('.wake'),
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom },
         // 바탕: 레인 줄 둘(왼쪽·오른쪽, 위아래로 되풀이), 물빛 그물
         urls: (bf.backgroundImage.match(/url\(/g) || []).length, ropeW: sizes[0], ropeAt: [parseFloat(spots[0].split(' ')[0]) / u, /^calc\(100% - [\d.]+px\)/.test(spots[1] || '')], ropeEnd: parseFloat(spots[0].split(' ')[0]) / u + sizes[0], side: side / u,
@@ -1856,7 +1856,7 @@ const addPerf = async (p, subj, text, inDays) => {
           hoistLeft: stick.left < cloth.left + cloth.width * .2, top: cloth.top - board.top - B.clientTop };
       });
       return { left, right, top, pen, people: document.querySelectorAll('#deco .manse').length, flags, flipped: [...document.querySelectorAll('#deco [transform]')].some(e => /scale\(\s*-/.test(e.getAttribute('transform'))),
-        foot: !foot.hidden && !!foot.querySelector('svg'), seal: [...foot.querySelectorAll('text')].map(t => t.textContent).join(''), sealRed: !!foot.querySelector('path[fill="var(--seal)"]'), knife: !!foot.querySelector('[fill="var(--steel)"]'),
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), seal: [...foot.querySelectorAll('text')].map(t => t.textContent).join(''), sealRed: !!foot.querySelector('path[fill="var(--seal)"]'), knife: !!foot.querySelector('[fill="var(--steel)"]'),
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { t: board.top, r: board.right, b: board.bottom }, u,
         // 바탕: 곧은 한지 여백(안쪽 그림자 한 줄), 칼자국
         urls: (bf.backgroundImage.match(/url\(/g) || []).length, frame: bf.boxShadow, margin: (/ ([\d.]+)px inset$/.exec(bf.boxShadow) || [0, 0])[1] / u, gouge: sizes[0] && sizes[0][0], side: side / u,
@@ -2023,7 +2023,7 @@ const addPerf = async (p, subj, text, inDays) => {
         // 달: 음력 날짜, 밝은 쪽의 반타원 너비, 토끼(방아공이), 구름
         moon: svg ? +svg.dataset.moon : null, rx: lit ? +(/A([\d.]+) [\d.]+ 0 0 1 [\d.]+ [\d.]+Z$/.exec(lit.getAttribute('d')) || [0, -1])[1] : null,
         rabbit: document.querySelectorAll('#deco .pound').length, clouds: document.querySelectorAll('#deco .drift').length,
-        foot: !foot.hidden && !!foot.querySelector('svg'), steam: foot.querySelectorAll('.steam').length, cakes: foot.querySelectorAll('path[fill^="var(--s-"]').length,
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), steam: foot.querySelectorAll('.steam').length, cakes: foot.querySelectorAll('path[fill^="var(--s-"]').length,
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right };
     });
     const moving = p => p.evaluate(() => {
@@ -2213,7 +2213,7 @@ const addPerf = async (p, subj, text, inDays) => {
         jamo: svg ? +svg.dataset.jamo : null, letters: svg ? svg.querySelectorAll(':scope > g').length : 0, yet: document.querySelectorAll('#deco .yet').length,
         yetInk: [...new Set([...document.querySelectorAll('#deco .yet [stroke], #deco .yet [fill]:not([fill=none])')].map(e => e.getAttribute('stroke') || e.getAttribute('fill')))].join(),
         inlay: [...new Set([...document.querySelectorAll('#deco svg > g > g:not(.yet) [stroke], #deco svg > g > g:not(.yet) [fill]:not([fill=none])')].map(e => e.getAttribute('stroke') || e.getAttribute('fill')))].join(),
-        foot: !foot.hidden && !!foot.querySelector('svg'), brush: foot.querySelectorAll('path[stroke="var(--bamboo)"]').length, stone: foot.querySelectorAll('ellipse[fill="var(--stone)"]').length,
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), brush: foot.querySelectorAll('path[stroke="var(--bamboo)"]').length, stone: foot.querySelectorAll('ellipse[fill="var(--stone)"]').length,
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right };
     });
     const moving = p => p.evaluate(() => {
@@ -2419,7 +2419,7 @@ const addPerf = async (p, subj, text, inDays) => {
         zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
         nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color,
         labelT: seen(label) ? box(label).t : null, timerBg: timer.backgroundColor,
-        foot: !foot.hidden && !!foot.querySelector('svg'), flit: foot.querySelectorAll('.flit').length, broom: foot.querySelectorAll('path[stroke="#b08a4e"]').length,
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), flit: foot.querySelectorAll('.flit').length, broom: foot.querySelectorAll('path[stroke="#b08a4e"]').length,
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: board.right, b: board.bottom } };
     });
     const moving = p => p.evaluate(() => {
@@ -2653,7 +2653,7 @@ const addPerf = async (p, subj, text, inDays) => {
         zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
         nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color,
         // 아래 구석: 수능 시계와 컴퓨터용 사인펜
-        foot: !foot.hidden && !!foot.querySelector('svg'), hands: ['.hand-h', '.hand-m', '.hand-s'].map(q => foot.querySelectorAll(q).length).join(), hour: turn('.hand-h'), min: turn('.hand-m'),
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), hands: ['.hand-h', '.hand-m', '.hand-s'].map(q => foot.querySelectorAll(q).length).join(), hour: turn('.hand-h'), min: turn('.hand-m'),
         wantHour: ((hh % 12) * 30 + mm / 2) % 360, wantMin: mm * 6, sec: parseFloat(foot.style.getPropertyValue('--sec')),
         footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: x0 + B.clientWidth, b: y0 + B.clientHeight } };
     });
@@ -2909,7 +2909,7 @@ const addPerf = async (p, subj, text, inDays) => {
         zoneBg: z ? z.backgroundColor : null, zoneImg: z ? z.backgroundImage : null, shade: z ? z.boxShadow : null, r: z ? parseFloat(z.borderTopLeftRadius) / u : null,
         lines: hr.content === 'none' ? null : [parseFloat(hr.borderTopWidth) / u, parseFloat(hr.borderBottomWidth) / u],
         nowBg: n && n.backgroundColor, nowInk: n && getComputedStyle(now.querySelector('.subj, .name, span, b') || now).color,
-        foot: !foot.hidden && !!foot.querySelector('svg'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: x0 + B.clientWidth, b: y0 + B.clientHeight } };
+        foot: !foot.hidden && !!foot.querySelector('svg') && !foot.querySelector('.pat'), footR: f.right, footB: f.bottom, footL: f.left, dockR: dock.right, board: { r: x0 + B.clientWidth, b: y0 + B.clientHeight } };
     });
     const moving = p => p.evaluate(() => {
       const props = new Set(), anims = document.getAnimations().filter(a => a.animationName);
@@ -3170,7 +3170,7 @@ const addPerf = async (p, subj, text, inDays) => {
       return {
         svgs: document.querySelectorAll('#deco svg').length, marks: marks.length, stars: document.querySelectorAll('#deco svg > circle, #deco svg > path[fill^="var"]').length,
         inside: boxes.every(r => r.left >= left - 1 && r.right <= right + 1 && r.bottom <= body.top + 1 && r.top >= widget.top - widget.height * .03),
-        room: (right - left) / document.querySelector('.board').clientWidth * 100, foot: !foot.hidden && foot.querySelectorAll('svg').length === 1,
+        room: (right - left) / document.querySelector('.board').clientWidth * 100, foot: !foot.hidden && foot.querySelectorAll('svg').length === 1, corner: foot.hidden || !foot.querySelector('svg') ? '' : foot.querySelector('svg').getAttribute('viewBox'),
         deco: !!document.querySelector('#deco').getBoundingClientRect().width,
         // 아래 구석 그림이 오른쪽 아래 단추(긴급 확인·미니 게임·달력)와 겹치지 않는지
         clear: foot.hidden || [...document.querySelectorAll('.foot-end > *')].filter(seen).map(e => e.getBoundingClientRect())
@@ -3210,12 +3210,12 @@ const addPerf = async (p, subj, text, inDays) => {
         } else ok(c.moves === 0, `[${width}] ${name}: nothing moves`);
         if (name === 'chalk') {
           const t = await p.evaluate(() => { const g = document.querySelector('#deco [data-tally]'); return g ? [g.dataset.tally, g.querySelectorAll('path').length] : null; });
-          ok(a.svgs === 1 && a.inside && !a.foot && t && t[0] === '2' && t[1] === 2, `[${width}] chalk at 10:35: two chalk strokes of 正 for the two periods done, nothing in the corner`, JSON.stringify([a, t]));
+          ok(a.svgs === 1 && a.inside && a.foot && a.corner === '0 0 40 30' && t && t[0] === '2' && t[1] === 2, `[${width}] chalk at 10:35: two chalk strokes of 正 for the two periods done, the felt eraser and chalk in the corner`, JSON.stringify([a, t]));
         }
         if (name === 'jogakbo') {
           const w = await p.evaluate(() => { const s = document.querySelector('#deco svg'); return s ? [s.dataset.week, s.dataset.today, s.querySelectorAll(':scope > path[fill-opacity]').length] : null; });
-          ok(!a.foot && (a.room < 15.5 ? a.svgs <= 1 : a.svgs === 1 && a.inside && w[0] === '3' && w[1] === '3' && w[2] === 4),
-            `[${width}] jogakbo on a Thursday: four patches sewn (today's has the needle), nothing in the corner`, JSON.stringify([a, w]));
+          ok(a.foot && a.corner === '0 0 38 34' && (a.room < 15.5 ? a.svgs <= 1 : a.svgs === 1 && a.inside && w[0] === '3' && w[1] === '3' && w[2] === 4),
+            `[${width}] jogakbo on a Thursday: four patches sewn (today's has the needle), the spool of thread in the corner`, JSON.stringify([a, w]));
         }
         if (TONED.includes(name)) ok(c.tones >= 6, `[${width}] ${name}: the panels are coloured differently`, JSON.stringify(c));
         else ok(c.tones <= 2, `[${width}] ${name}: one panel tone (and the birthday panel)`, JSON.stringify(c));
@@ -3224,7 +3224,7 @@ const addPerf = async (p, subj, text, inDays) => {
           ok(/^\d+$/.test(m[0]) && m[1] <= 6 && m[2] === 0, `[${width}] night on 12/10/2026: the moon in the corner is new (only its rim)`, JSON.stringify(m)); }
         if (name === 'grid') { const f = await p.evaluate(() => { const s = document.querySelector('#deco svg'); return s ? [+s.dataset.flight, s.querySelectorAll('[data-axis] path').length, !!s.querySelector('[data-trail]'), !!s.querySelector('[data-plane]')] : null; });
           ok(a.room < 17 ? a.svgs <= 1 : a.svgs === 1 && a.marks === 3 && a.inside && f[0] > 15 && f[0] < 40 && f[1] === 8 && f[2] && f[3], `[${width}] grid at 10:35: the paper plane is part of the way across the free gap of the header, its trail behind, a tick for each period`, JSON.stringify([a, f])); }
-        if (name === 'grid') ok(!a.foot, `[${width}] grid: nothing in the corner`);
+        if (name === 'grid') ok(a.foot && a.corner === '0 0 36 36', `[${width}] grid: the compass in the corner`, JSON.stringify(a.corner));
         ok(a.clear, `[${width}] ${name}: the corner drawing keeps clear of the buttons at the bottom right`, JSON.stringify(a));
         if (name === 'sticker') {
           const sub = await p.evaluate(() => { const g = document.querySelector('#deco [data-subject]'); return g ? g.dataset.subject : null; });
@@ -5716,6 +5716,256 @@ const addPerf = async (p, subj, text, inDays) => {
     });
     ok(lay.on && lay.inside && lay.above && lay.in && lay.n === 35 && lay.ink > 0 && errs.length === 0, '[390] the calendar opens and its tool bar fits', JSON.stringify([lay, errs]));
     await p.close();
+  }
+
+  console.log('[new notices, special days, corner taps]');
+  {
+    const T = (hm, day = 10, month = 11, year = 2026) => new Date(year, month, day, +hm.slice(0, 2), +hm.slice(3), 20);
+    const open = async (when, name, opts = {}) => {
+      const p = await b.newPage({ viewport: { width: 1400, height: 1000 }, ...opts });
+      p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
+      await p.clock.install({ time: when });
+      await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+      await p.selectOption('#theme-pick', name);
+      return p;
+    };
+    // 화면에 보이는 새 공지 표시들: 어느 공지에, 줄 맨 앞에 붙었는지, 크기(칠판 너비의 %), 그림. 크기와 자리는 움직임이 끝난 뒤에 잰다
+    const marks = p => p.evaluate(() => [...document.querySelectorAll('.rows .new-mark')].filter(m => m.getClientRects().length).map(m => {
+      const li = m.closest('li'), r = m.getBoundingClientRect(), row = li.getBoundingClientRect(), box = m.parentElement;
+      return { k: m.dataset.k, text: li.textContent.replace(/\s+/g, ' ').trim(), zone: li.closest('ul, ol').id, first: box.firstElementChild === m, fresh: li.classList.contains('fresh'), name: m.getAttribute('aria-label'),
+        w: +(r.width / document.querySelector('.board').clientWidth * 100).toFixed(2), inRow: r.left >= row.left - 1 && r.right <= row.right + 1 && r.top >= row.top - 2 && r.bottom <= row.bottom + 2, art: m.querySelector('svg').innerHTML };
+    }));
+    const fx = p => p.evaluate(() => document.querySelectorAll('#news-fx .courier').length);
+    const moving = p => p.evaluate(() => document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.new-mark, #news-fx')).length);
+
+    // ---- 1) 새 공지 알림 ----
+    {
+      const p = await open(T('12:35'), 'grid'); // 점심시간: 알림판이 열려 있다
+      ok((await marks(p)).length === 0 && await fx(p) === 0 && await p.locator('#news-fx').count() === 1, 'new notice: nothing is marked when the page opens (the notices already there are not new)', JSON.stringify(await marks(p)));
+      // 다른 예시 단추로 켠 공지(QR코드, 포스터)는 새 공지가 아니다
+      await st(p, 'qr'); await st(p, 'poster');
+      ok((await marks(p)).length === 0 && await fx(p) === 0, 'new notice: notices switched on by the other example boxes are not new', JSON.stringify(await marks(p)));
+      await st(p, 'qr', false); await st(p, 'poster', false);
+      const before = await p.evaluate(() => document.querySelectorAll('#rows li, #next-rows li, #more-rows li').length);
+      await p.click('#btn-news');
+      const flying = await fx(p), anim = await moving(p);
+      const from = await p.evaluate(() => { const c = document.querySelector('#news-fx .courier'), a = c.getAnimations()[0], k = a.effect.getKeyframes(), plane = document.querySelector('#deco [data-plane]');
+        return { last: k[k.length - 1].transform, props: [...new Set(k.flatMap(f => Object.keys(f).filter(x => !['offset', 'easing', 'composite', 'computedOffset'].includes(x))))].sort().join(), plane: !!plane, pe: getComputedStyle(document.querySelector('#news-fx')).pointerEvents }; });
+      ok(await p.evaluate(() => document.querySelectorAll('#rows li, #next-rows li, #more-rows li').length) === before + 1, 'new notice: the example button adds one notice', '');
+      ok(flying === 1 && anim >= 2, 'new notice (grid): a paper plane flies to the row and the mark lands with it', JSON.stringify([flying, anim]));
+      ok(from.plane && from.props === 'opacity,transform' && /translate\(0(px)?, 0(px)?\) scale\(1\) rotate\(0deg\)/.test(from.last) && from.pe === 'none', 'new notice (grid): the flight only moves and fades (transform, opacity), ends on the mark, and never takes a tap', JSON.stringify(from));
+      await p.waitForTimeout(2300);
+      const m1 = await marks(p);
+      ok(m1.length === 1 && /음악은 음악실에서 합니다/.test(m1[0].text) && m1[0].zone === 'rows' && m1[0].first && m1[0].fresh && m1[0].name === '새 공지' && m1[0].inRow && m1[0].w > .9 && m1[0].w < 2.8,
+        'new notice: a notice that arrives gets a small mark at the start of its row (today\'s list, because it is for the 5th period today)', JSON.stringify(m1));
+      ok(await fx(p) === 0 && await moving(p) === 0, 'new notice: when the plane has landed nothing keeps moving, and the mark stays', JSON.stringify([await fx(p), await moving(p)]));
+      // 다시 그려도(분마다, 자료가 바뀔 때) 또 알리지 않는다
+      await p.evaluate(() => render());
+      ok(await fx(p) === 0 && (await marks(p)).length === 1, 'new notice: drawing the board again does not announce it a second time');
+      // 하나 더 오면 그것만 알린다. 표시는 둘 다 남는다
+      await p.click('#btn-news');
+      const m2 = await marks(p);
+      ok(m2.length === 2 && await fx(p) === 1 && m2.some(m => /방과후 수학 심화/.test(m.text) && m.zone === 'more-rows'), 'new notice: a second one is announced on its own, and both rows keep their marks (an undated one goes to the general list)', JSON.stringify(m2.map(m => [m.zone, m.text])));
+      await p.waitForTimeout(2300);
+      await fits(p, 'two new notices');
+      // 표시는 공지가 10분 동안 보이고 나면 뗀다
+      for (let i = 0; i < 9; i++) { await p.clock.fastForward(60000); await p.evaluate(() => render()); }
+      const kept = (await marks(p)).length;
+      for (let i = 0; i < 3; i++) { await p.clock.fastForward(60000); await p.evaluate(() => render()); }
+      ok(kept === 2 && (await marks(p)).length === 0 && await p.evaluate(() => document.querySelectorAll('.rows li.fresh').length) === 0, 'new notice: the marks stay for ten minutes of showing, then come off', JSON.stringify([kept, (await marks(p)).length]));
+      ok(p.errs.length === 0, 'new notice: no page errors', JSON.stringify(p.errs));
+      await p.close();
+    }
+    // 테마마다 표시의 그림이 다르다. 시기별 테마는 점
+    {
+      const arts = {};
+      for (const name of ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'xmas', 'newyear']) {
+        const p = await open(T('12:35'), name);
+        await p.click('#btn-news');
+        await p.waitForTimeout(name === 'catbox' ? 2700 : 2300);
+        const m = await marks(p), cs = await p.evaluate(() => { const e = document.querySelector('.rows .new-mark'), c = getComputedStyle(e).color.match(/[\d.]+/g).map(Number), li = e.closest('li');
+          let bg = null; for (let n = li; n && !bg; n = n.parentElement) { const v = getComputedStyle(n).backgroundColor.match(/[\d.]+/g).map(Number); if (v.length < 4 || v[3] > .5) bg = v; }
+          const lum = v => { const c = v.slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+          const a = lum(c), b2 = lum(bg || [38, 50, 45]); return +((Math.max(a, b2) + .05) / (Math.min(a, b2) + .05)).toFixed(2); });
+        arts[name] = m[0] && m[0].art;
+        ok(m.length === 1 && m[0].first && m[0].inRow && m[0].w > .9 && m[0].w < 2.8 && p.errs.length === 0, `new notice (${name}): the mark sits inside its row`, JSON.stringify([m, p.errs]));
+        if (name !== 'sticker') ok(cs >= 3, `new notice (${name}): the mark stands out from its panel`, String(cs)); // 스티커는 제 빛깔(노랑)에 흰 테두리를 두른다
+        ok(await fx(p) === 0 && await moving(p) === 0, `new notice (${name}): nothing is left over the board after the cue`, String(await fx(p)));
+        await fits(p, `new notice ${name}`);
+        await p.close();
+      }
+      const base = ['chalk', 'night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul'].map(n => arts[n]);
+      ok(new Set(base).size === 8 && arts.xmas === arts.newyear && !base.includes(arts.xmas) && /<circle/.test(arts.xmas), 'new notice: each base theme draws its own mark (star, sparkle, patch, paper plane, sticker, crayon star, paw print, bird); season themes use a dot', JSON.stringify(Object.keys(arts).filter(k => !arts[k])));
+    }
+    // 알리는 방식: 고양이는 발자국이 걸어가고, 밤하늘은 별똥별, 칠판은 그 자리에 그린다
+    {
+      const p = await open(T('12:35'), 'catbox');
+      const cat0 = await p.evaluate(() => { const c = document.querySelector('#deco [data-cat]'); return c ? [c.dataset.cat, Math.round(c.getBoundingClientRect().width)] : null; });
+      await p.click('#btn-news');
+      const walk = await p.evaluate(() => { const cs = [...document.querySelectorAll('#news-fx .courier')], cat = document.querySelector('#deco [data-cat]'), art = cat.ownerSVGElement;
+        return { prints: cs.length, delays: cs.map(c => c.getAnimations()[0].effect.getTiming().delay), hop: art.getAnimations().filter(a => !a.animationName).length, catW: Math.round(cat.getBoundingClientRect().width) }; });
+      ok(cat0 && cat0[0] === 'eat' && walk.prints >= 1 && walk.prints <= 7 && walk.delays.every((d, i) => i === 0 || d > walk.delays[i - 1]) && walk.hop === 1 && Math.abs(walk.catW - cat0[1]) <= 1,
+        'new notice (catbox): the cat hops in place (it keeps its size and seat) and paw prints walk from it to the row one after another', JSON.stringify([cat0, walk]));
+      await p.waitForTimeout(2700);
+      ok(await fx(p) === 0 && (await marks(p)).length === 1, 'new notice (catbox): the prints fade, the paw mark stays on the row');
+      await p.close();
+      const q = await open(T('12:35'), 'night');
+      await q.click('#btn-news');
+      const star = await q.evaluate(() => { const c = document.querySelector('#news-fx .courier'); return c ? { tail: c.querySelectorAll('linearGradient').length, ms: c.getAnimations()[0].effect.getTiming().duration } : null; });
+      ok(star && star.tail === 1 && star.ms < 1000, 'new notice (night): a shooting star with a fading tail falls to the row in under a second', JSON.stringify(star));
+      await q.close();
+      const r = await open(T('12:35'), 'chalk');
+      await r.click('#btn-news');
+      const drawn = await r.evaluate(() => { const m = document.querySelector('.rows .new-mark'), ink = m.querySelector('.ink'); return { fx: document.querySelectorAll('#news-fx .courier').length, ink: ink.getAnimations().length, props: Object.keys(ink.getAnimations()[0].effect.getKeyframes()[0]).filter(k => /stroke/.test(k)).sort().join() }; });
+      ok(drawn.fx === 0 && drawn.ink === 1 && drawn.props === 'strokeDasharray,strokeDashoffset', 'new notice (chalk): the star is drawn in place with chalk, nothing flies', JSON.stringify(drawn));
+      await r.close();
+    }
+    // 수업 중 가려 둔 동안에 온 공지는 알림판이 열릴 때 알린다. 등교 전에도 미룬다
+    {
+      const p = await open(T('10:50'), 'grid');
+      ok(!(await vis(p, '#widget')) && await vis(p, '#btn-show'), 'new notice: (class time, the board is covered)');
+      await p.click('#btn-news');
+      await p.waitForTimeout(200);
+      ok(await fx(p) === 0 && (await marks(p)).length === 0, 'new notice: nothing is announced while the board is covered', String(await fx(p)));
+      await p.click('#btn-show');
+      const shown = await fx(p), m = await marks(p);
+      ok(shown === 1 && m.length === 1, 'new notice: it is announced when the board is opened', JSON.stringify([shown, m.length]));
+      await p.waitForTimeout(2300);
+      await p.close();
+      const q = await open(T('07:30'), 'grid');
+      await q.click('#btn-news');
+      const early = [await fx(q), (await marks(q)).length];
+      await q.clock.setFixedTime(T('08:05')); await q.evaluate(() => render());
+      ok(early[0] === 0 && early[1] === 1 && await fx(q) === 1, 'new notice: before school (more than 40 minutes before the 1st period) the mark waits quietly; the cue plays once students are in', JSON.stringify([early, await fx(q)]));
+      await q.close();
+      // 큰 창(학급 달력)이 덮고 있는 동안에도 미룬다
+      const c = await open(T('12:35'), 'grid');
+      await c.evaluate(() => document.getElementById('btn-cal').click()); await c.waitForTimeout(450);
+      await c.click('#btn-news');
+      const under = await fx(c);
+      await c.evaluate(() => document.getElementById('btn-cal').click()); await c.waitForTimeout(600);
+      await c.evaluate(() => render());
+      ok(under === 0 && await fx(c) === 1, 'new notice: it waits while the class calendar covers the notices, and plays when the board is back', JSON.stringify([under, await fx(c)]));
+      await c.close();
+    }
+    // 움직임을 줄이라고 한 기기: 표시만 두고 아무것도 움직이지 않는다
+    {
+      const p = await open(T('12:35'), 'grid', { reducedMotion: 'reduce' });
+      await p.click('#btn-news');
+      ok((await marks(p)).length === 1 && await fx(p) === 0 && await moving(p) === 0, 'new notice: with reduced motion only the mark appears', JSON.stringify([await fx(p), await moving(p)]));
+      await p.close();
+    }
+
+    // ---- 2) 특별한 날 (예시 자료: 오늘 생일인 친구가 있다. 방학식과 시험 끝나는 날은 앱 화면 검사에서 자료를 넣어 본다) ----
+    const days = p => p.evaluate(() => { const box = document.querySelector('#day-art'), head = document.querySelector('#head').getBoundingClientRect(), date = document.querySelector('#date').getBoundingClientRect(), r = box.getBoundingClientRect();
+      return { shown: !box.hidden && r.width > 0, kinds: [...box.querySelectorAll('svg')].map(s => s.dataset.day).join(), names: [...box.querySelectorAll('svg')].map(s => s.getAttribute('aria-label')).join(),
+        after: r.left >= date.right - 1, inHead: r.top >= head.top - 1 && r.bottom <= head.bottom + 1, gap: +((r.left - date.right) / head.width * 100).toFixed(2), size: +(r.height / head.width * 100).toFixed(2), moves: box.getAnimations({ subtree: true }).length }; });
+    {
+      const p = await open(T('12:35'), 'chalk'); // 12월 10일 목요일
+      const d1 = await days(p);
+      ok(d1.shown && d1.kinds === 'cake' && d1.names === '생일' && d1.after && d1.inHead && d1.gap < 2.5 && d1.size > 1.6 && d1.size < 2.6 && d1.moves === 0, 'special day: on a classmate\'s birthday a cake is drawn right after the date (it does not move)', JSON.stringify(d1));
+      // 머리줄의 그림(正 자)은 그날의 그림을 피해 그린다
+      const clear = await p.evaluate(() => { const a = document.querySelector('#day-art').getBoundingClientRect(), boxes = [...document.querySelectorAll('#deco svg > *')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0); return boxes.length > 0 && boxes.every(r => r.left >= a.right - 1); });
+      ok(clear, 'special day: the header drawing of the theme keeps clear of it');
+      await st(p, 'nobday');
+      const d2 = await days(p);
+      ok(!d2.shown && d2.kinds === '', 'special day: an ordinary Thursday with no birthday draws nothing', JSON.stringify(d2));
+      await fits(p, 'special day, Thursday');
+      await p.close();
+      const f = await open(T('12:35', 11), 'chalk'); // 12월 11일 금요일
+      const d3 = await days(f);
+      ok(d3.kinds === 'cake,notes' && d3.names === '생일,금요일' && d3.inHead, 'special day: on a Friday music notes join the cake', JSON.stringify(d3));
+      await st(f, 'nobday');
+      ok((await days(f)).kinds === 'notes', 'special day: a Friday alone draws the notes', JSON.stringify(await days(f)));
+      await fits(f, 'special day, Friday');
+      ok(f.errs.length === 0, 'special day: no page errors', JSON.stringify(f.errs));
+      await f.close();
+      // 고양이는 생일에 고깔모자를 쓴다. 다른 자세에서도 머리 위에 있다
+      const c = await open(T('12:35'), 'catbox');
+      const hat = () => c.evaluate(() => { const h = document.querySelector('#deco [data-hat]'), cat = document.querySelector('#deco [data-cat]'), board = document.querySelector('.board').getBoundingClientRect();
+        if (!h) return { pose: cat && cat.dataset.cat };
+        const r = h.getBoundingClientRect(), cr = cat.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return { pose: cat.dataset.cat, in: r.top >= board.top, onCat: cat.contains(h), above: y < cr.top + cr.height * .45 && x > cr.left && x < cr.right }; });
+      const h1 = await hat();
+      await c.clock.setFixedTime(T('10:35')); await c.evaluate(() => render());
+      const h2 = await hat();
+      await st(c, 'nobday');
+      const h3 = await hat();
+      ok(h1.pose === 'eat' && h1.in && h1.onCat && h1.above && h2.pose === 'loaf' && h2.in && h2.above && h3.pose === 'loaf' && h3.in === undefined, 'special day (catbox): the cat wears a party hat on a birthday, whatever it is doing, and takes it off on other days', JSON.stringify([h1, h2, h3]));
+      ok(c.errs.length === 0, 'special day (catbox): no page errors', JSON.stringify(c.errs));
+      await c.close();
+      // 모든 테마에서 머리줄 안에 들고 글자와 겹치지 않는다. 빛깔은 머리줄의 D-day 숫자 빛깔
+      for (const name of ['night', 'jogakbo', 'grid', 'sticker', 'crayon', 'catbox', 'haneul', 'xmas', 'exam', 'summer', 'hangawi']) {
+        const q = await open(T('12:35', 11), name);
+        const d = await days(q);
+        const tone = await q.evaluate(() => { const s = document.querySelector('#day-art .a'), d = document.querySelector('#ddays b'); return [getComputedStyle(s).stroke, d ? getComputedStyle(d).color : '']; });
+        ok(d.kinds === 'cake,notes' && d.after && d.inHead && tone[0] === tone[1] && q.errs.length === 0, `special day (${name}): two drawings sit in the header in the header's own accent colour`, JSON.stringify([d, tone, q.errs]));
+        await fits(q, `special day ${name}`);
+        await q.close();
+      }
+      // 좁은 화면에서 머리줄이 넘치면 그림부터 뺀다
+      for (const width of [760, 390]) {
+        const n = await b.newPage({ viewport: { width, height: 1000 } });
+        await n.clock.install({ time: T('12:35', 11) });
+        await n.goto(FILE); await n.evaluate(() => document.fonts.ready);
+        const over = await n.evaluate(() => { const h = document.querySelector('#head'); return h.scrollWidth > h.clientWidth + 1; });
+        ok(!over, `[${width}] special day: the header never overflows (the drawings give way first)`, JSON.stringify(await days(n)));
+        await fits(n, `special day ${width}`);
+        await n.close();
+      }
+    }
+
+    // ---- 3) 구석 그림 누르기 ----
+    {
+      const foot = p => p.evaluate(() => { const f = document.querySelector('#deco-foot'); f.scrollIntoView({ block: 'center' }); const r = f.getBoundingClientRect(), s = f.querySelector('svg');
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), dock = document.querySelector('#dock').getBoundingClientRect();
+        const btns = [...document.querySelectorAll('.foot-end > *')].filter(e => !e.hidden && e.getBoundingClientRect().width > 0);
+        const pad = Math.abs(parseFloat(getComputedStyle(f, '::after').left)) || 0; // 누르는 자리는 그림보다 조금 넓다
+        // 단추 한가운데를 누르면 그 단추가 받는다(그림의 누르는 자리가 덮지 않는다)
+        const own = btns.every(e => { const q = e.getBoundingClientRect(), h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!h && (h === e || e.contains(h)); });
+        return { shown: !f.hidden && r.width > 0, svg: !!s, hit: !!hit && f.contains(hit), taps: +(f.dataset.taps || 0), moves: s ? s.getAnimations({ subtree: true }).filter(a => !a.animationName).length + (s.getAnimations().filter(a => !a.animationName).length ? 0 : 0) : 0,
+          clear: btns.every(e => e.getBoundingClientRect().left >= r.right + pad - 1) && (dock.width === 0 || dock.right <= r.left - pad + 1), own, pad: +pad.toFixed(1), w: +(r.width / document.querySelector('.board').clientWidth * 100).toFixed(1) }; });
+      const press = async p => { await p.locator('#deco-foot').scrollIntoViewIfNeeded(); const r = await p.locator('#deco-foot').boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
+      // 제 움직임이 있는 그림 넷 (칠판과 모눈종이에는 구석 그림이 새로 놓였다)
+      for (const [name, part, what] of [['chalk', '.pat', 'the eraser pats and chalk dust rises'], ['grid', '.cmp', 'the compass swings on its needle and draws an arc'], ['catbox', '.kit-head', 'the kitten ducks into the box and looks out again'], ['haneul', '.sky-fly', 'one sparrow flies up and comes back']]) {
+        const p = await open(T('12:35'), name);
+        const f0 = await foot(p);
+        ok(f0.shown && f0.svg && f0.hit && f0.clear && f0.own && f0.taps === 0 && f0.moves === 0, `corner tap (${name}): the corner drawing is there, can be pressed, and its press area keeps off the buttons and the app row`, JSON.stringify(f0));
+        await press(p);
+        const f1 = await foot(p), own = await p.evaluate(s => { const e = document.querySelector('#deco-foot ' + s); return e ? e.getAnimations().filter(a => !a.animationName).map(a => [...new Set(a.effect.getKeyframes().flatMap(f => Object.keys(f).filter(k => !['offset', 'easing', 'composite', 'computedOffset'].includes(k))))].sort().join()) : null; }, part);
+        ok(f1.taps === 1 && own && own.length === 1 && own[0] === 'transform' && f1.moves >= 1, `corner tap (${name}): ${what}`, JSON.stringify([f1, own]));
+        await press(p); // 움직이는 동안에는 다시 눌러도 겹치지 않는다
+        const f2 = await foot(p);
+        ok(f2.taps === 1 && f2.moves === f1.moves, `corner tap (${name}): pressing again while it moves does nothing`, JSON.stringify(f2));
+        await p.waitForTimeout(1900);
+        const f3 = await foot(p);
+        await press(p);
+        ok(f3.moves === 0 && (await foot(p)).taps === 2, `corner tap (${name}): it comes to rest, and can be pressed again`, JSON.stringify(f3));
+        ok(p.errs.length === 0, `corner tap (${name}): no page errors`, JSON.stringify(p.errs));
+        await p.close();
+      }
+      // 그 밖의 그림은 통째로 살짝 들썩인다 (조각보에는 실패가 새로 놓였다)
+      for (const name of ['jogakbo', 'night', 'sticker', 'crayon', 'xmas', 'newyear', 'dokdo', 'exam']) {
+        const p = await open(T('12:35'), name);
+        const f0 = await foot(p);
+        await press(p);
+        const f1 = await foot(p), whole = await p.evaluate(() => { const s = document.querySelector('#deco-foot svg'), a = s.getAnimations().filter(x => !x.animationName)[0]; if (!a) return null; const k = a.effect.getKeyframes();
+          return { ms: a.effect.getTiming().duration, back: k[k.length - 1].transform, props: [...new Set(k.flatMap(f => Object.keys(f).filter(x => !['offset', 'easing', 'composite', 'computedOffset'].includes(x))))].join() }; });
+        ok(f0.shown && f0.hit && f0.clear && f0.own && f1.taps === 1 && whole && whole.ms <= 800 && whole.props === 'transform' && /^translateY\(0(px)?\) rotate\(0deg\)$/.test(whole.back), `corner tap (${name}): the drawing gives a small hop and settles where it was`, JSON.stringify([f0, f1, whole]));
+        await p.waitForTimeout(900);
+        ok((await foot(p)).moves === 0 && p.errs.length === 0, `corner tap (${name}): it comes to rest`, JSON.stringify(p.errs));
+        await p.close();
+      }
+      // 수업 중 가려 둔 동안에는 그림이 없다. 움직임을 줄이라고 한 기기에서는 눌러도 움직이지 않는다
+      const c = await open(T('10:50'), 'chalk');
+      ok(!(await vis(c, '#deco-foot')), 'corner tap: no corner drawing while the board is covered');
+      await c.close();
+      const r = await open(T('12:35'), 'chalk', { reducedMotion: 'reduce' });
+      await press(r);
+      const fr = await foot(r);
+      ok(fr.shown && fr.taps === 0 && fr.moves === 0, 'corner tap: with reduced motion a press moves nothing', JSON.stringify(fr));
+      await r.close();
+    }
   }
 
   await b.close();

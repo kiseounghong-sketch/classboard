@@ -94,6 +94,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       };
     }, data);
     await p.goto(FILE); await p.evaluate(() => document.fonts.ready);
+    if (!open.raw) await p.waitForFunction(() => document.getAnimations().every(a => a instanceof CSSAnimation || a instanceof CSSTransition), null, { timeout: 5000 }).catch(() => {});
     return p;
   };
   const fits = async (p, name) => { const bad = await fit(p); ok(bad.length === 0, `fits (${name})`, JSON.stringify(bad)); };
@@ -676,7 +677,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
       const low = [...document.querySelectorAll('#deco svg g path')].map(e => e.getBoundingClientRect().bottom).sort((a, c) => c - a)[0];
       return { theme: document.documentElement.dataset.theme || 'chalk', panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
         bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length, wide: Math.abs(deco.width - board.width) < 2 && Math.abs(deco.top - board.top) < 2,
-        above: low ? low < document.querySelector('.body').getBoundingClientRect().top : null, tree: !foot.hidden };
+        above: low ? low < document.querySelector('.body').getBoundingClientRect().top : null, tree: !foot.hidden && !foot.querySelector('.pat') };
     });
     const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
     let p = await open(real, D(17));
@@ -1603,7 +1604,7 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
         size: flakes.length ? Math.max(...flakes.map(f => f.getBoundingClientRect().width)) / board.width * 100 : 0,
         fall: parseFloat(box.style.getPropertyValue('--fall')) / board.height || 0,
         cap: zone.backgroundImage.includes('svg') ? zone.backgroundSize.split(' ').map(x => parseFloat(x) / board.width * 100).map(x => +x.toFixed(2)).join('x') : '',
-        snowman: !foot.hidden && foot.querySelectorAll('svg circle').length >= 2, bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length,
+        snowman: !foot.hidden && !foot.querySelector('.pat') && foot.querySelectorAll('svg circle').length >= 2, bulbs: document.querySelectorAll('#deco svg:not([data-live]) g').length,
       };
     });
     // 지금 눈이 온다: 눈 오는 날 테마와 눈송이
@@ -2246,6 +2247,145 @@ const notes = p => p.evaluate(() => ['rows', 'next-rows', 'more-rows'].map(id =>
     p = await open({ demo: true, status: '', home: false }, T('10:35'), undefined, 1, give(FEED));
     await new Promise(r => setTimeout(r, 400));
     ok(!/보리밥/.test(await meal(p)), 'demo: the sample data stays as it is', await meal(p));
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 새 공지 알림, 특별한 날, 구석 그림 누르기: 앱이 주는 자료로
+  {
+    console.log('[new notices, special days and corner taps in the app page]');
+    const D = (d, hm) => Date.parse(`2026-12-${d}T${hm}:00+09:00`);
+    const note = (id, text, createdAt, more = {}) => Object.assign({ id, text, urgent: false, seen: false, due: '' }, createdAt ? { createdAt } : {}, more);
+    const marks = p => p.evaluate(() => [...document.querySelectorAll('.rows .new-mark')].filter(m => m.getClientRects().length).map(m => m.dataset.k).sort().join());
+    const fx = p => p.evaluate(() => document.querySelectorAll('#news-fx .courier').length);
+    const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('classboard.news') || 'null'));
+    const push = (p, data) => p.evaluate(d => { window.__data = d; window.boardUpdate(); }, data);
+    const withOn = (data, on) => Object.assign({}, data, { on: Object.assign({}, data.on || {}, on) });
+    const give = body => route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+    const wait = async (p, fn, arg) => { for (let i = 0; i < 60; i++) { if (await p.evaluate(fn, arg)) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+
+    // ---- 새 공지: 공지를 쓴 때(createdAt)와 띄운 때(showAt)로 가린다 ----
+    // 오늘 아침에 올린 공지, 어제 낮에 올린 공지, 어제 종례 뒤(저녁)에 올린 공지, 지난주에 써서 오늘 9시에 띄운 예약 공지, 쓴 때를 모르는 공지
+    const list = [note('n-new', '오늘 아침에 올린 공지', D('10', '08:30')), note('n-old', '어제 낮에 올린 공지', D('09', '11:00')), note('n-eve', '어제 저녁에 올린 공지', D('09', '18:20')),
+      note('n-sch', '지난주에 써서 오늘 띄운 공지', D('03', '09:00'), { showAt: D('10', '09:00') }), note('n-none', '쓴 때를 모르는 공지')];
+    const base = withOn(Object.assign({}, calm, { notices: list }), { themeInk: true }); // 모눈종이: 종이비행기가 날아온다
+    open.raw = true; // 화면을 열자마자 날아오는 종이비행기를 본다(다른 검사에서는 알림이 끝난 뒤의 화면을 받는다)
+    let p = await open(base, T('12:35')); // 점심시간: 알림판이 오래 열려 있다
+    open.raw = false;
+    let s = await stored(p);
+    ok(await marks(p) === 'n-eve,n-new,n-sch' && await fx(p) === 1, 'new notice: notices put up since school ended yesterday are new (this morning\'s, last evening\'s, one scheduled for today); one plane announces them', JSON.stringify([await marks(p), await fx(p)]));
+    ok(s && s.d === '2026-12-10' && s.sent.slice().sort().join() === 'n-eve,n-new,n-sch', 'new notice: the board remembers which ones it has announced', JSON.stringify(s));
+    await p.waitForTimeout(2300);
+    await fits(p, 'new notices');
+    // 화면이 켜져 있는 동안 공지가 하나 더 온다
+    await push(p, Object.assign({}, base, { notices: list.concat([note('n-live', '방금 올린 공지', D('10', '12:35'))]) }));
+    ok(await marks(p) === 'n-eve,n-live,n-new,n-sch' && await fx(p) === 1, 'new notice: one that arrives while the board is on is announced on its own', JSON.stringify([await marks(p), await fx(p)]));
+    await p.waitForTimeout(2300);
+    // 화면을 다시 열어도(앱을 다시 켜도) 또 알리지 않고, 표시는 남은 시간만큼 이어진다
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    ok(await marks(p) === 'n-eve,n-new,n-sch' && await fx(p) === 0, 'new notice: opening the board again does not announce them a second time, and the marks carry on', JSON.stringify([await marks(p), await fx(p)]));
+    for (let i = 0; i < 12; i++) { await p.clock.fastForward(60000); await p.evaluate(() => render()); }
+    s = await stored(p);
+    ok(await marks(p) === '' && ['n-new', 'n-eve', 'n-sch'].every(k => s.seen.some(([key, v]) => key === k && v >= 600000)), 'new notice: after ten minutes of showing the marks come off', JSON.stringify([await marks(p), s && s.seen]));
+    await p.reload(); await p.evaluate(() => document.fonts.ready);
+    ok(await marks(p) === '' && await fx(p) === 0 && p.errs.length === 0, 'new notice: and they stay off when the board is opened again', JSON.stringify([await marks(p), p.errs]));
+    await p.context().close();
+    // 수업 중 가려 둔 동안에는 알리지 않고 세지도 않는다. 열면 알린다
+    p = await open(base, T('10:50'));
+    s = await stored(p);
+    ok(!(await vis(p, '#widget')) && await marks(p) === '' && await fx(p) === 0 && (!s || s.sent.length === 0), 'new notice: nothing is announced while the board is covered for class', JSON.stringify(s));
+    await p.click('#btn-show');
+    ok(await marks(p) === 'n-eve,n-new,n-sch' && await fx(p) === 1, 'new notice: it is announced when the board is opened', JSON.stringify([await marks(p), await fx(p)]));
+    await p.context().close();
+    // 다음 날 아침: 어제 낮까지의 공지는 새 공지가 아니다. 어제 종례 뒤에 올린 것만
+    p = await open(Object.assign({}, base, { notices: list.concat([note('n-late', '어제 종례 뒤에 올린 공지', D('10', '17:00'))]) }), '2026-12-11T08:35:00+09:00');
+    ok(await marks(p) === 'n-late', 'new notice: the next morning only what was put up after school is new', await marks(p));
+    await p.context().close();
+    // 월요일 아침: 금요일 종례 뒤와 주말에 올린 공지
+    p = await open(Object.assign({}, base, { notices: [note('m-fri', '금요일 낮에 올린 공지', D('11', '15:00')), note('m-eve', '금요일 저녁에 올린 공지', D('11', '19:00')), note('m-sat', '토요일에 올린 공지', D('12', '10:00'))] }), '2026-12-14T08:35:00+09:00');
+    ok(await marks(p) === 'm-eve,m-sat', 'new notice: on Monday morning, what was put up after school on Friday and over the weekend is new', await marks(p));
+    await p.context().close();
+    // 등교 전(1교시 40분 전까지)에는 알리지 않는다
+    p = await open(base, T('07:30'));
+    const early = [await marks(p), await fx(p)];
+    await p.clock.setFixedTime(new Date(T('08:05'))); await p.evaluate(() => render());
+    ok(early[0] === 'n-eve,n-new,n-sch' && early[1] === 0 && await fx(p) === 1, 'new notice: before school the marks wait quietly; the cue plays once students are in', JSON.stringify([early, await fx(p)]));
+    await p.context().close();
+    // 쓴 때를 넘겨주지 않는 앱(3.12 까지): 화면이 켜져 있는 동안 처음 본 공지가 새 공지다
+    const bare = list.map(n => { const m = Object.assign({}, n); delete m.createdAt; delete m.showAt; return m; });
+    p = await open(Object.assign({}, base, { notices: bare }), T('10:35'));
+    const none = [await marks(p), await fx(p)];
+    await push(p, Object.assign({}, base, { notices: bare.concat([note('n-live', '방금 올린 공지')]) }));
+    ok(none[0] === '' && none[1] === 0 && await marks(p) === 'n-live' && await fx(p) === 1 && p.errs.length === 0, 'new notice: without the times, only a notice that arrives while the board is on is new', JSON.stringify([none, await marks(p), p.errs]));
+    await p.context().close();
+
+    // ---- 특별한 날 ----
+    const days = p => p.evaluate(() => { const box = document.querySelector('#day-art'); return box.hidden ? '' : [...box.querySelectorAll('svg')].map(s => s.dataset.day).join(); });
+    const bday = [{ name: '김하나', date: '2026-12-10' }, { name: '이두리', date: '2026-12-13' }];
+    const plain = Object.assign({}, calm, { events: [{ name: '학력평가', date: '2026-12-21' }] });
+    p = await open(plain, T('10:35'));
+    ok(await days(p) === '', 'special day: an ordinary Thursday draws nothing', await days(p));
+    await push(p, Object.assign({}, plain, { birthdays: bday }));
+    ok(await days(p) === 'cake', 'special day: a cake on a classmate\'s birthday', await days(p));
+    await fits(p, 'birthday');
+    await push(p, withOn(Object.assign({}, plain, { birthdays: bday }), { bday: false }));
+    ok(await days(p) === '', 'special day: no cake when the class has turned the birthday panel off', await days(p));
+    // 방학식 날: 학사일정 파일을 받지 못한 칠판은 머리줄의 방학 D-day 가 오늘이 되는 날
+    await push(p, Object.assign({}, plain, { events: [{ name: '겨울방학', date: '2026-12-10' }] }));
+    ok(await days(p) === 'balloon', 'special day: balloons on the day the holiday D-day reaches today', await days(p));
+    await push(p, Object.assign({}, plain, { events: [{ name: '겨울방학', date: '2026-12-11' }] }));
+    const eve = await days(p);
+    await push(p, Object.assign({}, plain, { events: [{ name: '개학식', date: '2026-12-10' }, { name: '방학 중 방과후', date: '2026-12-10' }] }));
+    ok(eve === '' && await days(p) === '', 'special day: not the day before, and not for the first day back or other holiday entries', JSON.stringify([eve, await days(p)]));
+    // 시험이 끝나는 날: 며칠짜리 시험의 마지막 날에만
+    await push(p, Object.assign({}, plain, { exam: { from: '2026-12-08', to: '2026-12-10', name: '2학기 2차 지필평가' } }));
+    const last = await days(p);
+    await push(p, Object.assign({}, plain, { exam: { from: '2026-12-10', to: '2026-12-11', name: '2학기 2차 지필평가' } }));
+    const first = await days(p);
+    await push(p, Object.assign({}, plain, { events: [{ name: '기말고사', date: '2026-12-10' }] }));
+    ok(last === 'stamp' && first === '' && await days(p) === '', 'special day: a flower stamp on the last day of an exam of several days (not on its first day, not for an exam known by one date)', JSON.stringify([last, first, await days(p)]));
+    // 둘까지만 (생일이 먼저)
+    await push(p, Object.assign({}, plain, { birthdays: bday, events: [{ name: '겨울방학', date: '2026-12-10' }], exam: { from: '2026-12-08', to: '2026-12-10', name: '2학기 2차 지필평가' } }));
+    ok(await days(p) === 'cake,balloon', 'special day: at most two drawings', await days(p));
+    await fits(p, 'two special days');
+    ok(p.errs.length === 0, 'special day: no page errors', JSON.stringify(p.errs));
+    await p.context().close();
+    // 금요일의 음표, 수업이 없는 토요일
+    p = await open(plain, '2026-12-11T10:35:00+09:00');
+    ok(await days(p) === 'notes', 'special day: music notes on a Friday', await days(p));
+    await p.context().close();
+    p = await open(Object.assign({}, plain, { lessons: [], birthdays: [{ name: '김하나', date: '2026-12-12' }] }), '2026-12-12T10:35:00+09:00');
+    ok(await days(p) === '', 'special day: nothing on a day without classes', await days(p));
+    await p.context().close();
+    // 학사일정 파일에 방학식이 적혀 있으면 바로 그날만 (머리줄의 D-day 는 방학 첫날을 세고 있어도)
+    // (파일을 받았는지는 급식으로 안다: 자료에서 급식을 빼 두면 파일의 급식이 보인다)
+    const noMeal = d => { const o = Object.assign({}, d); delete o.meals; return o; };
+    const fed = p => wait(p, () => { const m = document.querySelector('#meal-box'); return !!m && !m.hidden && /보리밥/.test(m.innerText); });
+    const FEED = (d, g = [1, 2, 3]) => ({ v: 1, madeAt: '2026-12-10T04:40+09:00', meals: { '2026-12-10': { lunch: ['보리밥'], dinner: [] }, '2026-12-11': { lunch: ['보리밥'], dinner: [] } },
+      schedule: { from: '2026-12-10', to: '2027-02-20', events: [{ d, n: '겨울방학식', o: false, g }, { d: '2026-12-12', n: '겨울방학', o: true, g: [1, 2, 3] }] } });
+    const near = Object.assign({}, plain, { events: [{ name: '겨울방학', date: '2026-12-10' }] });
+    p = await open(noMeal(near), T('10:35'), undefined, 1, give(FEED('2026-12-11')));
+    ok(await fed(p) && await days(p) === '', 'special day: when the calendar file names the closing ceremony on another day, no balloons today', await days(p));
+    await p.context().close();
+    p = await open(noMeal(plain), '2026-12-11T10:35:00+09:00', undefined, 1, give(FEED('2026-12-11')));
+    ok(await fed(p) && await days(p) === 'balloon,notes', 'special day: balloons on the day of the closing ceremony in the calendar file', await days(p));
+    await p.context().close();
+    p = await open(noMeal(plain), '2026-12-11T10:35:00+09:00', undefined, 1, give(FEED('2026-12-11', [3])));
+    ok(await fed(p) && await days(p) === 'notes', 'special day: a ceremony for another grade does not count', await days(p));
+    await p.context().close();
+
+    // ---- 구석 그림: 앱 줄과 설정 단추 사이에서도 눌린다 ----
+    p = await open(Object.assign({}, calm, { home: true }), T('10:35'));
+    const noFoot = !(await vis(p, '#deco-foot')); // 즐겨찾는 앱 줄이 없는 칠판에는 구석 그림도 없다(아래 줄이 없다)
+    const icon = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#5b8"/></svg>').toString('base64');
+    await p.evaluate(a => { window.__apps = a; window.__data.appsKey = a.map(x => x.pkg).join(','); window.boardUpdate(); }, ['web', 'slides', 'notes'].map(k => ({ pkg: 'com.example.' + k, label: k, icon })));
+    await p.waitForTimeout(300);
+    const tap = await p.evaluate(() => { const f = document.querySelector('#deco-foot'), r = f.getBoundingClientRect(); if (f.hidden || !r.width) return { shown: false };
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), btns = [...document.querySelectorAll('.foot-end > *, #dock button')].filter(e => !e.closest('[hidden]') && e.getBoundingClientRect().width > 0);
+      const own = btns.every(e => { const q = e.getBoundingClientRect(), h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!h && (h === e || e.contains(h)); });
+      f.click();
+      return { shown: true, hit: !!hit && f.contains(hit), own, n: btns.length, taps: +f.dataset.taps, moving: f.querySelector('svg').getAnimations({ subtree: true }).filter(a => !a.animationName).length }; });
+    ok(noFoot && tap.shown && tap.hit && tap.own && tap.n >= 4 && tap.taps === 1 && tap.moving >= 1 && (await calls(p)).every(c => !/^launch|^openSettings|^openHome/.test(c)), 'corner tap: the eraser can be pressed between the app row and the buttons, and they keep their own presses', JSON.stringify([tap, await calls(p)]));
+    ok(p.errs.length === 0, 'corner tap: no page errors', JSON.stringify(p.errs));
     await p.context().close();
   }
 

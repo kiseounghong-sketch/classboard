@@ -1480,8 +1480,13 @@
   .deco { position: absolute; left: -1.6cqw; right: -1.6cqw; top: -1.2cqw; pointer-events: none; }
   .deco svg { display: block; width: 100%; height: auto; overflow: visible; }
   /* 아래 오른쪽 구석의 작은 그림(크리스마스: 전나무, 새해: 복주머니, 밤하늘: 그날의 달, 눈 오는 날: 눈사람). 즐겨찾는 앱 줄이 있어 아래가 비어 있을 때만 놓는다 */
-  .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; pointer-events: none; }
-  .deco-foot svg { display: block; width: 100%; height: auto; }
+  .deco-foot { position: absolute; right: 2.4cqw; bottom: .75cqw; width: 3.5cqw; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .deco-foot::after { content: ""; position: absolute; inset: -.3cqw -.5cqw -.5cqw; } /* 누르는 자리를 그림보다 조금 넓게 */
+  .deco-foot svg { display: block; width: 100%; height: auto; transform-origin: 50% 100%; }
+  /* 누르면 반응하는 그림(아래 footTap): 참새와 지우개는 제 몸 가운데를, 컴퍼스는 바늘 끝을 축으로 돈다 */
+  #deco-foot .sky-fly, #deco-foot .pat { transform-box: fill-box; transform-origin: 50% 50%; }
+  #deco-foot .dust circle { transform-box: fill-box; transform-origin: 50% 50%; }
+  #deco-foot .cmp { transform-origin: 8.3px 31.6px; }
 
   /* 머리줄: 판 없이 바탕 위에 놓는다 */
   .head { display: flex; align-items: baseline; gap: 1.6cqw; padding: 0 1.4cqw; white-space: nowrap; min-height: calc(var(--xl) * 1.3); } /* 시계가 없는 화면(모의고사)에서도 머리줄 높이가 시계 줄과 같게 */
@@ -1490,6 +1495,14 @@
   .head-end { margin-left: auto; display: flex; align-items: baseline; gap: 1.4cqw; }
   .ddays { display: flex; gap: 1.4cqw; font-size: var(--s); color: var(--sub); }
   .ddays b { color: var(--butter); }
+  /* 특별한 날의 작은 그림(생일 케이크, 방학식 풍선, 시험 끝나는 날 꽃 도장, 금요일 음표): 날짜 바로 옆에 선으로 그린다.
+     빛깔은 머리줄의 글자 빛깔을 따른다(D-day 숫자 빛깔과 글자 빛깔). 움직이지 않는다 */
+  .day-art { align-self: center; display: flex; gap: .6cqw; margin-left: -.5cqw; }
+  .day-art svg { display: block; width: 2.1cqw; height: 2.1cqw; overflow: visible; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .day-art .a { stroke: var(--butter); }
+  .day-art .b { stroke: var(--ink); stroke-opacity: .8; }
+  .day-art .af { fill: var(--butter); stroke: none; }
+  :root[data-theme="crayon"] .day-art svg { stroke-width: 2.3; }
 
   /* 시간표: 지난 교시는 흐리게, 지금 교시는 노란 칸에 굵은 글자로. 바뀐 수업은 교시 옆에 하늘색 "바뀜"을 붙인다.
      테두리 자리는 모든 칸에 투명하게 잡아 두어 지금 교시가 바뀌어도 글자가 움직이지 않는다 */
@@ -1918,6 +1931,18 @@
   .rows .when.now { display: inline-block; vertical-align: .08em; padding: .02em .5em 0; border-radius: .3em; background: var(--hl); color: var(--on-hl); font-size: .86em; }
   /* 보낸 사람("사회쌤")은 줄 오른쪽 끝에 작고 흐리게 */
   .rows .by { flex: none; font-size: .56em; color: var(--sub); white-space: nowrap; letter-spacing: 0; }
+  /* 새 공지 표시: 줄 맨 앞의 작은 그림(테마마다 다르다: 분필 별, 별, 조각, 종이비행기, 반짝이 스티커, 크레파스 별, 발자국, 새. 그 밖에는 점).
+     새 공지가 오면 테마의 그림이 이 자리로 와서 알리고(아래 newsTell), 공지가 10분 동안 보이고 나면 표시를 뗀다 */
+  .rows .new-mark { display: inline-block; width: .8em; height: .8em; margin-right: .34em; vertical-align: -.05em; color: var(--butter); transform-origin: 0 50%; }
+  .new-mark svg, .courier svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .news-fx { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+  .courier { position: absolute; color: var(--butter); }
+  .courier svg { filter: drop-shadow(0 0 .06em rgba(0, 0, 0, .35)); } /* 밝은 하늘이나 어두운 벽 위를 지날 때에도 보이게 */
+  :root[data-theme="jogakbo"] :is(.new-mark, .courier) { color: var(--pink); }
+  :root[data-theme="grid"] :is(.new-mark, .courier) { color: var(--sky); }
+  :root[data-theme="sticker"] .new-mark svg { filter: drop-shadow(0 .07em .05em rgba(63, 43, 69, .3)); }
+  :root[data-theme="crayon"] :is(.new-mark, .courier) { color: #cf5b22; }
+  :root[data-theme="catbox"] :is(.new-mark, .courier) { color: var(--pink); }
 
   /* 방과후: 휴강인 강좌 이름. 전체 휴강인 날에는 "오늘은 모두 휴강입니다".
      그날도 하는 강좌가 있으면 "모두 휴강"을 앞세우지 않는다(다 쉬는 줄 안다): 하는 강좌를 먼저 민트색으로 적고, 나머지가 휴강임은 아래에 작게 */
@@ -2066,6 +2091,7 @@
   <label><input type="checkbox" data-state="poster"> 포스터 공지</label>
   <label><input type="checkbox" data-state="notmr"> 공지 적은 날</label>
   <button id="btn-urgent">긴급 공지 띄우기</button>
+  <button id="btn-news">새 공지 받기</button>
 </div>
 <div class="controls" role="group" aria-label="테마 바꿔 보기">
   <span class="controls-title">테마</span>
@@ -2139,6 +2165,7 @@
       <div class="head" id="head">
         <span class="time" id="time"></span>
         <span class="date" id="date"></span>
+        <span class="day-art" id="day-art" hidden></span>
         <b id="day-tag" hidden></b>
         <b id="view-tag" hidden></b>
         <span class="head-end">
@@ -2497,6 +2524,7 @@
     </div>
 
     <div class="deco-foot" id="deco-foot" aria-hidden="true" hidden></div>
+    <div class="news-fx" id="news-fx" aria-hidden="true"></div>
     <div class="set-pop" id="set-pop" role="group" aria-label="설정" hidden>
       <button type="button" class="small-btn" id="btn-app-settings" hidden>앱 설정</button>
       <span class="set-label">공지 글자</span>
@@ -2637,7 +2665,7 @@
   const ALL_ON = { tt: true, dday: true, meal: true, mealboth: false, ac: true, bday: true, perf: true, letter: true, hide: true, clean: true, morning: true, closing: true, photo: true, focus: true, play: false, playhide: false }; // 놀이 칸만 켜야 보인다. 수업 시간에 놀이를 숨기는 것도 켜야 한다
 
   // ---- 예시 자료: 예시 화면에서, 그리고 앱의 "예시 자료로 보기"에서 쓴다. 앱이 주는 자료와 같은 모양이다 ----
-  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, raining: false, qr: false, poster: false, notmr: false };
+  const state = { sim: "real", theme: "", mock: false, short: false, acall: false, noac: false, noperf: false, noletter: false, nobday: false, nophoto: false, tallphoto: false, snowing: false, raining: false, qr: false, poster: false, notmr: false, news: 0 };
   const on = Object.assign({}, ALL_ON); // 예시 화면의 "칸 켜고 끄기"
   // 예시 사진 대신 쓰는 그림 (하늘, 해, 언덕). 앱에서는 입력 페이지에서 올린 사진과 칠판에서 고른 사진이 온다
   const samplePhoto = (sky1, sky2, sun, hill1, hill2, sx, tall) => tall ? ({ w: 240, h: 320, src: "data:image/svg+xml;base64," + btoa(
@@ -2663,6 +2691,7 @@
     { subject: "통합과학", text: "실험 보고서", date: school(11) },
   ];
   let perfs = samplePerfs(); // 예시 화면에서 등록한 일정도 여기에 넣는다
+  const SAMPLE_NEWS = [["음악은 음악실에서 합니다", "음악쌤", 5], ["방과후 수학 심화는 2층 자습실에서 합니다", "수학쌤"], ["도서부 회의는 점심시간에 도서실에서 합니다", "국어쌤"]];
   function sampleData() {
     const nextDay = school(1); // 다음 등교일
     return {
@@ -2689,6 +2718,8 @@
       },
       // 일정 공지에는 날짜·교시(date, period)가 붙어 "내일 2교시"처럼 보이고, 보낸 사람(by)은 줄 끝에 작게 보인다
       notices: [
+        // "새 공지 받기"를 누를 때마다 하나씩 온다(가장 새것이 맨 위, 세 개까지)
+        ...Array.from({ length: Math.min(state.news, SAMPLE_NEWS.length) }, (_, i) => { const k = state.news - 1 - i, m = SAMPLE_NEWS[k % SAMPLE_NEWS.length]; return { id: `new${k}`, text: m[0], by: m[1], ...(m[2] ? { date: at(0), period: m[2] } : {}) }; }),
         { id: "u1", text: "김철수 교무실로 와 주세요", urgent: true },
         { text: "진로 특강 (시청각실)", date: at(0), period: 3, by: "진로쌤" },
         ...(state.notmr ? [] : [{ text: "체육복 챙겨 오기", date: nextDay, period: 2, by: "체육쌤" }]),
@@ -2737,6 +2768,8 @@
     period: Number.isInteger(n.period) && n.period >= 1 && n.period <= 10 ? n.period : 0,
     order: typeof n.order === "number" && isFinite(n.order) ? n.order : null,
     showAt: +n.showAt || 0,
+    born: Math.max(+n.createdAt || 0, +n.showAt || 0), // 올라온 때: 만든 때와 띄운 때 가운데 늦은 쪽(앱 3.13 부터 준다). 새 공지 표시에 쓴다
+    made: +n.createdAt || 0, // 쓴 때: 입력 페이지의 미리보기는 이것만 본다(예약 공지가 열 때마다 새 공지로 보이지 않게)
   });
   // 공지의 차례: 차례를 정하지 않은 공지(새로 온 것)가 먼저 온 차례 그대로, 그 뒤에 입력 페이지에서 ↑↓로 정한 차례대로 (앱의 Notices.ORDER 와 같다)
   const byOrder = ns => ns.map((n, i) => [n, i]).sort(([a, i], [b, j]) => (a.order != null) - (b.order != null) || (a.order || 0) - (b.order || 0) || i - j).map(([n]) => n);
@@ -3166,6 +3199,151 @@
     }
     return qrDrawn[url];
   }
+  // ---- 새 공지 알림: 새 공지가 오면 테마의 그림이 한 번 알려 주고, 그 줄 앞에 작은 표시를 한동안 남긴다 ----
+  // 무엇이 새 공지인지는 화면에 따라 다르게 가린다
+  //  - 칠판 앱(stamp): 앱이 넘겨주는 공지를 만든 때·띄운 때(createdAt, showAt. 3.13 부터)로 가린다. 지난 등교일 종례가 끝난 뒤(16:30)부터
+  //    올라온 공지가 새 공지라, 저녁에 올린 공지는 다음 날 아침에 알린다. 때를 넘겨주지 않는 앱에서는 화면이 켜져 있는 동안 처음 본 공지
+  //  - 입력 페이지의 미리보기(since): 미리보기를 연 뒤에 올린 공지만
+  //  - 예시 화면(sample): '새 공지 받기' 단추로 넣은 공지만 (다른 예시 단추로 켠 공지는 새 공지가 아니다)
+  // 표시는 공지 목록이 화면에 보인 시간이 10분이 될 때까지 남는다. 수업 중 가려 둔 동안과 등교 전에는 세지 않으므로
+  // 수업 중에 온 공지는 쉬는 시간에 알린다. 보인 시간은 칠판에 적어 두어(그날 것만) 화면을 다시 열어도 이어진다
+  const NEWS_KEY = "classboard.news", NEWS_SHOW = 10 * 60000, NEWS_EARLY = 40, NEWS_AFTER = 16 * 60 + 30;
+  const NEWS_MODE = !APP ? "sample" : EMBED ? "since" : "stamp", NEWS_STAMP = NEWS_MODE === "stamp", NEWS_OPENED = Date.now();
+  const news = { day: "", since: 0, born: new Map(), seen: new Map(), sent: new Set(), last: 0, was: false, fly: null, saved: "" };
+  const newsKey = n => n.id || "t:" + n.text;
+  const newsStore = (() => { if (!NEWS_STAMP) return null; try { const s = window.localStorage; s.getItem(NEWS_KEY); return s; } catch (e) { return null; } })();
+  function newsSave() {
+    if (!newsStore) return;
+    const text = JSON.stringify({ d: news.day, born: [...news.born].filter(([, v]) => v > 0).slice(-60), seen: [...news.seen].slice(-60), sent: [...news.sent].slice(-60) });
+    if (text === news.saved) return;
+    news.saved = text;
+    try { newsStore.setItem(NEWS_KEY, text); } catch (e) { /* 적지 못해도 화면은 그대로 쓴다 */ }
+  }
+  function newsRestore(day) {
+    if (!newsStore) return;
+    try {
+      const o = JSON.parse(newsStore.getItem(NEWS_KEY) || "null");
+      if (!o || o.d !== day) return;
+      const pairs = v => Array.isArray(v) ? v.filter(p => Array.isArray(p) && typeof p[0] === "string" && isFinite(+p[1])).slice(-60) : [];
+      for (const [k, v] of pairs(o.born)) news.born.set(k, +v);
+      for (const [k, v] of pairs(o.seen)) news.seen.set(k, +v);
+      for (const k of Array.isArray(o.sent) ? o.sent.slice(-60) : []) if (typeof k === "string") news.sent.add(k);
+    } catch (e) { /* 읽지 못하면 처음 여는 것으로 본다 */ }
+  }
+  // 지난 등교일의 종례가 끝난 때(16:30). 이때부터 올라온 공지가 새 공지다
+  const newsSince = t => { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate()); do d.setDate(d.getDate() - 1); while (!isSchoolDay(d)); d.setHours(0, NEWS_AFTER, 0, 0); return d.getTime(); };
+  // 자료를 읽을 때마다: 처음 보는 공지가 언제 올라왔는지 적는다. 새 공지가 아니면 0
+  function newsScan() {
+    const t = clock(), day = feedDay(t), first = news.day !== day;
+    if (first) { news.day = day; news.since = newsSince(t); news.born.clear(); news.seen.clear(); news.sent.clear(); newsRestore(day); }
+    const met = first ? 0 : t.getTime(); // 화면이 켜져 있는 동안 처음 본 공지의 때. 화면을 처음 열 때(와 날이 바뀔 때) 이미 있던 것은 새 공지가 아니다
+    for (const n of data.notices) {
+      const k = newsKey(n);
+      if (news.born.has(k)) continue;
+      news.born.set(k, NEWS_MODE === "sample" ? (/^new\d+$/.test(n.id || "") ? met : 0) : NEWS_MODE === "since" ? (n.made > NEWS_OPENED ? n.made : 0) : n.born || met);
+    }
+  }
+  function newsFresh(n) {
+    const k = newsKey(n);
+    return (news.born.get(k) || 0) >= news.since && (news.seen.get(k) || 0) < NEWS_SHOW;
+  }
+  // 공지 목록이 지금 학생들 눈에 보이는가: 가려 두지 않았고, 평소·조회·종례 화면이고, 큰 창(미니 게임, 달력, QR코드, 포스터)이 덮지 않았을 때
+  const newsShown = () => !widget.hidden && (!$("view-normal").hidden || !$("view-closing").hidden) && !play.open && !cal.on && qr.open < 0 && pst.open < 0;
+  const newsHours = () => { const ps = periods(); return !ps.length || nowMin() >= ps[0].start - NEWS_EARLY; }; // 등교 전(1교시 40분 전까지)에는 알리지 않는다
+  const noMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // 줄 앞의 작은 표시: 테마마다 그림이 다르다(24칸짜리). 빛깔은 글자 빛깔(currentColor)을 따른다
+  const NEWS_STAR = "M12 3.3l2.5 5.5 6 .7-4.4 4.1 1.2 5.9L12 16.6l-5.3 2.9 1.2-5.9-4.4-4.1 6-.7z";
+  const NEWS_SPARK = "M12 1.8c.7 5.6 4.6 9.5 10.2 10.2-5.6.7-9.5 4.6-10.2 10.2-.7-5.6-4.6-9.5-10.2-10.2 5.6-.7 9.5-4.6 10.2-10.2z";
+  const NEWS_ART = {
+    _: `<circle cx="12" cy="12" r="5.4" fill="currentColor"/>`,
+    chalk: `<path class="ink" pathLength="1" d="${NEWS_STAR}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>`,
+    night: `<path d="${NEWS_SPARK}" fill="currentColor"/>`,
+    jogakbo: `<path d="M12 2.8 21.2 12 12 21.2 2.8 12z" fill="currentColor"/><path d="M12 6.4 17.6 12 12 17.6 6.4 12z" fill="none" stroke="var(--bg)" stroke-width="1.2" stroke-dasharray="1.9 1.7" stroke-opacity=".8"/>`,
+    grid: `<path d="M2.6 11.4 21.6 3.2 15.2 21l-3.7-6.9z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.5 14.1 21.6 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`,
+    sticker: `<path d="${NEWS_SPARK}" fill="#f0c65f" stroke="var(--rim)" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>`,
+    crayon: `<path class="ink" pathLength="1" d="M12.2 3.1l2.3 5.7 6.2.5-4.7 4.2 1.5 5.9-5.4-3.1-5.3 3.2 1.3-6-4.6-4 6.1-.7z" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>`,
+    catbox: `<path d="M12 20.6c-3.5 0-5.7-1.7-5.7-4 0-2.4 2.6-4.9 5.7-4.9s5.7 2.5 5.7 4.9c0 2.3-2.2 4-5.7 4z" fill="currentColor"/><ellipse cx="5.2" cy="10.6" rx="1.9" ry="2.5" transform="rotate(-22 5.2 10.6)" fill="currentColor"/><ellipse cx="9.4" cy="6.5" rx="2" ry="2.7" transform="rotate(-7 9.4 6.5)" fill="currentColor"/><ellipse cx="14.6" cy="6.5" rx="2" ry="2.7" transform="rotate(7 14.6 6.5)" fill="currentColor"/><ellipse cx="18.8" cy="10.6" rx="1.9" ry="2.5" transform="rotate(22 18.8 10.6)" fill="currentColor"/>`,
+    haneul: `<ellipse cx="11" cy="14.6" rx="7.2" ry="5.8" fill="currentColor"/><circle cx="16.3" cy="9.3" r="3.9" fill="currentColor"/><path d="M19.5 8.2l4.1 1.5-4.1 1.3zM5.8 15.2l-5.2 5.3 3.5.5 5.3-3.6z" fill="currentColor"/>`,
+  };
+  // 알리는 방식: 날아온다(fly), 별똥별처럼 떨어진다(streak), 그 자리에 그려진다(draw), 고양이가 폴짝 뛴다(hop), 그 밖에는 콕 찍힌다(pop)
+  const NEWS_HOW = { chalk: "draw", crayon: "draw", night: "streak", grid: "fly", haneul: "fly", catbox: "hop" };
+  function newsMark(n) {
+    const m = el("span", "new-mark"), k = newsKey(n);
+    m.setAttribute("role", "img"); m.setAttribute("aria-label", "새 공지"); m.dataset.k = k;
+    m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${NEWS_ART[themeNow()] || NEWS_ART._}</svg>`;
+    // 알리는 그림이 아직 오는 중이면(그 사이에 다시 그려졌으면) 닿을 때까지 숨겨 둔다
+    const left = news.fly && news.fly.keys.has(k) ? news.fly.until - performance.now() : 0;
+    if (left > 0 && m.animate) m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: left, fill: "backwards" });
+    return m;
+  }
+  // 다 그린 뒤에: 보인 시간을 세고, 아직 알리지 않은 새 공지가 보이게 되었으면 알린다
+  function newsRun() {
+    const now = Date.now(), dt = Math.min(Math.max(0, now - news.last), 65000), shown = newsShown() && newsHours();
+    const live = shown ? data.notices.filter(newsFresh) : [];
+    if (news.was) for (const n of live) news.seen.set(newsKey(n), (news.seen.get(newsKey(n)) || 0) + dt); // 지난번에도 이번에도 보일 때만 센다
+    news.last = now; news.was = shown;
+    const todo = live.filter(n => !news.sent.has(newsKey(n)));
+    if (todo.length) { for (const n of todo) news.sent.add(newsKey(n)); newsTell(new Set(todo.map(newsKey))); }
+    newsSave();
+  }
+  // 알리기: 맨 위의 새 공지 줄로 테마의 그림이 간다. 움직임 줄이기를 켠 기기에서는 표시만 둔다
+  function newsTell(keys) {
+    const marks = [...document.querySelectorAll(".rows .new-mark")].filter(m => keys.has(m.dataset.k) && m.getClientRects().length), mark = marks[0];
+    if (!mark || !mark.animate || noMotion()) return;
+    const theme = themeNow(), how = NEWS_HOW[theme] || "pop", fx = $("news-fx"), f = fx.getBoundingClientRect(), m = mark.getBoundingClientRect();
+    const size = m.width, cx = m.left - f.left + size / 2, cy = m.top - f.top + m.height / 2, W = f.width;
+    const sprite = (html, scale = 1, x = cx, y = cy) => {
+      const c = el("i", "courier"), s = size * scale;
+      c.innerHTML = html;
+      Object.assign(c.style, { left: `${x - s / 2}px`, top: `${y - s / 2}px`, width: `${s}px`, height: `${s}px` });
+      fx.append(c);
+      return c;
+    };
+    const done = (a, node) => { a.onfinish = a.oncancel = () => node.remove(); };
+    const glyph = `<svg viewBox="0 0 24 24">${NEWS_ART[theme] || NEWS_ART._}</svg>`;
+    let wait = 0; // 표시가 나타나기까지(ms)
+    if (how === "draw") { // 분필·크레파스로 그 자리에 별을 그린다
+      for (const k of marks) { const p = k.querySelector(".ink"); if (p) p.animate([{ strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDasharray: 1, strokeDashoffset: 0 }], { duration: 950, easing: "ease-in-out" }); }
+    } else if (how === "fly") { // 종이비행기·새가 위에서 휘어 내려와 앉는다. 머리줄에 그 그림이 있으면 거기서 떠난다
+      const src = document.querySelector("#deco [data-plane], #deco [data-sun], #deco [data-moon]"), r = src && src.getBoundingClientRect();
+      const sx = r && r.width ? r.left - f.left + r.width / 2 : cx + W * .3, sy = r && r.width ? r.top - f.top + r.height / 2 : cy - W * .16;
+      const dx = sx - cx, dy = sy - cy, turn = theme === "grid" ? Math.atan2(-dy, -dx) * 180 / Math.PI + 157 : dx > 0 ? -10 : 10; // 종이비행기는 코(오른쪽 위)가 가는 쪽을 보게 돌린다
+      wait = 1700;
+      const c = sprite(glyph);
+      done(c.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(2.4) rotate(${turn}deg)`, opacity: 0, offset: 0 },
+        { opacity: 1, offset: .14 },
+        { transform: `translate(${dx * .42}px, ${dy * .42 - Math.abs(dx) * .1}px) scale(1.8) rotate(${turn}deg)`, offset: .6 },
+        { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, offset: 1 },
+      ], { duration: wait, easing: "cubic-bezier(.3, .1, .3, 1)" }), c);
+    } else if (how === "streak") { // 별똥별: 오른쪽 위에서 꼬리를 끌며 곧게 떨어진다
+      const dx = W * .26, dy = -W * .15, L = 46, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+      wait = 820;
+      const c = sprite(`<svg viewBox="0 0 24 24"><defs><linearGradient id="news-tail" gradientUnits="userSpaceOnUse" x1="12" y1="12" x2="${(12 + ux * L).toFixed(1)}" y2="${(12 + uy * L).toFixed(1)}"><stop offset="0" stop-color="currentColor" stop-opacity=".8"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>`
+        + `<path d="M12 12 ${(12 + ux * L).toFixed(1)} ${(12 + uy * L).toFixed(1)}" stroke="url(#news-tail)" stroke-width="2.2" stroke-linecap="round" fill="none"/>${NEWS_ART.night}</svg>`);
+      done(c.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(.7)`, opacity: 0, offset: 0 },
+        { opacity: 1, offset: .2 },
+        { transform: "translate(0, 0) scale(1)", opacity: 1, offset: 1 },
+      ], { duration: wait, easing: "cubic-bezier(.5, 0, .9, .6)" }), c);
+    } else if (how === "hop") { // 판 위의 고양이가 폴짝 뛰고(자는 중이면 그대로 잔다), 발자국이 고양이 자리에서 공지 줄까지 하나씩 찍혔다가 사라진다
+      const cat = document.querySelector("#deco [data-cat]"), art = cat && cat.ownerSVGElement, r = cat && cat.getBoundingClientRect(), up = W * .006;
+      // 고양이 그림은 자리 잡는 transform 속성을 가지고 있어, 그림 한 겹(svg)을 통째로 올렸다 내린다
+      if (art && cat.dataset.cat !== "sleep") art.animate([{ transform: "translateY(0)" }, { transform: `translateY(${-up}px)`, offset: .3 }, { transform: "translateY(0)", offset: .55 }, { transform: `translateY(${-up / 2}px)`, offset: .75 }, { transform: "translateY(0)" }], { duration: 800, easing: "ease-out" });
+      const sx = r && r.width ? r.left - f.left + r.width / 2 : cx + W * .2, sy = r && r.width ? r.bottom - f.top + size * .4 : cy - W * .1;
+      const dx = cx - sx, dy = cy - sy, dist = Math.hypot(dx, dy) || 1, steps = Math.max(2, Math.min(8, Math.round(dist / (W * .04))));
+      const deg = Math.atan2(dy, dx) * 180 / Math.PI + 90, nx = -dy / dist, ny = dx / dist; // 발자국 그림은 위쪽이 앞이다. 왼발 오른발은 걸음 옆으로 어긋난다
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps, side = (i % 2 ? 1 : -1) * size * .3;
+        const c = sprite(glyph, .78, sx + dx * t + nx * side, sy + dy * t + ny * side), turn = `rotate(${deg.toFixed(1)}deg)`;
+        done(c.animate([{ opacity: 0, transform: `${turn} scale(1.35)` }, { opacity: .62, transform: `${turn} scale(1)`, offset: .18 }, { opacity: .62, transform: `${turn} scale(1)`, offset: .62 }, { opacity: 0, transform: `${turn} scale(1)` }], { duration: 1000, delay: 260 + i * 150, fill: "both" }), c);
+      }
+      wait = 260 + steps * 150;
+    }
+    news.fly = { until: performance.now() + wait, keys };
+    // 표시는 그림이 닿을 때 콕 찍히듯 나타난다 (그리는 테마는 그리는 것이 곧 나타나는 것이다)
+    if (how !== "draw") for (const k of marks) k.animate([{ transform: "scale(1.5)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: .7 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, delay: wait, easing: "ease-out", fill: "backwards" }); // 줄의 왼쪽 끝을 축으로 커졌다 앉는다: 판 밖으로 나가지 않는다
+  }
   // ---- 공지: 평소 화면과 종례 화면에 같은 목록 ----
   const qr = { list: [], open: -1, at: 0 }; // list: QR코드가 있는 공지, open: 크게 보고 있는 것의 차례(-1 이면 닫힘), at: 연 때
   const QR_IDLE = 5 * 60000; // 크게 본 QR코드는 5분 뒤에 저절로 닫힌다
@@ -3207,6 +3385,7 @@
   const dropWord = (w, drop) => drop && w.startsWith(drop) ? w.slice(drop.length).trim() : w;
   function noticeLi({ n, text, at, pi }, now, d, drop) {
     const li = el("li"), box = at < 0 && pi < 0 && !n.by ? li : li.appendChild(el("div", "row-text"));
+    if (newsFresh(n)) { li.classList.add("fresh"); box.append(newsMark(n)); } // 새 공지: 줄 맨 앞에 작은 표시
     if (n.urgent) box.append(isSeen(n) ? el("span", "urgent seen", "긴급 ✓") : el("span", "urgent", "긴급"));
     const w = dropWord(whenLabel(d || n.date, n.period, now, !!d), drop);
     if (w) box.append(el("span", w === "지금!" ? "when now" : "when", w));
@@ -3907,6 +4086,55 @@
     $("bday-soon").replaceChildren(...rows);
   }
 
+  // ---- 특별한 날: 날짜 옆에 그날의 작은 그림을 머리줄의 펜 빛깔로 그린다 (둘까지) ----
+  // 반 친구 생일: 케이크 · 방학식 날: 풍선 · 시험이 끝나는 날: 꽃 도장 · 금요일: 음표. 상자 고양이 테마에서는 생일에 고양이가 고깔모자도 쓴다(boxCat)
+  const bdayToday = () => !!data.on.bday && data.birthdays.some(b => daysTo(b.date) === 0);
+  const isBreakDay = n => { const s = String(n || "").replace(/\s+/g, ""); return s.includes("방학") && !/개학|끝|종료|중|보충|캠프|방과후/.test(s); };
+  // 방학식 날: 학사일정 파일(neis.json)에 우리 학년의 "방학식"이 적혀 있으면 바로 그날만.
+  // 적혀 있지 않으면 머리줄의 방학 D-day 가 오늘이 되는 날(D-day 는 방학식이나 방학 첫날 가운데 먼저 오는 날이다)
+  function breakEve() {
+    const today = feedDay(at(0)), grade = +((/(\d)\s*학년/.exec(String(data.className || "")) || [])[1] || 0);
+    const named = !feed ? [] : feed.events.filter(e => isBreakDay(e.n) && e.n.includes("방학식") && !(grade && e.g.length && !e.g.includes(grade))).map(e => e.d);
+    if (named.includes(today)) return true;
+    if (named.some(d => Math.abs(daysTo(new Date(`${d}T00:00:00`))) <= 4)) return false; // 방학식이 가까운 다른 날에 있다
+    return data.events.some(e => isBreakDay(e.name) && daysTo(e.date) === 0);
+  }
+  // 시험이 끝나는 날: 며칠짜리 시험의 마지막 날(하루짜리로만 아는 시험은 언제 끝나는지 모르므로 치지 않는다)
+  const examLastDay = () => { const x = examSpan(nowDate()); return !!x && x.to > x.from && daysTo(x.to) === 0; };
+  function dayKinds() {
+    if (!periods().length) return []; // 수업이 없는 날에는 그리지 않는다
+    const out = [];
+    if (bdayToday()) out.push("cake");
+    if (breakEve()) out.push("balloon");
+    if (examLastDay()) out.push("stamp");
+    if (at(0).getDay() === 5) out.push("notes");
+    return out.slice(0, 2);
+  }
+  // 꽃 도장의 테두리: 꽃잎 다섯 장
+  const DAY_FLOWER = (() => {
+    const f = v => v.toFixed(1), h = Math.PI / 5;
+    let d = "";
+    for (let k = 0; k < 5; k++) {
+      const a = (-90 + 72 * k) * Math.PI / 180, ox = 7 * Math.cos(a), oy = 7 * Math.sin(a);
+      const x0 = 12 + 5.6 * Math.cos(a - h), y0 = 12 + 5.6 * Math.sin(a - h), x1 = 12 + 5.6 * Math.cos(a + h), y1 = 12 + 5.6 * Math.sin(a + h);
+      d += `${k ? "" : `M${f(x0)} ${f(y0)}`}C${f(x0 + ox)} ${f(y0 + oy)} ${f(x1 + ox)} ${f(y1 + oy)} ${f(x1)} ${f(y1)}`;
+    }
+    return d + "Z";
+  })();
+  const DAY_ART = {
+    cake: [`생일`, `<path class="a" d="M3.2 20.6h17.6M5.4 20.4v-7.2a1.6 1.6 0 0 1 1.6-1.6h10a1.6 1.6 0 0 1 1.6 1.6v7.2"/><path class="b" d="M5.4 15.5c1.1 1.4 2.2 1.4 3.3 0s2.2-1.4 3.3 0 2.2 1.4 3.3 0 2.2-1.4 3.3 0M12 11.4V8.2"/><path class="af" d="M12 3.2c1.3 1.5 1.3 2.7 0 3.6-1.3-.9-1.3-2.1 0-3.6z"/>`],
+    balloon: [`방학식`, `<g><ellipse class="a" cx="8.2" cy="8" rx="4.1" ry="4.9"/><path class="a" d="M8.2 12.9c-.9 2.4 1.1 4.1.1 7.7"/></g><g><ellipse class="b" cx="16.6" cy="9.7" rx="3.6" ry="4.3"/><path class="b" d="M16.6 14c.9 2.1-.9 3.7 0 6.6"/></g>`],
+    stamp: [`시험 끝나는 날`, `<path class="a" d="${DAY_FLOWER}"/><path class="b" d="M8.4 12.3l2.5 2.6 4.8-5.4"/>`],
+    notes: [`금요일`, `<g><path class="a" d="M8.4 17.4V6.8l9.4-2.2v10.6M8.4 10.1l9.4-2.2"/><ellipse class="af" cx="6.3" cy="17.5" rx="2.2" ry="1.7"/><ellipse class="af" cx="15.7" cy="15.3" rx="2.2" ry="1.7"/></g>`],
+  };
+  function renderDayArt() {
+    const box = $("day-art"), kinds = dayKinds(), key = kinds.join(",");
+    box.hidden = !kinds.length; // 머리줄이 넘쳐 숨겼더라도(fitHead) 다시 그릴 때마다 되살린다
+    if (box.dataset.days === key) return;
+    box.dataset.days = key;
+    box.innerHTML = kinds.map(k => `<svg viewBox="0 0 24 24" role="img" aria-label="${DAY_ART[k][0]}" data-day="${k}">${DAY_ART[k][1]}</svg>`).join("");
+  }
+
   // ---- 수행평가, 가정통신문: 오늘 이후 일정을 가까운 순으로 전부 보인다. 없으면 줄째 숨긴다 ----
   function renderStrip(name, items, shown) {
     // 가까운 날부터. 같은 날의 수행평가는 내용 앞에 적힌 교시("3교시 …") 차례로, 교시가 없는 것은 그 뒤에
@@ -4159,6 +4387,7 @@
     $("date").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 ${days[t.getDay()]}요일`;
     pickTheme(); // 테마는 판의 틈과 모서리도 바꾸므로 자리를 재기 전에 먼저 정한다
     paintSky(); // 하늘 테마는 하늘빛(과 판의 빛깔)이 시각을 따라 바뀐다
+    newsScan();
     renderNotices();
     renderMeals(now);
     renderRest();
@@ -4175,6 +4404,7 @@
     applyView(now);
     if (!$("view-mock").hidden) tallyDrawAll(); // 보이는 동안만 그린다 (크기가 바뀌면 다시 맞춘다)
     fit();
+    renderDayArt();
     fitHead();
     syncPlay();
     calSync();
@@ -4187,6 +4417,7 @@
     renderOmr();
     renderSheet();
     renderCover();
+    newsRun(); // 새 공지 알림은 자리가 다 잡힌 뒤에
   }
   // ---- 미니 게임 창: 낙서장, 뽑기, 오늘의 질문, 오목 …. 맨 아래 줄의 단추로 열고, 창 안에서 옆으로 넘겨 바꾼다 ----
   // 입력 페이지에서 켠 반에만 단추가 보인다(on.play). 3분 동안 건드리지 않으면 저절로 닫힌다(가고 있는 타이머는 그대로 둔다).
@@ -6046,8 +6277,9 @@
   }
   // 머리줄이 넘치면 기념일 D-day 부터 뺀다. D-day 는 그릴 때마다 새로 만들므로 다음에 자리가 나면 다시 보인다 (가려 둔 동안에는 잴 수 없어 그대로 둔다)
   function fitHead() {
-    const head = $("head"), extra = $("ddays").querySelector(".anniv");
-    if (extra && head.clientWidth && head.scrollWidth > head.clientWidth + 1) extra.hidden = true;
+    const head = $("head"), extra = $("ddays").querySelector(".anniv"), over = () => head.clientWidth && head.scrollWidth > head.clientWidth + 1;
+    if (extra && over()) extra.hidden = true;
+    if (over()) $("day-art").hidden = true; // 그래도 넘치면 그날의 그림(케이크·음표 등)을 뺀다
   }
   // 테마의 그림(머리줄, 아래 구석)은 글자 자리를 재서 그리므로 다 그린 뒤에 놓는다
   let decoKey = "";
@@ -7851,14 +8083,14 @@
     `<path d="M10 16L12.4 11.4H33.6L36 16Z" fill="var(--box-in)"/>` +
     `<path d="M8 16L2.4 11.2L5.6 8.6L12 13.4Z" fill="var(--box-flap)"/><path d="M38 16L43.6 11.2L40.4 8.6L34 13.4Z" fill="var(--box-flap)"/>` +
     // 아기 고양이: 귀, 머리 위쪽, 한쪽 귀와 눈가의 얼룩, 눈
-    `<path d="M14.6 12.4L15.2 5.2L20 9.4Z" fill="var(--kit)" stroke="var(--kit)" stroke-width=".8"/><path d="M31.4 12.4L30.8 5.2L26 9.4Z" fill="var(--kit-patch)" stroke="var(--kit-patch)" stroke-width=".8"/>` +
+    `<g class="kit-head"><path d="M14.6 12.4L15.2 5.2L20 9.4Z" fill="var(--kit)" stroke="var(--kit)" stroke-width=".8"/><path d="M31.4 12.4L30.8 5.2L26 9.4Z" fill="var(--kit-patch)" stroke="var(--kit-patch)" stroke-width=".8"/>` +
     `<path d="M16 11.2L16.4 7.6L18.8 9.8Z" fill="var(--cat-nose)"/><path d="M30 11.2L29.6 7.6L27.2 9.8Z" fill="var(--cat-nose)"/>` +
     `<path d="M13.6 16.4C13.6 8.8 32.4 8.8 32.4 16.4Z" fill="var(--kit)"/><path d="M24.6 10.9C28.6 10.4 32.4 12.6 32.4 16.4H25.2C24 14.6 23.8 12.4 24.6 10.9Z" fill="var(--kit-patch)"/>` +
-    `<circle cx="18.9" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="27.1" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="19.3" cy="13.1" r=".36" fill="#fff"/><circle cx="27.5" cy="13.1" r=".36" fill="#fff"/>` +
+    `<circle cx="18.9" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="27.1" cy="13.5" r="1.15" fill="var(--cat-line)"/><circle cx="19.3" cy="13.1" r=".36" fill="#fff"/><circle cx="27.5" cy="13.1" r=".36" fill="#fff"/></g>` +
     // 상자 앞면과 손잡이 구멍. 앞면 위 끝에 올린 두 앞발
     `<rect x="8" y="16" width="30" height="13.4" rx=".9" fill="var(--box)"/><path d="M8 16H38" fill="none" stroke="var(--box-in)" stroke-opacity=".45" stroke-width=".5"/>` +
     `<ellipse cx="23" cy="23.4" rx="4.1" ry="1.5" fill="var(--box-in)"/>` +
-    `<ellipse cx="16.6" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/><ellipse cx="29.4" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/></svg>`;
+    `<g class="kit-paws"><ellipse cx="16.6" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/><ellipse cx="29.4" cy="16.3" rx="2" ry="1.25" fill="var(--kit)"/></g></svg>`;
   // ---- 하늘 테마: 하루 일과를 따라 바뀌는 하늘 ----
   // 하늘빛의 표. 한 줄이 [하늘 위, 가운데, 지평선, 판, 지금 교시(햇빛), 해]. 낮은 여섯 때, 밤은 네 때를 정해 두고 그 사이는 섞는다.
   // 낮의 하늘 위쪽은 짙은 남색 글자가, 밤의 하늘 위쪽은 흰 글자가 또렷이 읽히는 밝기로만 골랐다(낮과 밤 사이는 섞지 않고 한 번에 넘어간다)
@@ -7961,7 +8193,7 @@
   const WIRE_BIRDS = `<svg viewBox="0 0 56 24" xmlns="http://www.w3.org/2000/svg" fill="var(--on-sky)">` +
     `<path d="M7.2 4.6h2v19.4h-2zM1.6 7h13.2v1.5H1.6zM2.6 5.2h1.5v1.9H2.6zM12.3 5.2h1.5v1.9h-1.5z"/>` +
     `<path d="M13 6.1Q171.5 24 330 6.1M3.3 6.1C2.2 7 1.1 7.5 0 7.7" fill="none" stroke="var(--on-sky)" stroke-width=".45" stroke-linecap="round"/>` +
-    `<g><ellipse cx="27.6" cy="5.4" rx="2.9" ry="2.35"/><circle cx="29.7" cy="3.4" r="1.55"/><path d="M30.9 3l1.7 .55l-1.7 .5zM25.6 5.7l-3.3 2.9l1.6 .3l2.9 -1.9z"/></g>` +
+    `<g class="sky-fly"><ellipse cx="27.6" cy="5.4" rx="2.9" ry="2.35"/><circle cx="29.7" cy="3.4" r="1.55"/><path d="M30.9 3l1.7 .55l-1.7 .5zM25.6 5.7l-3.3 2.9l1.6 .3l2.9 -1.9z"/></g>` +
     `<g class="sky-hop"><ellipse cx="39.4" cy="6.95" rx="2.3" ry="1.95"/><circle cx="37.7" cy="5.35" r="1.3"/><path d="M36.7 5.05l-1.5 .45l1.5 .45zM41 7.15l2.8 2.3l-1.4 .3l-2.4 -1.5z"/></g></svg>`;
   // ---- 테마 속 살아 있는 장치: 바탕 테마마다 하나씩, 시간표나 날짜를 따라 스스로 바뀐다 (하늘 테마의 해길과 같은 생각) ----
   // 칠판: 끝난 교시를 正 자로 센다 · 밤하늘: 달이 실제 달 모양으로 차고 기운다 · 조각보: 이번 주 조각을 하루에 하나씩 꿰맨다
@@ -8277,11 +8509,15 @@
       : pose === "eat" ? `<path d="M-2.03 -2.04q.15 -.17 .3 0M-.97 -2.04q.15 -.17 .3 0" fill="none" stroke="var(--cat-line)" stroke-width=".09"/>`
       : pose === "awake" ? `<g class="cat-eyes" style="transform-origin:-1.35px -2.14px" fill="var(--cat-line)"><ellipse cx="-1.88" cy="-2.14" rx=".18" ry=".24"/><ellipse cx="-.82" cy="-2.14" rx=".18" ry=".24"/><circle cx="-1.93" cy="-2.22" r=".06" fill="var(--cat-cream)"/><circle cx="-.87" cy="-2.22" r=".06" fill="var(--cat-cream)"/></g>`
       : `<g class="cat-eyes" style="transform-origin:-1.35px -2.12px" fill="var(--cat-line)"><ellipse cx="-1.88" cy="-2.12" rx=".13" ry=".18"/><ellipse cx="-.82" cy="-2.12" rx=".13" ry=".18"/></g>`;
+    // 반 친구 생일에는 두 귀 사이에 고깔모자를 쓴다: 빨간 고깔에 크림빛 줄 둘, 끝에 방울
+    const hat = !bdayToday() ? "" : `<g data-hat="1"><path d="M-1.84 -2.9L-1.26 -4.02L-.84 -2.9Z" fill="var(--label)" stroke="var(--label)" stroke-width=".1"/>` +
+      `<path d="M-1.6 -3.3l.6 -.16M-1.45 -3.62l.37 -.1" fill="none" stroke="var(--cat-cream)" stroke-width=".13"/><path d="M-1.9 -2.9H-.78" fill="none" stroke="var(--cat-cream)" stroke-width=".2"/>` +
+      `<circle cx="-1.26" cy="-4.07" r=".17" fill="var(--on-wall-point)"/></g>`;
     // 귀(오른쪽 귀는 가끔 턴다. 인사할 때에는 앞발이 움직이니 가만히 둔다), 머리, 이마 줄무늬, 주둥이, 코와 입, 수염
     const head = `<path d="M-2.5 -2.42L-2.38 -3.5L-1.62 -2.96Z" fill="var(--cat)" stroke="var(--cat)" stroke-width=".14"/><path d="M-2.3 -2.66L-2.25 -3.16L-1.9 -2.9Z" fill="var(--cat-nose)"/>` +
       `<g${pose === "wave" ? "" : ` class="cat-ear"`} style="transform-origin:-.72px -2.6px"><path d="M-.2 -2.42L-.32 -3.5L-1.08 -2.96Z" fill="var(--cat)" stroke="var(--cat)" stroke-width=".14"/><path d="M-.4 -2.66L-.45 -3.16L-.8 -2.9Z" fill="var(--cat-nose)"/></g>` +
       `<ellipse cx="-1.35" cy="-2.02" rx="1.3" ry="1.07" fill="var(--cat)"/>` +
-      `<path d="M-1.63 -3.02v.26M-1.35 -3.07v.34M-1.07 -3.02v.26" fill="none" stroke="var(--cat-dark)" stroke-width=".17"/>` +
+      `<path d="M-1.63 -3.02v.26M-1.35 -3.07v.34M-1.07 -3.02v.26" fill="none" stroke="var(--cat-dark)" stroke-width=".17"/>` + hat +
       `<ellipse cx="-1.35" cy="-1.66" rx=".68" ry=".45" fill="var(--cat-cream)"/>` + eyes +
       `<path d="M-1.47 -1.86h.24l-.12 .15Z" fill="var(--cat-nose)" stroke="var(--cat-nose)" stroke-width=".05"/>` +
       `<path d="M-1.35 -1.7v.1q-.13 .17 -.3 .04M-1.35 -1.6q.13 .17 .3 .04" fill="none" stroke="var(--cat-line)" stroke-width=".07"/>` +
@@ -8292,6 +8528,60 @@
     return `<svg viewBox="0 0 100 5.2" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(${n2(x)} ${g}) scale(${CAT_K})" data-cat="${pose}">` +
       `<ellipse cx="${pose === "eat" ? -.3 : .3}" cy="-.03" rx="${pose === "eat" ? 3.6 : 3}" ry=".11" fill="#2b1c12" fill-opacity=".3"/>` + tail + body + paw + bowl + headAt + `</g></svg>`;
   }
+  // ---- 아래 구석 그림 누르기: 손이 닿는 아래 구석의 그림을 누르면 작게 반응한다 ----
+  // 상자 고양이: 아기 고양이가 상자 속으로 숨었다가 다시 내다본다 · 하늘: 참새 한 마리가 날아올랐다가 다시 앉는다
+  // 칠판: 지우개를 털어 분필 가루가 인다 · 모눈종이: 컴퍼스가 돌며 호를 긋는다 · 그 밖의 그림은 살짝 들썩인다
+  // 구석 그림이 없던 바탕 테마 셋의 그림: 칠판은 칠판지우개와 분필, 조각보는 실패와 바늘, 모눈종이는 컴퍼스
+  const FELT_ERASER = `<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg">` +
+    `<ellipse cx="19" cy="28.4" rx="15.5" ry="1.1" fill="#0d120f" fill-opacity=".4"/>` +
+    `<g class="dust" fill="#f2eee3"><circle cx="11.5" cy="18" r="1.5" opacity="0"/><circle cx="19.5" cy="16.4" r="1.9" opacity="0"/><circle cx="27.5" cy="18" r="1.4" opacity="0"/></g>` +
+    `<g class="pat"><rect x="5.5" y="20.8" width="27" height="7" rx="1.6" fill="#d6d0c1"/><path d="M6.4 23.3h25.2M6.4 25.5h25.2" fill="none" stroke="#b5ae9e" stroke-width=".6"/>` +
+    `<rect x="4.5" y="15.6" width="29" height="6.4" rx="2.2" fill="#8a6b4c"/><path d="M8 17.6h22" fill="none" stroke="#ab8c6a" stroke-width=".9" stroke-linecap="round"/></g>` +
+    `<rect x="29.5" y="25.6" width="9" height="2.3" rx="1.15" fill="#f2eee3" transform="rotate(-7 34 26.8)"/><rect x="31.6" y="26.9" width="7" height="2" rx="1" fill="var(--pink)" transform="rotate(5 35 27.9)"/></svg>`;
+  const SPOOL = `<svg viewBox="0 0 38 34" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round">` +
+    `<ellipse cx="16" cy="32.4" rx="13" ry="1.1" fill="#0b0907" fill-opacity=".4"/>` +
+    `<rect x="7.4" y="10.6" width="17.2" height="17" fill="var(--pink)"/><path d="M7.4 14h17.2M7.4 17.2h17.2M7.4 20.4h17.2M7.4 23.6h17.2" fill="none" stroke="#2a1712" stroke-opacity=".28" stroke-width=".7" stroke-linecap="butt"/>` +
+    `<rect x="4" y="6.8" width="24" height="4.4" rx="1.7" fill="#c9a877"/><path d="M6.6 8.4h18.8" fill="none" stroke="#e3c79c" stroke-width=".8"/><rect x="4" y="27" width="24" height="4.4" rx="1.7" fill="#b08e5e"/>` +
+    `<path d="M24.6 21.4c5.4.2 8-3.4 6.8-7.4" fill="none" stroke="var(--pink)" stroke-width=".8"/>` +
+    `<path d="M26 20.4L35 3.4" fill="none" stroke="#dfe3e6" stroke-width="1"/><path d="M33.9 5.5l.7-1.3" fill="none" stroke="#1b1714" stroke-width=".5"/></svg>`;
+  const COMPASS = `<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round">` +
+    `<path class="arc" pathLength="1" d="M27.4 31.6A18.6 18.6 0 0 0 22.7 18.6" stroke="var(--sky)" stroke-width=".9" stroke-dasharray="1" stroke-dashoffset="1"/>` +
+    `<g class="cmp"><path d="M17.6 6.4L8.8 30" stroke="#aab6c2" stroke-width="1.9"/><path d="M18.4 6.4L26.6 28" stroke="#aab6c2" stroke-width="1.9"/>` +
+    `<path d="M8.8 30l-.5 1.6" stroke="var(--ink)" stroke-width=".8"/><path d="M26.6 28l.5 1.4" stroke="var(--butter)" stroke-width="2.1"/><path d="M27.2 30l.2 1.6" stroke="var(--ink)" stroke-width=".9"/>` +
+    `<path d="M18 2v3.4" stroke="#aab6c2" stroke-width="2.2"/><circle cx="18" cy="6.6" r="2.3" fill="var(--sky)" stroke="none"/><circle cx="18" cy="6.6" r=".8" fill="var(--bg)" stroke="none"/></g></svg>`;
+  let footBusy = false;
+  function footTap() {
+    const foot = $("deco-foot"), art = foot.querySelector("svg");
+    if (!art || foot.hidden || footBusy || !art.animate || noMotion()) return;
+    const q = s => art.querySelector(s), all = s => [...art.querySelectorAll(s)];
+    const busy = ms => { footBusy = true; setTimeout(() => { footBusy = false; }, ms); };
+    foot.dataset.taps = (+foot.dataset.taps || 0) + 1;
+    if (q(".kit-head")) { // 숨는다 → 귀 끝만 보인다 → 다시 올라온다(조금 더 올라왔다가 내려앉는다)
+      q(".kit-head").animate([{ transform: "translateY(0)" }, { transform: "translateY(9px)", offset: .16 }, { transform: "translateY(9px)", offset: .6 }, { transform: "translateY(-1.1px)", offset: .82 }, { transform: "translateY(0)" }], { duration: 1500, easing: "ease-in-out" });
+      q(".kit-paws").animate([{ opacity: 1 }, { opacity: 0, offset: .1 }, { opacity: 0, offset: .72 }, { opacity: 1, offset: .86 }, { opacity: 1 }], { duration: 1500 });
+      return busy(1500);
+    }
+    if (q(".sky-fly")) { // 한 마리는 날아올라 한 바퀴 돌고 제자리에 앉고, 옆의 한 마리는 놀라 폴짝 뛴다
+      q(".sky-fly").animate([{ transform: "translate(0, 0) rotate(0deg)" }, { transform: "translate(-3.5px, -6px) rotate(-16deg)", offset: .28 }, { transform: "translate(2.5px, -8.5px) rotate(10deg)", offset: .56 }, { transform: "translate(.6px, -1.2px) rotate(0deg)", offset: .88 }, { transform: "translate(0, 0) rotate(0deg)" }], { duration: 1700, easing: "ease-in-out" });
+      if (q(".sky-hop")) q(".sky-hop").animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.7px)", offset: .5 }, { transform: "translateY(0)" }], { duration: 380, delay: 140, easing: "ease-out" });
+      return busy(1700);
+    }
+    if (q(".dust")) { // 지우개를 두 번 털고, 분필 가루 셋이 피어올랐다 사라진다
+      q(".pat").animate([{ transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-2.6px) rotate(-5deg)", offset: .2 }, { transform: "translateY(0) rotate(0deg)", offset: .4 }, { transform: "translateY(-1.8px) rotate(4deg)", offset: .6 }, { transform: "translateY(0) rotate(0deg)", offset: .8 }, { transform: "translateY(0) rotate(0deg)" }], { duration: 620, easing: "ease-in-out" });
+      all(".dust circle").forEach((c, i) => c.animate([{ opacity: 0, transform: "translateY(2px) scale(.6)" }, { opacity: .6, transform: "translateY(-3px) scale(1)", offset: .3 }, { opacity: 0, transform: "translateY(-11px) scale(1.7)" }], { duration: 1100, delay: 230 + i * 90, easing: "ease-out" }));
+      return busy(1500);
+    }
+    if (q(".cmp")) { // 바늘 끝을 축으로 돌며 연필 끝이 호를 긋고, 돌아오면 호가 흐려진다
+      q(".cmp").animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-42deg)", offset: .42 }, { transform: "rotate(-42deg)", offset: .58 }, { transform: "rotate(0deg)" }], { duration: 1500, easing: "ease-in-out" });
+      q(".arc").animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .42 }, { strokeDashoffset: 0, opacity: 1, offset: .8 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 1500, easing: "ease-in-out" });
+      return busy(1500);
+    }
+    // 그 밖의 그림: 살짝 들썩였다가 내려앉는다 (밑동을 축으로 조금 기운다)
+    const up = Math.max(2, foot.offsetHeight * .07);
+    art.animate([{ transform: "translateY(0) rotate(0deg)" }, { transform: `translateY(${-up}px) rotate(-3deg)`, offset: .3 }, { transform: "translateY(0) rotate(2deg)", offset: .6 }, { transform: `translateY(${-up * .3}px) rotate(-1deg)`, offset: .8 }, { transform: "translateY(0) rotate(0deg)" }], { duration: 720, easing: "ease-out" });
+    busy(720);
+  }
+  $("deco-foot").addEventListener("click", footTap);
   const DECO = {
     xmas: { head: garland, foot: FIR },
     newyear: { head: kite, foot: POUCH },
@@ -8312,13 +8602,13 @@
     snow: { foot: SNOWMAN },
     rain: { head: doodles, foot: UMBRELLA },
     summer: { head: floats, foot: DUCK },
-    chalk: { head: jeongTally, key: () => String(doneCount()) },
+    chalk: { head: jeongTally, foot: FELT_ERASER, key: () => String(doneCount()) },
     night: { head: (from, to) => constellation(from, to, nowDate().getMonth()), foot: nightMoon, footKey: () => String(moonShape(12, nowDate()).step), key: () => skyOf(nowDate().getMonth()) },
-    jogakbo: { head: weekPatches, key: () => String(nowDate().getDay()) },
-    grid: { head: plane, key: () => String(flightNow().t) },
+    jogakbo: { head: weekPatches, foot: SPOOL, key: () => String(nowDate().getDay()) },
+    grid: { head: plane, foot: COMPASS, key: () => String(flightNow().t) },
     sticker: { head: stickers, foot: RAINBOW, key: stickerNow },
     crayon: { head: crayonSun, foot: CRAYONS, key: mealKind },
-    catbox: { head: boxCat, foot: KITTEN_BOX, key: () => catKey() + "|" + catPose() },
+    catbox: { head: boxCat, foot: KITTEN_BOX, key: () => catKey() + "|" + catPose() + (bdayToday() ? "|hat" : "") },
     haneul: { head: sunPath, foot: WIRE_BIRDS, key: () => skyKey(nowDate()) },
   };
   const update = () => { load(); render(); };
@@ -8449,6 +8739,7 @@
     hideTimer = setTimeout(hideBanner, 10000);
   });
   $("btn-close").addEventListener("click", () => { hideBanner(); seenAll(); }); // 실제 앱의 띠도 "확인"을 누르면 본 것으로 남는다
+  $("btn-news").addEventListener("click", () => { state.news++; update(); });
 }
 </script>
 </body>

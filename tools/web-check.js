@@ -1865,6 +1865,10 @@ const overflow = (page) => page.evaluate(() => {
     ok((await B.locator("#ddays").innerText()).includes("기말고사") && (await B.locator("#perf-rows li, #perf-box li").count()) >= 2 && (await B.locator("#tt li").count()) === 7, "미리보기: D-day, 수행평가, 예시 시간표");
     await W.fill("#text", "미리보기에 바로 뜨는 공지"); await W.click("#btn-send");
     ok(await until(async () => (await B.locator("#col-main").innerText()).includes("미리보기에 바로 뜨는 공지")), "공지를 보내면 미리보기에 바로 나온다");
+    // 새 공지 알림: 미리보기를 연 뒤에 올린 공지에만 표시가 붙는다(먼저 있던 공지와 내일 뜨는 예약 공지에는 붙지 않는다)
+    const fresh = await until(async () => { const t = await B.locator("#view-normal .rows li.fresh").evaluateAll((l) => l.map((e) => e.textContent)); return t.length ? t : null; });
+    ok(fresh && fresh.length === 1 && fresh[0].includes("미리보기에 바로 뜨는 공지") && (await B.locator("#view-normal .rows li.fresh .new-mark").count()) === 1 && (await B.locator("#next-rows .new-mark").count()) === 0,
+      "미리보기: 방금 올린 공지에만 새 공지 표시가 붙는다", fresh);
     await W.click("#tabbtn-class"); await W.uncheck('input[data-on="meal"]');
     ok(await until(async () => !(await B.locator("#meal-box").isVisible())), "칸을 끄면 미리보기에서도 사라진다");
     await W.check('input[data-on="meal"]');

@@ -743,6 +743,7 @@ function previewBoard() {
   const live = (n) => !Number(n.expireAt) || now < Number(n.expireAt);
   const boardNotice = (n) => {
     const pid = posterId(n), b = { id: n.id, text: str(n.text), urgent: n.urgent === true, due: str(n.due), showAt: Number(n.showAt) || 0 };
+    if (Number(n.createdAt) > 0) b.createdAt = Number(n.createdAt); // 쓴 때: 미리보기를 연 뒤에 올린 공지는 칠판 화면이 새 공지로 알린다
     for (const k of ["by", "date"]) if (typeof n[k] === "string" && n[k]) b[k] = n[k];
     if (Number(n.period) > 0) b.period = Number(n.period);
     if (hasOrder(n)) b.order = n.order;
